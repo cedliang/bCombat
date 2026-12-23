@@ -79,7 +79,7 @@ class Benchmarks(unittest.TestCase):
 
     def seal(self, path, *, modes=("git", "cached"), revisions=None, binaries=None,
              trials=1, seconds=10, mission="1", arma="2.22", cba="3.20", dirty=False,
-             table_sum="neumaier-v1", frame=None, config="2"):
+             table_sum="neumaier-v1", frame=None, config="2", forced=None):
         """Publish a synthetic run through the same binding used by the runner."""
         plan = json.loads((path / "plan.json").read_text())
         count = len(plan)
@@ -109,6 +109,8 @@ class Benchmarks(unittest.TestCase):
             meta["table_sum"] = table_sum
         if frame is not None:
             meta["frame"] = {**manifest.FRAME_DEFAULTS, **frame}
+        if forced is not None:
+            meta["forced_settings"] = forced
         manifest.publish(path, report, meta)
         return path
 
@@ -222,6 +224,36 @@ class Benchmarks(unittest.TestCase):
             self.seal(self.fixture("bad", [[1]], [[1]]), frame={"idle_fps": 61})
         self.cli(capped, "--noise", capped_aa, "--report", self.md)
         self.assertIn("- frame · idle cap 60 · -limitFPS 1000 on the server", self.md.read_text(encoding="utf-8"))
+
+    def test_forced_settings_never_pool_or_serve_as_noise(self):
+        burst = "bcombat_suppressive_fire_duration_infantry"
+        same = ("a" * 40, "a" * 40)
+        shipped = self.seal(self.fixture("shipped", [[2]], [[3]]), forced={})
+        shipped_aa = self.seal(self.fixture("shipped_aa", [[2]], [[2]]), revisions=same, forced={})
+        self.cli(shipped, "--noise", shipped_aa, "--report", self.md)
+        self.assertIn("- settings · shipped defaults\n", self.md.read_text(encoding="utf-8"))
+        # A manifest from before the settings were recorded ran with the suite's settings file.
+        old_aa = self.seal(self.fixture("old_aa", [[2]], [[2]]), revisions=same)
+        suite = self.seal(self.fixture("suite", [[2]], [[3]]), forced={burst: "0.2"})
+        self.cli(suite, "--noise", old_aa, "--report", self.md)
+        self.assertIn(f"- settings · shipped defaults except {burst}=0.2", self.md.read_text(encoding="utf-8"))
+        for run in (old_aa, suite):
+            self.assertIn("incompatible settings", self.cli(shipped, "--noise", run, expected=2))
+        self.assertIn("incompatible settings", self.cli(shipped, suite, expected=2))
+        for name, forced in (("other", {"cba_a": "1"}), ("code", {burst: "1; x"}), ("number", {burst: 1})):
+            with self.assertRaises(ValueError):
+                self.seal(self.fixture(name, [[1]], [[1]]), forced=forced)
+
+    def test_settings_summary_groups_scenarios_and_shows_one_sided_changes(self):
+        off = ["bcombat_x=-1(1250)"]
+        lines = manifest.settings_lines({
+            "forced_settings": {}, "defaults_differ": {"bcombat_new": [None, "2"]},
+            "settings_observed": {"base": {"b/one": off, "b/two": off, "b/three": []},
+                                  "head": {"b/one": off, "b/two": off, "b/three": off}}})
+        self.assertEqual(lines, [
+            "settings · shipped defaults", "shipped defaults that differ, base → head · bcombat_new absent → 2",
+            "off the default in b/one, b/two · bcombat_x=-1(1250)", "off the default in base only: b/three · none",
+            "off the default in head only: b/three · bcombat_x=-1(1250)"])
 
     def test_mod_digest_is_portable_and_covers_extra_files(self):
         original = self.root / "build"

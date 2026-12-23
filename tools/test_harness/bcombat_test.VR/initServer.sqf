@@ -227,10 +227,53 @@ if (!_bootReady) then {
 	// walk forward, so every movement check of the mission fails: the mission, not the test, is broken.
 	BCT_dragUnits = [];
 	BCT_dragFirst = -1;
+	// The settings a run really had. Players get CBA's defaults, so every bCombat setting is held against its default, and the
+	// arrays and lists the code reads against what they held before the first test. A benchmark logs what differs when a scenario
+	// starts and whenever it changes ("none" when nothing does). The runner puts it in the report and the manifest.
+	BCT_settingsLists = ["bcombat_debug_levels", "bcombat_suppressive_fire_duration", "bcombat_suppressive_fire_distance", "bcombat_grenades_distance",
+		"bcombat_grenades_timeout", "bcombat_smoke_grenades_distance", "bcombat_smoke_grenades_timeout", "bcombat_cover_radius",
+		"bcombat_targeting_max_distance", "bcombat_overwatch_max_distance", "bcombat_allowed_sides", "bcombat_allowed_groups", "bcombat_allowed_units"];
+	BCT_settingsText = { (((str _this) splitString " ") joinString "_") select [0, 60] };
+	BCT_settingsBase = createHashMap;
+	{ BCT_settingsBase set [_x, (cba_settings_default getVariable [_x, []]) param [0, "<nil>"]]; } forEach (cba_settings_allSettings select { _x select [0, 8] == "bcombat_" });
+	BCT_settingsLog = {
+		params ["_tag", "_where", "_items"];
+		_items sort true;
+		if (_items isEqualTo []) then { _items = ["none"]; };
+		// The RPT cuts a line at about 1 kB.
+		for "_i" from 0 to (count _items - 1) step 10 do {
+			diag_log text format ["[BCOMBAT_TEST] %1 %2 %3", _tag, _where, (_items select [_i, 10]) joinString " "];
+		};
+	};
+	if (_tests findIf { (_x select 0) select [0, 6] == "bench_" } >= 0) then {
+		private _defaults = [];
+		{ _defaults pushBack format ["%1=%2", _x, _y call BCT_settingsText]; } forEach BCT_settingsBase;
+		["DEFAULTS", "boot", _defaults] call BCT_settingsLog;
+	};
+	{ if (!isNil _x) then { BCT_settingsBase set [_x, +(missionNamespace getVariable _x)]; }; } forEach BCT_settingsLists;
+	BCT_settingsDiffer = {
+		private _out = [];
+		{
+			private _now = missionNamespace getVariable [_x, "<nil>"];
+			if !(_now isEqualTo _y) then { _out pushBack format ["%1=%2(%3)", _x, _now call BCT_settingsText, _y call BCT_settingsText]; };
+		} forEach BCT_settingsBase;
+		_out
+	};
+	["SETTINGS", "boot", call BCT_settingsDiffer] call BCT_settingsLog;
+	BCB_scenario = "";
+	BCT_settingsLast = [];
+	BCT_settingsNote = {
+		if (BCB_scenario == "") exitWith {};
+		private _now = [BCT_currentTest + "/" + BCB_scenario, call BCT_settingsDiffer];
+		if (_now isEqualTo BCT_settingsLast) exitWith {};
+		BCT_settingsLast = +_now;
+		(["SETTINGS"] + _now) call BCT_settingsLog;
+	};
 	BCT_perfSampler = [] spawn {
 		while { true } do {
 			sleep 0.5;
 			isNil {
+				call BCT_settingsNote;
 				BCT_perfWindow params ["_tick", "_time", "_fpsMin", "_ratioMin", "_lagMax"];
 				private _real = diag_tickTime - _tick;
 				private _sim = time - _time;
@@ -289,6 +332,7 @@ if (!_bootReady) then {
 	{
 		_x params ["_testName", "_testPath"];
 		BCT_currentTest = _testName;
+		BCB_scenario = "";
 		BCT_currentFailures = [];
 		BCT_currentSkipped = "";
 		private _state0 = createHashMap;

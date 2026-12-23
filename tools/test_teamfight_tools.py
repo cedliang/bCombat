@@ -32,6 +32,7 @@ def make_synthetic_ab_run(
     same_build: bool = True,
     fail_last_head: bool = False,
     v125_missing_fields: bool = False,
+    forced: dict | None = None,
 ) -> Path:
     run_dir = root / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -199,6 +200,8 @@ def make_synthetic_ab_run(
         "options": {"repeat": repeats, "jobs": 2, "workers": 2, "timeout": None, "no_build": False},
         "environment": {"python": "3.14.10", "hemtt": "1.22.0", "arma": ["2.22"] * (2 * len(plan)), "cba": ["3.20"] * (2 * len(plan))},
     }
+    if forced is not None:
+        meta["forced_settings"] = forced
     ba_manifest.publish(run_dir, report, meta)
     return run_dir
 
@@ -279,6 +282,13 @@ class TeamfightToolsTest(unittest.TestCase):
             log.write_text(re.sub(r'(\[BTF_META\] .*)\]"', r'\1, 2]"', text), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "different teamfight observer"):
             tfa.analyze_runs([old, new])
+
+    def test_runs_of_different_settings_are_not_pooled(self):
+        old, suite, shipped = (make_synthetic_ab_run(self.root, f"ab1-aa000000000{i}", repeats=1, forced=forced) for i, forced in (
+            (7, None), (8, {"bcombat_suppressive_fire_duration_infantry": "0.2"}), (9, {})))
+        self.assertEqual(len(tfa.analyze_runs([old, suite])["runs"]), 2)
+        with self.assertRaisesRegex(ValueError, "different set of forced settings"):
+            tfa.analyze_runs([old, shipped])
 
     def test_v125_missing_fields_graceful(self):
         run_dir = make_synthetic_ab_run(self.root, "ab1-v12500000003", repeats=1, same_build=False, v125_missing_fields=True)
