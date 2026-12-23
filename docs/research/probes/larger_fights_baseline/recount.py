@@ -48,6 +48,75 @@ def load(log):
     return ticks
 
 
+def records(log, tag):
+    """Decoded [BTF_<tag>] payloads of one log, in order."""
+    mark = f'[BTF_{tag}] '
+    for line in log.read_text(errors='replace').splitlines():
+        if mark in line:
+            raw = line.split(mark, 1)[1]
+            yield json.loads(raw[:raw.rfind(']') + 1].replace('""', '"'))
+
+
+def observer_version(log):
+    """What the observer that wrote this log calls itself: 1 before it logged a number, 2 with BTF_LEAD."""
+    meta = next(records(log, 'META'), [])
+    return meta[7] if len(meta) > 7 else 1
+
+
+def perf(log):
+    """Frame rate of the mission: the harness PERF line (whole test) and the observer's own count (the fight only)."""
+    out = {}
+    for line in log.read_text(errors='replace').splitlines():
+        if '[BCOMBAT_TEST] PERF bench_teamfight' in line:
+            for pair in line.split('PERF ', 1)[1].rstrip('"').split()[1:]:
+                key, _, value = pair.partition('=')
+                if key in ('fps', 'fpsmin', 'ratiomin', 'real', 'sim'):
+                    out[key] = float(value)
+        elif '[BTF_PERF] ' in line:
+            raw = line.split('[BTF_PERF] ', 1)[1]
+            d = json.loads(raw[:raw.rfind(']') + 1].replace('""', '"'))
+            out.update(sim_wall=d[3], fight_fps=d[4], ft_p95=d[7], ft_max=d[9], obs_ms=d[11])
+    return out
+
+
+def real_leaders(log, ticks):
+    """({second: {squad: uid}}, counts) for the attackers. From BTF_LEAD where the observer logs it. Older logs name the
+    real leader only in leader-pause events, so it is rebuilt: the squad's first man until he dies, then the last man an
+    event named while he lives, else the next one named. A squad whose leader cannot be told is left out of that frame."""
+    times = sorted(ticks)
+    lead = {t: {} for t in times}
+    info = {'source': 'BTF_LEAD', 'frames': 0, 'unknown': 0, 'differs': 0}
+    logged = {}
+    for r in records(log, 'LEAD'):
+        logged[r[0], r[2]] = r[3]
+    named = collections.defaultdict(list)
+    if not logged:
+        info['source'] = 'pause events'
+        for e in records(log, 'EVT'):
+            if e[1] == 'lpause' and 0 <= e[2] < 24:
+                named[e[3][0]].append((e[0], e[2]))
+    for squad in range(3):
+        for t in times:
+            living = [u for u in range(squad * 8, squad * 8 + 8) if u in ticks[t] and ticks[t][u][11]]
+            if not living:
+                continue
+            info['frames'] += 1
+            if logged:
+                who = logged.get((t, squad))
+            else:
+                before = [u for at, u in named[squad] if at <= t + 1]
+                after = [u for at, u in named[squad] if at > t + 1]
+                who = (living[0] if living[0] == squad * 8 or len(living) == 1 else
+                       before[-1] if before and before[-1] in living else
+                       after[0] if after and after[0] in living else None)
+            if who not in living:
+                info['unknown'] += 1
+                continue
+            info['differs'] += who != living[0]
+            lead[t][squad] = who
+    return lead, info
+
+
 def load_behaviour(log):
     """[t, [[alarm, leader order, members ordered COMBAT, living, record], ...]] per second, if the observer logged it."""
     rows = {}
