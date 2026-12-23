@@ -1,0 +1,55 @@
+# Replay the larger-fights baseline
+
+[Results](../../larger_fights_baseline.md) · [Harness record](../../../plans/teamfight_benchmarks.md) · [Harness guide](../../../../tools/AGENTS.md#comparing-builds-run_testspy-ab) · [Testing skill](../../../../.agents/skills/bcombat-testing/SKILL.md)
+
+The scene, observer and paired tables are the teamfight harness on `claude/teamfight_harness`. This folder adds only readers. Nothing here is registered in the suite or changes a build.
+
+## Files
+
+| File | Question |
+| --- | --- |
+| [recount.py](recount.py) | Where in the fight, and in whom, does attacker stillness differ? Pools by defenders alive and by time, splits leaders from followers, lists leader stall episodes, counts per mission pair, and reads the squad line for Arma's alarm and the hand-back record. Reads worker logs, writes nothing but an optional JSON. |
+| [controller_in_chromium.py](controller_in_chromium.py) | The replay controller assertions of `tools/test_teamfight_tools.py`, run in a headless Chromium where node is missing. Needs Docker and the `ghcr.io/flaresolverr/flaresolverr` image; runs without network. |
+
+## Run the panels
+
+From a checkout of `claude/teamfight_harness`. Each command is one big run of 13 to 15 minutes on a 32-thread host. Leave the checkout untouched until the runner has packed both missions: `ab` records the checkout's revision and dirty state at the start and aborts if it changes.
+
+```sh
+SC=broken_ground_24v24_w,broken_ground_24v24_e
+python3 tools/run_tests.py ab --base 527e4d9 --head c95a855 -k bench_teamfight --scenario $SC \
+  --repeat 5 -j 4 --fresh-missions --randomize-order --order-seed 20261223
+```
+
+`--repeat 5` with two scenarios gives ten mission pairs. `--repeat` starts every copy at once whatever `-j` says. Keep `--fresh-missions`: without it a worker runs several fights in one log, and `tools/teamfight_analysis.py` now rejects such a log.
+
+## Read a run
+
+```sh
+R=.hemttout/test/ab/<run_id>
+python3 tools/analyze_benchmarks.py $R
+python3 tools/teamfight_analysis.py $R --report /tmp/paired.md --json /tmp/paired.json
+python3 -I docs/research/probes/larger_fights_baseline/recount.py $R --json /tmp/recount.json
+python3 tools/teamfight_replay.py $R --out /tmp/replay.html          # optional, about 7 MB
+```
+
+`recount.py` takes several run directories and reports each separately. On `ab1-e1a6bc5cdf23` (the 22 December panel, frozen under the main checkout's `tmp/field_handoff_9c64f6f/`) it gives the coordinator's recount figure for figure.
+
+## Record layouts the recount relies on
+
+Positional, with no layout version. Check `tools/test_harness/bcombat_test.VR/bench/teamfight_observer.sqf` before reading a run made with another observer.
+
+- `BTF_TICK [t, squad index, [tuple, ...]]`, one line per squad and second, one tuple per soldier: 0 uid, 1 x, 2 y, 3 dir, 4 speed, 5 stance, 6 observer state, 7 command, 8 task, 9 suppression, 10 damage, 11 alive, 12 screened points, 13 sight opportunity, 14 personal sight, 15 perceived point, 16 expected destination.
+- `BTF_SQBEH [t, [squad, ...]]`, from `b31b5ef`, one entry per squad in spawn order (A1, A2, A3, D1, D2, D3): 0 Arma's alarm (`combatBehaviour` of the group), 1 the leader's order (`combatBehaviour` of the leader, −1 if none), 2 living members ordered COMBAT, 3 living members, 4 whether the group holds the hand-back record `bcombat_combat_order` (0 or 1). Codes: CARELESS 0, SAFE 1, AWARE 2, COMBAT 3, STEALTH 4, other 5. A squad with no living member reads `[-1, -1, 0, 0, 0]`.
+- Attackers are uids 0 to 23 and advance toward +y in both orientations. The leader is not logged: readers take the lowest living uid of each squad.
+
+## Runs of this study
+
+| Run | Base / head | Seed | Fixture |
+| --- | --- | --- | --- |
+| `ab1-f6a503c2a9af` | v1.25 `527e4d9` / master `c95a855` | 20261223 | `944039d` |
+| `ab1-56e41edb9bf2` | master / master | 20261224 | `944039d` |
+| `ab1-cde2b6ef98fa` | master `c95a855` / hand-back `28bd50b`, `--repeat 3` | 20261225 | `6f3fa60` |
+| `ab1-c5369f37c142` | `5f6d839` / master `c95a855` | 20261226 | `6f3fa60` |
+
+The raw directories stay in the study's worktree, ignored by Git: the first two under `.hemttout/test/ab/`, the last two under `tmp/runner/.hemttout/test/ab/` (a detached checkout of `6f3fa60`). Copy a run before the worktree is removed if it should outlive it.

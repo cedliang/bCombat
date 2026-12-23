@@ -1,6 +1,6 @@
 # Multi-squad teamfight benchmark, analysis and replay
 
-**Status:** Baseline complete & verified · **Branch:** `codex/teamfight_benchmarks` · **Pinned gameplay:** `0aa4540434698e4d766aba5fb6b22267ba87d035` · **Scope:** Tooling, missions, analysis, replay, tests and documentation only (zero changes to `addons/`, defaults, `docs/decision_roadmap.md`, `docs/workpad/` or other branches).
+**Status:** Re-applied on master `c95a855` and reviewed; awaiting the coordinator's merge decision ([review](#integration-on-current-master-and-merge-review)) · **Branch:** `claude/teamfight_harness` (the original `codex/teamfight_benchmarks` is kept as `refs/review/teamfight_benchmarks`, `bcfa7f0`) · **Pinned gameplay of the original campaigns:** `0aa4540434698e4d766aba5fb6b22267ba87d035` · **Scope:** Tooling, missions, analysis, replay, tests and documentation only (zero changes to `addons/`, defaults, `docs/decision_roadmap.md`, `docs/workpad/` or other branches).
 
 ## Goal and decision question
 
@@ -159,6 +159,8 @@ python3 tools/teamfight_replay.py --validate tmp/replay.html "$RUN_DIR"
 
 ### Verification status
 
+On the original host and branch, before the re-application. For the current branch see the [review](#verification-on-dev2).
+
 - **Tier 1**: `hemtt check` and `hemtt build --no-bin` pass cleanly (25 SQF files, 1 PBO, 0 warnings).
 - **Tier 2 / offline**: `python3 tools/run_tests.py self-test` PASS; `python3 tools/test_analyze_benchmarks.py` 55/55 OK; `python3 tools/test_teamfight_tools.py -v` 5/5 OK (includes headless Node.js controller test and raw-data cross-check); `--validate` passed on all three generated HTML replays (`aa_broken_ground_24v24.html`, `contrast_0aa4540_vs_v125.html`, `secondary_vr_and_altis.html`), and Node.js controller validation passed on all three real replay payloads.
 - **Tier 3 (`--hc`)**:
@@ -175,3 +177,98 @@ python3 tools/teamfight_replay.py --validate tmp/replay.html "$RUN_DIR"
 - Campaign C (Altis) and Campaign D (v1.25 contrast) use 4 balanced pairs per family (descriptive bootstrap intervals only); use `--repeat 5` (10 pairs) for decision-grade comparisons on candidate prototypes.
 - No merge, release or integration into `master` has been performed; coordinator owns integration.
 
+## Integration on current master and merge review
+
+23 December 2026 · Branch `claude/teamfight_harness` from `c1302e7` (the tip of `claude/suite_reliability`: master `c95a855` plus last night's test and harness fixes, nothing changed under `addons/`) · Reviewer: contributor session, for the coordinator.
+
+**Verdict: ready to merge after the small fixes on this branch.** One decision belongs before the merge, whether the observer may keep wrapping cover evaluation; the larger items below can follow it. It changes nothing under `addons/` and nothing an ordinary run does, and it measured current master on this host without a fixture failure, a timeout or a script error (see [the baseline](../research/larger_fights_baseline.md)). The harness adds about 6,350 lines (6,800 with this branch's fixes and readers) that only the teamfight benchmarks use. The cost of merging is maintenance of positional log records that four readers depend on.
+
+### What was brought over
+
+`bcfa7f0` was re-applied with `git cherry-pick` onto `c1302e7` as `ab8dca3`. Two conflicts, both additive:
+
+- `tools/test_harness/bcombat_test.VR/initServer.sqf`: the base had added `bench_steady_travel` to `_bench`. Both lists kept, then the new `_bench_altis` list.
+- `tools/run_tests.py`: the base had added per-test run conditions to `ShardResult` (`tests`, `started_wall`) and a container watch to `_run_single_shard`. Both sides kept: the harness's launch provenance (`started_utc`, `finished_utc`, `launch_index`) and world mount sit next to them. The auto-merged remainder (`dispatch`, `plan_bench_repeats`, `cmd_ab`) was read in full.
+
+### Verification on dev2
+
+Host dev2: 32 logical CPUs, 31 GB, Arma 3 server 2.22.154089, CBA 3.20.0.261124, HEMTT 1.22.0. Every Arma run went through the shared queue as a big run.
+
+| Check | Result |
+| --- | --- |
+| `python3 tools/run_tests.py self-test` | PASS |
+| `python3 tools/test_analyze_benchmarks.py` | 55/55 OK |
+| `python3 tools/test_teamfight_tools.py -v` | 7 run, 6 OK, 1 skipped: the replay controller test needs node, which this host lacks. It was a failure before `6ea9ad0`. The Python replay generation and raw validation run. The same controller assertions pass in headless Chromium ([`controller_in_chromium.py`](../research/probes/larger_fights_baseline/controller_in_chromium.py) prints `NODE_CONTROLLER_OK`; with one expected value changed it prints the failed assertion). |
+| Standard tests, `python3 tools/run_tests.py --hc -j 2 -k hc_locality,settings_init,mp_hearing,steady_travel,long_strides,smoke_init` | 8/8 PASS, zero script errors, `test_hc_locality` passed |
+| Standard benchmark, `python3 tools/run_tests.py ab --base c1302e7 --head . -k bench_steady_travel -j 4`, from this branch (`ab1-828d41c0dab7`) and from a checkout of `c1302e7` (`ab1-efe7a4f473e2`) | Identical `plan.json`, identical PBO digest on all four builds (`a918cb01fe14…`), same server config digest, 36 rows each, both healthy. The branch run adds `schedule.json`. The mission digest differs because the mission folder now holds the teamfight files, so `analyze_benchmarks.py --noise` refuses to mix the two, as it should. |
+| Teamfight panels, `bench_teamfight` broken ground `_w` and `_e`, `--fresh-missions --randomize-order`, `-j 4` | Four runs, 72 missions, 36 pairs: v1.25 against master `ab1-f6a503c2a9af`, master against master `ab1-56e41edb9bf2`, master against `claude/combat_handback` `ab1-cde2b6ef98fa`, `5f6d839` against master `ab1-c5369f37c142`. Every mission finished with no timeout, fixture failure or script error, `simWall` 1.00, 30.1 fps. Same-build spread in sustained stops ±0.02 over ten pairs. Results in the [baseline report](../research/larger_fights_baseline.md). |
+
+`hemtt check` and `hemtt build` were not rerun for the branch itself: nothing under `addons/` or `.hemtt/` changed, and the working-tree build in the standard benchmark has the same digest as the `c1302e7` build.
+
+### What it changes for someone who never runs a teamfight
+
+- **Nothing in the mod, the default suite or settings.** No file under `addons/` changes. `_tests` is untouched. The five new bench files ride in the test mission but load only when a manifest selects them.
+- **`run_tests.py ab` behaves as before without the new flags.** `plan_bench_repeats` and the dispatch order are the old code unless `--fresh-missions` or `--randomize-order` is given. The VR mission still mounts as `bcombat_test.VR.pbo`. Shown by the standard benchmark above.
+- **Every `ab` run writes a fifth file, `schedule.json`,** and its start line names the world and the two new options. `tools/analyze_benchmarks.py` ignores the file. `tools/archive_benchmarks.py` keeps only the canonical four, so an archived teamfight run cannot be re-analysed: the teamfight readers need the worker logs.
+- **`parse_registered_bench` now reads only the `private _bench = [` … `];` block** (or `_bench_<world>`), and needs that exact layout: the opening line on its own, the closing `];` at the start of a line. A reformatted list gives "No benchmarks registered", so it fails loudly. Before, the pattern matched bench entries anywhere in the file.
+- **The mission digest changes**, as with any new benchmark: A/A evidence recorded before the merge cannot be used as `--noise` for runs after it.
+- `tools/benchmark_analysis/metrics.py` gains unit labels for the two teamfight benchmarks only.
+
+### Does the observer leak into the mod?
+
+Read in full (`teamfight_observer.sqf`, 1,430 lines). It never orders a soldier, never calls `reveal`, never sets a bCombat setting or a `bcombat_` unit variable, and nothing under `addons/` reads its `BTF_` variables on units and projectiles. Its event handlers (`FiredMan`, `HitPart`, `Suppressed`, `Killed`) return nothing that the engine uses.
+
+- **One write into the mod.** In full mode it replaces the global `bcombat_fnc_cover_evaluate` with a timing wrapper for the length of the fight and restores it afterwards. The wrapper passes `_this` through and returns the result unchanged, so no decision changes, but every cover evaluation pays two `diag_tickTime` reads and an array push. The file header said it never mutates bCombat state; corrected in `08410da`. If the mod ever finalises its functions, the assignment fails as a script error, which the runner reports. The wrapper only sees the server's calls.
+- **Ground truth stays in the observer.** It reads every enemy's true position (nearest enemy within 350 m, three nearest within 300 m), `checkVisibility` between soldier and enemy and FIRE-geometry rays from enemy eyes to the soldier's torso, only to compute its outputs.
+- **Its load is not free.** Sampling runs unscheduled in four batches every 0.125 s, each soldier every 0.5 s with up to five rays and six visibility checks. The original record measured 4.4% of wall time and +10.6 ms at the 95th percentile of frame time on VR. Both builds pay it, but a build that raycasts more itself may feel it more. The minimal-observation scenario is the control for this.
+
+### Is ground truth kept apart from perceived knowledge in the outputs?
+
+Mostly, and the one hybrid is conservative.
+
+| Output | Source |
+| --- | --- |
+| Tick field 12, screened torso points; `scrSamp`, `covProtL` | Observer truth |
+| Tick field 13, sight opportunity; `sightOpp` | Observer truth |
+| Tick field 15, perceived enemy point | The soldier's `targetKnowledge` |
+| Tick field 16, planned destination | The engine's `expectedDestination` |
+| Tick field 14, personal sight | **Both**: the soldier's `targetKnowledge` says seen within 3 s, *and* its reported position is within 5 m of the truth, *and* the observer's visibility check passes. A confirmed, fresh sighting. |
+| `aStaleM` | Both, by design: perceived point against true position. Labelled a proxy. |
+
+Every participation and blindness measure inherits the hybrid: `protObs`, `covUseSh`, `covHitLk`, observer state 6, `blindSt`, `blind12`. A soldier who perceives an enemy that the observer's check misses counts as blind. The analyzer heads that group "observer truth vs soldier knowledge", which is fair, but `protObs` and the rest should be read as "confirmed sighting".
+
+### What is fragile
+
+1. **Positional records with no layout version.** `BTF_TICK` (17 fields), `BTF_UNIT_SUM` (32), `BTF_SQUAD_SUM` (17) and `BTF_PERF` (20) are read by index in the analyzer, the replay, the coordinator's recount and [the baseline recount](../research/probes/larger_fights_baseline/recount.py). A field inserted in the observer shifts every reader silently. *Larger: add a layout version to `BTF_META` and check it in every reader.*
+2. **One fight per worker log.** The parser keys ticks by second alone, so a worker that ran two scenarios (an `ab` run without `--fresh-missions`) merged both fights without a word. *Fixed in `9c33b0f`: a second `BTF_META` is now a parse error and the mission drops out of the paired tables.*
+3. **The leader is not logged.** Readers take the lowest living uid of the squad as its leader.
+4. **Sampling time is nominal.** A soldier is sampled every fourth `sleep 0.125`, and `aSustStp` counts eight samples as four seconds. A scheduled `sleep` ends on a frame, so at 30 fps the real spacing is longer: frames, nominally one a second, came every 1.25 s or so on dev2 (113 to 127 per 150 s fight, the same on every build). Tick times are rounded seconds, so about one second in five has no frame. Comparisons at equal frame rate are fair; durations in seconds are not exact.
+5. **A3 Support's push at 70 s appends a second waypoint.** The squad takes it only after reaching the first, but from 70 s the observer measures its progress and objective toward the second.
+6. **The Altis world is a full copy of `mission.sqm`** with other positions. It drifts when the VR mission changes. `apply_world_fixtures` could patch the positions instead.
+7. **The playable missions copy the layouts and spawner by hand.** No automation loads them and nobody checked them in this review.
+8. **Minimal observation reported `locSrv = 1.00` without measuring it.** Now `na` (`08410da`).
+9. **The record's rerun commands named `codex/` branches and `tmp/teamfight_evidence/` paths** that exist only on the original host. The original campaigns' raw runs are not on dev2.
+
+### What was undocumented
+
+`tools/AGENTS.md`, the testing skill and `tools/benchmark_analysis.md` said nothing about `--world`, `--fresh-missions`, `--randomize-order`, `--order-seed`, `schedule.json` or the two readers. A paragraph in `tools/AGENTS.md` now covers them. The record layouts the recount relies on are written down in the [baseline replay kit](../research/probes/larger_fights_baseline/README.md#record-layouts-the-recount-relies-on); the others only in the observer.
+
+### Changes on this branch
+
+| Commit | Change |
+| --- | --- |
+| `ab8dca3` | The harness re-applied, conflicts resolved as above |
+| `6ea9ad0` | The replay controller test is its own test, skipped with a reason where node is missing |
+| `944039d` | [Baseline recount](../research/probes/larger_fights_baseline/recount.py), the coordinator's recount generalised |
+| `08410da` | Observer header says what it writes; minimal mode reports `locSrv` as unmeasured |
+| `b31b5ef` | Observer: a per-second squad line `BTF_SQBEH` with Arma's alarm, the leader's order, members ordered COMBAT and the hand-back record. Nothing else in its output changes |
+| `9c33b0f` | Analyzer: a second fight in one worker log is a parse error, with a unit test |
+| `6f3fa60` | Recount by time, by leader and follower late in the fight, and from the squad line |
+| Last commits | `tools/AGENTS.md` paragraph, this review, the [baseline report](../research/larger_fights_baseline.md) and its replay kit |
+
+### Before or after a merge
+
+- **Should, before merge:** decide whether the cover-evaluation wrapper is worth being the observer's only write into the mod. It feeds `srchTot`, `srchMaxF` and the search timings. Making it opt-in would leave the default observer purely read-only.
+- **Should, soon after:** a layout version in `BTF_META`, checked by the readers; the leader's uid in the squad line; a documented record layout in this file or next to the observer.
+- **Could:** generate the Altis mission from the VR one; drop the playable missions or give them one manual check; trim the replay if nobody uses it after this round.
+- **Not needed for merge:** the original record's campaigns ran on another host. The baseline on dev2 repeats the priority comparison with v1.25 and a same-build control on current master.
