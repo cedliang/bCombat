@@ -8,10 +8,10 @@ After v1.29 the maintainer asked for six pieces of work, each by a contributor i
 | --- | --- | --- | --- |
 | `claude/skill_baseline_fix` | Fix the fault by which a soldier's skill stays lowered after suppression, with a test that fails on master every time, then measure what it cost in fights | Nothing: a fix is wanted | **Merged** into master in `9e7b266` on 24 December, with the maintainer's approval. Unreleased |
 | `claude/follower_bound` | Does a follower in a quiet hold, or standing near his slot late in a fight, have protected ground ahead that he could choose? If so, build that move behind a setting and measure it | A count that finds nothing to choose | **Ended at the count**: nothing to choose. Writing up |
-| `claude/covering_fire_volume` | Review the study of what incoming fire does. Can a soldier fire at a position he remembers while the enemy is out of sight, and can that fire be owned and ended? If so, reopen the covering-fire prototype | The review, or no usable command | Running |
+| `claude/covering_fire_volume` | Review the study of what incoming fire does. Can a soldier fire at a position he remembers while the enemy is out of sight, and can that fire be owned and ended? If so, reopen the covering-fire prototype | The review, or no usable command | **Handed back** at `349c9d6`, about 00:55 on 24 December: a negative. [Recounted](#covering-fire-at-a-remembered-place-closes-negative). Research and probes on master in `68fe7c0`, the behaviour stays on the branch |
 | `claude/test_reliability` | Four tests fail by turns. For each: a real fault, a fixture too tight, or a dependence on load? Fix what can be shown | Nothing | Running |
 | `claude/first_contact_review` | Review the study of the first ten seconds of contact. What does a switched-off bCombat run, and why does a soldier at rest fire half as fast as Arma's? Research only | Nothing | **Handed back** at `fe3461f`. Reopened for the fix and two prototypes |
-| `claude/framework_guards` | Reproduce the framework study's conflicts with scripted stand-ins and fix the real ones: a stop animation over a surrender, and AI features restored over a framework's own lock | A conflict that does not reproduce | **Handed back** at `da1e122`, about 23:40. [Reviewed](#the-framework-guards-under-review), positive on the code, now at `d6de497`. **Not put for merge yet**: `test_hc_locality` failed in all three full suites that held it, and a replay to find out why is running |
+| `claude/framework_guards` | Reproduce the framework study's conflicts with scripted stand-ins and fix the real ones: a stop animation over a surrender, and AI features restored over a framework's own lock | A conflict that does not reproduce | **Handed back**, now at `d6de497`. [Reviewed](#the-framework-guards-under-review), positive. The locality check's failures are [not the branch's](#the-three-arm-replay-the-branch-does-not-make-the-late-return-more-frequent). Put to the maintainer for merge on 24 December |
 
 The last three came out of the coordinator's reading of research branches that nobody had reviewed. Each of those studies names something that may be a fault.
 
@@ -181,6 +181,28 @@ The covering-fire contributor's recount of the fire-effect study's one case with
 
 **For the maintainer's decision** on whether suppression should cost aim at all: the penalty as built is neither the main thing a suppressed soldier loses nor nothing. Rounds not fired are three quarters of his loss, and posture is the suspect for the unexplained part of the rest. That points at the stance orders, which the first-contact review also found costly.
 
+## Covering fire at a remembered place closes negative
+
+`claude/covering_fire_volume` at `349c9d6`, base `67a037c`. The contributor recommends against merging the behaviour and the coordinator agrees. [The study](../research/unseen_fire.md) and [the closing record](../research/closed_contact_prototypes.md#second-attempt-fire-at-a-remembered-place) are on master since `68fe7c0`. The behaviour, its two tests, `bench_covering_fire` and the plan stay on the branch.
+
+**What was shown.** One command makes a rifleman fire steadily at a place where he sees nobody: `doSuppressiveFire` or `commandSuppressiveFire` given a position, about a round a second. bCombat can end it within 0.14 s. A settled rifleman without a view of the threat was made to cover a squadmate's run with it.
+
+**Recounted by the coordinator** from the runs' rows with a script of its own (`tmp/cf_review/panel_recount.py`, outside git). Every cell of the hand-back's table reproduces. Mean per crossing with contact, 22 pairs of missions a scene:
+
+| | 170 m, branch against master | Master against itself | 90 m, branch against master | Master against itself |
+| --- | --- | --- | --- | --- |
+| Covering rounds | 6.3 | 0 | 7.5 | 0 |
+| Squad rounds close to the enemy | 7.2 to 11.8 (+5.8 SE) | +1.6 SE | 19.5 to 24.1 (+5.0 SE) | +0.9 SE |
+| Enemy rounds | 27.7 to 24.4 (−1.8 SE, 13 of 22 pairs) | −1.4 SE | 27.7 to 24.2 (−3.0 SE, 18 of 22) | +0.3 SE |
+| Near passes on the runner | 13.3 to 11.3 (−2.3 SE, 16 of 22) | −2.1 SE, 16 of 22 | 7.1 to 6.0 (−2.3 SE) | −0.5 SE |
+| Hits on the runner | 2.9 to 2.5 (−1.2 SE) | −0.7 SE | 1.4 to 0.9 (−2.5 SE) | −0.4 SE |
+
+- **More fire arrives and the runner is no safer by the rule set beforehand** (3 SE and 20 of 22 pairs). At 170 m the fall in near passes is the same size as between two copies of master. At 90 m the enemy fires an eighth less, which is suggestive and no more.
+- **One covering round in about 2,200 passed 0.73 m from a squadmate**, while the shooter was probably still turning from his last target. The line-of-fire check does not watch that turn.
+- **In 20 whole fights nobody used it.** The coordinator counted the logs: 12 covering bursts, all at an enemy in view, none at a remembered place. A settled soldier's line to the place he remembers mostly ends at his own cover.
+
+**What it leaves on the table.** Read in master's code by the coordinator: `bcombat_fnc_suppress` on an enemy out of view gives `doWatch` and `suppressFor`, and the study's lanes show that pair firing a round or two and then nothing. That function is bCombat's return fire at a shooter nobody has seen and its suppressive burst. If it is silent in exactly the case it exists for, that is a fault in a shipped feature and not a new behaviour. The contributor has been reopened on `claude/unseen_suppress` to measure it through bCombat's own function and in fights, before anything is built.
+
 ## The clock faults: two reproduce, one is something else
 
 The contributor's first check on `claude/clock_margins`, 23 December about 22:10. Server without a client so far. Its measurements, not recounted.
@@ -262,9 +284,25 @@ The contributor's probe counts on its working tree, about 21:27. Both conflicts 
 - **A fast return passes.** The return is either at once or about nine seconds late, with nothing between: 0.3 s after the cap, or 9.3 to 9.5 s. In the contributor's saved logs and the three suites, 25 missions had the group back at once and 24 passed, on both builds. Eight had it back late and five failed. Alone, the test saw a late return in 5 of 20 missions, 2 of 10 on the branch and 3 of 10 on 1.29.
 - **So the question is whether the branch makes the late return more frequent**, by its code or by its new Headless Client test earlier in the same mission. The contributor's replays say no (10 of 10 alone, 5 of 5 with the shard in order), the three suites say yes.
 
-A replay with three arms at the same moment is queued to separate the two: the guards with their new test, the guards without it, and master with the skill fix alone. Each replays the failing suite's first shard in its order, ten missions an arm. The criteria are written in `tmp/fg_review/arms.sh` before the run. `claude/test_reliability` has been asked where its work on that check stands.
+### The three-arm replay: the branch does not make the late return more frequent
 
-**Until that is read the merge is not put to the maintainer.** After it: merge, then the server checklist at the end of the framework study, with the real frameworks loaded. No automated run replaces it.
+Three arms at the same moment, each replaying the failing suite's first shard in its order with a Headless Client, ten missions an arm (`tmp/fg_review/arms.sh`, criteria written before the run, 00:18 to 00:52 on 24 December).
+
+| Arm | Group back late, of 10 | Hand-back check failed |
+| --- | ---: | ---: |
+| A: master, the guards and the skill fix, with the guards' new Headless Client test | 1 | 1 |
+| B: the same build without that test | 3 | 3 |
+| C: master and the skill fix, no guards | 1 | 1 |
+
+- **By the rule written beforehand, neither the code nor the new test is the cause.** The test would have been it with four more late returns in A than in C, the code with the same in both A and B.
+- **The check fails exactly when the return is late**: 5 of 5 late returns failed and 0 of 25 prompt ones. The return time has two values and nothing between, 0.3 s and 9.3 to 9.4 s.
+- **Over everything counted tonight** the group came back late in 9 of 39 missions on builds with the guards and 4 of 25 without. Three of three in the full suites was the unlucky end of that.
+- **Why it is late, and why the soldier then stands**, by `claude/test_reliability`, not recounted: a late return goes with the soldier's danger handling reporting an enemy on the client just before the group is asked back (16 of 17 against 0 of 43), and the stand under a `MOVE` appears with bCombat switched off as well. The engine's rule is not known.
+- **Other failures in the 30 missions**, none of them new: `test_hc_cover_launch` 1, 2 and 4 times, `test_halt_position` twice in C, and one `test_hc_locality` failure at another check (a fire bearing) in A.
+
+**With the repaired check the full suite passes.** `22ab0f9` (master, the guards at `d6de497`, the skill fix) with `expiry_fixture.sqf` and `handback_trace.sqf` taken from `claude/test_reliability` at `c750b0f`: 95 of 95, no script errors, `test_hc_locality` passed, 00:40. The return was prompt in that run, so it shows that nothing else fails, not that the repaired check survives a late return. The repair itself arrives with that branch's own review.
+
+**Put to the maintainer for merge on 24 December.** On master the suite will go on failing `test_hc_locality` about one run in five until the repaired check is in, with or without the guards. After the merge: the server checklist at the end of the framework study, with the real frameworks loaded. No automated run replaces it.
 
 ## The benchmark mission forces riflemen's bursts to 0.2 s
 
