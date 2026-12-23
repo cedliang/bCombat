@@ -59,9 +59,9 @@ While the `ATTACK` is off, the command below it shows.
 
 ## Known limits
 
-- **A cover move that times out under an `ATTACK` still walks on.** 23 of 25 soldiers in the probe went on to the spot after bCombat had given it up. The same interruption would probably end it (*inferred*, not tried). It is a separate change: how often runs time out in a fight, and what more interruptions would cost, was not measured.
+- **A cover move that timed out under an `ATTACK` walked on** (23 of 25). *Fixed on 24 December with [the hand-back](handback_keeps_order.md#a-run-that-times-out)*, which comes in the same frame and interrupts the `ATTACK`: 0 of 26.
 - **About a fifth of cover moves under an `ATTACK` do not arrive**, on v1.29 (227 of 288 arrived) and with the fix (228 of 288). `test_attack_cover` K1 prints the count.
-- **The end of a cover hold can wipe a mission's order** *(found 24 December, on v1.29 and the branch alike, not fixed)*. While an `ATTACK` covers a personal `doMove`, `bcombat_fnc_task_rejoin` still takes the soldier for one standing on bCombat's own `STOP`. Its `doFollow` clears the order underneath ([counts](#results-and-handoff)). The branch asks what the `ATTACK` covers only when it calls off a run.
+- **The end of a cover hold could wipe a mission's order**, on v1.29 and this branch alike ([counts](#results-and-handoff)). *Fixed on 24 December*: [record](handback_keeps_order.md).
 - Where a guard refuses the interruption, the old behaviour stays: in a player's squad, under a waypoint that is not followable, in a hold-fire mode, or with a speed limit from elsewhere.
 - Moves given by `doMove` are not affected, and neither is a run that has planned its way elsewhere by the time it is called off.
 
@@ -96,4 +96,4 @@ In `ab1-69fb8bdccec1` the hand-back came after the order in all three missions o
 
 **Not checked.** No human playtest. Nothing at 60 fps, on a client machine, or with another mod that gives orders under an `ATTACK`.
 
-**Next.** Coordinator's review. Then the two faults under [known limits](#known-limits) that stay: the hand-back that wipes a mission's order, which costs a mission more, and the timed-out run. In `bench_attack_codex` give the order either before the hold can expire or well after, so that `gain` stops depending on the maintenance round.
+**Next.** Coordinator's review. The two faults that stayed open here and the repair of `bench_attack_codex` are in [the record of the hand-back](handback_keeps_order.md).

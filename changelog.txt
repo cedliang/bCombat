@@ -15,6 +15,10 @@ Unreleased
 
 * A soldier called off a run to cover during an attack no longer walks on to that cover a few seconds later. He stays with what replaced it: returning fire, dodging a grenade or your mission's new order.
 
+* An order your mission gives a soldier who is holding cover during an attack now survives the end of the hold. bCombat used to send him back to his formation over it, and the order was lost without a trace. He breaks off the attack for a few seconds while bCombat checks. A personal stop order given in that moment can still be lost, and so can any order in a player's squad.
+
+* A soldier covering his squad with an overwatch pause no longer drops an order that your mission gives him meanwhile.
+
 v1.29
 -----
 
