@@ -5,7 +5,7 @@ Unreleased
 
 * Soldiers on a direct cover hop no longer look as if they run at a low frame rate while they turn.
 
-* Working out a run to cover through a town no longer causes a short hitch. bCombat now limits the time it spends looking for corners to cut. On a long, winding route a soldier may run a few metres further than he needs to.
+* Working out a run to cover through a town no longer stalls the game for up to a tenth of a second. bCombat now limits the time it spends looking for corners to cut. On a long, winding route a soldier may run a few metres further than he needs to.
 
 * AI far from any player no longer call off a move to cover because of a sudden pause to fire.
 
