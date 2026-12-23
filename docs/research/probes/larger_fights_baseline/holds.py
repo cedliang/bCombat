@@ -26,6 +26,10 @@ of the hold: what a 25 m limit on that distance would have cut, had nothing else
 seconds beyond the fifteenth: what the shorter cap would have cut. The leader is the squad's, not always the man the
 hold is tied to.
 
+Observer 2 logs each man's plan mode. Where it is there, holds are also split by his plan in the last frame before the
+cover move that led to them was requested. That plan decides what the hold is tied to: under a formation plan his
+formation leader (cap 30 s), under a plan of his own his earlier destination (cap 15 s, and back to it when quiet).
+
 The soldier's own record of when he last saw or was endangered by each enemy is not logged. The exit rule reads that,
 and it can be fresher than these three signs.
 """
@@ -42,6 +46,7 @@ import recount as rc  # noqa: E402
 
 STATE = {0: 'free', 1: 'cover move', 2: 'hold', 3: 'fire', 4: 'peek', 5: 'throw', 6: 'scout', 7: 'other task'}
 DUTY = ('under fire', 'shooting', 'saw an enemy', 'nothing')
+PLAN = ('no plan', 'formation, no plan', 'own plan', 'own direct', 'formation', 'vehicle', 'other')
 TAILS = ('0-6 s', '6-10 s', '10-20 s', '20 s+')
 
 
@@ -66,6 +71,10 @@ def mission(log, role, since, leash=25):
             dead[uid] = t
         elif kind == 'shot':
             fired[uid].append(t)
+    plans = collections.defaultdict(list)
+    for r in rc.records(log, 'LEAD'):
+        for u in r[5]:
+            plans[u[0]].append((r[1], u[3]))
     end = times[-1]
     holds, secs = [], collections.Counter()
     for uid in range(24):
@@ -110,6 +119,9 @@ def mission(log, role, since, leash=25):
                     and math.dist(ticks[t][uid][1:3], ticks[t][w][1:3]) > leash), None)
         h['beyond'] = 0.0 if far is None else t1 - far
         h['either'] = max(h['beyond'], h['s'] - 15, 0.0)
+        asked = [t for t, p, _, _ in own[uid] if p == 'requested' and t <= t0]
+        mode = [m for t, m in plans[uid] if asked and t < asked[-1]]
+        h['plan'] = PLAN[mode[-1]] if mode else None
         frame0 = ticks[near[-1]]
         ldr = frame0.get(who)
         at = [t for t in times if t <= t1 + 0.6]
@@ -174,6 +186,14 @@ def main():
                 l0, l1 = [h['lag0'] for h in v if 'lag0' in h], [h['lag1'] for h in v if 'lag1' in h]
                 print(f"     {k[:22]:22s} {len(v):6d} {len(v) / len(hs):7.0%} {sum(h['s'] for h in v):9.0f} {statistics.median(h['s'] for h in v):10.1f}"
                       f"   {q([h['tail'] for h in v], .5, .9):>20s}   {q(l0, .5):>14s} -> {q(l1, .5)}")
+            by_plan = collections.defaultdict(list)
+            for h in hs:
+                if h['plan']:
+                    by_plan[h['plan']].append(h)
+            for k, v in sorted(by_plan.items(), key=lambda kv: -len(kv[1])):
+                ends = collections.Counter(h['why'] for h in v)
+                print(f"     plan before the move: {k:18s} {len(v):4d} holds, {sum(h['s'] for h in v):5.0f} s, mean {statistics.mean(h['s'] for h in v):4.1f}, longest {max(h['s'] for h in v):.0f}; "
+                      + ', '.join(f'{w} {n}' for w, n in ends.most_common(4)))
             sec = sum((p[2][b]['secs'] for p in pairs), collections.Counter())
             tot = sum(sec[k] for k in TAILS) or 1
             print('     held seconds by time since the last near miss or own sight: '
