@@ -56,6 +56,8 @@ The helper has a second cost. A local, still, far-away helipad object is not in 
 ## What it leaves alone
 
 - A `doFire` the mission gives while bCombat's task runs stands, also under hold fire: 24 of 24 on both builds.
+- A `doFire` the mission gave before the task started, at the same enemy, stands too. The task's `doTarget` goes on top of it, and 12 of 12 still fired on under hold fire on both builds. Plain Arma does the same with a script's `doTarget`.
+- A task at a different enemy than the mission's takes the mission's order away, on both builds. On master the soldier then fired on at the task's enemy under hold fire, 12 of 12. On the branch he stops, 0 of 12.
 - If the mission orders `doFire` at another enemy in the same moment in which the task engages its own target, the task's order wins. That took 1 of 6 in one run. Reading the code, master has the same race.
 - With line-of-fire safety on, a soldier whose lane was blocked when his task ended keeps `FIREWEAPON` locked for as long as he is under hold fire. That was built against the lingering `doFire`, and `test_lof_safety_crossing` asserts it. It is not needed any more. It also silences a mission's own `doFire` in that state. Left for a separate decision.
 
@@ -73,3 +75,22 @@ Written before the runs. The question is whether fights lose fire.
 - **A loss that should stop the change:** a real loss of 20% or more in rounds, or 10% or more in hits.
 - **What this cannot see.** Earlier controls of this scene had standard errors of 8 to 10% in rounds and 3 to 4% in hits. Ten pairs will miss a loss under about 25% in rounds or 10% in hits. If the point estimate lies past the stopping loss without being a real difference, another ten pairs run and count together with the first.
 - **Also reported, not decided on:** soldiers alive at the end, time to the first round.
+
+### Results
+
+No measure showed a real difference, and none was past the stopping loss once the extra duels were in.
+
+| Rounds and hits a soldier | Master → branch | Difference, standard error | Master → master, same moment |
+| --- | ---: | ---: | ---: |
+| 24 against 24, ten pairs: rounds | 26.9 → 26.6 | −1%, 6% | 29.1 → 30.0 |
+| ... hits | 1.62 → 1.67 | +3%, 5% | 1.69 → 1.73 |
+| Fire teams at 200 m, six pairs: rounds | 16.3 → 16.2 | −1%, 11% | 16.5 → 14.5 |
+| ... hits | 2.54 → 2.51 | −1%, 11% | 2.31 → 2.38 |
+| Duel at 120 m, sixteen pairs: rounds | 7.4 → 6.1 | −17%, 18% | 5.5 → 6.4 |
+| ... hits | 2.25 → 2.23 | −1%, 10% | 2.15 → 2.39 |
+
+The first six duel pairs gave −24% rounds, past the stopping loss, so ten more pairs ran as written above. They gave −13%. The branch's 6.1 rounds lie within what master's own arms gave at the same moments, 5.5 to 7.4. The time to the first round moved by less than half a second in every scene, and survivors by no more than the control's.
+
+Runs: `ab1-c5b3c88927fa` with control `ab1-35ffcfeaa734`, `ab1-2e20670c4c71` with `ab1-81395c47a7ae`, and the ten duels `ab1-51387f49cfc6` with `ab1-160e453302c2`. The branch was `b3fd14c`, which has the same mod files as the delivery. 30 fps, no script error. The logs stay in the author's worktree.
+
+**Limits.** The 24 against 24 panel rules out a loss of rounds over about 20% and of hits over about 12% at three standard errors. The duel cannot rule out a loss of half the rounds. The test scenes hold no mission scripts that give `doFire`.

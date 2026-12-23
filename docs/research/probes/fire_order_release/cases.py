@@ -124,6 +124,15 @@ def mission(n):
             ["same enemy, BLUE at once", n, [[0.1, "task"], [2.5, "BLUE", "doFire"]]]]
 
 
+def first(n, ours):
+    """The mission's own order to fire comes first, then ours at the same enemy: does his order still outrank hold fire?"""
+    return [["doFire, ours, BLUE", n, [[0.1, "doFire"], [2.5, ours], [6, "BLUE"]]],
+            ["doFire under BLUE, ours never", n, [[0.1, "BLUE", "doFire"], [6, "keep"]]],
+            ["doFire, BLUE", n, [[0.1, "doFire"], [6, "BLUE"]]],
+            ["doFire at second, ours at first, BLUE", n, [[0.1, "second", "fireSecond"], [3, ours], [6, "BLUE"]]],
+            ["doFire, ours, over, BLUE", n, [[0.1, "doFire"], [2.5, ours], [5, "clear" if ours == "task" else "keep", "mute"], [8, "BLUE"]]]]
+
+
 def main():
     name = sys.argv[1]
     if name == "native1":
@@ -143,6 +152,8 @@ def main():
                        ["friend, over, BLUE, friend gone", 8, [[0.1, "task"], [2.5, "friend"], [5, "clear", "mute"], [14, "BLUE"], [15, "friendGone"]]],
                        ["friend stays, task runs", 8, [[0.1, "task"], [2.5, "friend"]]],
                        ["no friend", 8, [[0.1, "task"]]]]]]
+    elif name in ("first_native", "first_task"):
+        waves = [[24, first(12, "doTarget" if name == "first_native" else "task")]]
     elif name == "mission":
         waves = [[20, mission(24)]]
     elif name == "mod1":
