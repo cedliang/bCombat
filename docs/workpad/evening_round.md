@@ -70,6 +70,16 @@ Kept current through the night. Each line links to the review that backs it.
 - **Should suppression cost a soldier his aim at all?** [What it costs on a range](#what-aim-buys-on-a-range).
 - **The benchmark of `claude/first_contact_review`**, and whether to cut 1.30 from what is merged.
 
+**Engine facts to add to the known traps in `AGENTS.md`** when the branch that proves each one merges, with a link to its probe:
+
+- A `doWatch` at a point belongs to the machine that gave it and comes back with a soldier who returns there (`claude/locality_audit`, recounted).
+- The danger FSM of a soldier who becomes remote stands still on the machine he left and goes on in the frame after he returns (`claude/locality_audit`).
+- `setUnitPos` reaches a new owner only sometimes: lost in 17 of 44 handovers (`claude/locality_audit`).
+- A squad whose leader has just died takes no move or stop order until Arma names another, for up to 63 s (`claude/sweep_and_routes`).
+- A `calculatePath` answer takes frames, not seconds: two as a rule, up to twenty among houses (`claude/sweep_and_routes`).
+- Mission `time` gains at most 100 ms in one frame, while CBA's timers gain the whole frame (`claude/clock_margins`).
+- An explicit `doFire` outranks a hold-fire combat mode and is not ended by `doTarget objNull` or `doWatch objNull`. The group event `CombatModeChanged` did not fire in 12 changes on 2.22 (`claude/fire_order_release`, not handed back yet).
+
 **Still running at the time of writing**: see the table above.
 
 ## What the first checks found
@@ -618,7 +628,13 @@ Three arms at the same moment, each replaying the failing suite's first shard in
 
 ## The reviewed branches together
 
-A scratch merge of master `956b3c3` with `claude/fallback_scope`, `claude/clock_margins`, `claude/test_reliability` and `claude/sweep_and_routes`, in that order (`bab1b55` in `tmp/ov/merge_all`). The only conflicts are the changelog and the probes' index, both sides kept each time. The written shard plan is regenerated for the three tests it did not know. `hemtt check`, `hemtt build --no-bin` and the self-test pass. The full suite under both plans is running.
+A scratch merge of master `956b3c3` with `claude/fallback_scope`, `claude/clock_margins`, `claude/test_reliability` and `claude/sweep_and_routes`, in that order (`bab1b55` in `tmp/ov/merge_all`). The only conflicts are the changelog and the probes' index, both sides kept each time. The written shard plan is regenerated for the three tests it did not know. `hemtt check`, `hemtt build --no-bin` and the self-test pass.
+
+**The full suite passes under both plans**, 24 December about 04:25: 98 of 98 on the default plan and 98 of 98 on the written one, no script errors, `test_hc_locality` passed in both. Not one of the tests that fail by turns on master failed, which is what the repairs on `claude/test_reliability` were for. Two runs prove little about tests that failed once in four to twenty missions. They do show that the four branches do not disturb each other.
+
+**Order at the merge.** `claude/test_reliability` first, then `claude/fallback_scope`, `claude/clock_margins` and `claude/sweep_and_routes`. After the last, `python3 tools/run_tests.py shard-plan --write` for the three new tests.
+
+**Six branches.** A second scratch merge adds `claude/locality_audit` and `claude/bench_shipped_defaults` (`51e53da` in `tmp/ov/merge_six`), with the same two conflicts and no other. `hemtt check`, `hemtt build --no-bin`, the self-test, the shard plan's check and the tests of the analyser and the teamfight tool pass. Its full suite under both plans is queued.
 
 ## The benchmark mission forces riflemen's bursts to 0.2 s
 
