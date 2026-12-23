@@ -20,7 +20,7 @@ A seventh piece followed at 21:50, in the place the follower's bound left free:
 | Branch | The question | What can end it early | State |
 | --- | --- | --- | --- |
 | `claude/clock_margins` | The frame-rate audit on `claude/frame_rate_audit` predicts three faults that no test at a steady frame rate can see: a cover retry dropped after one long frame, a landing review deferred by up to 3 s, and route answers lost when their request is replaced. Reproduce each with an injected long frame, and fix and test the ones that are real | A finding that does not reproduce | Running. Two of three reproduce |
-| `claude/skill_hit_curve` | Research only, from the skill fix's review: on a firing range, what `aimingAccuracy` and `spotDistance` do to hits and to spotting, and so what suppression's penalty costs a soldier | Nothing | Running since about 23:30 |
+| `claude/skill_hit_curve` | Research only, from the skill fix's review: on a firing range, what `aimingAccuracy` and `spotDistance` do to hits and to spotting, and so what suppression's penalty costs a soldier | Nothing | **Handed back** at `f02249c`, about 00:35. [Recounted](#what-aim-buys-on-a-range) and merged into master in `db17356`, research and probes only. Reopened for one follow-up, below |
 | `claude/fallback_scope` | From the first-contact review, by the same contributor reopened: a soldier bCombat does not run gets no stop and no gesture, so "off" is Arma. A fix with a test | Nothing: a fix is wanted | Running since 23:40 |
 | `claude/contact_posture` | The same contributor: two prototypes behind experimental settings, default off. A soldier crouches and looks before he lies down. A soldier in a hold may rise to fire under moderate fire | Measurements that say a prototype does not earn its place | Running since 23:40 |
 
@@ -157,6 +157,29 @@ The covering-fire contributor's recount of the fire-effect study's one case with
 - The accuracy part is not split into its causes: bCombat's lowered aim, Arma's own suppression and firing while moving are all inside the 0.66.
 - The skill fix's fights fit this and do not prove it. They exclude only a change above two fifths in hits a round, and the loss here is a third.
 - **For covering fire**: it has to keep the enemy's head down, so it is being judged on his rounds fired and on passes at the runner. The burst at a remembered place now fires, about 9 rounds a crossing in the hidden scene, with no comparison yet.
+
+## What aim buys on a range
+
+[The study](../research/skill_hit_curve.md), from `claude/skill_hit_curve` at `f02249c`. Research only: a firing range in VR with no mods, a crouched rifleman firing single shots for 30 s at a standing man, 15 missions and 6,949 lanes.
+
+**Recounted by the coordinator** with a reader of its own (`tmp/shc_review/recount.py`, outside git): all 24 cells of the main table reproduce, shooters and hits a round alike. The log does not carry a lane's range, which comes from the seeded schedule. Rounds fired in 30 s fall into four groups by range (62, 44, 27 and 18), which checks the schedule against the log. The spotting tables and the prediction for the fire-effect lanes were not recounted.
+
+| Suppression level | Aim, normally 0.5 | Hits a round at 100 m, share of normal | At 200 m |
+| ---: | ---: | --- | --- |
+| 25 | 0.34 | 0.91 | 0.79 |
+| 50 | 0.20 | 0.81 | 0.66 |
+| 75 and above | 0.10, the floor | 0.78 | 0.52 |
+
+**What it means**
+
+- **bCombat's aim penalty is a modest cost.** At its floor it takes a fifth of a rifleman's hits a round at 100 m and half at 200 m. At 50 m it takes little.
+- **It is a small part of what a suppressed rifleman loses.** On the fire-effect lanes his aim averaged about 0.40, which predicts 0.94 of normal hits a round. Arma's own suppression predicts 0.85, both together 0.81. Measured: 0.64. About half of the loss in hits a round has no named cause yet. The contributor has been reopened to log each shot's level, Arma's suppression, posture and time since the last change of posture on those lanes.
+- **Arma's own suppression is the stronger lever by far.** Held at 0.5 it leaves 0.06 of normal hits a round at 100 m. bCombat's formula softens its own penalty as Arma's rises.
+- **The skill fault's null result is explained.** Attackers at 0.22 in place of 0.50 keep 0.82 of their hits a round at 100 m and 0.68 at 200 m. Ten fights a side could show a change of two fifths.
+- **`spotDistance` is a limit and not a delay.** A still, silent man is noticed out to 300 m at 0.5 and 260 m at the penalty's floor. A man who runs or fires was known to everyone out to 400 m at every value. So the spotting half of the penalty changes little in a firefight.
+- **Difficulty moves every number.** At Veteran the floor costs more (0.65 of normal at 100 m against 0.78). What a typical server runs is not known.
+
+**For the maintainer's decision** on whether suppression should cost aim at all: the penalty as built is neither the main thing a suppressed soldier loses nor nothing. Rounds not fired are three quarters of his loss, and posture is the suspect for the unexplained part of the rest. That points at the stance orders, which the first-contact review also found costly.
 
 ## The clock faults: two reproduce, one is something else
 
