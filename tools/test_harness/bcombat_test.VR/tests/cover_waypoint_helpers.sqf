@@ -251,20 +251,21 @@ BCT_routePanel = {
 			};
 		};
 	};
-	// All cover scripts share three milliseconds a frame. With some forty started at once on a loaded host a hop's plan
-	// waited up to 0.9 s, and the running soldier was by then too near the spot, or past where the plan had him, for
-	// the hop to start: the mod walks him there instead (docs/research/late_orders.md). So the test lets the hops decide
-	// first and sends the rest once they have. The benchmark compares two builds under the same load and sends all.
+	// All cover scripts share three milliseconds a frame. With some forty started at once a hop's plan waited up to
+	// 0.9 s, and the running soldier was by then too near the spot, or past where the plan had him, for the hop to
+	// start: the mod walks him there instead. Six hops at once still cost the short opening its plan in one mission of
+	// eight (docs/research/late_orders.md). So the test sends the hops one by one, each when the one before has
+	// decided, and then the rest. The benchmark compares two builds under the same load and sends all at once.
 	private _all = [];
 	{ _all pushBack _forEachIndex; } forEach _cases;
-	private _first = if (_bench) then { _all } else {
+	private _hops = if (_bench) then { [] } else {
 		_all select { (_cases select _x) in ["hop","opening","route","hopClear","openingClear","routeClear"] }
 	};
-	private _rest = _all - _first;
-	if (_first isEqualTo []) then { _first = _rest; _rest = []; };
-	[_first] call _dispatch;
+	private _queue = (_hops apply { [_x] }) + ([[], [_all - _hops]] select (count _all > count _hops));
+	private _sentNow = _queue deleteAt 0;
+	[_sentNow] call _dispatch;
 	private _decided = {
-		_first findIf {
+		_sentNow findIf {
 			private _u = (_requests select _x) select 0;
 			isNil { _u getVariable "BCT_routeIssue" } && { ([_u, "abandoned"] call BCT_ownerEntries) isEqualTo [] }
 		} < 0
@@ -276,9 +277,9 @@ BCT_routePanel = {
 	waitUntil {
 		sleep 0.1;
 		if (_bench) then { _units call BCB_sampleTrialTargets; };
-		if (_rest isNotEqualTo [] && { call _decided || { time - _start > 3 } }) then {
-			[_rest] call _dispatch;
-			_rest = [];
+		if (_queue isNotEqualTo [] && { call _decided || { time - _start > 3 } }) then {
+			_sentNow = _queue deleteAt 0;
+			[_sentNow] call _dispatch;
 			_start = time;
 		};
 		{

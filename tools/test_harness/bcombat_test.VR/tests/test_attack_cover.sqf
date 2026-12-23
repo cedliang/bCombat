@@ -266,7 +266,7 @@ BCT_attackLane = {
 		&& { ((_k2 getVariable ["bcombat_task", []]) param [1, ""]) != "bcombat_fnc_task_move_to_cover" }];
 	// The ATTACK has him again and may send him anywhere but on to the spot he was called off. Without
 	// bcombat_fnc_cover_end_leg he stands and sets off for it again 3.7 to 7.9 s later: 68 of 69 soldiers came within
-	// 4 m of it in 14 s (docs/plans/cover_leg_end.md). With it none of 114 came within 8 m, though the attack itself
+	// 4 m of it in 14 s (docs/plans/cover_leg_end.md). With it none of 102 came within 7 m, though the attack itself
 	// takes some of them a few metres that way. A window of 6 s missed half of those who go on.
 	private _nearest = _k2 distance2D _dest;
 	private _path = [];
