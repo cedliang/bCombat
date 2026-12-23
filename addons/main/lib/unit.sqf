@@ -3,16 +3,19 @@
 // ----------------------------------------
 
 // Task, stop and hop overrides are machine-local and may outlive a change of owner.
+// The snapshot: [features switched off, speed cap to restore (-2 when not saved), cap bCombat set (-1 when not
+// given), whether a mission had already locked the soldier's animation].
 bcombat_fnc_save_ai_state = {
 	params ["_unit", "_stateKey", "_features", ["_saveSpeed", false], ["_forcedSpeed", -1]];
 
+	[_unit] call bcombat_fnc_settle_ai_state;
 	private _enabledFeatures = _features select { _unit checkAIFeature _x };
-	private _state = [_enabledFeatures];
-	if (_saveSpeed) then {
-		_state pushBack (getForcedSpeed _unit);
-		if (_forcedSpeed >= 0) then { _state pushBack _forcedSpeed; };
-	};
-	_unit setVariable [_stateKey, _state];
+	_unit setVariable [_stateKey, [
+		_enabledFeatures,
+		[-2, getForcedSpeed _unit] select _saveSpeed,
+		[-1, _forcedSpeed] select _saveSpeed,
+		!(_unit checkAIFeature "ANIM")
+	]];
 	{ _unit disableAI _x; } forEach _enabledFeatures;
 };
 
@@ -26,10 +29,40 @@ bcombat_fnc_restore_ai_state = {
 	_unit setVariable [_stateKey, nil];
 	if (!alive _unit) exitWith {};
 
-	{ _unit enableAI _x; } forEach (_state select 0);
-	if (count _state > 1 && { count _state < 3 || { getForcedSpeed _unit == (_state select 2) } }) then {
-		_unit forceSpeed (_state select 1);
+	_state params ["_features", ["_speed", -2], ["_forced", -1], ["_posedBefore", false]];
+	// A feature is one flag. A mission that switches off what bCombat already holds leaves no trace (VR probe).
+	// bCombat never switches ANIM off, though, and scripts that pose a soldier lock it along with these. If that
+	// happened during the action, owe them until ANIM is back instead of giving them back. A soldier posed before it
+	// had them on because the mission left them on. FIREWEAPON is not among the features such scripts lock.
+	if (!_posedBefore && { !(_unit checkAIFeature "ANIM") }) then {
+		private _owed = _features arrayIntersect ["MOVE", "TARGET", "AUTOTARGET", "FSM"];
+		if (_owed isNotEqualTo []) then {
+			_unit setVariable ["bcombat_owed_ai_state", _owed + ((_unit getVariable ["bcombat_owed_ai_state", []]) - _owed)];
+			_features = _features - _owed;
+		};
 	};
+	{ _unit enableAI _x; } forEach _features;
+	if (_speed > -2 && { _forced < 0 || { getForcedSpeed _unit == _forced } }) then { _unit forceSpeed _speed; };
+	[_unit] call bcombat_fnc_settle_ai_state;
+};
+
+// Gives back the features owed since an action ended under a mission's animation lock, once that lock is gone.
+// An action that began under it found them off and left them out of its snapshot, so wait for its end.
+// Called with every snapshot and restore, and by the maintenance loop for a soldier with neither.
+bcombat_fnc_settle_ai_state = {
+	params ["_unit"];
+
+	if (isNil { _unit getVariable "bcombat_owed_ai_state" }) exitWith {};
+	if (canSuspend) exitWith { [bcombat_fnc_settle_ai_state, _this] call CBA_fnc_directCall };
+	if (!local _unit) exitWith {};
+	if (!alive _unit) exitWith { _unit setVariable ["bcombat_owed_ai_state", nil]; };
+	if (
+		!(_unit checkAIFeature "ANIM")
+		|| { ["bcombat_hop_ai_state", "bcombat_task_ai_state", "bcombat_stop_ai_state"] findIf { !isNil { _unit getVariable _x } } >= 0 }
+	) exitWith {};
+	private _owed = _unit getVariable ["bcombat_owed_ai_state", []];
+	_unit setVariable ["bcombat_owed_ai_state", nil];
+	{ _unit enableAI _x; } forEach _owed;
 };
 
 bcombat_skill_subskills = [
@@ -180,6 +213,7 @@ bcombat_fnc_on_unit_local = {
 	[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
 	[_unit, "bcombat_lof_ai_state"] call bcombat_fnc_restore_ai_state;
 	[_unit, "bcombat_hop_ai_state"] call bcombat_fnc_restore_ai_state;
+	[_unit] call bcombat_fnc_settle_ai_state;
 	private _peek = _unit getVariable ["bcombat_peek_restore", ""];
 	if (_peek != "") then {
 		_unit setVariable ["bcombat_peek_restore", nil];
