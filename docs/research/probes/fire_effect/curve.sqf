@@ -5,7 +5,8 @@
 // Fire per cell: "none" (control), a miss distance in metres from his eyes (random side, right over his head to
 // left), "cover" (into the barrier's face), or "mix" (a quarter into the barrier, the rest 0.5-4 m).
 // FE_params: [ranges, fires, waves, rounds per second, rounds per burst, first wave number, what-if settings,
-// first grid cell (to keep a later call of the same mission on fresh ground)]
+// first grid cell (to keep a later call of the same mission on fresh ground), barrier (false: in the open, and "cover"
+// rounds strike the ground 1.3 m in front of him)]
 FE_params params [
 	["_ranges", [50, 100, 200, 300]],
 	["_fires", ["none", 0.5, 1.5, 3, 6, "cover"]],
@@ -14,7 +15,8 @@ FE_params params [
 	["_burstAll", 1],
 	["_waveOffset", 0],
 	["_settings", []],
-	["_cellOffset", 0]
+	["_cellOffset", 0],
+	["_barrier", true]
 ];
 // [[global, value], ...]: bCombat settings for this call only (what-if arms), restored at the end.
 private _saved = _settings apply { [_x select 0, missionNamespace getVariable (_x select 0)] };
@@ -49,7 +51,9 @@ for "_w" from 0 to (_waves - 1) do {
 		private _real = _f isEqualType "" && { (_f select [0, 5]) == "real:" };
 		private _foes = if (_real) then { FE_foeSets get (_f select [5]) } else { [[0, "O_Soldier_F", "target"]] };
 		private _lane = [format ["w%1c%2", _wave, _i], _origin, _r, _foes,
-			format ["%1/%2/%3x%4%5", _r, _f, _rate, _burst, ["", "/" + ((_settings apply { format ["%1=%2", (_x select 0) select [8], _x select 1] }) joinString ",")] select (_settings isNotEqualTo [])], _nBins] call FE_makeLane;
+			format ["%1/%2/%3x%4%5%6", _r, _f, _rate, _burst, ["/open", ""] select _barrier,
+				["", "/" + ((_settings apply { format ["%1=%2", (_x select 0) select [8], _x select 1] }) joinString ",")] select (_settings isNotEqualTo [])],
+			_nBins, "B_Soldier_F", _barrier] call FE_makeLane;
 		_lane set ["wave", _wave];
 		_lane set ["real", _real];
 		if (_real) then { (group ((_lane get "enemies") select 0)) setCombatMode "BLUE" };

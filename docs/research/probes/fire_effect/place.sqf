@@ -8,7 +8,9 @@
 // "pshot" per round (aim miss of the initial line from the remembered and the actual position), "plane" summary.
 // Arms: none, dsfObj (doSuppressiveFire <enemy>), dsfPos (doSuppressiveFire <remembered position ASL>),
 // dsfBare (doSuppressiveFire <a point 25 m west of it, where nobody was>), sfTarget (doTarget enemy + suppressFor 12),
-// sfWatch (doWatch remembered position + suppressFor 12), dsfSeen (control: doSuppressiveFire <enemy>, never hidden).
+// sfWatch (doWatch remembered position + suppressFor 12), dsfSeen (control: doSuppressiveFire <enemy>, never hidden),
+// dsfGone and sfGone (as dsfPos and sfWatch, but at 8 s the enemy is hidden from view altogether with hideObjectGlobal and
+// moved 40 m further away, so that the remembered position is a place where nobody is).
 // End methods: keep (nothing), sf0 (suppressFor 0), watchNull (doWatch objNull), stop (doStop), follow (doFollow leader),
 // targetNull (doTarget objNull), move (doMove 10 m east of him).
 FE_params params [["_lanesSpec", []], ["_range", 120]];
@@ -84,7 +86,15 @@ while { time - FE_t0 < 55 } do {
 	if (_phase == 0 && { _now >= 8 }) then {
 		_phase = 1;
 		{
-			if ((_x get "arm") != "dsfSeen") then { (_x get "e") setPosATL (_x get "hide") };
+			private _arm = _x get "arm";
+			switch (true) do {
+				case (_arm == "dsfSeen"): {};
+				case (_arm in ["dsfGone", "sfGone"]): {
+					(_x get "e") hideObjectGlobal true;
+					(_x get "e") setPosATL ((_x get "seen") vectorAdd [0, 40, 0]);
+				};
+				default { (_x get "e") setPosATL (_x get "hide") };
+			};
 		} forEach _lanes;
 	};
 	if (_phase == 1 && { _now >= 13 }) then {
@@ -101,12 +111,15 @@ while { time - FE_t0 < 55 } do {
 				case "dsfObj": { _s doSuppressiveFire _e };
 				case "dsfSeen": { _s doSuppressiveFire _e };
 				case "dsfPos": { _s doSuppressiveFire _mem };
+				case "dsfGone": { _s doSuppressiveFire _mem };
+				case "sfGone": { _s doWatch (ASLToAGL _mem); _s suppressFor 12 };
 				case "dsfBare": { _s doSuppressiveFire (_mem vectorAdd [-25, 0, 0]) };
 				case "sfTarget": { _s doTarget _e; _s suppressFor 12 };
 				case "sfWatch": { _s doWatch (ASLToAGL _mem); _s suppressFor 12 };
 			};
 			["parm", [["lane", _x get "id"], ["arm", _x get "arm"], ["view", ([_x] call _view) toFixed 2],
 				["lastSeen", (_tk select 2) toFixed 1], ["err", (_tk select 5) toFixed 1], ["memFromSeen", ((_x get "seen") distance2D _mem) toFixed 1],
+				["memFromNow", (_e distance2D _mem) toFixed 1],
 				["cmd", currentCommand _s]]] call FE_row;
 		} forEach _lanes;
 	};

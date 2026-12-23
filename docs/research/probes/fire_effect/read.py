@@ -4,6 +4,7 @@
     python3 -I docs/research/probes/fire_effect/read.py rounds LOG [LOG ...]
     python3 -I docs/research/probes/fire_effect/read.py calib LOG [LOG ...]
     python3 -I docs/research/probes/fire_effect/read.py place LOG [LOG ...]
+    python3 -I docs/research/probes/fire_effect/read.py gaps LOG [LOG ...]
 
 Each log is the RPT run.py saved; its first line is the run's JSON header. Arms come from that header.
 """
@@ -101,8 +102,9 @@ def curve(paths):
     for lane in lanes.values():
         groups[(lane["arm"], lane["cell"])].append(lane)
     print("| Arm | Range m | Fire | n | Rounds/10 s before | under | 0-10 s after | 10-25 s after | Under/before | Hits/10 s before | under |"
-          " Near passes/10 s under | Level under (max) | getSuppression under | Prone/crouch/stand under | Head exposed before / under |")
-    print("|" + " --- |" * 16)
+          " Near passes/10 s under | Level under (max) | getSuppression under | Prone/crouch/stand under | Head exposed before / under |"
+          " Own-cover strikes/10 s before / under | Moved > 3 m |")
+    print("|" + " --- |" * 18)
     for (arm, cell), ls in sorted(groups.items(), key=lambda kv: (kv[0][0], cell_key(kv[0][1]), kv[0][1])):
         rng, fire = cell.split("/", 1)
         b = [phase(l, "before", "shots") for l in ls]
@@ -122,9 +124,12 @@ def curve(paths):
         eb = mean([share(l, "before", "expHead") for l in ls])
         eu = mean([share(l, "under", "expHead") for l in ls])
         lvtxt = "n/a" if arm == "native" else f"{mean(lv):.1f} ({lvmax:.0f})"
+        ob = [phase(l, "before", "ownCover") if "ownCover" in l["bins"].get(1, {}) else None for l in ls]
+        ou = [phase(l, "under", "ownCover") if "ownCover" in l["bins"].get(1, {}) else None for l in ls]
+        moved = sum(1 for l in ls if num(l.get("summary", {}).get("disp")) is not None and num(l["summary"]["disp"]) > 3)
         print(f"| {arm} | {rng} | {fire} | {len(ls)} | {mean(b):.1f} ± {sd(b):.1f} | {mean(u):.1f} ± {sd(u):.1f} | {mean(a1):.1f} | {mean(a2):.1f} |"
               f" {ratio:.2f} | {mean(hb):.2f} | {mean(hu):.2f} | {mean(near):.1f} | {lvtxt} | {mean(sup):.2f} |"
-              f" {pr:.2f}/{cr:.2f}/{stn:.2f} | {eb:.2f} / {eu:.2f} |")
+              f" {pr:.2f}/{cr:.2f}/{stn:.2f} | {eb:.2f} / {eu:.2f} | {mean(ob):.1f} / {mean(ou):.1f} | {moved}/{len(ls)} |")
 
 
 def recovery(paths):
@@ -215,6 +220,36 @@ def calib(paths):
                       f" lv {r['lv0']}->{r['lv1']} sup {r['sup0']}->{r['sup1']}")
 
 
+def gaps(paths):
+    """From each curve lane's shot times: the longest pause in the 15 s before and in the 20 s under fire, and the
+    share of lanes that fired nothing under fire."""
+    times = {}
+    cells = {}
+    for path in paths:
+        for head, kind, v in rows(path):
+            if kind == "shots" and v["cell"].split("/")[0].isdigit():
+                times.setdefault((path, v["lane"]), []).extend(int(x) / 10 for x in v["t"].split(",") if x)
+                cells[(path, v["lane"])] = (head["arm"], v["cell"])
+            elif kind == "lane" and v["cell"].split("/")[0].isdigit():
+                times.setdefault((path, v["lane"]), [])
+                cells[(path, v["lane"])] = (head["arm"], v["cell"])
+
+    def longest(ts, a, b):
+        inside = [a] + sorted(t for t in ts if a <= t < b) + [b]
+        return max(y - x for x, y in zip(inside, inside[1:]))
+
+    groups = defaultdict(list)
+    for key, ts in times.items():
+        groups[cells[key]].append(ts)
+    print("| Arm | Cell | n | Longest pause before (median, max) s | under (median, max) s | Silent under fire |")
+    print("|" + " --- |" * 6)
+    for (arm, cell), tss in sorted(groups.items(), key=lambda kv: (kv[0][0], cell_key(kv[0][1]), kv[0][1])):
+        lb = [longest(ts, 5, 20) for ts in tss]
+        lu = [longest(ts, 20, 40) for ts in tss]
+        silent = sum(1 for ts in tss if not any(20 <= t < 40 for t in ts))
+        print(f"| {arm} | {cell} | {len(tss)} | {st.median(lb):.1f}, {max(lb):.1f} | {st.median(lu):.1f}, {max(lu):.1f} | {silent}/{len(tss)} |")
+
+
 def place(paths):
     for path in paths:
         print(f"## {path}")
@@ -247,7 +282,7 @@ def place(paths):
             a = arms.get(lid, {})
             print(f"{lid} arm={arm} end={end} shots 0-8={shots_between(0, 8)} 8-13={shots_between(8, 13)} 13-28={shots_between(13, 28)}"
                   f" 28-40={shots_between(28, 40)} 40-55={shots_between(40, 55)} | at arm: view={a.get('parm.view')} lastSeen={a.get('parm.lastSeen')}"
-                  f" memFromSeen={a.get('parm.memFromSeen')} | aim miss mem={mm:.1f} act={ma:.1f} | final slot={a.get('plane.slot')}"
+                  f" memFromSeen={a.get('parm.memFromSeen')} memFromNow={a.get('parm.memFromNow')} err={a.get('parm.err')} | aim miss mem={mm:.1f} act={ma:.1f} | final slot={a.get('plane.slot')}"
                   f" moved={a.get('plane.moved')} cmd={a.get('plane.cmd')}")
             print("     cmd: " + " ".join(f"{t}:{c}" for t, c in cmds))
             vis = [(p["t"], p["view"]) for p in pts if num(p["t"]) in (7.5, 8.5, 9.0, 12.5, 13.0, 20.0, 27.5)]
@@ -256,4 +291,4 @@ def place(paths):
 
 if __name__ == "__main__":
     mode, *logs = sys.argv[1:]
-    {"curve": lambda p: (curve(p), print(), recovery(p)), "rounds": rounds, "calib": calib, "place": place}[mode](logs)
+    {"curve": lambda p: (curve(p), print(), recovery(p)), "rounds": rounds, "calib": calib, "place": place, "gaps": gaps}[mode](logs)

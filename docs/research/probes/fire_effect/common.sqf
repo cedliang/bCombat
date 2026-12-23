@@ -33,7 +33,8 @@ FE_newBins = {
 	params ["_n"];
 	private _bins = [];
 	// shots hits near nearSum samples levelSum supSum prone crouch stand expHead expChest sent hitsSubj burst
-	for "_i" from 1 to _n do { _bins pushBack [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
+	// ownCover elsewhere foreign
+	for "_i" from 1 to _n do { _bins pushBack [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
 	_bins
 };
 
@@ -102,13 +103,31 @@ FE_makeLane = {
 		if ((_lane get "firstShot") < 0) then { _lane set ["firstShot", time - FE_t0] };
 		(_lane get "shotTimes") pushBack (round ((time - FE_t0) * 10));
 		if (!isNull _bullet) then {
+			// Where his round first strikes: an east soldier (a hit), his own barrier, or anything else.
+			_bullet setVariable ["FE_sid", _lane get "id"];
 			_bullet addEventHandler ["HitPart", {
-				params ["_b", "_hit"];
+				params ["_b", "_hit", "_owner", "_pos"];
 				if (_b getVariable ["FE_struck", false]) exitWith {};
 				_b setVariable ["FE_struck", true];
-				private _lane = _hit getVariable ["FE_lane", createHashMap];
-				if (_hit isKindOf "CAManBase" && { side group _hit == east } && { _lane isNotEqualTo createHashMap }) then {
-					[_lane, 1] call FE_addBin;
+				private _lid = _b getVariable ["FE_sid", ""];
+				private _lane = (FE_lanes select { (_x get "id") == _lid }) param [0, createHashMap];
+				if (_lane isEqualTo createHashMap || { isNil "FE_t0" }) exitWith {};
+				private _field = switch (true) do {
+					case (_owner isNotEqualTo (_lane get "subject")): { 17 };
+					case (_hit isKindOf "CAManBase" && { side group _hit == east }): { 1 };
+					case (!isNull _hit && { _hit == (_lane get "barrier") }): { 15 };
+					default { 16 };
+				};
+				[_lane, _field] call FE_addBin;
+				private _dumps = _lane getOrDefault ["dumps" + str _field, 0];
+				if (_dumps < 2) then {
+					_lane set ["dumps" + str _field, _dumps + 1];
+					private _at = [-1, -1];
+					if (_pos isEqualType [] && { count _pos == 3 }) then {
+						_at = [_pos distance (getPosASL ((_lane get "enemies") select 0)), _pos distance (eyePos (_lane get "subject"))];
+					};
+					["sstrike", [["lane", _lane get "id"], ["t", (time - FE_t0) toFixed 2], ["field", _field], ["hit", typeOf _hit],
+						["owner", if (_owner isEqualType objNull) then { typeOf _owner } else { "?" }], ["fromEnemy", (_at select 0) toFixed 1], ["fromSubject", (_at select 1) toFixed 1]]] call FE_row;
 				};
 			}];
 		};
@@ -123,6 +142,11 @@ FE_makeLane = {
 			private _rec = _ammo getVariable ["FE_rec", []];
 			if (_rec isNotEqualTo []) then { _rec set [5, _distance]; _rec set [6, time] };
 		};
+	}];
+	_s addEventHandler ["Hit", {
+		params ["_u"];
+		private _lane = _u getVariable ["FE_lane", createHashMap];
+		_lane set ["hitEH", (_lane getOrDefault ["hitEH", 0]) + 1];
 	}];
 	// Rounds the shooters fire themselves (real-shooter lanes): count them and track their pass.
 	{
@@ -195,7 +219,17 @@ FE_fire = {
 		private _eye = eyePos _s;
 		private _src = eyePos _e;
 		private _aim = if (_miss isEqualType "") then {
-			(getPosASL (_lane get "barrier")) vectorAdd [0, -0.2, 0.75]
+			private _bar = _lane get "barrier";
+			if (isNull _bar) then {
+				// No barrier: the ground 1.3 m in front of him.
+				(AGLToASL ((_lane get "origin") vectorAdd [0, 1.3, 0])) vectorAdd [0, 0, 0.05]
+			} else {
+				// Half way up the barrier's face.
+				private _p = getPosASL _bar;
+				private _ground = getTerrainHeightASL _p;
+				private _top = (_bar modelToWorldWorld [0, 0, ((boundingBoxReal _bar) select 1) select 2]) select 2;
+				[_p select 0, _p select 1, _ground + 0.5 * (_top - _ground)]
+			}
 		} else {
 			private _d = vectorNormalized (_eye vectorDiff _src);
 			private _r = vectorNormalized (_d vectorCrossProduct [0, 0, 1]);
@@ -275,11 +309,13 @@ FE_emit = {
 	private _s = _lane get "subject";
 	private _id = _lane get "id";
 	{
-		_x params ["_shots", "_hits", "_near", "_nearSum", "_n", "_lv", "_sup", "_pr", "_cr", "_stn", "_eh", "_ec", "_sent", "_hitS", "_burst"];
+		_x params ["_shots", "_hits", "_near", "_nearSum", "_n", "_lv", "_sup", "_pr", "_cr", "_stn", "_eh", "_ec", "_sent", "_hitS", "_burst",
+			"_own", "_else", "_foreign"];
 		["bin", [["lane", _id], ["cell", _lane get "cell"], ["bin", _forEachIndex], ["shots", _shots], ["hits", _hits],
 			["near", _near], ["nearD", [-1, (_nearSum / (_near max 1)) toFixed 2] select (_near > 0)], ["sent", _sent], ["hitS", _hitS],
 			["n", _n], ["level", (_lv / (_n max 1)) toFixed 1], ["sup", (_sup / (_n max 1)) toFixed 3],
-			["prone", _pr], ["crouch", _cr], ["stand", _stn], ["expHead", _eh], ["expChest", _ec], ["burst", _burst]]] call FE_row;
+			["prone", _pr], ["crouch", _cr], ["stand", _stn], ["expHead", _eh], ["expChest", _ec], ["burst", _burst],
+			["ownCover", _own], ["elsewhere", _else], ["foreign", _foreign]]] call FE_row;
 	} forEach (_lane get "bins");
 	{
 		_x params ["", "_t", "_mode", "_min", "_imp", "_supD", "_supT", "_off", "_sup0", "_lv0", "_sup1", "_lv1", "_pen"];
@@ -295,6 +331,7 @@ FE_emit = {
 	["lane", [["lane", _id], ["cell", _lane get "cell"], ["range", _lane get "range"], ["disp", (_lane get "maxDisp") toFixed 1],
 		["first", (_lane get "firstShot") toFixed 1], ["alive", alive _s], ["ammo", _s ammo primaryWeapon _s],
 		["mags", count magazines _s], ["unitPos", unitPos _s], ["cmd", currentCommand _s], ["throws", _lane getOrDefault ["throws", 0]],
+		["hitEH", _lane getOrDefault ["hitEH", 0]], ["barrier", !isNull (_lane get "barrier")],
 		["skill", (skill _s) toFixed 2], ["aimAcc", (_s skill "aimingAccuracy") toFixed 2],
 		["bskill", if (FE_isBCombat) then { _s getVariable ["bcombat_skill", -1] } else { -1 }]] + _extra] call FE_row;
 };
