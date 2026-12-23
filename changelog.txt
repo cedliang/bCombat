@@ -17,6 +17,8 @@ Unreleased
 
 * New experimental setting, off by default: **Experimental: Look Before Lying Down** under **Cover & Stance**. The first close round puts a standing or crouching soldier on one knee for up to six seconds, so he can find the shooter before he goes prone. A hit, a very close round or heavy fire puts him down at once. It helped a little on open ground and made no difference behind cover.
 
+* New experimental setting, off by default: **Experimental: Answer Close Fire** under **Cover & Stance**. A soldier shot at from about 100 metres or less, who can see an enemy he has found himself, stays and shoots back instead of running for cover or lying down. Heavy suppression, a lost view or an empty weapon sends him to cover as before. In tests at 80 m, squads caught by an ambush killed as many of the enemy as under Arma's own handling and lost a third fewer soldiers than without the setting. At 200 m it changes nothing.
+
 v1.29
 -----
 

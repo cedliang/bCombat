@@ -80,3 +80,98 @@ At 80 m the rule brought back the whole gap. At 200 m it changed nothing, becaus
 8. **24 against 24,** as question 5, with the limit gone.
 
 **If 6, 7 and 8 hold, the limit goes** from the prototype. If 6 fails, it stays, and the maintainer gets both figures: what the wide rule wins when the enemy can be killed, and what it costs when he cannot.
+
+## Results
+
+Logs under `.claude/worktrees/agent-aa9a55ef847646ee3/.hemttout/test/close_contact/`, folder names in brackets, build `5afaf68`. Differences are from shipped, paired by mission. No script error in any panel.
+
+### 1. 80 m: success
+
+128 missions [`P5a`, `P5b`], and 96 more from the panel on the fire order [`P7a`, `P7b`]:
+
+| Squad | Kills of 3 | All three killed | Deaths a soldier | First round after (median, s) |
+| --- | --- | --- | --- | --- |
+| Shipped | 1.85 | 0.54 | 0.59 | 6.6 |
+| **Prototype, the planned 128 missions** | **+0.91 ±0.09** | **+0.35 ±0.04** | **−0.25 ±0.03** | 2.4 |
+| Prototype, the 96 later ones | +0.54 ±0.15 | +0.21 ±0.06 | −0.15 ±0.04 | |
+| Prototype, all 224 | +0.75 ±0.08 | +0.29 ±0.03 | −0.20 ±0.02 | |
+| Arma's handling, all 224 | +0.76 ±0.09 | +0.31 ±0.03 | −0.22 ±0.02 | 2.7 |
+
+- **It clears the mark in both runs,** +0.5 kills and −0.13 deaths, the second only just. All 224 missions together give the fairest size: **as good as Arma's handling** (−0.01 ±0.09 kills, +0.02 ±0.03 deaths against it).
+- **It works the way it was meant to.** In the first ten seconds a soldier spends 0.5 s on a run instead of 2.7, and 3.2 s on one knee with the enemy in view instead of 1.5. He fires 8.0 rounds instead of 4.1.
+- **Both frame rates agree:** +0.81 ±0.13 at 60 fps, +1.00 ±0.13 at 30.
+- **Not together with Fight From Cover.** A squad with both settings kills 0.31 ±0.11 fewer than one with this rule alone, and loses 0.08 ±0.04 more. *Why was not examined, and it is one run.* Play one at a time.
+
+### 2. 200 m: it holds, and does nothing
+
+128 missions [`P6a`, `P6b`]:
+
+| Squad | Kills of 3 | Deaths a soldier |
+| --- | --- | --- |
+| Shipped | 1.91 | 0.21 |
+| **Prototype** | +0.02 ±0.11 | +0.01 ±0.02 |
+| **Prototype without its limit of range** | **+0.72 ±0.10** | **−0.01 ±0.02** |
+| Fight From Cover | +0.34 ±0.13 | −0.02 ±0.02 |
+| Prototype and Fight From Cover | +0.45 ±0.12 | −0.05 ±0.02 |
+| Arma's handling | +0.68 ±0.11 | +0.07 ±0.03 |
+
+**The limit of range costs the whole gain.** Without it the rule wins as many kills at 200 m as Arma's handling and loses fewer men (−0.09 ±0.03, exploratory). That led to the second round.
+
+### 3. Elsewhere at 80 m: it holds in all four scenes
+
+32 missions each [`X1` to `X4`]. What the study's arms do there is in [the research record](../research/close_contact.md#does-it-hold-elsewhere-at-close-range).
+
+| Scene | Shipped, kills / deaths | Prototype, kills | Deaths a soldier |
+| --- | --- | --- | --- |
+| No cover at all | 2.09 / 0.58 | +0.44 ±0.23 | **−0.16 ±0.06** |
+| Walls that hide a standing man | 0.66 / 0.65 | **+1.83 ±0.20** | **−0.28 ±0.05** |
+| Ambushers who advance | 2.81 / 0.28 | +0.05 ±0.12 | −0.07 ±0.05 |
+| Six ambushers | 0.05 of 6 / 1.00 | +0.23 ±0.11 | −0.02 ±0.01 |
+
+Against six, every squad is wiped out whatever it does. So the scene shows that answering costs nothing there, and no more than that.
+
+### 4. An enemy who cannot be beaten at 80 m: it saves lives
+
+52 missions, 28 at 60 and 24 at 30 fps, first 20 s, ambushers who take no damage [`U1a` to `U1d`]. 18 missions at 60 fps fell under the frame floor while other work ran, and were left out and replaced.
+
+| Squad | Deaths a soldier | Rounds a soldier |
+| --- | --- | --- |
+| Shipped | 0.65 | 7.2 |
+| **Prototype** | **−0.14 ±0.04** | +6.6 ±0.7 |
+| No Reactive Cover | +0.03 ±0.05 | +3.3 ±1.0 |
+| Neither run nor stance orders | −0.21 ±0.06 | +12.4 ±1.5 |
+| Arma's handling | −0.10 ±0.05 | +7.8 ±1.1 |
+
+So at 80 m the run does not pay even where shooting back wins nothing. This is the scene that would have shown it.
+
+### 5. 24 against 24: it passes, and leans the right way
+
+Two batches of ten pairs at each frame rate, the setting on against off, each with the same build against itself beside it [`tmp/runner_tf/.hemttout/test/ab/`: on `ab1-43066fb6995f`, `ab1-c550bf2588c3` at 30 fps, `ab1-dbaf8b92a5d3`, `ab1-bbd4cefafdbb` at 60; control `ab1-e7e53bb6e772`, `ab1-008a5b7bccf8`, `ab1-0824a86626c6`, `ab1-07e7b8223c83`]. **A deviation from the plan:** one batch a rate was planned. The first at 30 fps had two lost attacks with the setting on, and the first at 60 fps was better than chance in everything. So I ran both again. Pooled, 40 pairs each:
+
+| Measure | Off | Setting on | Same build against itself |
+| --- | --- | --- | --- |
+| Defenders dead after 60 s, of 24 | 10.3 | **+2.9 ±0.8** | −0.6 ±0.6 |
+| Attackers dead after 60 s, of 24 | 3.5 | −0.5 ±0.5 | 0.0 ±0.3 |
+| Attackers alive at the end | 0.79 | +0.02 ±0.04 | −0.01 ±0.02 |
+| Defenders alive at the end | 0.18 | −0.04 ±0.03 | +0.03 ±0.02 |
+| Ground gained by the attackers, m | 61 | +10 ±4 | −5 ±3 |
+| Cover moves asked for | 94 | **−16 ±4** | +3 ±3 |
+| Attackers' time in stops of 4 s or more, share | 0.40 | −0.01 ±0.01 | 0.00 ±0.01 |
+
+- No script error. Attacks that lost more than half their men: 2 of 40 with the setting on, 4 of 40 with it off beside them, 0 of 80 in the control.
+- **The fight is decided sooner.** Both sides have the setting, and the nearest enemies there are 80 to 130 m apart, so the rule acts at part strength.
+- Survivors and standing share lie within the control's spread. The gain in ground is 2.4 standard errors, *a lean and no more*.
+
+### 6 to 8. The second round: the limit of range stays
+
+**Question 6 fails, so the limit stays,** by the rule written beforehand. Where the enemy can be killed, the rule without a limit pays at every range tried. Where he cannot, it costs lives:
+
+| Scene, *without the limit* | Missions | Kills | Deaths a soldier | Arma's handling |
+| --- | --- | --- | --- | --- |
+| 200 m [`P6a`, `P6b`] | 128 | **+0.72 ±0.10** | −0.01 ±0.02 | +0.68 / +0.07 |
+| 300 m [`V2a`, `V2b`] | 64 | **+0.84 ±0.15** | 0.00 ±0.02 | +1.12 / +0.07 |
+| 200 m, ambushers who take no damage, 20 s [`V1a`, `V1b`] | 48 | | **+0.08 ±0.02** on 0.13 | +0.15 ±0.03 |
+
+- **It keeps 43% of what bCombat saves there.** The mark was three quarters, failure under a half. At 80 m the opposite holds: against the same enemy the rule saves lives (question 4), because the run it replaces is deadlier than staying.
+- **24 against 24 without the limit** @@TFW@@
+- **For the maintainer to weigh:** *close only*, as built, brings back the fight at 80 m and leaves 200 m as it is. *Without the limit* also brings back the fight at 200 and 300 m, for more dead in the opening against an enemy too strong or too well covered to be beaten. A rule that ends the answer when it does not work, for example after some seconds without fewer rounds coming in, might have both. *It was not tried.*

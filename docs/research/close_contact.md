@@ -1,6 +1,6 @@
 # Close contact: why bCombat loses men and kills at 80 m
 
-[Research queue](README.md) · 24 December 2026 · Branch `claude/close_contact` from `883316b`, whose `addons/` is `master` at `710a18a` plus two experimental settings, both off · In progress: scenes elsewhere and the [prototype](../plans/answer_close_fire.md) are being measured
+[Research queue](README.md) · 24 December 2026 · Branch `claude/close_contact` from `883316b`, whose `addons/` is `master` at `710a18a` plus two experimental settings, both off · Answered. The [prototype](../plans/answer_close_fire.md) is measured and off by default
 
 ## Question
 
@@ -164,6 +164,25 @@ The nine fields of a mission stand in three columns, 2.9 km apart. In the 2,880 
 The three fields of a column agree, and in the middle column Arma's men too need more rounds for a kill. So it goes with the place on the map and not with a decision. *Why is not known.* At 200 m there is no such difference (none beyond 0.05 kills). Here every arm visits every field equally often, so it cancels.
 
 In the three-wave panels of the contact-posture work it cancels only over all waves. **Their first waves put each arm on the same three or six fields in every mission:** Look Before Lying Down always on the middle column, Arma's handling always on the third, shipped never on the third. So their first-wave figures at 80 m mix the arm with its field, mine in the section above and the coordinator's recount alike. The trap of used ground is real as well: on the middle column alone, shipped kills 1.25 in the first wave and 2.50 in the third.
+
+### What was not found
+
+- **What else acts at 200 m,** where everything off beats Arma's handling by 0.27 ±0.09 kills and 0.07 ±0.03 lives. One panel, not repeated.
+- **Why the middle fields lose at 80 m.**
+- **Why the run goes wrong so often for the leader:** half of his runs kill him. He is in front and is shot at first. *Whether he should run at all when his squad follows him into it was not examined.*
+- **Night, machine guns, towns and soldiers on a headless client** were not in any panel.
+
+## Replay
+
+From the repository root, with the [Arma test setup](../../tools/AGENTS.md). One wave a mission, every arm once or twice in nine squads:
+
+```
+python3 docs/research/probes/first_contact/arms/run.py mixed:128 --scene cover_80_lethal --mode YELLOW --waves 1 --window 60 --fps 60 \
+  --set B,B,N,B-answer,B-answer,B-fight,B-answer+fight,B-run+stance,B-look --out OUT --ref 5afaf68
+python3 -I docs/research/probes/first_contact/arms/read_postures.py OUT
+```
+
+`arms.sqf` explains the arms, `run.py` lists the scenes. Panels and seeds: 80 m `P1` to `P5`, `P7`. 200 m `P3`, `P6`. 300 m `V2`. Other scenes `X1` to `X4`. An enemy who takes no damage: `U1` at 80 m, `V1` at 200 m. The pilots `S1`, `S2` and `T1` to `T5` are not counted.
 
 ## The plan as it was written before the runs
 
