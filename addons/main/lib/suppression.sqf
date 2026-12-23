@@ -665,6 +665,7 @@ bcombat_fnc_suppression_step = {
 					&& { stance _unit != "PRONE" }
 					&& { primaryWeapon _unit != "" } && { currentWeapon _unit == primaryWeapon _unit }
 					&& { time - _timeoutStanceAnim > 5 }
+					&& { !([_unit] call bcombat_fnc_body_claimed) }
 					&& { !isNull _enemy }
 					&& { [_unit, _enemy] call bcombat_fnc_is_visible_head }
 				) then {

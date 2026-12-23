@@ -92,6 +92,8 @@ private _tests = [
 	["test_fire_pause", "tests\test_fire_pause.sqf"],
 	["test_fire_pause_ownership", "tests\test_fire_pause_ownership.sqf"],
 	["test_ai_locks", "tests\test_ai_locks.sqf"],
+	["test_framework_guards", "tests\test_framework_guards.sqf"],
+	["test_hc_framework_guards", "tests\test_hc_framework_guards.sqf"],
 	["test_night", "tests\test_night.sqf"],
 	["test_c3_direct_hop", "tests\test_c3_direct_hop.sqf"],
 	["test_c3_hop_guards", "tests\test_c3_hop_guards.sqf"],

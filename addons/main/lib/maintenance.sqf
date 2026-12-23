@@ -216,6 +216,7 @@ bcombat_fnc_maintenance_tick = {
 			isNil { [_unit] call bcombat_fnc_owner_peek_intact; };
 		};
 		[_unit] call bcombat_fnc_lean_guard;
+		[_unit] call bcombat_fnc_settle_ai_state;
 		private _searchReleased = !isNil { _unit getVariable "bcombat_search_move" } && { [_unit] call bcombat_fnc_search_rejoin };
 		if ([_unit] call bcombat_fnc_is_ai_unit) then {
 			// Self-heal any orphaned LOF inhibit without a live watcher or when LOF safety is disabled.
@@ -311,6 +312,7 @@ bcombat_fnc_maintenance_release_out_of_scope = {
 			_x setVariable ["bcombat_search_move", nil];
 		};
 		[_x] call bcombat_fnc_lean_guard;
+		[_x] call bcombat_fnc_settle_ai_state;
 		if (!isNil { _x getVariable "bcombat_cover_retry" } && { !([_x] call bcombat_fnc_in_scope) }) then {
 			_x setVariable ["bcombat_cover_retry", nil];
 		};
