@@ -2,6 +2,8 @@
 
 [Research queue](README.md) · 24 December 2026 · Branch `claude/far_away_decisions` on `claude/bench_shipped_defaults` `57e4403` · Tested addon: master `d8aa46d` · [Launcher, observer and reader](probes/far_away_decisions/README.md)
 
+**Outcome.** All four decisions stand in full detail. Nothing needs reverting. The formation renewal does more than its record says: it gets a squad going again right after a contact, and the shipped build does not have it. In `bench_stride` a squad loses its ground to posture, not to standing: returning fire and going prone take 84% of it. No other record rests a contact claim on a far-away scene.
+
 ## Question
 
 `bench_stride` never sets the detail distance. With nobody connected its soldiers are beyond it, so bCombat's danger queue, cover search and reactions to fire do not run ([how that was found](../plans/bench_shipped_defaults.md#five-scenes-run-in-far-away-mode)). Four merged decisions used its two contact lanes. Does what they claimed about a squad in contact hold when bCombat really runs, as it does near a player? And why does a squad gain only half the ground there in full detail?
@@ -72,7 +74,7 @@ One build (`d8aa46d`), 30 fps, fresh missions, no failed mission and no script e
 | `fad-extend-61a8933d` | 32 | Renewal in `advance_damage`, 16 more blocks |
 | `fad-explain-5fa6b3bd` | 108 | The lost ground, 12 blocks |
 | `fad-pause-4efa5fc7` | 60 | The same without the stop to fire, 12 blocks |
-| (queued) | 64 | The renewal during the alarm, 16 blocks |
+| `fad-bridge-4ebe4bf0` | 64 | The renewal during the alarm, 16 blocks |
 
 ### Verdicts
 
@@ -80,7 +82,7 @@ Voluntary positioning and steady travel are compared on the shipped build. The r
 
 | Decision | In contact, in full detail | What it did there |
 | --- | --- | --- |
-| Voluntary positioning | **Stands: no cost.** But no gain can be shown either, because it never acts here | Not one trip in 521 missions |
+| Voluntary positioning | **Stands: no cost.** But no gain can be shown either, because it never acts here | Not one trip in 580 missions |
 | Formation renewal | **Stands, with a larger effect than recorded.** It gains ground right after a contact. During the contact it changes nothing | About 41 renewed orders a squad in 75 s |
 | Movement and cover combined | **Stands.** The overlap, recorded as unconfirmed, is now shown. All of it comes from the renewal | The renewal as above, no trips |
 | Steady travel | **Stands: level**, as recorded | Walks to cover end in cover more often |
@@ -111,9 +113,9 @@ Bold passes 3 standard errors.
 
 After 16 blocks the renewal's cell with damage was not settled (−5.9 ± 4.2 m, −25%), so it was extended once, as the criteria allow. All others were settled by the planned blocks.
 
-**Two copies of one build** passed 3 standard errors in none of 120 comparisons (76 in `contact`, 44 in the advance scenes).
+**Two copies of one build** passed 3 standard errors in none of the 120 comparisons of the claims (76 in `contact`, 44 in the advance scenes).
 
-**Voluntary positioning.** No soldier asked for a trip in any of the 521 missions in which the trips were on. The squads always have a live waypoint, and there a trip is allowed only from a hold (read in code). So these scenes show that the feature leaves a travelling squad alone. They say nothing on what a trip is worth. One of 82 measures passed the bar, with the whole setting: the least eastward gain on bare ground, 9.7 → 6.8 m (−3.1 standard errors). It did not move with the trips alone off, and the mean did not pass. Nothing in the setting is known to act there.
+**Voluntary positioning.** No soldier asked for a trip in any of the 580 missions in which the trips were on. The squads always have a live waypoint, and there a trip is allowed only from a hold (read in code). So these scenes show that the feature leaves a travelling squad alone. They say nothing on what a trip is worth. One of 82 measures passed the bar, with the whole setting: the least eastward gain on bare ground, 9.7 → 6.8 m (−3.1 standard errors). It did not move with the trips alone off, and the mean did not pass. Nothing in the setting is known to act there.
 
 **Formation renewal.** Its own test is met. It renews often (41 orders a squad), squads gain ground, and neither shots (147 → 145, −1.0) nor standing rises. Standing after the contact falls from 67 to 57% of the time on bare ground (−9.8) and from 70 to 65% in the advance (−5.3).
 
@@ -140,7 +142,19 @@ Shipped against renewal: −7.5 ± 0.9 m north, −3.7 ± 1.0 east. With walls �
 
 This does not contradict the long strides record. It measured town and march, where they act most of the time, and the maintainer kept the renewal's code on 22 December to "try it during contact, where strides cannot act".
 
-**Would the renewal help beside long strides?** The run that answers it is queued.
+**Would the renewal help beside long strides? Yes, in this scene.** The arm `bridge` is the shipped build with one change in the test mission: while the squad's alarm is up, maintenance renews formation orders as it does with long strides off. 16 blocks, all arms side by side (`fad-bridge-4ebe4bf0`).
+
+| | Shipped | Renewal during the alarm | Long strides off | Gain over shipped, SE |
+| --- | ---: | ---: | ---: | ---: |
+| Bare, north before the turn, m | 21.1 | **30.0** | 29.7 | **+8.9 ± 1.2**, higher in 16 of 16 |
+| Bare, east after it, m | 25.1 | 27.8 | 30.4 | +2.7 ± 1.4 |
+| Walls, north, m | 32.7 | 33.9 | 32.1 | +1.2 ± 2.4 |
+| Walls, east, m | 22.9 | 28.4 | 33.7 | +5.5 ± 2.7 |
+| Bare, standing from 24 to 47 s, share | 0.67 | 0.57 | 0.57 | −0.10 ± 0.02 |
+| Bare, shots | 146 | 143 | 146 | −3.3 ± 3.3 |
+| Renewed orders a squad | 0 | 18 | 38 | |
+
+It meets the criterion written before its run: above the shipped build by 3 standard errors before the turn, and no loss that two would leave open beyond a fifth (worst −11%). The gains east are not shown. On bare ground it is all YELLOW again (+16.4 m, RED +1.5). Fewer than one order a squad is renewed while the enemy still shoots. The strides start at the same time as before. The run also repeats the finding above in new missions: long strides off against shipped, north on bare ground +8.6 ± 1.0. One of its 38 same-build comparisons passed 3 standard errors.
 
 ## The lost ground in the stride lane
 
@@ -210,7 +224,7 @@ So the four decisions above are the only ones with a contact claim from a far-aw
 
 None of the four decisions fails, so there is nothing to revert. Three things are worth a decision.
 
-1. **Should the renewal also run in the shipped build while the alarm keeps long strides away?** Waits for the run above.
+1. **Should the renewal also run in the shipped build while the alarm keeps long strides away?** Today a squad on a MOVE stands two thirds of the time for about 25 s after the last shot, and neither of the two gets it going. In the test mission the renewal gave a YELLOW squad 16 m more in that time. It would take one more condition where [maintenance](../../addons/main/lib/maintenance.sqf) asks for the renewal: long strides off, *or* the squad's alarm up. No new setting. With it a guard test that nothing is renewed once strides may act, the row in [command ownership](../command_ownership.md) and, before any merge, a 24 against 24 panel and a playtest. Not known: what it does in a fight that goes on, because the scene with damage renewed only 1.9 orders a squad. **Recommended: build it on a branch of its own and measure that.**
 2. **Which contact scene should `bench_stride` be?** If the five scenes switch to full detail, its contact lanes still have no cover and the RED one lies off the map. The `contact` patch of [the launcher](probes/far_away_decisions/run.py) shows the change: four lines, all lanes on the map, an enemy in each, walls in two. Recommended together with the switch, because the mission digest changes anyway.
 3. **How long should a soldier stay low once the shooting has stopped?** Two thirds of the ground lost in full detail goes after the last shot, crawling and crouching while suppression fades. That is a matter of taste as much as of figures: it looks careful and it is slow. Nothing is proposed. The large fight's price for it is unmeasured.
 
