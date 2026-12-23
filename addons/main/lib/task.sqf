@@ -1952,6 +1952,25 @@ bcombat_fnc_cover_retry_check = {
 	[_unit, _enemy, true, true, [], "reconsider", -1, _oldPos] call bcombat_fnc_evasive_cover;
 };
 
+// The time limit of a wounded soldier's run to cover. The ordinary 10 s fit a soldier who runs. One with wounded legs
+// walks at about 1 m/s and was stopped in the open part way.
+// 0: the ordinary limit. 1: a limit that grows with the distance at his own pace. 2: he goes on while he gets nearer.
+bcombat_cover_wounded_time = 0;
+// Never longer than the spot is reserved for him (bcombat_fnc_cover_dispatch), in seconds from the start of the task.
+bcombat_cover_wounded_max = 25;
+
+// The new limit for a leg whose limit has come, or the old one when nothing changes. _leg: when it began, its metres then.
+// _gainedAt: when he last came half a metre nearer than ever before on this move.
+bcombat_fnc_cover_wounded_until = {
+	params ["_unit", "_until", "_max", "_leg", "_gainedAt"];
+	private _legs = (_unit getHitPointDamage "hitLegs") >= 0.5;
+	if (bcombat_cover_wounded_time == 0 || { !_legs && { damage _unit < 0.5 } }) exitWith { _until };
+	private _new = if (bcombat_cover_wounded_time == 1) then {
+		(_leg select 0) + 4 + (_leg select 1) / ([2.4, 0.9] select _legs)
+	} else { _gainedAt + 2 };
+	_until max (_new min _max)
+};
+
 // Interrupts the engine's ATTACK: his combat mode to BLUE and back within this unscheduled call. Returns the command
 // the ATTACK covered. The caller asks bcombat_fnc_can_interrupt_attack first.
 bcombat_fnc_attack_pulse = {
@@ -2235,6 +2254,7 @@ bcombat_fnc_task_move_to_cover = {
 	};
 
 	private _pos = _cover select 0;
+	private _woundedMax = time + bcombat_cover_wounded_max;
 	if (!_contact && { _trigger != "halt" }) then { [_unit, _taskHandle] call bcombat_fnc_cover_wait_followers; };
 	private _ready = false;
 	isNil { _ready = [_unit, _taskHandle, _args] call bcombat_fnc_cover_launch; };
@@ -2563,6 +2583,9 @@ bcombat_fnc_task_move_to_cover = {
 		private _routeTries = [0, bcombat_route_tries] select bcombat_allow_steady_travel;
 		private _routeNext = 0;
 		private _stepped = false;
+		private _woundedLeg = [time, _unit distance2D _pos];
+		private _nearest = _unit distance2D _pos;
+		private _gainedAt = time;
 		private _travelling = true;
 		while { _travelling } do {
 			_travelling = false;
@@ -2584,6 +2607,11 @@ bcombat_fnc_task_move_to_cover = {
 					if (_unit distance2D _pos < _progPos distance2D _pos) then { _stepped = true; };
 					_progPos = getPosASL _unit;
 					_progT = time;
+				};
+				private _left = _unit distance2D _pos;
+				if (_left <= _nearest - 0.5) then { _nearest = _left; _gainedAt = time; };
+				if (time >= _travelUntil && { !_position } && { !_contact } && { (_cover select 2) != 1 }) then {
+					_travelUntil = [_unit, _travelUntil, _woundedMax, _woundedLeg, _gainedAt] call bcombat_fnc_cover_wounded_until;
 				};
 				private _done = !([_unit] call bcombat_fnc_is_ai_unit) || { !(call _carryOn) }
 					|| { _contact && { !([_unit, _threat, _pos, _anchor] call bcombat_fnc_contact_keep) } }
