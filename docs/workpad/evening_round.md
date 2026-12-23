@@ -36,7 +36,7 @@ A seventh piece followed at 21:50, in the place the follower's bound left free:
 | `claude/fire_order_release` | A soldier bCombat told to fire keeps firing after a hold-fire order | **Handed back** at `19de933`. [Recounted](#the-fire-order-that-outlived-hold-fire-under-review): one line, the fire task assigns a target and no longer orders fire. 18 of 18 fired on under hold fire on master and none on the branch. The coordinator's check under RED found no fire lost. Waits for the maintainer |
 | `claude/leaderless_cover` | A soldier whose leader has just died walks off his cover or towards the dead man. Hold him by bCombat's own lock until Arma names a leader | **Handed back** at `b82db13`. [Recounted](#the-soldier-without-a-leader-the-prototype-under-review): he stays in cover, 36 of 36 against 0 of 36. Not shown to save lives, and a doubt under RED. A playtest, not a merge |
 | `claude/handback_keeps_order` | The end of a cover hold must not wipe a mission's order | **Handed back** at `80b7ebc`. [Recounted](#the-end-of-a-hold-that-kept-a-missions-order-under-review): every such order was lost and none is now. The fix interrupts Arma's attack order at the end of every hold under one, which the fights do not show as harm. A playtest before a merge |
-| `claude/close_contact` | Why does bCombat as shipped lose at 80 m, where half its dead die on a run to cover? | Running, by the first-contact contributor |
+| `claude/close_contact` | Why does bCombat as shipped lose at 80 m, where half its dead die on a run to cover? | **Handed back** at `ccc4b50`. [Recounted](#at-80-m-bcombat-takes-the-soldier-off-his-shot-the-study-and-its-prototype-under-review): two orders take the soldier off a shot he has, the run to cover and the order to lie flat. A prototype behind an experimental setting brings the squad level with Arma's handling at 80 m. A playtest, first in the list |
 | `claude/used_ground` | Why do squads turn back in a scene played on ground where an earlier fight took place? | **Handed back** at `7c84aff`. [Recounted](#ground-that-has-seen-a-fight-the-cause-and-what-it-touches): Arma routes a side round enemies deleted alive, for the rest of the mission, with or without the mod. Research on master. Its analyser change waits for the maintainer |
 | `claude/cover_under_attack` | A fifth of the cover moves under Arma's attack order never arrive: why, and how often in a fight? | Running. The cause is found: the attack order of some soldiers plans to a point beyond the enemy and overwrites the walk 0.2 to 0.8 s after each order, 22 of 90 soldiers in the test and 17 of them never arrive. **In fights it is rare**: 151 of 2,569 cover moves walked under an attack order, and 25 of those failed for a reason other than the soldier's death, 1% of all. The contributor's counts, not recounted. A fix goes in only if it is small |
 | `claude/wounded_cover_time` | A wounded soldier walks to cover and is stopped after a fixed 10 s whatever the distance: 106 of 445 such moves ran out of time, about 75 of them still getting nearer. Let the limit follow distance or progress | Commissioned about 05:25 from the same contributor, who found it. Prototype behind a script switch, measured in lives |
@@ -60,7 +60,8 @@ Kept current through the night. Each line links to the review that backs it.
 
 **Playtests**
 
-- **Fight From Cover**, an experimental setting on `claude/contact_posture`, default off: a soldier in a hold under moderate fire rises to shoot. [Review](#two-contact-postures-one-earns-a-playtest-one-stops). On first waves alone it wins back +0.30 of three kills at 200 m and +0.77 at 80 m, at no cost in lives. Its merge must be a squash. The second prototype on the branch, Look Before Lying Down, stops.
+- **Answer Close Fire**, an experimental setting on `claude/close_contact`, default off, **first to play**: a soldier shot at from 100 m or less who has an enemy in view stays and fires back, instead of running 6 m to a wall or lying flat. At 80 m it wins back +0.75 ±0.08 of three kills and 0.20 ±0.02 of each soldier's life, which is the whole gap to Arma's own handling, and it changes nothing at 200 m. [Review and what to look for](#at-80-m-bcombat-takes-the-soldier-off-his-shot-the-study-and-its-prototype-under-review). Play it without Fight From Cover: together they do worse at 80 m. A merge must be a squash.
+- **Fight From Cover**, an experimental setting on `claude/contact_posture`, default off: a soldier in a hold under moderate fire rises to shoot. [Review](#two-contact-postures-one-earns-a-playtest-one-stops). Its case is weaker than first recorded: on clean one-wave missions it wins back +0.31 ±0.08 of three kills at 200 m, just under its own mark, saves 0.04 ±0.02 of a life there, and shows nothing at 80 m. Its merge must be a squash. The second prototype on the branch, Look Before Lying Down, stops.
 - **`claude/handback_keeps_order`**: a mission's order given to a soldier in cover during an attack survives the end of his hold. Every such order was lost before. The fix interrupts Arma's attack order at the end of each hold under one, so it touches every fight, and the fights show no harm from it. [Review](#the-end-of-a-hold-that-kept-a-missions-order-under-review). Two of its commits can merge without a playtest: the overwatch pause that wiped an order, and a benchmark repair.
 - **`claude/leaderless_cover`**, a script switch: a soldier whose squad leader has just fallen stays in the cover he reached and does not walk to the dead man. It changes how a close fight looks and is not shown to change who lives. [Review](#the-soldier-without-a-leader-the-prototype-under-review).
 - **`claude/combat_handback_playtest`**: bCombat gives its COMBAT order back once Arma's alarm has lapsed. [Figures against Arma's own soldier](#the-combat-hand-back-against-armas-own-soldier).
@@ -338,9 +339,86 @@ Difference from bCombat as shipped, ± one standard error over missions, first 6
 
 At 200 m the second and third waves gave Fight +0.35 ±0.14 and +0.51 ±0.13. So on fresh ground **Fight From Cover is below its mark at 200 m and well above it at 80 m, where it also saves a fifth of a life a soldier. Look Before Lying Down is harmful at 80 m.** Both verdicts stand, the second more firmly. The gap to Arma's handling at 80 m is larger than the table above says: 1.28 kills and 0.40 of each soldier's life. The contributor's new panels fight one wave a mission and will confirm Fight at both ranges.
 
+**Withdrawn, 24 December about 09:50.** The 80 m row above mixes each arm with the fields it stood on, and neither bold verdict in it holds. The clean figures are in [the close-contact review](#at-80-m-bcombat-takes-the-soldier-off-his-shot-the-study-and-its-prototype-under-review): Fight From Cover +0.13 ±0.10 kills at 80 m and +0.31 ±0.08 at 200 m, Look Before Lying Down +0.34 ±0.14 at 80 m, the gap to Arma's handling 1.02 ±0.07 kills and 0.27 ±0.02 of a life.
+
 **A finding that matters more than either prototype.** At 80 m bCombat as shipped loses 0.80 kills of three **and 0.25 more of each soldier's life** against Arma's own danger handling: 0.55 deaths a soldier against 0.30. Reactive Cover explains under a third of either. It is the first scene in which shipped bCombat gets its own soldiers killed, at the range where fights in villages and woods are decided. A study of it by arms is the next task for this contributor (`claude/close_contact`).
 
 **For the maintainer.** Play Fight From Cover: addon options, Cover & Stance, *Experimental: Fight From Cover*, with Reactive Cover and Initiative in Lulls on. An AI-led squad of six in YELLOW crossing towards low walls, three riflemen 150 to 250 m behind them, then 80 to 100 m, then a village. It works if a pinned soldier waits a few seconds, takes a knee, fires for up to 8 s and goes down, and the fight ends sooner. It has gone wrong if he bobs every second or two, the whole wall rises together, he rises into machine-gun fire or within 5 s of a hit, or the squad sticks at the wall longer than with the setting off. **A merge has to be a squash**: one commit of the first-contact study in the branch's history carries a private path.
+
+## At 80 m bCombat takes the soldier off his shot: the study and its prototype under review
+
+`claude/close_contact` at `ccc4b50`, handed back 24 December about 09:45. Cut from `claude/contact_posture` at `883316b`, so it carries that branch's two settings too. Not merged. The study is `docs/research/close_contact.md` on the branch, the prototype's record `docs/plans/answer_close_fire.md`.
+
+**The finding.** A squad of six walks into three ambushers 80 m away, with a low barrier 6 m in front of every soldier. In the first ten seconds shipped bCombat takes the soldier off a shot he already has, by two orders: the run to the barrier and the order to lie flat. Either alone costs little, because the other takes its place. Without both the squad fights as well as under Arma's own handling.
+
+- **The run is not sound at that range.** It costs 2.5 s and 0.75 hits and brings 0.05 rounds. The same time on one knee brings four rounds for 0.33 hits. 48% of the shipped dead died on a run.
+- **He leaves before he knows.** 71% of the runs in the first two seconds begin before he has found the shooter, and 96% of soldiers have found him two seconds after the first close round.
+- **bCombat's own fire task helps**: without it a squad kills 0.34 ±0.11 fewer. The `doTarget` form of `claude/fire_order_release` does as well as `doFire` here.
+- **At 80 m nothing else acts.** With every bCombat reaction off the squad equals Arma's handling.
+
+**The prototype**, *Experimental: Answer Close Fire* (`bcombat_allow_answer_fire`, off by default). The shot in hand becomes one more option in the cover decision the soldier already makes, worth most up to 100 m and nothing from 150 m.
+
+- **It exists only while the shot does**: an enemy he has found himself, in view from his present stance, muzzle clear, no comrade in the line, a weapon with rounds, leave to fire, suppression of 60 at most.
+- **The first close round gives him two seconds** to find the shooter before the old decision returns.
+- **While the shot is worth anything he is not laid flat** either.
+- **It gives no command of its own**, and reads only what the soldier has perceived.
+
+**Recounted by the coordinator** with an own reader over the raw logs (`tmp/cc_review/recount.py`, `tf.py`). Differences from shipped, by mission, ± one standard error. Kills are of three ambushers.
+
+| Panel | Squad | Kills | Deaths a soldier |
+| --- | --- | --- | --- |
+| 80 m, 320 missions | Shipped | 1.78 | 0.60 |
+| | Arma's handling | +1.02 ±0.07 | −0.27 ±0.02 |
+| | Every bCombat reaction off (192) | +1.09 ±0.09 | −0.27 ±0.02 |
+| | No run to cover (128) | +0.45 ±0.15 | −0.06 ±0.04 |
+| | No stance orders (128) | −0.22 ±0.15 | −0.01 ±0.04 |
+| | Neither (64) | +0.86 ±0.15 | −0.26 ±0.05 |
+| 80 m, the prototype, 224 missions | Answer Close Fire | +0.75 ±0.08 | −0.20 ±0.02 |
+| | the planned 128 of them | +0.91 ±0.09 | −0.25 ±0.03 |
+| | the 96 later ones | +0.54 ±0.15 | −0.15 ±0.04 |
+| | Arma's handling | +0.76 ±0.09 | −0.22 ±0.02 |
+| | with Fight From Cover as well (128) | +0.59 ±0.12 | −0.17 ±0.03 |
+| 200 m, 128 missions | Answer Close Fire | +0.02 ±0.11 | +0.01 ±0.02 |
+| | the same without its limit of range | +0.72 ±0.10 | −0.01 ±0.02 |
+| | Arma's handling | +0.68 ±0.11 | +0.07 ±0.03 |
+
+- **Every row is his figure to the last digit.** His control holds: the two shipped squads of a mission differ by +0.05 ±0.11 kills in my pairing.
+- **24 against 24, 40 pairs with the setting on**: attackers alive at the end +0.02 ±0.04, defenders −0.04 ±0.03, against −0.01 ±0.02 and +0.03 ±0.02 for the same build beside itself. Attacks that lost more than half their men: 2 with the setting, 4 without, of 40.
+- **Without the limit of range, 20 pairs**: 3.4 ±1.3 more attackers dead of 24 and 0.14 ±0.05 fewer alive. So the limit stays, as he concluded.
+- **The diff under `addons/`** read in full, about 110 lines. With the setting off every new path returns at once.
+- **Hygiene scan and `git diff --check`** clean. The history below `883316b` carries a private path, so a merge has to be a squash.
+- **It merges into master without conflict**, and into the reviewed branches with conflicts in the changelog, the research index, the test weights and the written shard plan.
+- **Not recounted**: the tables of the mechanism, the four other scenes at 80 m, the enemy who takes no damage, 300 m, and his suite (97 of 98, `test_cover_launch_waypoints`).
+
+**The coordinator's earlier first-wave reading is withdrawn.** [The caution of 04:15](#two-contact-postures-one-earns-a-playtest-one-stops) read the three-wave panels by their first waves. At 80 m the nine fields of that scene are not equal: the middle column kills 0.30 ±0.03 fewer whatever the arm. The old panels rotated arms by three fields, so in first waves Look Before Lying Down always stood on the middle column, Arma's handling on the best one and shipped never on it. I checked the old logs: it is so in all 32 missions. The clean figures, one wave a mission and every arm on every field:
+
+| | Fight From Cover: kills | Deaths | Look Before Lying Down: kills | Deaths |
+| --- | --- | --- | --- | --- |
+| 80 m, 256 and 128 missions | +0.13 ±0.10 | −0.04 ±0.03 | +0.34 ±0.14 | −0.07 ±0.04 |
+| 200 m, 256 missions | +0.31 ±0.08 | −0.04 ±0.02 | not run | |
+
+- **Fight From Cover's gain at 80 m is not shown.** At 200 m it is real and just under its own mark of 0.36.
+- **Look Before Lying Down is not harmful at 80 m.** It still misses its mark and stays stopped.
+- **The gap to Arma's handling at 80 m** is 1.02 ±0.07 kills and 0.27 ±0.02 of a life, not 1.28 and 0.40.
+
+**The coordinator's reading**
+
+- **This is the round's most useful result for play.** It names why shipped bCombat does worse than Arma alone in a close ambush, in kills and in lives, and the prototype removes it inside the decision model: one more option in the same comparison, through the existing owner.
+- **It makes bCombat equal to Arma there, not better.** At 200 m nothing changes: shipped bCombat still gives up 0.4 to 0.7 kills of three for 0.07 of a life.
+- **Both sides have it**, so a close fight is decided sooner: in 24 against 24, 2.9 ±0.8 more of the 24 defenders are dead after a minute (his figure).
+- **Two settings do not add up.** At 80 m this one with Fight From Cover does worse than alone, −0.31 ±0.11 kills. One run, cause unknown.
+- **Its numbers are tuned on one scene family**: riflemen, daylight, open ground with walls.
+
+**Recommendation**: a playtest of Answer Close Fire alone, ahead of Fight From Cover. If it plays well, squash-merge it switched off, and decide then whether it should be on by default, since it removes a measured loss in shipped behaviour. Before a merge decide whether Look Before Lying Down, which is stopped, should be taken out of the stack.
+
+**Not checked by anyone**: a human playtest, night, machine guns, towns, a player's squad, a fight on a Headless Client, and what the new checks cost a frame.
+
+**Open from it**
+
+- **At 200 m, everything off beats Arma's handling** by 0.27 ±0.09 kills and 0.07 ±0.03 of a life. Something bCombat keeps running there helps. One panel.
+- **The leader**: 54% of his own runs to cover kill him, a third of all deaths on a run.
+- **A soldier called off in mid-run** is dead within ten seconds in 45% of cases, against 23% of those who reach their hold.
+- **Why the middle column of fields loses at 80 m** is not known. Any panel on that scene must put every arm on every field.
 
 ## Rate of fire, not accuracy, is what a suppressed bCombat rifleman loses
 
