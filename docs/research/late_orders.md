@@ -4,6 +4,8 @@
 
 ## Answer
 
+> **Reviewed and corrected on 23 December 2026** on branch `claude/test_reliability` (addon v1.29, `67a037c`). Part 1 stands. K2 is settled and fixed, and its cause is not the one suspected below: see [K2 explained](#k2-explained-23-december). Corrections in the text are marked *(corrected)*. The four other tests that failed by turns are in [Four more tests](#four-more-tests).
+
 **`test_hc_locality`'s late walk after the hand-back is the engine's, not bCombat's.** bCombat issues nothing on the returned soldier, and the fixture's check fails almost only when the round trip is slow. Three steps add up:
 
 1. **The `STOP` does not cross `setGroupOwner`** (known, [command ownership §4.6](../command_ownership.md#46-locality-transfer-during-a-cover-move-or-hold)). On the headless client the soldier leaves his cover for his formation slot, out from behind the wall.
@@ -20,7 +22,7 @@ The coordinator's failing trace (`sr_full1`: back 9.3 s after the cap, 62 m out,
 
 **Missions:** a mission that hands groups to a headless client loses their `STOP` (known). A group asked back while it is taking in an enemy can come back about 9 s late. An order given after it arrives starts several seconds late, as any order to a soldier with an enemy in view does. **bCombat should not act.** The order and the transfer are the mission's, and the delay is the engine's. On the server the stand has no bCombat holder. The fixture's check is too tight for the round trip it makes. It asks for 2 m of progress from where the soldier stood before the transfer, by a deadline counted from before it. See [what the test and the docs should say](#what-the-test-and-the-docs-should-say).
 
-**Part 2 (`test_attack_cover`).** *K1* (an 8 s stand and a timeout) could not have been caught by the Keep Moving Under Fire takeover in that test. The test switches Direct Cover Hops off, and the takeover needs them. *K2* (a preempted cover `moveTo` that runs on) looks like **bCombat's own commands meeting each other**, but that is not confirmed. In every lane where the soldier ran on, the cover move had given its `moveTo` a second time (its bounded re-issue under `ATTACK`) before its cleanup's `doStop`. In the two lanes with timestamps, the re-issue came 0.04 and 0.09 s before the stop (62 fps). Preempted bCombat lanes ran on in 4 of 6 with a re-issue and 0 of 4 without (30 and 62 fps). The game's own orders ran on in 0 of 13: a `doStop` after one `moveTo` or 0.5 s or more after a second, and a `moveTo` to his own position 0.06–0.07 s after a second (bCombat off). The one plain case that would settle it, a `doStop` a frame or two after a second `moveTo`, produced no valid lane. No fix is proposed until it does. See [Part 2](#part-2-the-cover-movetos-under-attack).
+**Part 2 (`test_attack_cover`).** *K1* (an 8 s stand and a timeout) could not have been caught by the Keep Moving Under Fire takeover in that test. The test switches Direct Cover Hops off, and the takeover needs them. *K2* (a preempted cover `moveTo` that runs on) looked like **bCombat's own commands meeting each other**. *(corrected: it is not. He walks on after one `moveTo` or two, and whatever the time between them and the stop. See [K2 explained](#k2-explained-23-december).)* In every lane where the soldier ran on, the cover move had given its `moveTo` a second time (its bounded re-issue under `ATTACK`) before its cleanup's `doStop`. In the two lanes with timestamps, the re-issue came 0.04 and 0.09 s before the stop (62 fps). Preempted bCombat lanes ran on in 4 of 6 with a re-issue and 0 of 4 without (30 and 62 fps). The game's own orders ran on in 0 of 13: a `doStop` after one `moveTo` or 0.5 s or more after a second, and a `moveTo` to his own position 0.06–0.07 s after a second (bCombat off). The one plain case that would settle it, a `doStop` a frame or two after a second `moveTo`, produced no valid lane. *(corrected: the 6 s window of this probe missed about half of the soldiers who walk on, because they set off 3.7–7.9 s after the stop.)* See [Part 2](#part-2-the-cover-movetos-under-attack).
 
 **Frame rates.** Part 1 ran with the server at 924–950 fps on average (a dedicated server with a headless client connected runs uncapped here; `fpsmin` 14–18, `ratiomin` 1.00) and the headless client at 50 fps in every sample (logged from `hlr8` on). `hlr8` shared the machine with other runs (6–16 of 32 logical CPUs busy) and its rates match the launches that had it alone. Part 2 ran at 30.1 fps in `as1` and `as4` (a server with no client connected is capped at 30 by `idleFPSLimit`), and at 62.1 fps (`fpsmin` 41.7) in `as2`, with a temporary `idleFPSLimit = 60` in the harness's `server.cfg`, restored after and never committed. A real server runs near 70. `as3` (30 fps) was a broken mission (every soldier in the drag pose, the runner's `POSE` flag) and is left out. For Part 1 no tested way to run the server and headless client near a real rate is known. That check is open.
 
@@ -173,10 +175,75 @@ So the transfer matters only through the drift it allows. The late start after a
 
 So the same-frame `doFollow` (the first hypothesis) does not undo a `doStop`: 0 of 4. A second `moveTo` does not make the first immune to a later `doStop` either: 0 of 6. What remains is the timing. K2's preemption, like the probe's, waits for the soldier's plan to be within 2.5 m of the spot. Under the `ATTACK` the plan leaves the spot, and the cover move's re-issue brings it back. So the first moment the preemption may happen is often just after a re-issue. A `doStop` given a frame or two after a `moveTo` may not end it (*inferred, not shown in a plain lane*). The re-issue (`bcombat_cover_attack_reasserts`, `lib/task.sqf`) and the cleanup's `doStop` (`bcombat_fnc_task_move_to_cover_cleanup`) are both bCombat's, so if this holds, K2 is bCombat's. `bcombat0` (the re-issue switched off) never produced a valid lane.
 
+### K2 explained (23 December)
+
+**A real fault in bCombat, on v1.29 in nearly every such interruption.** Probe [`test_zz_stop_resume.sqf`](probes/late_orders/test_zz_stop_resume.sqf): K2's fight in up to 27 squads at once, one way of interrupting per squad, watched for 20 s. No headless client, about 30 fps.
+
+The `doStop` works: the soldier stops. But `expectedDestination` keeps the spot with `LEADER PLANNED`, and 3.7–7.9 s later he sets off for it again. K2's 6 s window caught about half of them, so the test failed by turns while the fault was there nearly every time.
+
+| What called him off | v1.29: reached the abandoned spot within 20 s | With the fix |
+| --- | --- | --- |
+| `task_clear`, as K2 does | 40 of 42 (all 42 came at least 4 m nearer) | 0 of 48 |
+| A fire task | 7 of 9 | 0 of 6 |
+| A mission `doMove` that arrived under the `ATTACK` | 9 of 9, and the order was lost | 0 of 12, the order is his command again |
+| `task_clear`, with bCombat's own `doMove` buried under the `ATTACK` | 8 of 9 | 0 of 18 |
+
+A second `moveTo` makes no difference, nor does a `doFollow`, `doMove`, `setDestination`, `doTarget objNull` or `PATH` off and on after the stop. Only an interruption of the `ATTACK` itself (combat mode to `BLUE` and back in one frame) just before the `doStop` ended the leg every time: 0 of 36. That is the fix. The [plan](../plans/cover_leg_end.md) has every alternative with its count. *Inferred:* the engine keeps a `moveTo`'s destination with the command it was given under, so a `STOP` buried below the `ATTACK` cannot clear it.
+
+**What it costs.** Over 20 s the soldier was under the `ATTACK` all the time with the fix or without. He fired 20–28 rounds against 8–27. His first shot came later in about half the lanes (10 of 18 at 4.6–7.2 s; without the fix 13 of 18 by 1.8 s and 5 at 10.7–11.9 s).
+
+**Not fixed.** A cover `moveTo` that runs out of time under the `ATTACK` also walks on to the spot it gave up: 23 of 25. It was outside this assignment.
+
+**K1 asked too much of one soldier.** Left to himself, not every soldier arrives: 121 of 126 did in the probe, and in the corrected test 227 of 288 on v1.29 and 228 of 288 on the branch. In the others the `ATTACK` took the leg back, mostly after they had come within 3.5–4 m of the spot. bCombat then gives the move up as dragged off, or it runs out of time. That is the known shortfall of cover moves under an `ATTACK`, not a new one, and the fix does not change it. Why the test's soldiers fare worse than the probe's is not known: most of those who did not arrive had set off in the first four seconds of the mission.
+
+The released K1 accepted "dragged off" but failed on "timed out". The test now sends nine, asks each one who does not arrive to say why, and asks for four arrivals. By chance fewer than four would arrive in at most one mission of 135. In 64 missions the least was four. A build that gives a `doMove` instead of the `moveTo` had none (2 of 2 missions). The test prints the count in every run, so the shortfall stays visible.
+
+## Four more tests
+
+The coordinator's count below is of 75 missions on five builds, all with the released tests, in one fixed order: `test_hc_cover_launch` first, `test_lean` and `test_edge_response` last. The builds did not differ.
+
+**`test_initiative`, "attack-fire: got suppress": the test raced bCombat's own stance refresh.** The test tells a soldier behind a low barrier to lie down with `setUnitPosWeak "Down"` and expects "fire", because from prone the barrier blocks the burst line. Probe [`test_zz_weak_prone.sqf`](probes/late_orders/test_zz_weak_prone.sqf):
+
+- Within bCombat's scope 12 of 12 soldiers were raised to a crouch 0.8–1.5 s in, four of them before they had lain down. Outside its scope 12 of 12 stayed prone for 30 s. The call is `bcombat_fnc_suppression_refresh_stance`, while the stance window that the danger event opened is running. That is its job, so this is not a fault.
+- From a crouch the burst line over the barrier is open, and with a sighting that is not fresh "suppress" is a legitimate answer.
+- With the `SUPPRESSION` lock, which takes his stance out of bCombat's hands, 47 of 48 decisions were taken prone and 48 of 48 were "fire".
+
+The test now holds the lock until the decision, waits until he lies still, and reports the pose. In a build where a prone soldier may not rise to fire, it fails on "fire" and "attack-fire".
+
+**`test_cover_launch_waypoints`, hop missed at the first issue: the test ran out of shared script time.** Alone on the released build with a headless client it failed 3 of 9 missions, each time "no room to blend" on `hopClear`. The fixture sends some forty cover requests in one frame, and they share Arma's 3 ms of script time per frame. The soldier meanwhile runs toward a spot only 8 m off. Hops asked for by about frame 200 were accepted. The three at frame 203 or later had less than a second of running left, and the mod refuses a hop then, by design. In the coordinator's missions the same shows on the headless client: `hopClear` always hopped when it was decided within 13 frames of the first case (41 of 41) and walked in 12 of 34 when decided later. The units were initialised and moving in every one, so it is not the client's connection. A longer plan can also be refused as "stale plan", because the soldier runs on while it is made: 0.9 m in the one case traced.
+
+`test_hc_cover_launch` runs the same cases on the headless client. In the coordinator's 75 missions it failed 17 times, 16 of them on a hop case planned too late (`hopClear`, `hop` or `opening`) and once on `duoCover`, which is not explained.
+
+The test now sends its six hop cases one by one, each when the one before has decided, then the rest, and gives the two shortest legs 11 m. In a build that refuses hops for a running soldier it fails, and so it does in one without the waypoint check.
+
+**Late on the headless-client shard the same test failed for a second reason: the ground.** Run as the last of 25 tests there it failed 9 of 10 times on two builds, and 5 of 5 with the hops sent one by one (4 of them on a hop). The engine by then bends a plain `MOVE` on some lanes, though nothing stands in the way. The soldier of one lane ran about 40 to 48 degrees off the line to his waypoint, and the panel asked for a hop due north. The mod refuses a hop that far off a running soldier's stride, by design ("no room to blend").
+
+- Tests before it decide this. After `test_hc_cover_launch` alone, on the very same ground and with a client connected, it passed 5 of 5, and after the five `test_hc_*` tests 3 of 3. After the nine tests from `test_halt_position` to `test_mp_hearing` it failed 3 of 3.
+- That is the effect that spoiled `test_attack_codex`: engine state tied to a place where soldiers fought (*likely*: the state itself cannot be read).
+- The panel now asks for the hop along the soldier's own run. After those nine tests all 48 hop cases of eight missions then behaved.
+- **Not solved there:** 5 of those 8 missions still failed because a soldier, touched by the cover move or not, had not followed the mission's edited waypoint in the 14 s allowed. Untouched twins do it too, so it is the engine's. In the suite the test runs early on a shard without a client, where neither was seen. Keep it, and `test_hc_cover_launch`, before the fighting tests of its mission.
+
+**`test_edge_response`, "complete admission": smoke left by `test_lean`.** The first lane of the one stands on the first lane of the other. In `test_lean` an enemy under fire often throws a smoke grenade, and it burns on after the test.
+
+- Probe [`test_zz_haze.sqf`](probes/late_orders/test_zz_haze.sqf) looks along `test_lean`'s lines of sight after the test has ended and its soldiers are deleted. On the lanes with a shell, `checkVisibility` stayed below 0.5 for 61–64 s with nothing on the ray. Where the shell was deleted, sight was back within about 5 s. Thirty rounds into the ground, a wall or a man left nothing behind.
+- In the 75 missions `test_edge_response` ran right after `test_lean` and failed 5 times, each time on that first lane.
+- In a failing case the soldier's sight of the enemy from the open spot read 0.00–0.01 at every height, with no surface in the way.
+- With the two tests run by turns, five times per mission, `test_edge_response` failed 4 of 15 with the released fixtures.
+- So it is not the frame rate, nor a fault in the opening choice: AI does not see through smoke.
+- The enemy throws it. With **Allow Smoke Grenades** on, all four traced were bCombat's own decision for an enemy under fire, which is its job. With the setting off, two of twenty runs of `test_lean` still left one. The one traced came from an enemy suppressed (0.95) with no bCombat task or command on him, so the engine's. The other failed the next three tests of its mission, until it had burned out.
+
+The harness now deletes smoke that still burns after each test and names the ground in a `SMOKE` line. That protects every pair of tests. The soldiers of `test_lean` no longer carry smoke.
+
+The same cause probably explains the edge start of `test_hc_locality` that "never saw its contact" before its lane was moved ([suite reliability](suite_reliability.md#test_hc_locality-shared-ground-at-the-edge-start-a-late-hand-back-walk)): that lane stood on the same spot, after `test_lean` (*inferred*). It does not explain the `ATTACK` the engine refused `test_attack_codex`. That study read full visibility there, and smoke alone did not reproduce it.
+
+**`test_lean`, "the neutral eye already sees": the lane stood on the edge of sight.** The "view" lane expects a kneeling soldier to see past the wall without a lean. He was placed 2.72 m along it. Probe [`test_zz_eye_line.sqf`](probes/late_orders/test_zz_eye_line.sqf) shows that his eye settles anywhere from 2.71 to 2.84 m, and that the wall hides the enemy up to 2.72 m. Of 78 such soldiers 9 were blind: 4 of 39 with a headless client, 5 of 39 without. So the frame rate is not the cause, and `bcombat_fnc_cover_rises` was right to offer them a lean. In the 75 missions `test_lean` failed 6 times, each time with this message. The lane now stands at 3.02 m.
+
+Run again in the same mission, `test_lean` also failed 11 of 12 times because soldiers did not see their enemy or were offered no lean. That fits the smoke of the round before (*likely*: not every lane was traced).
+
 ## What the test and the docs should say
 
-- **Test** (for the coordinator; the brief keeps the checks): `test_hc_locality`'s "new destination and real progress" fails whenever the round trip is slow and the soldier drifted, with or without bCombat. The fix is to count from the order rather than the cap, and to ask for progress from where the soldier stood at the order. Allow for the engine stand (up to 15 s here) and the 10 s wait for the return. Alternatively, keep the enemy out of the soldier's view during the round trip; with the enemy deleted it failed 0 of 12.
-- **K2** (for whoever takes the cover move under `ATTACK`): first confirm the timing with the probe's `againquick` ways over several missions (the open check below). If a `doStop` just after a `moveTo` is lost, the candidate fix stays inside bCombat's own commands: in the cleanup, when the move's last `moveTo` is younger than about half a second, end it with a `moveTo` to his own position (it stopped him 2 of 2 times 0.06–0.07 s after a second `moveTo`) or repeat the `doStop` a moment later under the same ownership checks. It needs a setting, K2 itself as the guard at 30 and 60 fps, the three tiers and an `ab` review. Not implemented here.
+- **Test** *(done on 23 December, see below)*: `test_hc_locality`'s "new destination and real progress" fails whenever the round trip is slow and the soldier drifted, with or without bCombat. The fix is to count from the order rather than the cap, and to ask for progress from where the soldier stood at the order. Allow for the engine stand (up to 15 s here) and the 10 s wait for the return. Alternatively, keep the enemy out of the soldier's view during the round trip; with the enemy deleted it failed 0 of 12.
+- **K2** *(superseded by the [fix](../plans/cover_leg_end.md): the `moveTo` to his own position proposed here failed in 5 of 21 lanes)*. For whoever takes the cover move under `ATTACK`: first confirm the timing with the probe's `againquick` ways over several missions (the open check below). If a `doStop` just after a `moveTo` is lost, the candidate fix stays inside bCombat's own commands: in the cleanup, when the move's last `moveTo` is younger than about half a second, end it with a `moveTo` to his own position (it stopped him 2 of 2 times 0.06–0.07 s after a second `moveTo`) or repeat the `doStop` a moment later under the same ownership checks. It needs a setting, K2 itself as the guard at 30 and 60 fps, the three tiers and an `ab` review. Not implemented here.
 - **Docs**: [command ownership §4.6](../command_ownership.md#46-locality-transfer-during-a-cover-move-or-hold) should add two facts.
   - A group asked back to the server while its soldiers take in an enemy on the headless client can come back about 9 s later; its soldier can follow after another 9 s.
   - An order issued after the return starts 3–17 s late here, bCombat on or off.
@@ -190,7 +257,7 @@ So the same-frame `doFollow` (the first hypothesis) does not undo a `doStop`: 0 
 
 ## Open
 
-- K2's timing, directly: register the attack probe as the [probe readme](probes/late_orders/README.md#register-a-probe-for-one-launch) shows, with `BCT_attackStopWays` defaulting to `["againquick", "againquicklate", "againquickmoveto", "bcombat"]`, then run `python3 tools/run_tests.py --no-build -j 1 -k test_settings_init,test_zz_attack_stop --save-log tmp/lo/as5.rpt --timeout 1500`, at 30 fps and once with a temporary `idleFPSLimit = 60`. Only about a third of lanes are valid, so plan on three or more missions per rate.
+- *(closed on 23 December, see [K2 explained](#k2-explained-23-december))* K2's timing, directly: register the attack probe as the [probe readme](probes/late_orders/README.md#register-a-probe-for-one-launch) shows, with `BCT_attackStopWays` defaulting to `["againquick", "againquicklate", "againquickmoveto", "bcombat"]`, then run `python3 tools/run_tests.py --no-build -j 1 -k test_settings_init,test_zz_attack_stop --save-log tmp/lo/as5.rpt --timeout 1500`, at 30 fps and once with a temporary `idleFPSLimit = 60`. Only about a third of lanes are valid, so plan on three or more missions per rate.
 - The engine's rule for deferring `setGroupOwner`, and whether the 9 s step depends on frame rate or network settings.
 - Part 1 with the server near a real rate (about 70 fps). The headless client already ran at 50.
 - Whether the early detection on arrival depends on how long the soldier has seen the enemy before the transfer; the fixture's own lane set-up decides that.

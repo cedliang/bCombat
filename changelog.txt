@@ -1,3 +1,8 @@
+Unreleased
+-----
+
+* Fixed: a soldier called off a run to cover during an attack stopped, then walked on to that cover a few seconds later. He now stays with what replaced it: returning fire, dodging a grenade or your mission's new order.
+
 v1.29
 -----
 
