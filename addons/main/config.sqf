@@ -432,6 +432,24 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_contact_look",
+	"CHECKBOX",
+	["Experimental: Look Before Lying Down", "The first close round makes a soldier who is up crouch for up to six seconds instead of going prone at once, so he can find the shooter and fire back. A hit, a round within a metre, heavy suppression or a blocked view puts him down. Off by default."],
+	_catCover,
+	false,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_hold_fight",
+	"CHECKBOX",
+	["Experimental: Fight From Cover", "AI-led soldiers holding cover without a view can rise and fire while rounds are still coming in, instead of waiting for a lull. Heavy suppression or a recent hit keeps them down, and they stay down for a few seconds between rises. Requires Initiative in Lulls. Off by default."],
+	_catCover,
+	false,
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_allow_halt_cover",
 	"CHECKBOX",
 	["Halt Cover", "When a squad stops in COMBAT, soldiers standing in the open take cover within a few metres of their formation slot facing the known threat, and rejoin when the squad moves on. With Initiative in Lulls, AI-led soldiers without a waypoint can also seek more distant firing angles. Player squads also require Halt Cover for Player Squads."],

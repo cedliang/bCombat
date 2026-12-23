@@ -26,12 +26,20 @@ bcombat_fnc_utility_best = {
 	_best
 };
 
+// What staying down is worth at this suppression level: more for a cautious soldier. Under steady fire (_pressed) the
+// level does not fall while he lies there, so staying is worth less than in a lull, but it still rises with the fire.
+bcombat_hold_fight_pressure = 0.6;
+bcombat_fnc_recover_value = {
+	params ["_level", "_bold", ["_pressed", false]];
+	_level * (0.4 - 0.2 * _bold) * ([1, bcombat_hold_fight_pressure] select _pressed)
+};
+
 // Marginal value over the next firing opportunity. All options have the same
 // opportunity to recover. Prefer a working view, then a rise on ties.
 bcombat_fnc_opening_choice = {
-	params ["_view", "_level", "_bold", "_age", "_rises", ["_edge", false], ["_arrival",false]];
+	params ["_view", "_level", "_bold", "_age", "_rises", ["_edge", false], ["_arrival",false], ["_pressed", false]];
 	private _gain = bcombat_cover_fight_engage_bonus;
-	private _recover = _level * (0.4 - 0.2 * _bold);
+	private _recover = [_level, _bold, _pressed] call bcombat_fnc_recover_value;
 	private _options = [["continue", [0, _gain] select _view], ["recover", _recover]];
 	{
 		_x params ["_pose", "_before", "_after"];

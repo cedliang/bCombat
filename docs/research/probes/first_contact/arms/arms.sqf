@@ -17,8 +17,11 @@
 //     all     every one of these
 //     b02     suppressive bursts of 0.2 s for riflemen, the value the benchmark missions force, instead of 1.5 s
 //     cover   the Reactive Cover setting reads off for this soldier (only useful with the setting on)
+//   Two suffixes switch an experimental setting on for the soldier instead (builds that have them):
+//     look    Look Before Lying Down
+//     fight   Fight From Cover
 params ["_launch", "_mission", "_scene", "_arms", "_waves", "_coverOn"];
-_scene params ["_kind", "_range", ["_window", 20], ["_lanes", 9], ["_lethal", false]];
+_scene params ["_kind", "_range", ["_window", 20], ["_lanes", 9], ["_lethal", false], ["_mode", "YELLOW"]];
 private _loaded = _launch != "native";
 private _walk = 8;
 private _bearing = 35;
@@ -59,7 +62,11 @@ if (_loaded) then {
 		params ["_u", ["_task", ""]];
 		if ([_u, "tasks"] call FCA_cut || { _task == "bcombat_fnc_task_fire" && { [_u, "fire"] call FCA_cut } }) exitWith { false };
 		private _r = _this call (FCA_orig get "task_set");
-		if (_r) then { [_u, _task select [12]] call FCA_count; };
+		if (_r) then {
+			[_u, _task select [12]] call FCA_count;
+			private _plan = (_this param [3, []]) param [2, []];
+			if (_plan isEqualType [] && { (_plan param [3, ""]) isEqualTo "pressed" }) then { [_u, "pressed rise"] call FCA_count; };
+		};
 		_r
 	};
 	bcombat_fnc_suppress = {
@@ -118,6 +125,22 @@ if (_loaded) then {
 		', _x]];
 	} forEach ["evasive_cover", "position_observe", "owner_peek_intact", "can_pause_attack", "can_extend_cover", "may_raise_in_cover",
 		"position_intact", "position_free", "stance_set", "can_move_to_cover", "describe_cover_block", "initiative_shift_free"];
+};
+// Both experimental settings are on, and each soldier's arm decides whether he has them.
+if (_loaded && { !isNil "bcombat_fnc_hold_fight_due" }) then {
+	bcombat_allow_contact_look = true;
+	bcombat_allow_hold_fight = true;
+	{
+		_x params ["_name", "_arm", "_without"];
+		FCA_orig set [_name, missionNamespace getVariable ("bcombat_fnc_" + _name)];
+		missionNamespace setVariable ["bcombat_fnc_" + _name, compile format ['
+			if !([_this select 0, "%2"] call FCA_cut) exitWith { %3 };
+			private _r = _this call (FCA_orig get "%1");
+			if (isNil "_r") exitWith {};
+			if (_r isEqualTo true) then { [_this select 0, "%1"] call FCA_count; };
+			_r
+		', _name, _arm, _without]];
+	} forEach [["contact_look_note", "look", ""], ["contact_look_holds", "look", "false"], ["hold_fight_due", "fight", "false"]];
 };
 private _allCuts = ["skill", "stance", "fire", "danger", "level", "tasks", "reveal", "cover"];
 
@@ -217,7 +240,7 @@ for "_w" from 0 to (_waves - 1) do {
 			_team pushBack _u;
 		} forEach [[0,0,0],[5,-5,0],[-5,-5,0],[10,-10,0],[-10,-10,0],[15,-15,0]];
 		_g setBehaviour "AWARE";
-		_g setCombatMode "YELLOW";
+		_g setCombatMode _mode;
 		_g setFormation "WEDGE";
 		_fields pushBack createHashMapFromArray [["l", _l], ["arm", _arm], ["base", _base], ["team", _team], ["g", _g], ["pos0", _pos0], ["amb", []],
 			["objects", []], ["out", []], ["asup", []], ["t0", -1], ["next", 0]];

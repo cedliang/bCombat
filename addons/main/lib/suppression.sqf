@@ -477,6 +477,7 @@ bcombat_fnc_bullet_incoming = {
 	private _penalty = 0;
 	private _lastSupTime = _unit getVariable ["bcombat_suppression_time", -999];
 	private _now = time;
+	if (bcombat_allow_contact_look) then { [_unit, _now - _lastSupTime, _proximity] call bcombat_fnc_contact_look_note; };
 
 	if (_now - _lastSupTime > bcombat_incoming_bullet_timeout) then {
 		"bcombat_stats_incoming_bullets2" call bcombat_fnc_increment_player_stat;
@@ -948,6 +949,7 @@ bcombat_fnc_suppression_reset = {
 	_unit setVariable ["bcombat_evasive_cover", nil];
 	_unit setVariable ["bcombat_fire_bearing", nil];
 	_unit setVariable ["bcombat_fire_bearing_draws", nil];
+	_unit setVariable ["bcombat_contact_look", nil];
 };
 
 // Exit-safe cleanup invoked when suppression ends or unit becomes ineligible.
@@ -1569,6 +1571,43 @@ bcombat_fnc_peek_clear = {
 	[{ format ["peek clear unit=%1 was=%2", _unit, _wasPeek] }, 7] call bcombat_fnc_debug;
 };
 
+// Experimental: Look Before Lying Down. The first close round after a quiet spell gives a soldier who is up a few
+// seconds on one knee before he goes flat, so that he can find the shooter and answer. stance_set asks only where it
+// would lie him down, so every other stance rule keeps its say. The record is [since, until].
+bcombat_contact_look_quiet = 15;
+// Nine in ten soldiers knew the shooter 4 s after the first close round and 96% after 6 s (first-contact study).
+bcombat_contact_look_seconds = 6;
+// A round this near (m), or suppression above this level, puts him flat.
+bcombat_contact_look_close = 1;
+bcombat_contact_look_level = 60;
+
+// Called for every close round. _quiet is the time since the round before it.
+bcombat_fnc_contact_look_note = {
+	params ["_unit", "_quiet", "_proximity"];
+	if (_quiet >= bcombat_contact_look_quiet) exitWith {
+		private _up = stance _unit in ["STAND", "CROUCH"] && { _proximity >= bcombat_contact_look_close };
+		_unit setVariable ["bcombat_contact_look", [[], [time, time + bcombat_contact_look_seconds]] select _up];
+	};
+	private _look = _unit getVariable ["bcombat_contact_look", []];
+	if (_look isNotEqualTo [] && { _proximity < bcombat_contact_look_close }) then { _look set [1, time min (_look select 1)]; };
+};
+
+bcombat_fnc_contact_look_holds = {
+	params ["_unit", "_enemy"];
+	private _look = _unit getVariable ["bcombat_contact_look", []];
+	if (!bcombat_allow_contact_look || { _look isEqualTo [] }) exitWith { false };
+	_look params ["_since", "_until"];
+	if (time >= _until || { (_unit getVariable ["bcombat_last_hit", -1e6]) >= _since }
+		|| { (_unit getVariable ["bcombat_suppression_level", 0]) > bcombat_contact_look_level }) exitWith { false };
+	// He has placed the shooter himself, and one knee shows him nothing and offers no shot: kneeling on buys nothing.
+	if (isNull _enemy || { ([_unit, _unit targetKnowledge _enemy] call bcombat_fnc_opening_age) < 0 }) exitWith { true };
+	([_unit, _enemy] call bcombat_fnc_get_threat_anchor) params ["_known", "_point"];
+	if (!_known) exitWith { true };
+	(bcombat_stance_heights get "Middle") params ["_muzzle", "_eye"];
+	[_unit, _point, _muzzle, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear
+		&& { ([_unit, "VIEW", _enemy] checkVisibility [(getPosASL _unit) vectorAdd [0, 0, _eye], _point]) > bcombat_visibility_threshold }
+};
+
 bcombat_fnc_stance_set = {
 	params [
 		["_unit", objNull, [objNull]],
@@ -1676,7 +1715,7 @@ bcombat_fnc_stance_set = {
 					};
 
 					private _proneClear = [_unit, _threatASL, (bcombat_stance_heights get "Down") select 0, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear;
-					_st = ["Middle", "Down"] select _proneClear;
+					_st = ["Middle", "Down"] select (_proneClear && { !([_unit, _enemy] call bcombat_fnc_contact_look_holds) });
 				};
 			};
 		};

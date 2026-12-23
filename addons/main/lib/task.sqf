@@ -387,7 +387,8 @@ bcombat_fnc_held_fire_intact = {
 		&& { currentCommand _unit == (_order select 2) }
 		&& { (group _unit call bcombat_fnc_group_get_waypoint) isEqualTo _waypoint }
 		&& { !("opening" in _state) || {
-			(_unit getVariable ["bcombat_suppression_time", -1e6]) == (_state get "lastIncoming")
+			// A look taken under fire expects more rounds. Suppression and hits still end it (task_fire_update_peek).
+			((_state get "opening") param [3, ""] == "pressed" || { (_unit getVariable ["bcombat_suppression_time", -1e6]) == (_state get "lastIncoming") })
 				// The lean's own root motion is not a walk.
 				&& { [_unit, _state get "enemy", [_unit getVariable ["bcombat_peek_stance", ""]] call bcombat_fnc_lean_is_pose] call bcombat_fnc_may_raise_in_cover }
 		} }
@@ -408,7 +409,8 @@ bcombat_fnc_opening_probe = {
 		([_unit, _enemy, _raw, _now, _base] call bcombat_fnc_cover_rises) params ["_view", "_age", "_rises"];
 		private _level = _unit getVariable ["bcombat_suppression_level", 0];
 		private _bold = [_unit] call bcombat_fnc_initiative_disposition;
-		(([_view, _level, _bold, _age, _rises, false, [_unit,_enemy] call bcombat_fnc_position_check] call bcombat_fnc_opening_choice) select 0) == _pose
+		private _pressed = (_state get "opening") param [3, ""] == "pressed";
+		(([_view, _level, _bold, _age, _rises, false, [_unit,_enemy] call bcombat_fnc_position_check, _pressed] call bcombat_fnc_opening_choice) select 0) == _pose
 	};
 	if ([_pose] call bcombat_fnc_lean_is_pose) exitWith {
 		[_unit] call bcombat_fnc_lean_permitted && { [_unit, _pose, _now, _enemy] call bcombat_fnc_lean_opening_intact }

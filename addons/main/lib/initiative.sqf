@@ -140,6 +140,7 @@ bcombat_fnc_initiative_edge = {
 // actually admitted a task. Never repeat a look on the same old sight.
 bcombat_fnc_initiative_opening = {
 	params ["_unit", "_target", "_raw", "_point", "_level", "_bold", "_fails", ["_trigger", "initiative"], ["_decision", createHashMap]];
+	private _pressed = _trigger == "pressed";
 	if !([_unit, _target] call bcombat_fnc_may_raise_in_cover) exitWith { "" };
 	if !([_unit, bcombat_task_prio_initiative, "fire"] call bcombat_fnc_owner_may_act) exitWith { "" };
 	// A lean still being restored keeps the body (lib/lean.sqf).
@@ -152,10 +153,10 @@ bcombat_fnc_initiative_opening = {
 	private _hold = [_unit] call bcombat_fnc_cover_hold;
 	private _spot = [];
 	if (!_view && { _rises isEqualTo [] } && { _stance == "Middle" } && { _age >= 0 }
-		&& { ([_view, _level, _bold, _age, [], true] call bcombat_fnc_opening_choice) select 0 == "edge" }) then {
+		&& { !_pressed } && { ([_view, _level, _bold, _age, [], true] call bcombat_fnc_opening_choice) select 0 == "edge" }) then {
 		_spot = [_unit, _target, _point, _hold] call bcombat_fnc_initiative_edge;
 	};
-	([_view, _level, _bold, _age, _rises, _spot isNotEqualTo [], [_unit,_target] call bcombat_fnc_position_check] call bcombat_fnc_opening_choice) params ["_winner", "_options"];
+	([_view, _level, _bold, _age, _rises, _spot isNotEqualTo [], [_unit,_target] call bcombat_fnc_position_check, _pressed] call bcombat_fnc_opening_choice) params ["_winner", "_options"];
 	if ("options" in _decision) exitWith {
 		(_decision get "options") append (_options select [2]);
 		_decision set ["edge",_spot];
@@ -184,6 +185,24 @@ bcombat_fnc_opening_commit = {
 	if !([_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_target, 1, _plan]] call bcombat_fnc_task_set) exitWith { "" };
 	_unit setVariable ["bcombat_initiative", [time, _fails + 1, "fire"]];
 	"fire"
+};
+
+// Experimental: Fight From the Hold. Steady fire never gives the quiet that a rise otherwise waits for, so a soldier
+// who holds cover blind lies there while the fight is lost. With the setting on, the rise is also compared while rounds
+// are still coming in, with the pressure as its cost (bcombat_fnc_recover_value). Heavy fire and a recent hit keep him
+// down, and he stays down for a few seconds after every rise.
+bcombat_hold_fight_level = 60;
+bcombat_hold_fight_hit = 5;
+bcombat_hold_fight_rest = [2, 6];
+
+// True when _unit, holding cover under fire, may weigh a rise now although there has been no lull.
+bcombat_fnc_hold_fight_due = {
+	params ["_unit", "_s", "_struck", "_cmd"];
+	bcombat_allow_hold_fight && { _s get "held" } && { !_struck } && { _cmd == "STOP" }
+		&& { time - (_unit getVariable ["bcombat_suppression_time", -1e6]) < ([_unit] call bcombat_fnc_initiative_lull) }
+		&& { (_s get "level") <= bcombat_hold_fight_level }
+		&& { time - (_unit getVariable ["bcombat_last_hit", -1e6]) >= bcombat_hold_fight_hit }
+		&& { time - (_unit getVariable ["bcombat_task_end_time", -1e6]) >= linearConversion ([1, 0, _s get "bold"] + bcombat_hold_fight_rest) }
 };
 
 // _struck: the holder's own round has just stopped in his cover (bcombat_fnc_lean_struck). That is something to
@@ -227,7 +246,8 @@ bcombat_fnc_initiative_offer = {
 
 	private _bold = _s get "bold";
 	private _level = _s get "level";
-	if (_level > 30 + 30 * _bold) exitWith { "" };
+	private _pressed = [_unit, _s, _struck, _cmd] call bcombat_fnc_hold_fight_due;
+	if (_level > 30 + 30 * _bold && { !_pressed }) exitWith { "" };
 
 	// [last attempt time, attempts without contact, last action]. Each attempt that drew no contact
 	// doubles, then triples, the wait before the next one (hysteresis).
@@ -238,7 +258,7 @@ bcombat_fnc_initiative_offer = {
 		_fails = 0;
 	};
 	private _lull = [_unit] call bcombat_fnc_initiative_lull;
-	private _ordinary = _struck || { time - _lastActivity >= _lull && { time - _lastTry >= _lull * (1 + (_fails min 2)) } };
+	private _ordinary = !_pressed && { _struck || { time - _lastActivity >= _lull && { time - _lastTry >= _lull * (1 + (_fails min 2)) } } };
 	// A fresh landing can go blind before the ordinary lull expires.
 	// Stagger these checks and give actual shots and danger precedence.
 	private _episode = if (_holdingCover && { !_struck && { _cmd == "STOP" } }) then {
@@ -251,7 +271,11 @@ bcombat_fnc_initiative_offer = {
 	private _working = _s get "working";
 	private _seen = _s get "seen";
 	if (_sweep && { !_holdingCover } && { !_working }) then { [_s] call bcombat_fnc_voluntary_free; };
-	if (!_ordinary && { !_review }) exitWith {};
+	if (_pressed) then {
+		_s set ["trigger", "pressed"];
+		(_options select 1) set [1, [_level, _bold, true] call bcombat_fnc_recover_value];
+	};
+	if (!_ordinary && { !_review } && { !_pressed }) exitWith {};
 	if (_review && { _dist >= bcombat_halt_min_distance && { _seen >= 0 } }
 		&& { [_unit,_target,_episode] call bcombat_fnc_position_permitted }) then {
 		if (_working) then {
