@@ -4,6 +4,7 @@
     python3 -I read.py verdict ON OFF DIR [DIR ...]
     python3 -I read.py states SCENE ARM[,ARM...] DIR [...] [--lanes 0,2] [--from 0] [--to 47]
     python3 -I read.py standing SCENE ARM[,ARM...] DIR [...] [--lanes 0,2] [--from 0] [--to 24]
+    python3 -I read.py stance SCENE ARM[,ARM...] DIR [...] [--lanes 0,2] [--from 24] [--to 47]
     python3 -I read.py events SCENE ARM[,ARM...] DIR [...] [--lanes 0,2] [--from 0] [--to 47]
 
 diff: ARM minus REFERENCE, paired by block. Copies of an arm (ARM#2) are averaged, the lanes asked for are averaged within a
@@ -14,6 +15,7 @@ after it on bare and on walled lanes, and wAdvance in the two advance scenes. `w
 as a share of the level without the feature. The control is the arm of the two that ran twice, or `on`.
 states: where the seconds and the metres north of a soldier go, by what he was doing.
 standing: share of a soldier's time, by the definitions of larger_fights_baseline/who_stands.py.
+stance: the seconds a soldier moves standing, crouched and prone, the metres north and the speed.
 events: decision log entries and tasks a soldier, by kind.
 The measures up to `eastPlan` (stride) and `eAlive` (advance) are the benchmark's own. The others come from the half-second trace:
 still = below 0.3 m/s, stop = still for 4 s or more without a break. Contact is 0 to 24 s in the stride scenes.
@@ -246,6 +248,25 @@ def cmd_standing(args):
             print(f"{'  ' + what:34}" + "".join(f"{part[a][kind, what] / max(total[a], 1e-9):16.2f}" for a in arms))
 
 
+def cmd_stance(args):
+    arms = args.arms.split(",")
+    seconds, metres, soldiers = defaultdict(Counter), defaultdict(Counter), Counter()
+    for m in missions(args.dirs, args.scene):
+        arm = m["arm"].partition("#")[0]
+        for lane in m["trace"]:
+            if arm in arms and (not args.lanes or lane in args.lanes):
+                soldiers[arm] += len(m["trace"][lane][0][1])
+                for dt, dy, _, still, _, s in spans(m, lane, args.lo, args.hi):
+                    what = "still" if still else {0: "moving, standing", 1: "moving, crouched", 2: "moving, prone"}.get(s[6], "moving, other")
+                    seconds[arm][what] += dt
+                    metres[arm][what] += dy
+    print(f"{args.scene}, lanes {args.lanes or 'all'}, {args.lo:g} to {args.hi:g} s. Seconds, metres north and m/s a soldier")
+    print(f"{'':20}" + "".join(f"{a:>26}" for a in arms))
+    for what in ("still", "moving, standing", "moving, crouched", "moving, prone", "moving, other"):
+        print(f"{what:20}" + "".join(f"{seconds[a][what] / max(soldiers[a], 1):10.1f} s{metres[a][what] / max(soldiers[a], 1):+7.1f} m"
+                                     f"{metres[a][what] / max(seconds[a][what], 1e-9):5.1f}" for a in arms))
+
+
 def cmd_events(args):
     arms = args.arms.split(",")
     count, soldiers = defaultdict(Counter), Counter()
@@ -275,7 +296,7 @@ def main():
     v = sub.add_parser("verdict")
     v.add_argument("on")
     v.add_argument("off")
-    for name in ("states", "standing", "events"):
+    for name in ("states", "standing", "stance", "events"):
         s = sub.add_parser(name)
         s.add_argument("scene")
         s.add_argument("arms")
@@ -285,7 +306,7 @@ def main():
         s.add_argument("dirs", nargs="+")
         s.add_argument("--lanes", type=lambda v: [int(x) for x in v.split(",")], default=[])
     args = parser.parse_args()
-    {"diff": cmd_diff, "verdict": cmd_verdict, "states": cmd_states, "standing": cmd_standing, "events": cmd_events}[args.cmd](args)
+    {"diff": cmd_diff, "verdict": cmd_verdict, "states": cmd_states, "standing": cmd_standing, "stance": cmd_stance, "events": cmd_events}[args.cmd](args)
 
 
 if __name__ == "__main__":
