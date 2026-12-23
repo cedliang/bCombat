@@ -1945,6 +1945,19 @@ bcombat_fnc_cover_retry_check = {
 	[_unit, _enemy, true, true, [], "reconsider", -1, _oldPos] call bcombat_fnc_evasive_cover;
 };
 
+// Interrupts the engine's ATTACK: his combat mode to BLUE and back within this unscheduled call. Returns the command
+// the ATTACK covered. The caller asks bcombat_fnc_can_interrupt_attack first.
+bcombat_fnc_attack_pulse = {
+	params ["_unit"];
+	private _mode = unitCombatMode _unit;
+	_unit setUnitCombatMode "BLUE";
+	private _below = currentCommand _unit;
+	if (local _unit && { alive _unit && { unitCombatMode _unit == "BLUE" } }) then {
+		_unit setUnitCombatMode _mode;
+	};
+	_below
+};
+
 // Only the first planner leg of a fresh reaction can cancel ATTACK.
 // After our doMove an uncovered MOVE may be ours or a new order.
 // Keep the bounded moveTo fallback then, and for player Engage.
@@ -1968,11 +1981,7 @@ bcombat_fnc_cover_travel = {
 		// pending write can follow the soldier across locality or a task.
 		[_unit] call bcombat_fnc_cover_spend_review;
 		private _mode = unitCombatMode _unit;
-		_unit setUnitCombatMode "BLUE";
-		private _below = currentCommand _unit;
-		if (local _unit && { alive _unit && { unitCombatMode _unit == "BLUE" } }) then {
-			_unit setUnitCombatMode _mode;
-		};
+		private _below = [_unit] call bcombat_fnc_attack_pulse;
 		_attack = [_unit] call bcombat_fnc_in_engine_attack;
 		// A buried personal MOVE can still report DoNotPlan at the old
 		// point. Only an empty command permits a new doMove.
