@@ -6,6 +6,12 @@
 
 At 80 m behind low walls, a bCombat squad caught walking by three ambushers kills fewer of them than the same squad under Arma's own danger handling, and loses more men ([first measured](../plans/contact_posture.md#3-does-it-hold-beyond-this-scene-the-fight-does)). Which of the things bCombat does to a soldier in the first minute costs the lives and the kills, and what would he have to do instead?
 
+## Answer
+
+**In the first ten seconds bCombat takes the soldier off a shot he already has.** It does so with two orders, the run to a barrier a few metres away and the order to lie flat. Either alone costs him little, because the other then takes its place. Without both, a squad at 80 m fights as well as under Arma's own handling: 0.9 more kills of three and 0.26 more of each soldier's life.
+
+What he should do instead is weigh the shot in hand against leaving it. That is one more option in the decision he already makes. The [prototype](../plans/answer_close_fire.md) does this and brings back most of the gap.
+
 ## What the first logs already say
 
 Read from the 32 missions of the contact-posture work (`E60`, `E30`, build `04672d8`), before any new run.
@@ -61,7 +67,9 @@ Each arm switches one thing off. Bold marks a cause by the rule above: 0.32 kill
 - **Everything off equals Arma's handling** (+0.02 ±0.08 kills, 0.00 ±0.02 deaths). At 80 m nothing else acts.
 - **Two orders make the whole difference, and only together.** The run to cover and the order to lie down. Neither alone gives back half. Without both, all of the lives and 0.84 of the kills are back. The suppression level counts only through the stance: it opens the window in which he is told to lie down.
 - **Why they need each other.** Without the run he is told to go flat, and spends 3.4 of the first 10 s prone in the open. Without the stance orders he runs as before.
-- **The fire task helps** (a lead at 2.5 standard errors). The hold and the voluntary actions cost at most a little.
+- **The fire task helps.** Without it a squad kills 0.35 ±0.14 fewer, and a second run gave 0.32 ±0.16 [`P7a`, `P7b`]. Together that is 0.34 ±0.11, a cause by the rule, in bCombat's favour. With `doTarget` in place of `doFire`, the form of `claude/fire_order_release`, it does as well (−0.10 ±0.15 kills, +0.04 ±0.04 deaths against shipped).
+- **The hold and the voluntary actions** cost at most a little.
+- **The prototype's panels repeat the main arms** [`P5a`, `P5b`, `P7a`, `P7b`]. Neither run nor stance orders: +0.93 ±0.10 kills and −0.27 ±0.03 deaths on 128 further missions. Arma's handling: +0.76 ±0.09 and −0.22 ±0.02 on 224.
 
 ### The mechanism: he is taken off his shot
 
@@ -131,6 +139,17 @@ So the still second is mostly the body: starting to walk, turning and getting up
 
 - **A finding by the plan's rule: everything off does not equal Arma's handling here.** It kills 0.27 ±0.09 more and loses 0.07 ±0.03 fewer. The difference lies inside the margins set beforehand but beyond two standard errors. What the cut leaves in place is bCombat's own danger FSM in Arma's stead, hearing, and the skill bookkeeping. *Which of them helps was not examined.*
 - **Fight From Cover** gains less than its mark of 0.36 kills, and saves lives. See [its record](../plans/contact_posture.md#read-again-by-wave-and-by-field).
+
+### Does it hold elsewhere at close range?
+
+32 missions a scene, half at 30 and half at 60 fps, all at 80 m [`X1` to `X4`]. *Neither* means no run and no stance orders. The rule set beforehand: the cause holds in a scene if *neither* gains 0.32 kills (0.64 against six) or saves 0.10 deaths, beyond two standard errors.
+
+| Scene | Shipped, kills / deaths | Neither | Arma's handling | The cause |
+| --- | --- | --- | --- | --- |
+| No cover at all | 2.09 / 0.58 | +0.47 ±0.27 / −0.14 ±0.07 | +0.28 ±0.30 / −0.07 ±0.08 | **Not shown** by the letter, 1.8 standard errors. Nobody runs here, and without the stance orders alone: +0.50 ±0.21 / −0.17 ±0.06 |
+| Walls that hide a standing man | **0.66** / 0.65 | **+2.16 ±0.19 / −0.29 ±0.07** | +2.13 ±0.17 / −0.32 ±0.06 | **Holds, and is far larger.** From behind such a wall he sees nothing: 15 s blind of the minute |
+| Ambushers who advance | 2.81 / 0.28 | +0.19 ±0.08 / **−0.12 ±0.05** | +0.19 ±0.08 / −0.06 ±0.04 | **Holds,** in lives. Everybody wins this fight |
+| Six ambushers | 0.05 of 6 / 1.00 | +0.45 ±0.21 / −0.02 ±0.02 | +0.11 ±0.09 / 0.00 | **Not shown.** Every squad is wiped out, under Arma's handling too |
 
 ### At 80 m the fields are not equal, and what that did to first waves
 
