@@ -10,6 +10,7 @@ These probes read a soldier's state on the server and on a Headless Client befor
 | `test_probe_locality_fallback.sqf` | What does the danger FSM do when its soldier leaves during the fallback's pause? Needs `danger_trace.patch`, which only logs |
 | `test_probe_locality_orders.sqf` | Do `moveTo`, `doWatch` and `doTarget` come back with the soldier, and for how long? With soldiers who never leave beside them |
 | `test_probe_locality_actions.sqf` | The same for a real peek, a dash and a `moveTo` under `ATTACK` |
+| `test_probe_locality_holdfire.sqf` | Does a `doFire` order survive the trip and a hold-fire order, and what ends it? Mostly soldiers who never leave |
 | `locality_recorder.sqf` | Used by the first two on both machines. Writes a line whenever a soldier's state changes |
 | `read_states.py` | Reads the log of the first: `python3 -I read_states.py LOG [state ...]` |
 

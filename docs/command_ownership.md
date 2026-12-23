@@ -332,6 +332,12 @@ At the existing unscheduled release, `bcombat_fnc_task_rejoin` issues `doFollow`
 - **Left open**: a lock without `ANIM` that arrives during an action is still lifted at its end. A pose sent 0.3 to 0.5 s after the claim can be lost ([counts](plans/framework_guards.md#the-pose-that-comes-late)). The native lean's exit still animates a captive whose `ANIM` is free.
 - **Tests**: `test_framework_guards`, `test_hc_framework_guards`. No framework was loaded. The [server checklist](research/framework_compatibility.md#checklist-for-a-server-with-the-frameworks) lists what to confirm with the real ones.
 
+### 4.12 A `doFire` order overrides hold fire — *confirmed (probe)*, open
+
+- The fire task's `doFire` stands after the task has ended. When the mission then orders the group to hold fire (`BLUE`), the soldier goes on shooting at that enemy: 15 of 16, with no change of machine. It comes back with a soldier who returns to the machine that gave it.
+- `bcombat_fnc_lof_cancel_fire_order` does not end it: `doTarget objNull` and `doWatch objNull` leave a `doFire` standing, and so does `doFire objNull`. A new `doFire` at a helper object that is deleted at once ended it, 4 of 4.
+- [Counts, scene and what was not checked](plans/locality_audit.md#a-fault-that-needs-no-transfer).
+
 ---
 
 ## 5. What B3a should take from this

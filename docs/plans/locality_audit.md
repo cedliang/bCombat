@@ -6,7 +6,7 @@
 
 A mission can move a squad from the dedicated server to a Headless Client and back at any time, also in the middle of something bCombat does. Many commands act only on the machine that called them. The old owner still holds them, the new one never sees them, and they come back with the soldier. The [framework guards](framework_guards.md) and the [skill fix](skill_baseline.md) each closed one such case. This record goes through all the others.
 
-**One new fault, fixed.** A soldier who left in the middle of a peek's look, or of a cover walk by `moveTo`, faced the old point for good after he came back. Everything else is given back, harmless, or the engine's own doing. The three cases that started the audit, the danger fallback's pause, a burst cut by a transfer and a lost strong stance, are not bCombat faults.
+**One new fault, fixed.** A soldier who left in the middle of a peek's look, or of a cover walk by `moveTo`, faced the old point for good after he came back. Everything else is given back, harmless, or the engine's own doing. The probes also turned up [a fault that needs no transfer](#a-fault-that-needs-no-transfer): the fire task's order overrides hold fire. It is described here and not fixed. The three cases that started the audit, the danger fallback's pause, a burst cut by a transfer and a lost strong stance, are not bCombat faults.
 
 There is no new setting. What a soldier does in a fight is unchanged.
 
@@ -28,6 +28,7 @@ There is no new setting. What a soldier does in a fight is unchanged.
 | **`doWatch` a point, ended by bCombat** (a peek's look, a cover walk by `moveTo`) | Calling machine | The cleanup ran and skipped the command | No watch | **He turned back to the old point: 27 of 27 from the server, for as long as we looked (60 s and a 40 m walk)** | **Fault, fixed here** |
 | `doWatch` a point, left on purpose (cover arrival, fire, throw, suppression) | Calling machine | Kept | No watch | Back. It would be there without a transfer too ([watch residue](../command_ownership.md#44-watch-residue)) | Not a locality matter |
 | `doTarget` | Calling machine | Kept | No target of ours | Back while the enemy is near, 22 of 22. Dropped if he had moved 1500 m away, 5 of 5. Soldiers who stayed kept it, 5 of 5 | Harmless |
+| `doFire` of the fire task | Calling machine | Kept | No order of ours. Held fire under `BLUE`, 48 of 48 | Back, and it overrides hold fire. Under `BLUE` 40 of 40 with a bare order fired again, and 5 of 8 from the real fire task. So do soldiers who never left | Not a locality matter, but a fault. See [below](#a-fault-that-needs-no-transfer) |
 | `suppressFor` and the burst record | Order: calling machine. Record: on the soldier | Record dropped | No burst of ours. He fires as usual | At most the rest of the burst. Not told apart from his normal fire | Harmless |
 | Unit combat mode, `BLUE` for an instant | Network | Set and given back within one call | — | — | No fault. Read. A `BLUE` set by hand crossed and stayed, 22 of 22 |
 | Group combat mode | Network. bCombat never changes it | — | — | — | Read |
@@ -48,7 +49,7 @@ There is no new setting. What a soldier does in a fight is unchanged.
 
 - **The danger FSM of a soldier who becomes remote stands still on the machine he left.** Its conditions are not evaluated, its state and local variables stay, and it goes on in the frame after he returns. A time limit in it has usually passed by then. Danger on the new owner starts an FSM of its own there. A condition such as `!local _this` in a danger FSM is therefore never true at the moment it is meant for. 25 of 25 soldiers.
 - **`doWatch` a point belongs to the machine that called it** and comes back with the soldier. It has no end of its own: it overrode the formation's sector for the 60 s we looked and through a 40 m walk, with or without a transfer (5 of 5 each). `doWatch objNull` in the `Local` event on return ends it, 5 of 5.
-- **An order does not survive a transfer**, neither on the new owner nor on the old one afterwards. That covers `doStop` and `doMove`.
+- **`doStop` and `doMove` do not survive a transfer**, neither on the new owner nor on the old one afterwards. `doTarget` and `doFire` come back on the old one.
 - **`setUnitPos` crosses only sometimes.** The other machine does not see it before the transfer. In 17 of 44 handovers it was lost, and then for the old owner as well. A mission that needs a stance should set it again in its own `Local` handler.
 - A lone soldier's group changes owner within 0.01 to 0.06 s. A group of two or more takes 4 to 9 s.
 
@@ -71,6 +72,25 @@ Rejected: clearing every watch on return. It would take away the mission's.
 | W3, a watch of the mission's own | Passes | Passes |
 
 The test sets the marks its tasks set and lets the real cleanups run. It passed 10 of 10 on the branch.
+
+## A fault that needs no transfer
+
+A `doFire` order overrides hold fire. The soldier goes on shooting at that enemy after his group is set to `BLUE`, and bCombat's fire task gives this order. Not fixed here: it has nothing to do with machines, and a fix changes what soldiers do in a fight.
+
+Measured on the base with bCombat on. The enemy was visible at 120 m, passive and invulnerable, and the group went to `BLUE` 2.5 s after the order, or 8 s after the fire task had been ended.
+
+| Soldiers | Fired on under `BLUE` | Rounds in 18 s |
+| --- | ---: | ---: |
+| Real fire task, never left | 15 of 16 | 21 to 25 |
+| Real fire task, went to the client and back | 5 of 8 | 25 to 27 |
+| No order, went to the client and back | 0 of 8 | 0 |
+
+With bCombat off, a bare `doFire` did the same. The four who held fire did not have the enemy as their assigned target when `BLUE` came, so the task had probably not given them the order.
+
+- **What does not end the order**: `doTarget objNull`, `doWatch objNull`, both together, `doFire objNull`, `doFollow` self, `doStop`, `doMove`, `setUnitCombatMode "BLUE"`, `suppressFor 0`, and `FIREWEAPON` or `TARGET` switched off for half a second. `forgetTarget` and an enemy out of sight for 5 s only pause it.
+- **What does**: a new `doFire` at a helper object that is deleted at once. 4 of 4 fired no further round in 20 s.
+- **Consequence in the code**: `bcombat_fnc_lof_cancel_fire_order` uses `doTarget objNull` and `doWatch objNull`, so it does not cancel the `doFire`. It runs when permission to fire is withdrawn and when a friend blocks the lane. *Verify*: whether a blocked soldier fires again at the old target once his fire lock is lifted.
+- *Verify* also that the order ends with the target's death.
 
 ## Limits
 
