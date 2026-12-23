@@ -34,8 +34,18 @@ PANELS = {  # panel: (cases, offsets, resets), a mission of each arm for each re
     "leftovers": (same("none full nodeath contact silent killed all guer east", [0, 180]), NEAR, ["none"]),
     "knowledge": (same("none silent unknown walk corpses forget dead eastsilent full", [0, 60]), NEAR, ["none"]),
     "reset": (same("none1 none2 full1 full2 full3 silent1 silent2 silent3 contact", [0, 75]), NEAR, ["none", "groups", "centers", "friend", "skip"]),
+    "behaviour": ([(first + mood.lower(), first, "bench", "west", [0, 60], mood) for first, mood in (
+        ("none", "AWARE"), ("none", "CARELESS"), ("none", "COMBAT"), ("full", "CARELESS"), ("full", "SAFE"), ("full", "COMBAT"),
+        ("silent", "CARELESS"), ("silent", "SAFE"), ("silent", "COMBAT"))], NEAR, ["none"]),
+    "moved": ([(n, f, c, "west", [0, 60]) for n, f, c in [("none", "none", "bench"), ("full", "full", "bench"), ("silent", "silent", "bench"),
+               ("fullmoved1", "full", "moved"), ("fullmoved2", "full", "moved"), ("silentmoved1", "silent", "moved"), ("silentmoved2", "silent", "moved"),
+               ("silentseen1", "silent", "movedseen"), ("silentseen2", "silent", "movedseen")]], NEAR, ["none"]),
+    "after": ([(n, f, c, "west", [0, 60]) for n, f, c in [("none", "none", "bench"), ("full", "full", "bench"),
+               ("fullkilledstay1", "full", "killedstay"), ("fullkilledstay2", "full", "killedstay"), ("fullgonestay", "full", "gonestay"),
+               ("silentkilledstay", "silent", "killedstay"), ("silentgonestay", "silent", "gonestay"),
+               ("silentmovedstay1", "silent", "movedstay"), ("silentmovedstay2", "silent", "movedstay")]], NEAR, ["none"]),
     "distance": (same("none1 none2 full1 full2 full3 full4 silent1 silent2 silent3", [0]), FAR, ["none"]),
-    "long": (same("none1 none2 full1 full2 full3 silent1 silent2 silent3 contact", [0, 600, 1200, 1800]), NEAR, ["none"]),
+    "long": (same("none1 none2 full1 full2 east1 silent1 silent2 silent3 contact", [0, 600, 1200, 1800]), NEAR, ["none"]),
 }
 
 
@@ -64,7 +74,7 @@ def main():
     init = (source / "initServer.sqf").read_text()
     anchor = "private _bench = [\n"
     assert init.count(anchor) == 1
-    seconds = 100 + max(max(c[4]) for c in cases) + 40
+    seconds = 190 + max(max(c[4]) for c in cases) + 40
     with tempfile.TemporaryDirectory(prefix="bcombat-ug-") as temp:
         root = Path(temp)
         checkout = harness.ab_checkout()

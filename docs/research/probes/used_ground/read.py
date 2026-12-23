@@ -2,7 +2,8 @@
 
     python3 docs/research/probes/used_ground/read.py DIR_OR_LOG... [--routes]
 
-A walk is deflected when its planned route leaves the straight line by more than 24 m. On fresh ground the most is 16 m.
+A walk is deflected when its planned route leaves the straight line by more than 28 m. On fresh ground the most is 16 m, except from
+one start (lane 8, 600 m east) with exactly 28 m in both arms.
 """
 import argparse
 from collections import defaultdict
@@ -10,7 +11,7 @@ import json
 from pathlib import Path
 import re
 
-LIMIT = 24
+LIMIT = 28
 WALK = re.compile(r"\[UG\] walk (\d+) (\w+) wait=(\d+) dx=(\S+) dy=(\S+) x10=(\S+) y10=(\S+) dev=(\S+) n=(\d+) len=(\d+) end=(-?\d+)")
 
 

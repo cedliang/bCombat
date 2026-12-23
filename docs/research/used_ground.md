@@ -21,3 +21,8 @@ Probe: [`probes/used_ground`](probes/used_ground/README.md). A walk is **deflect
 3. **Distance.** The effect is gone at the smallest distance from which no walk in either arm is deflected, farther ones included.
 4. **Time.** Gone at the first wait after which no walk is deflected. If none, the longest wait tried is the lower bound.
 5. **Benchmarks.** Chained against fresh missions of the same build at the same moment, shipped settings. A scenario is *touched* when squads or soldiers on a route are deflected in later scenes and never in fresh ones, or when a headline measure moves by more than 2.5 standard errors of the difference between missions. The first scene of a chained mission is compared as well: it has seen no fight and must not differ, or the comparison itself is off. With this many measures some will pass 2.5 by chance, so a measure alone, without deflection, is reported as *possibly touched*.
+
+Added after the leftover panels and before the first benchmark run:
+
+6. On fresh ground one start of the probe (lane 8, 600 m east) has a planned route 28 m off the line in both arms and every case. The limit for criteria 1 to 4 is therefore *more than 28 m*.
+7. In COMBAT the engine plans about 25 m at a time, so the first route cannot show a detour. A squad leader in a benchmark also counts as deflected when he stands at least 8 m farther beside the line to his waypoint after 15 s than any leader of that scene does in fresh missions.

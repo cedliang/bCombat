@@ -1,5 +1,5 @@
 // What an earlier fight leaves on a piece of ground. Written by docs/research/probes/used_ground/run.py into the mission as a benchmark.
-// Up to nine lanes, 2.6 km or more apart, each with its own case: [name, first scene, cleanup, second side, [seconds after the cleanup, ...]].
+// Up to nine lanes, 2.6 km or more apart, each with its own case: [name, first scene, cleanup, second side, [seconds after the cleanup, ...], behaviour of the walkers].
 // First scene (75 s): six riflemen walk north on a MOVE waypoint. Two enemies 170 m north-east fire on them for 25 s, nobody can be
 // hurt. At 40 s three enemies open fire from 110 m, 35 degrees right of the route, and the squad can be hurt.
 //   full      as above                       nodeath  the squad cannot be hurt
@@ -10,6 +10,8 @@
 // Cleanup, always every soldier and group:
 //   bench     as the benchmarks do            all     and every object, weapon and crater left within 400 m
 //   killed    the enemies die first, 3 s before they are deleted            dead   the same, and their bodies stay
+//   moved     the enemies are put 500 m further east and deleted 0.5 s later       movedseen  the same, revealed to the squad there first
+//   killedstay, gonestay, movedstay   the enemies die, are deleted or are put 500 m further east, and the squad lives on for 90 s
 //   forget    every squad member forgets every enemy first (forgetTarget)
 // Then, after each wait, soldiers of the second side get a MOVE waypoint 1,400 m north: a squad of six on the squad's old start and
 // single riflemen at offsets. Nobody meets anybody. For each: the first planned route (its farthest point left or right of the
@@ -47,7 +49,7 @@ if (["ug"] call BCB_runScenario) then {
 	};
 	UG_lane = {
 		params ["_id", "_case", "_base"];
-		_case params ["_name", "_first", "_clean", "_second", "_waits"];
+		_case params ["_name", "_first", "_clean", "_second", "_waits", ["_mood", "AWARE"]];
 		private _team = [];
 		private _foes = [];
 		private _known = -1;
@@ -87,6 +89,17 @@ if (["ug"] call BCB_runScenario) then {
 			_dead = { !alive _x } count _team;
 			if (_clean == "forget") then { { private _foe = _x; { (group _x) forgetTarget _foe } forEach _team } forEach _foes };
 			if (_clean in ["killed", "dead"]) then { { _x allowDamage true; _x setDamage 1 } forEach _foes; sleep 3 };
+			if (_clean in ["moved", "movedseen"]) then {
+				{ _x setPosATL ((getPosATL _x) vectorAdd [500, 0, 0]) } forEach _foes;
+				sleep 0.2;
+				if (_clean == "movedseen") then { { private _foe = _x; { _x reveal [_foe, 4] } forEach _team } forEach _foes };
+				sleep 0.3;
+				{ private _foe = _x; diag_log text format ["[UG] foe %1 %2 at=%3 believed=%4", _id, _name, (getPosATL _foe) vectorDiff _base, ((leader (group (_team select 0))) getHideFrom _foe) vectorDiff _base] } forEach _foes;
+			};
+			if (_clean == "killedstay") then { { _x allowDamage true; _x setDamage 1 } forEach _foes };
+			if (_clean == "gonestay") then { { deleteVehicle _x } forEach _foes };
+			if (_clean == "movedstay") then { { _x setPosATL ((getPosATL _x) vectorAdd [500, 0, 0]) } forEach _foes };
+			if (_clean in ["killedstay", "gonestay", "movedstay"]) then { sleep 90 };
 			private _old = [_team + _foes, _team] select (_clean == "dead");
 			private _groups = (_team + _foes) apply { group _x };
 			{ deleteVehicle _x } forEach (_old + _wall);
@@ -112,7 +125,7 @@ if (["ug"] call BCB_runScenario) then {
 				private _places = [[_at], [[0,0,0],[5,-5,0],[-5,-5,0],[10,-10,0],[-10,-10,0],[15,-15,0]] apply { _at vectorAdd _x }] select (_forEachIndex == 0);
 				private _men = [_side, _class, _places, false] call UG_men;
 				private _g = group (_men select 0);
-				_g setBehaviour "AWARE";
+				_g setBehaviour _mood;
 				_g setCombatMode "YELLOW";
 				private _u = _men select 0;
 				_u setVariable ["UG_at", _at];
