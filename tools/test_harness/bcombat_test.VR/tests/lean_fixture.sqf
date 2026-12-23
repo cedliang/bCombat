@@ -90,7 +90,14 @@ private _ready = [{
 			|| { ([_u, _u targetKnowledge _e] call bcombat_fnc_opening_age) < 0 }
 	} < 0
 }, 14] call BCT_waitUntil;
-[_ready, "kneeling actors personally acquired their contacts"] call BCT_assertTrue;
+// Name the lanes and what they missed: the order, the pose or the sighting.
+private _missing = if (_ready) then { [] } else {
+	_lanes apply {
+		_x params ["_u", "_e", "", "_case"];
+		[_case, currentCommand _u, animationState _u, ([_u, _u targetKnowledge _e] call bcombat_fnc_opening_age) toFixed 1]
+	}
+};
+[_ready, format ["kneeling actors personally acquired their contacts (lane/command/pose/sighting age: %1)", _missing]] call BCT_assertTrue;
 (call compile preprocessFileLineNumbers "tests\initiative_helpers.sqf") params ["", "_quiet"];
 isNil {
 	{

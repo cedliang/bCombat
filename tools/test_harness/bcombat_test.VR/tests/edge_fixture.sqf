@@ -17,6 +17,10 @@ private _moved = {
 };
 {
 	private _base = [1060 + 2890 * (_forEachIndex mod 3),1050 + 2890 * floor (_forEachIndex / 3),0];
+	// test_hc_locality's single lane used to stand where test_edge_response fights its first lane. The engine keeps
+	// state tied to a place after a fight there, and the lane then sometimes never saw its contact
+	// (docs/research/suite_reliability.md). It stands in the north-west corner, which no other test uses.
+	if (_hc > 0) then { _base = [250,7650,0]; };
 	private _pos = _base vectorAdd [1.39,-2.45,0];
 	private _u = [west,_pos] call BCT_spawnUnit;
 	private _e = [east,_base vectorAdd [0,75,0]] call BCT_spawnUnit;
@@ -50,7 +54,14 @@ private _ready = [{
 			|| { ([_u,_u targetKnowledge _e] call bcombat_fnc_opening_age) < 0 }
 	} < 0
 },14] call BCT_waitUntil;
-[_ready,"stationary actors personally acquired their contacts"] call BCT_assertTrue;
+// Name the lanes that missed it, and what they missed: the order, the pose, the halt or the sighting.
+private _missing = if (_ready) then { [] } else {
+	_lanes apply {
+		_x params ["_u","_e","","_case"];
+		[_case,currentCommand _u,animationState _u,([group _u] call bcombat_fnc_group_halt_state) select 0,([_u,_u targetKnowledge _e] call bcombat_fnc_opening_age) toFixed 1]
+	}
+};
+[_ready,format ["stationary actors personally acquired their contacts (lane/command/pose/halted/sighting age: %1)",_missing]] call BCT_assertTrue;
 (call compile preprocessFileLineNumbers "tests\initiative_helpers.sqf") params ["","_quiet"];
 isNil {
 	bcombat_allow_halt_cover = true;

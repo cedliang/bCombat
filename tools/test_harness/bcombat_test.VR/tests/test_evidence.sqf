@@ -69,7 +69,9 @@ if (_observed) then {
 	private _goal = [_point select 0,_point select 1,0];
 	{
 		_x params ["_age","_answer"];
-		[[_u,_e,_original,_stamp+_age] call bcombat_fnc_chase_point,_answer,"search lifetime"] call BCT_assertEqual;
+		// The rare failure here returned a point where none was due. Name the age and the inputs.
+		[[_u,_e,_original,_stamp+_age] call bcombat_fnc_chase_point,_answer,format ["search lifetime at age %1 (seen %2 now %3 memory %4 s, sight %5, time %6)",
+			_age,_stamp toFixed 4,(_stamp+_age) toFixed 4,bcombat_target_memory_seconds,_original,time toFixed 3]] call BCT_assertEqual;
 	} forEach [[-0.1,[]],[0,_goal],[10,_goal],[11.99,_goal],[12,[]],[60,[]]];
 	[[_u,_u,_original,_stamp] call bcombat_fnc_chase_point,[],"mismatched actor"] call BCT_assertEqual;
 	isNil {

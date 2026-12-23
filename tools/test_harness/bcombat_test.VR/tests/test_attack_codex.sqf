@@ -15,8 +15,14 @@ bcombat_allow_initiative = false;
 [([60,0.5,0,true,false] call bcombat_fnc_cover_expiry_choice) select 0, "screened recovery","ordinary expiry keeps its value"] call BCT_assertEqual;
 private _cleanup = [];
 private _lanes = [];
+// The engine keeps state tied to a place after a fight there. Where earlier tests fought it could leave a
+// stopped soldier out of the ATTACK this test needs (docs/research/suite_reliability.md). The three fighting
+// lanes therefore stand in the band y 250-1000 m, which no other test uses. test_hc_attack_codex runs this
+// file on the headless client earlier in the same mission, so its lanes take the gaps between the server's.
+// The pause lane needs no engine ATTACK.
+private _laneX = [[1500,4100,6700],[2800,5400,8000]] select (!isServer);
 {
-	private _p = [1210+3100*(_forEachIndex mod 3),1130+3100*floor (_forEachIndex/3),0];
+	private _p = if (_x == "pause") then { [1210,4230,0] } else { [_laneX select _forEachIndex,600,0] };
 	private _g = createGroup [west,true];
 	private _l = _g createUnit ["B_Soldier_F",_p vectorAdd [-6,0,0],[],0,"NONE"];
 	private _u = _g createUnit ["B_Soldier_F",_p,[],0,"NONE"];
@@ -39,10 +45,16 @@ private _lanes = [];
 	group _u reveal [_e,4];
 	_u doFire _e;
 } forEach _lanes;
+private _engageFrom = time;
 private _ready = [{
 	(_lanes select [0,3]) findIf { !([_x select 1] call bcombat_fnc_in_engine_attack) } < 0
 },16,0.1] call BCT_waitUntil;
-[_ready,"native engagement present"] call BCT_assertTrue;
+// Each lane's command, behaviour, mode, knowledge, assigned target and speed, to tell a slow engagement from none.
+[_ready,format ["native engagement present (after %1 s: %2)",(time - _engageFrom) toFixed 1,(_lanes select [0,3]) apply {
+	_x params ["_kind","_u","_e"];
+	[_kind,currentCommand _u,behaviour _u,unitCombatMode _u,(_u knowsAbout _e) toFixed 1,assignedTarget _u == _e,(vectorMagnitude velocity _u) toFixed 1,
+		"leader",currentCommand leader _u,unitReady _u,[_u] call bcombat_fnc_task_get_name,(([_u] call BCT_ownerEntries) select [0 max (count ([_u] call BCT_ownerEntries) - 3),3])]
+}]] call BCT_assertTrue;
 if (_ready) then {
 	{
 		_x params ["_kind","_u","_e","_p"];

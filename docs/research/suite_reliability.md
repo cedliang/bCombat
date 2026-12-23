@@ -1,0 +1,265 @@
+# Full-suite reliability
+
+[Research queue](README.md) · Last updated 2026-12-23 · Tested ref: branch `claude/suite_reliability` from master `c95a855` (bCombat 1.28) · [Arma 3 2.22.154089](engine_builds/2.22.154089.md) Linux x64 dedicated, CBA 3.20.0.261124 · [Probes and reader](probes/suite_reliability/README.md)
+
+## Answer
+
+**The full suite does not fail because of host load. It fails because a few tests share engine state with the tests before them, one test measures a known shortfall of cover moves under an engine `ATTACK`, one locality check meets an intermittent late walk after a hand-back, and now and then a whole mission comes up broken.** No measured condition separated failing from passing tests: server frame rate, simulated against real time, CPU and memory wait, swap, the number of live servers or the time a test started. The suite's verdict depends instead on which tests share a mission, and so on the worker count.
+
+Of 70 archived full runs since 16 December, 38 did not pass ([archive](#the-archive)). Per test, confirmed causes first:
+
+| Test | Failed | Kind | Cause | State |
+| --- | --- | --- | --- | --- |
+| `test_attack_codex` | 4/70 archived, 3/4 at `-j 4` here | Missing isolation | **Confirmed.** After fights on the same ground the engine keeps a stopped soldier out of `ATTACK`, with bCombat switched off too. 21 of 22 failed after the five tests that fought there, none of 15 after any one of them. | **Fixed** by moving the lanes: 0 of 11 replays and 0 of 5 full runs failed afterwards |
+| Two setting leaks | (silent) | Missing isolation | **Confirmed.** `expiry_fixture` left initiative off, `test_throwables` left degradation off for every later test in the mission. | **Fixed** |
+| `test_fire_bearing` | 6/70 | Cascade | One missed round turned into 12 messages and 111 script errors. Why the round sometimes records nothing is **unknown**. | Cascade **fixed** |
+| `test_attack_cover` | 21/70, 3/4 at `-j 4` here | Mod shortfall | **Likely.** It fails 22% of the time alone in a fresh mission (9 of 41), all in the cover move under an engine `ATTACK`. It is the shortfall the [benchmark study](benchmark_reliability.md#isolated-assertion-traces) saw in December (3 of 16). | Not fixed. Better diagnostics |
+| `test_attack_cover` precondition | 3/8 after its shard | Missing isolation | **Likely.** After its full-run shard the engine refused the `ATTACK` the test needs in 3 of 8 missions, never alone (0 of 41). The codex symptom on shared ground. | **Moved** to free ground: 0 of 6 after its shard, 0 of 3 full runs |
+| Every movement test of a mission | 4 missions seen | Broken mission | **Confirmed effect, unknown cause.** All soldiers stand in the pose for dragging a wounded man, from which no forward move is possible. | **Flagged** by the harness |
+| `test_hc_locality` edge start | 5/6 shard-order replays here | Missing isolation | **Likely.** Alone it never failed (0 of 11). After only the seven shard tests that share its ground it failed 3 of 3: the lane standing on `test_edge_response`'s first lane never saw its contact. | Lane **moved**: 0 of 4 after the same seven |
+| `test_hc_locality` hand-back walk | 2/4 at `-j 4` here | Unknown | After the group returns from the headless client the soldier walks a fresh order late or the wrong way: slow or failed in 9 of 33 missions, failed alone once. A probe saw the engine do the same with bCombat off, under conditions that differ. | Diagnostics |
+| `test_evidence` search lifetime | 4/70 | Unknown | A pure function returned a point where none was due. No deterministic explanation found. | Diagnostics |
+| `test_c3_hop_guards`, `test_c3_direct_hop` | 3/70, and once here | Unknown | G8 "no room to blend" three times in the archive. Here, once, fresh soldiers of one mission were in an animation the hop treats as busy. | Diagnostics |
+| Others | 1–2/70 each | Unknown | `test_cover_launch_waypoints` 2, nine tests once | Not studied |
+
+**Why 22 December passed.** It did not pass reliably: the archive holds three full runs that day and one passed. The suite has passed 32 of 70 full runs since 16 December, so one pass, or two in a row, is ordinary. The pass rate also depends on the worker count. With `-j auto` the shard count follows free memory, which moves tests between missions. Runs with 10 or more shards passed 27 of 53, runs with fewer 5 of 17. At `-j 4`, `test_attack_codex`, `test_attack_cover` and `test_hc_locality` shared missions with the tests that spoil their ground.
+
+**Full runs here.** At `-j 4` before the ground moves, 0 of 4 passed. With the codex lanes moved, 1 of 2 passed; the other failed `test_attack_cover` K1 and `test_c3_hop_guards` G8, both seen before. With all three moves, 3 of 3 passed with zero script errors ([table](#full-runs-before-and-after)). That is too few runs to state a new pass rate. `test_attack_cover`'s shortfall alone should still fail about one full run in five.
+
+**How to judge a run from now on** is [below](#judging-a-full-run). In short: read the conditions the runner now prints for each failure, treat a drag-pose mission as broken, rerun a failure alone and after its shard, and judge `test_attack_cover` by its rate over at least eight fresh missions, not by one result.
+
+Confidence is high in the codex mechanism, the two leaks and the drag-pose effect, each reproduced with controls. It is moderate in the attack-cover rate (41 missions on one host), in the hc_locality edge-lane explanation (3 of 3 against 0 of 11 alone, then 0 of 4 after the move) and in the attack-cover precondition (3 of 8 against 0 of 41, then 0 of 6 after the move). The hand-back walk, the busy-animation refusals and the drag pose remain unexplained. Nothing here was checked on other hardware, other engine builds or a client machine.
+
+## Question and scope
+
+The maintainer asked why the full suite fails by turns on this machine, what differs between a passing and a failing run of the same test on the same build, and why it passed cleanly a day earlier. The result decides how the coordinator judges a full run before an integration.
+
+Candidate explanations: starved server frames or CPU, memory pressure and swap, boot order and admission, mission time at the start of a test, and state left by earlier tests. For each flaky test the question is whether it asks too much of timing, rejects a legitimate engine outcome, lacks isolation, or exposes a real intermittent defect.
+
+Out of scope: changing `addons/` unless a real defect turned up (none did), and widening what any test accepts. Fixes are test and harness changes for review. Time budget about six hours on a host shared with five other agents' test runs.
+
+## Prior evidence
+
+- [Benchmark reliability](benchmark_reliability.md): `test_attack_cover` failed in 3 of 16 fresh isolated missions in December on v1.25. Its traces show a matching plan while the soldier moves away and a doStop followed by continued motion. This report confirms the rate on 1.28.
+- [Cover travel during ATTACK](attack_launch.md): cover trips under an engine `ATTACK` reach their spot in about 58% of stress-population requests (334/576). The roadmap keeps that question closed until a reproducible departure on the current build.
+- [Native ATTACK and useful cover](attack_tactical_authority_codex.md#independent-field-missions): one playtest mission in which every west soldier stayed in `acinpknlmstpsraswrfldnon` for 130 s, cause unverified. This is the same broken-mission effect.
+- [Steady travel](../plans/steady_travel.md) records frequent suite failures during that work: `test_attack_cover` alone on several runs, "one run of five passed".
+
+## Reproduction
+
+Arma 3 2.22.154089 x64 dedicated server (Linux, Stable), CBA 3.20.0.261124, bCombat 1.28 on `c95a855` plus this branch's test changes. Docker image `ghcr.io/brettmayson/arma3server/arma3server:latest`, seeded volume `bcombat_arma3_test`. 32 cores, about 14 GB free memory and full swap during the work, five other agents running test containers throughout (load was recorded, not controlled).
+
+The branch adds what the runner now records for every test, so most numbers below come from the history file:
+
+- A `PERF` line per test from an in-mission sampler (every 0.5 s): frame rate, the lowest frame rate, simulated against real time and its lowest value, how late a scheduled script woke, and a census of units, dead, groups, objects, scripts, agents and CBA frame handlers before and after.
+- Container CPU and memory stall from cgroup pressure files, and host CPU busy, load and swap-in from `/proc`, sampled through the run ([`run_conditions.py`](../../tools/run_conditions.py)).
+- `STATE` lines naming any `bcombat_*` global, side relation or date a test left changed, `GROUND` lines naming the 250 m cells its soldiers stood on, `POSE` lines naming any soldier in a drag pose, and `DETAIL` lines carrying each failure message in full (the RPT cuts a line at about 1 kB).
+- One JSON line per test in `.hemttout/test/history.jsonl` with all of the above, read by [`suite_history.py`](../../tools/suite_history.py).
+
+```sh
+hemtt build --no-bin
+python3 tools/run_tests.py --no-build --hc -j 4                                   # a full run
+python3 tools/run_tests.py --no-build -j 1 --repeat 8 -k test_attack_cover        # eight fresh missions
+python3 tools/run_tests.py --no-build -j 1 --repeat 3 -k test_hold_fire,test_smoke_evidence,test_chase_orders,test_fire_bearing,test_lean,test_attack_codex
+python3 tools/suite_history.py -k test_attack_codex                              # failing against passing conditions
+python3 tools/suite_history.py --runs                                             # one line per mission
+python3 tools/suite_history.py --ground                                           # the ground map
+python3 -I docs/research/probes/suite_reliability/archive.py /path/to/saved/logs --tests
+```
+
+`-k` takes substrings and keeps registration order. `--repeat` starts the repeats side by side. To replay a full-run shard in its own order the [probe guide](probes/suite_reliability/README.md#replaying-a-shard-in-its-own-order) reorders the registry for one launch. The probes that switch bCombat off, idle, or log engine state are [in the probe folder](probes/suite_reliability/README.md).
+
+## Results
+
+### The archive
+
+The main checkout's `tmp/` holds the console logs of 70 distinct full runs since 15 December (one entry per run id, at least 60 tests, revisions from v1.27 to master). [archive.py](probes/suite_reliability/archive.py) reproduces the count.
+
+| Measure | Value |
+| --- | --- |
+| Full runs that did not pass | 38 of 70 |
+| Runs failed per test | attack_cover 21, hc_locality 6, fire_bearing 6, evidence 4, attack_codex 4, c3_hop_guards 3, cover_launch_waypoints 2, nine others 1 each |
+| Passed, 10 or more shards | 27 of 53 |
+| Passed, fewer than 10 shards | 5 of 17 |
+| Passed by day of the log file | 16 Dec 18/31, 17 Dec 9/18, 18 Dec 1/3, 20 Dec 0/6, 21 Dec 1/2, 22 Dec 1/3, 23 Dec 2/7 |
+
+The dates are file times, and several 23 December files are copies made that night, so the daily split is rough. The revisions differ between runs. The archive shows a suite that has failed about half its full runs throughout, not a recent change.
+
+### Load and timing
+
+Over all tests of this investigation (180 missions, 1043 test results), failing and passing runs of the same test looked alike. For `test_attack_cover` (15 failed of 50):
+
+| Measure, median [range] | Failing | Passing |
+| --- | --- | --- |
+| Server fps | 30.1 [30.1..30.1] | 30.1 [30.1..30.2] |
+| Lowest simulated/real ratio | 0.95 [0.93..1.00] | 0.95 [0.93..1.00] |
+| Script wake delay | 0.03 s | 0.03 s |
+| Container CPU and memory wait | 0 | 0 |
+| Host CPU busy | 15% [11..46%] | 17% [10..46%] |
+| Host swap-in pages over the test | 40 017 | 34 440 |
+
+The same held for every other failing test. Simulated time ran at the real rate in every test except the first of each mission, during the server's start, and those tests passed. The waits in the tests count real seconds, so a starved server would show here as a ratio below 1. It never did after the first test. Host CPU stall stayed below 8% and container CPU stall below 2%. Memory stall reached 30% at times with swap full, without any relation to failures.
+
+Two frame-rate regimes exist. A server without a client runs at 30 fps. The shard with the headless client runs at about 950 fps. At `-j 4` that shard also holds about 16 ordinary tests. The runner packs shards by each test's median duration over its last five passes, kept per checkout in `.hemttout/test/timings.json`. So the same tests mostly meet in the same mission from one run to the next, but the mix drifts as durations change, and two checkouts can shard the same build differently. Between `g1` and `fin1` here, `test_lean` moved into `test_attack_cover`'s mission.
+
+### test_attack_codex: ground spoiled by earlier fights
+
+The codex test asks the engine for an `ATTACK` on three fighting lanes and fails with "native engagement present" when a stopped lane stays in `STOP`. Its lanes stood at y 1130 m, on ground where `test_hold_fire`, `test_smoke_evidence`, `test_chase_orders`, `test_fire_bearing` and `test_lean` fight.
+
+| Missions at `-j 1`, server only | Failed / runs |
+| --- | --- |
+| Codex alone | 0 / 6 |
+| After 60 s idle | 0 / 6 |
+| After any single one of the five | 0 / 15 (3 each) |
+| After lean and 60 s idle | 0 / 3 |
+| After all five (and probe variants between) | **21 / 22** |
+| Leaving out lean, smoke, bearing, hold, chase in turn | 0/3, 1/3, 2/3, 3/3, 3/3 |
+| After all five, the same lanes 860 m north | 0 / 4 |
+| After all five, empty groups deleted first | 4 / 4 |
+
+With **bCombat switched off** (`bcombat_enable = false`) and the same lanes logged by [the engine probe](probes/suite_reliability/test_zz_engine_attack.sqf): alone, every lane formed an `ATTACK` (3/3). After the five tests, the stopped lane at the old spot stayed in `STOP` in 6 of 6, while the same lane 860 m north formed an `ATTACK`. After smoke alone or after the five without smoke, every lane formed an `ATTACK` (3/3 each). `checkVisibility` read 1.0 and the object, group and agent counts showed nothing left over. The failing lane's leader showed an empty `currentCommand`; target knowledge matched passing runs.
+
+The cause is engine state tied to a place, accumulated over several fights and lasting at least 60 s. It is not bCombat state and not a leftover object. What the state is was not confirmed. The binary holds strings for exposure maps (`colorExposureEnemy`, `colorExposureUnknown`, `exposureChange`), the likeliest candidate, but no command reads them. Mark as *verify*.
+
+**Fix** (`fe1a382`): the three fighting lanes stand at y 600 m, in a band no other test used, with the headless-client copy of the test in the gaps between them. After the five predecessors: 0 of 4 failed, headless client with its own copy first 0 of 2, the full-run shard in its own order 0 of 5 (two registration-order and three shard-order replays). Before the fix the test failed in 3 of 4 full `-j 4` runs. The one pass had it on a shard without `test_lean`.
+
+### Two settings left changed
+
+The new `STATE` lines showed two leaks in a full run, both silent until now:
+
+- `expiry_fixture.sqf` (used by `test_cover_reassessment` and `test_hc_locality`) saved initiative and never restored it, leaving `bcombat_allow_initiative` false for every later test in the mission.
+- `test_throwables` saved `bcombat_degradation_distance` after a helper had already set it to −1 and restored it after the helper had restored it, leaving it at −1.
+
+Fixed in `e839315`. In the next full run neither appeared. No failure in the archive was traced to them, but every later test in those missions ran with initiative or degradation off.
+
+### test_fire_bearing: one missed round became 111 script errors
+
+In 5 of 70 archived runs F1's round recorded no fire bearing. Every later F1 and F2 check then read the missing record: 12 failure messages and 52 to 111 script errors, which hid the one real failure. With the round withheld on purpose, [the probe](probes/suite_reliability/README.md#probes) gave 111 script errors and 12 messages before the change and 0 errors and 1 message after (`dc47e4d`). The F1 message now lists every pass the engine reported, so the next miss will say whether the round was never delivered or bCombat did not record it. Why the round sometimes records nothing is **unknown**.
+
+### test_attack_cover: a cover move under an engine ATTACK
+
+Alone, each test in a fresh mission at 30 fps with simulated time at the real rate:
+
+| Batch | Failed / missions | Checks that failed |
+| --- | --- | --- |
+| `24af541` | 0 / 3 | |
+| `38d3a5c`, first eight | 3 / 8 | K2 stop short of the spot ×3 |
+| `38d3a5c`, next eight | 1 / 8 | K3 halt cover never requested |
+| this branch, three batches of eight | 5 / 24 | K2 stop short ×3 (one also K2 ran on), K1 timed out ×2 |
+| this branch, same batches | (2 more) | broken missions, [below](#broken-missions-soldiers-stuck-in-the-drag-pose) |
+| **Total, valid missions** | **9 / 41 (22%)** | K2 6, K1 2, K3 1 |
+
+In full `-j 4` runs it failed in 3 of 4, as the 23rd test of its shard. Two of those three failed the precondition "the RED subordinates should take an engine `ATTACK`": some subordinates showed an empty command instead of `ATTACK`, the codex symptom. The third failed K2 "must not run on". Its fights stood at x 5600 to 6000, y 6400, on ground where tests earlier in that shard fought.
+
+| Missions | Precondition failed | Any check of the test failed |
+| --- | --- | --- |
+| Alone, fresh mission (above) | 0 / 41 | 9 / 41 |
+| Old ground: full runs `f4a_1`–`f4a_3`, `g1`, `fin1` and three replays of `g1`'s shard in its order | **3 / 8** | 5 / 8 |
+| Ground moved, alone | 0 / 8 | 2 / 8 (K1, K3) |
+| Ground moved, `g1`'s shard in its order | 0 / 6 | **0 / 6** |
+
+**Fix** (`1653a05`): both fights and the retry soldier stand at x 150 to 750, y 1600 to 1750, at least 340 m from any other test's soldiers. The checks are unchanged. Fisher's exact test puts 0 of 6 against 3 of 8 at p ≈ 0.15, so the replay alone does not prove the move works. The move rests on the mechanism shown for codex and on the precondition's 0 of 41 alone.
+
+The new K2 message shows what happens. In the three failures that carry it, the soldier is preempted 12.5 to 14.8 m from the spot while sprinting at 3 to 5 m/s. bCombat logs its `doStop`. For the next three seconds he keeps running toward the old spot under `ATTACK` and ends 1.0 to 3.4 m from it. The test allows that the `ATTACK` may move him afterwards, but toward the enemy in the north, not along the old route east. The K1 timeouts show the other known pattern: the plan switches to a destination 555 m away, the soldier stands for eight seconds with the right plan, then moves too late.
+
+This matches the December traces in [benchmark reliability](benchmark_reliability.md#isolated-assertion-traces) and the arrival rate under `ATTACK` in [attack launch](attack_launch.md). This study found no legitimate outcome that the test rejects: it already accepts "dragged off by the attack" and later motion toward the enemy. **The failures are a real shortfall of the cover move while the engine attacks**, not a test artefact. A doStop does not reliably end the old path while `ATTACK` holds the soldier. This is a gameplay question for the roadmap, which keeps cover travel during `ATTACK` closed until a reproducible departure on the current build. These missions are such reproductions. No fix here.
+
+### Broken missions: soldiers stuck in the drag pose
+
+In four missions every soldier stood in `AcinPknlMstpSrasWrflDnon`. In the game's `CfgMovesMaleSdr` (unpacked from `anims_f.pbo` of this build) that state uses the action set `MoveWithInjuredManDraggerRfl`, the pose of a soldier with a rifle dragging a wounded man. In that set every forward move (`WalkF`, `SlowF`, `FastF` and the rest) maps back to the same standing state, so the soldier cannot walk forward at all. Only its `released` action leads out. Every movement check in such a mission fails:
+
+| Mission | Tests that failed |
+| --- | --- |
+| Codex predecessors, repeat 6 of 6 | chase_orders, fire_bearing F5 (walk behind the wall), lean (every case), attack_codex |
+| Lean and codex, repeat 1 of 2 | chase_orders, fire_bearing F2, lean (every case), attack_codex |
+| attack_cover alone, repeats 6 and 7 of 8 | attack_cover K1 (16.1 m from 16 m), K2 never running, K3 attacker kneeling in the drag pose |
+
+The soldiers stood that way from their creation: the K1 trace shows zero speed from the first sample. The RPT shows no engine message unique to those missions, and boot time, frame rate and memory looked like their neighbours'. Twenty-eight more missions started side by side showed none: eight attack-cover missions, then twenty with [a probe](probes/suite_reliability/test_zz_anim.sqf) that logs every soldier's pose (eight of them with attack_cover, twelve alone). Counting only batches that would reveal it, 2 of 43 attack-cover missions were affected. Since the flag was added, none of 53 further missions raised it. Two stuck missions started within four seconds of each other, which hints at a host event. The cause is **unknown**, and whether it happens at all on a dedicated server outside this harness is untested.
+
+**Flag** (`80cbc97`): the sampler notes any soldier in an `acin` pose, each test logs a `POSE` line, the history keeps it and the failure's conditions say the mission rather than the test failed. Nothing is skipped or retried.
+
+### test_hc_locality: shared ground at the edge start, a late hand-back walk
+
+The archive's six failures of this test were in other checks (a peek, a group watcher, a stride before the transfer, transfer offers), none in the two parts below. Here it failed in four places, each in one of those two parts:
+
+- The **edge fixture's start**: "stationary actors personally acquired their contacts", and "transfer admission" after it. The single lane the test hands to the headless client stood at (1060, 1050), exactly where `test_edge_response` fights its first lane, because both use the same fixture.
+- The **expiry fixture's hand-back**: "new destination and real progress". After the group returns from the headless client the soldier is ordered to a point 51 m away. The check polls from 10.5 s after the cover cap for ten seconds and asks him to be within 49 m.
+
+| Missions, headless client connected (about 950 fps) | Edge start failed | Hand-back failed | Hand-back slow |
+| --- | --- | --- | --- |
+| hc_locality with settings_init only | 0 / 11 | 1 / 11 | 1 / 11 |
+| After its full-run shard in registration order (it runs 11th) | 0 / 2 | 0 / 2 | 0 / 2 |
+| After its full-run shard in that shard's order (it runs last, at mission 310 s) | 2 / 3 | 0 / 3 | 0 / 3 |
+| Full `-j 4` runs `f4a_1`–`f4a_3`, `g1` | 0 / 4 | 2 / 4 | 1 / 4 |
+| After only the seven shard tests that share its ground, in shard order | **3 / 3** | 0 / 3 | 1 / 3 |
+| The same, edge lane moved | **0 / 4** | 1 / 4 | 2 / 4 |
+| Full runs `fin1`–`fin5` | 0 / 5 | 0 / 5 | 0 / 5 |
+
+"Slow" means the check passed only 5 to 8 s into its wait. Normally it passes at its first poll, with the soldier 37 to 47 m from the point.
+
+**The edge start lacked isolation (likely).** In the reduced replay the lane on the headless client stood crouched in `STOP` and never saw its contact: no personal sighting (age −1), the enemy unknown to it. Alone it never failed. That fits the codex mechanism. **Fix** (`7cedb63`): that lane stands at (250, 7650) in the north-west corner, about 750 m from any other test's soldiers. `test_edge_response` is unchanged. After the same seven tests the start failed 0 of 4 against 3 of 3 before (Fisher p = 0.03).
+
+**The hand-back walk is intermittent, cause unknown.** It was slow or failed in 9 of 33 missions, including 2 of 11 alone, one of them a failure. In the four failures the soldier ended 50.9 to 60.2 m from the point, having moved 2 to 15 m east, north-east or south-east, roughly toward his leader 17 m east, while the order lay south-west. His command and planned destination were right throughout. So for several seconds after the hand-back something other than the order moves him. Whether that is the engine settling the returned group or bCombat acting on the returned soldier is not known. The fixture now logs, every second after the hand-back, his distance to the order and to the leader, his speed, command and animation, and the failure message adds bCombat's decision log (`aa1b8e2`). In a passing full run the trace shows the normal case: the soldier turned within 2 s, walked from 2 s, paused for about a second at 5 s, and was 38 m from the point at 10 s. The check was not changed: two metres of progress in ten seconds is not a tight demand on a soldier with a clear order.
+
+[A probe](probes/suite_reliability/test_zz_handback.sqf) copied the hand-back without bCombat's cover hold: six lanes with bCombat switched off on server and headless client, then six with it on, three missions. With bCombat off, 4 of 18 soldiers never came within 49 m in 20 s, 5 more took over 5 s, and 5 ended with the engine's `ATTACK` in place of the order. With bCombat on, 2 of 18 never arrived and 1 was slow. The probe does not reproduce the fixture's start, though: every soldier had already left his `STOP` for a `MOVE` or an `ATTACK` before the order, some walking to their leader while on the headless client, and in two of the three bCombat-on phases the groups were not back on the server 10 s after the hand-back. It shows only that the engine itself can delay or replace a fresh order after a round trip to the headless client. It does not show that bCombat is innocent in the fixture. The trace added to the fixture will tell on its next failure.
+
+### Other tests
+
+- **`test_evidence` search lifetime** (4/70): `bcombat_fnc_chase_point` returned the sighting's point where the check expected none. The function is pure and the record a copy, and the memory span is a constant. Neither floating-point rounding at the mission times involved nor a settings leak explains it. The message now names the age, both times, the span and the record (`69b9769`). Related: in two older runs "same sight cannot rearm" failed because the engine saw the target again between capture and check (stamps 1.562 then 1.595). A newer sighting is not the same sight, so that check can reject a legitimate engine outcome. Not changed.
+- **`test_cover_reassessment` bounded release** (once, "6.384 s after ordinary cap", expected 8 to 10.4 s): cause unknown. It uses the same expiry fixture as hc_locality.
+- **`test_c3_hop_guards` G8** (3/70, and in `fin1`): the plan was refused with "no room to blend". In `fin1` the soldier's motion pointed at 67° against a hop bearing of 115°. Diagnostics added (`5ec24b5`). Cause **unknown**.
+- **Hop tests refused as "busy animation"** (once): in one of six replays of `test_attack_cover`'s shard, `test_c3_hop_guards` G1 and both `test_c3_direct_hop` hop-7 soldiers were refused because their animation started with neither `amov` nor `aidl`. Each soldier had been created a second or two before. Hops of soldiers created earlier in the same tests worked, and the drag-pose flag stayed silent, so this is a different state. The messages now name the animation, and two later G2 reads of the refused plan no longer raise script errors (`3be5a9f`). Cause **unknown**.
+- **`test_initiative` attack fire** (1/70): the fixture asks for a prone stance the engine did not keep; it raised a weak-prone soldier to crouch in 2 of 2 probes. A change to the fixture was tried and reverted because it emptied the decision under test.
+
+### Full runs before and after
+
+| Run | Revision | Verdict | Failed |
+| --- | --- | --- | --- |
+| `f4a_1`, `f4a_2` | `6035bf0` (instrumentation only) | FAIL, FAIL | attack_cover, attack_codex, hc_locality; attack_cover, attack_codex |
+| `f4a_3` | `5ec24b5` | FAIL | attack_cover |
+| `q1` (`-j auto`) | `5ec24b5` | FAIL | attack_cover |
+| `g1` | leaks and cascade fixed, codex not yet | 88/91 | attack_codex, hc_locality, cover_reassessment |
+| `fin1` | `69b9769`: also codex moved | 89/91 | attack_cover K1, c3_hop_guards G8 |
+| `fin2` | `69b9769` | **PASS** 91/91 | |
+| `fin3` | `1653a05` plus the edge-lane move: all three moves | **PASS** 91/91 | |
+| `fin4`, `fin5` | `aa1b8e2`'s tests | **PASS**, **PASS** 91/91 | |
+
+All at `-j 4` with the headless client unless noted, zero script errors.
+
+## Changes to accepted outcomes
+
+For review. No timeout was widened and no check accepts an outcome it rejected before.
+
+1. **`test_attack_codex` lane positions** (`fe1a382`). The lanes moved from y 1130 m to y 600 m. The test still requires the same engine `ATTACK` on each fighting lane. The engine refused that `ATTACK` at the old spot after earlier fights with bCombat switched off, so the old failure was not about bCombat.
+2. **`test_fire_bearing` F1 and F2 dependent checks** (`dc47e4d`). They now run only when F1 recorded a bearing, and the F2 bearing check only when the second shooter's record arrived. The check that the record exists still fails the test, so a run cannot pass without it.
+3. **`test_fire_bearing` F3 direct calls** (`dc47e4d`). Each direct call now starts from an empty record. Before, a record written by a late live round from F2 could fail the friendly, Cause 9 and null-projectile checks, which ask what the direct call records. The live friendly round's check is unchanged.
+4. **Fixture restores** (`e839315`). Settings are restored correctly. Later tests now run with the settings they were written for.
+5. **`test_attack_cover` ground** (`1653a05`). Both fights moved from x 5600 to 6000, y 6400 to x 350 to 750, y 1750, and the retry soldier with them. The checks are the same. The precondition it failed after its shard is the engine refusal shown for codex.
+6. **`test_hc_locality` edge lane** (`7cedb63`). The single lane handed to the headless client moved from (1060, 1050) to (250, 7650). The lanes of `test_edge_response`, which uses the same fixture, did not move. The checks are the same.
+7. **`test_c3_hop_guards` G2 reads** (`3be5a9f`). Two reads of a refused plan take a default instead of a missing key. The same checks still fail, now without script errors.
+
+The rest are messages, logging and harness reports.
+
+## Judging a full run
+
+1. **Run it at a fixed worker count and note the shards.** Use `--hc -j 4` for runs that will be compared. `-j auto` changes the shard count with free memory. Even at `-j 4` the mix of tests in each mission follows the checkout's timing cache, so compare the *Shard breakdown* lines before comparing two runs' failures.
+2. **A clean run** has verdict PASS, no script errors, `test_hc_locality` passed and no `STATE` or `POSE` lines. Expect most runs to be clean. `test_attack_cover`'s shortfall alone should fail about one in five.
+3. **For each failed test read its line under *Conditions of failed tests*.**
+   - *Soldiers stuck in the pose for dragging a wounded man*: the mission broke. Every movement test in it is void. Rerun it. Report it if it recurs.
+   - *Left changed …* on an earlier test: a leak. The tests after it ran on changed settings. Fix the leaking test first.
+   - *On ground earlier tests used*: possible spoiled ground. Rerun the failed test alone and after its shard's tests (below). If it passes alone and fails after the shard, it lacks isolation. Move it to free ground (`suite_history.py --ground`).
+   - `test_hc_locality` "new destination and real progress": the known late walk after a hand-back (slow or failed in 9 of 33). Its message carries the soldier's trace and bCombat's decision log. Keep it with the report's evidence.
+   - Simulated/real below 0.9 after the first test, or a script delay above 0.5 s: the server was starved. This was never seen here. Rerun before drawing conclusions.
+4. **`test_attack_cover` alone in a run is not a verdict.** It fails about one mission in five on master. One failure of K1 timed out, K2 short of the spot or ran on, or K3 halt cover, matches the known rate. To compare two builds, run it in eight or more fresh missions per build (`-j 1 --repeat 8 -k test_attack_cover`) and compare rates with `suite_history.py -k test_attack_cover`. A different check failing, or a script error, is a signal.
+5. **Any other failure is a signal until shown otherwise.** Rerun it alone four times and after its shard's tests twice. Read the `DETAIL` lines and `suite_history.py -k <test>`. Never rerun until it passes. A pass after a failure says only that the failure is intermittent.
+6. **Report the denominators.** "Passed 91/91" and "failed attack_cover K2, which fails 9 of 41 alone" are both useful. "Flaky" is not.
+
+To replay a shard, take its test list from the summary's *Shard breakdown* and run `-j 1 --repeat 2 -k <list>`. A shard without the headless client runs in registration order, so this reproduces it. The headless-client shard runs its HC tests first and `test_hc_locality` last, so for that one use the reorder in the [probe guide](probes/suite_reliability/README.md#replaying-a-shard-in-its-own-order).
+
+## Implications
+
+- **Isolation includes ground.** A test can pass alone and fail after earlier tests fought on its ground, through engine state that no object count or setting snapshot shows. [The test guide](../../tools/AGENTS.md#writing-tests-toolstest_harnessbcombat_testvrtests) now asks for own ground. The `GROUND` line and `--ground` map show who shares it. Several fixtures place many lanes on one grid, which puts later tests on spoiled ground. Three tests moved here. Others in shared cells (`suite_history.py --ground` shows them) are candidates when they fail only after their shard.
+- **The suite is only as stable as `test_attack_cover`.** At about 22% per mission alone, roughly one full run in five fails on it. The cause is the cover move under `ATTACK`. A fix belongs to the roadmap item for that behaviour, with these failures as its reproductions.
+- **A hand-back to the server is not instant for the engine.** The probe and the fixture both saw a fresh order delayed or replaced after a round trip to the headless client. Tests that order a soldier right after a locality change should expect it. Whether bCombat adds to it is open, and the fixture's new trace is the place to look.
+- **Broken missions are rare but void whole runs.** The `POSE` flag makes them visible. If they recur on a quiet host, they are worth a separate engine probe.
+- **What would change these conclusions:** an edge-start failure of `test_hc_locality` alone in a fresh mission, an attack-cover precondition failure on its new ground, an attack-cover rate well below 20% on another machine, or a drag-pose mission without bCombat loaded.

@@ -171,6 +171,7 @@ _unit setVariable ["BIS_fnc_moduleRemoteControl_owner", nil];
 [_unit] call bcombat_fnc_task_clear;
 
 terminate _watch;
-call BCT_endThrowControl;
+// The throw controls saved the setting before this test changed it, so they restore last.
 bcombat_degradation_distance = _savedDegrade;
+call BCT_endThrowControl;
 [[_unit, _target]] call BCT_cleanup;

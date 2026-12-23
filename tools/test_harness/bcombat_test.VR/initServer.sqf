@@ -190,13 +190,113 @@ if (!_bootReady) then {
 	private _hcConnected = !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 };
 	diag_log format ["[BCOMBAT_TEST] INFO bcombat_init_done=true hc1_connected=%1", _hcConnected];
 
+	// The conditions each test ran under, for the runner's report and history: frame rate, simulated against real
+	// time (the waits in these tests count real seconds), how late in simulated time a scheduled script woke, and
+	// what earlier tests left in the mission. The sampler wakes every half second and only reads.
+	BCT_perfWindow = [diag_tickTime, time, 1e9, 1e9, 0];
+	// The ground each test's soldiers stood on, in 250 m cells. The engine can keep state tied to a place after
+	// the units that made it are gone, so a later test on the same ground does not start clean. The mission's
+	// own units stand on one spot throughout and are left out.
+	BCT_groundCell = 250;
+	BCT_groundStanding = +allUnits;
+	BCT_groundCells = createHashMap;
+	// Soldiers seen in the pose for dragging a wounded man. No test drags anyone, and a soldier held there cannot
+	// walk forward, so every movement check of the mission fails: the mission, not the test, is broken.
+	BCT_dragUnits = [];
+	BCT_dragFirst = -1;
+	BCT_perfSampler = [] spawn {
+		while { true } do {
+			sleep 0.5;
+			isNil {
+				BCT_perfWindow params ["_tick", "_time", "_fpsMin", "_ratioMin", "_lagMax"];
+				private _real = diag_tickTime - _tick;
+				private _sim = time - _time;
+				BCT_perfWindow = [diag_tickTime, time, _fpsMin min diag_fpsMin,
+					[_ratioMin, _ratioMin min (_sim / (_real max 0.001))] select (_real > 0), _lagMax max (_sim - 0.5)];
+				{
+					if !(_x in BCT_groundStanding) then {
+						private _p = getPosATL _x;
+						BCT_groundCells set [format ["%1:%2", floor ((_p select 0) / BCT_groundCell), floor ((_p select 1) / BCT_groundCell)], true];
+					};
+					if ((animationState _x) select [0, 4] == "acin" && { (BCT_dragUnits pushBackUnique _x) >= 0 } && { BCT_dragFirst < 0 }) then {
+						BCT_dragFirst = time;
+					};
+				} forEach allUnits;
+			};
+		};
+	};
+	// Units, dead, groups, mission objects, spawned scripts, agents and CBA per-frame handlers.
+	BCT_perfCensus = { [count allUnits, count allDeadMen, count allGroups, count allMissionObjects "All", diag_activeScripts select 0,
+		count agents, count (missionNamespace getVariable ["cba_common_perFrameHandlerArray", []])] joinString "/" };
+	// Shared state a test must give back: bCombat's settings and functions, side relations and the date.
+	// bCombat's own running state (caches, counters, queues) changes legitimately and is left out.
+	BCT_stateSkip = ["bcombat_cache_", "bcombat_stats", "bcombat_debug_", "bcombat_owner_", "bcombat_danger_queue", "bcombat_maintenance_",
+		"bcombat_reservation", "bcombat_last_", "bcombat_pfh", "bcombat_suppression_pfh", "bcombat_lof_pfh", "bcombat_frame", "bcombat_hearing_",
+		"bcombat_player_positions", "bcombat_ammo_loudness", "bcombat_search_generation", "bcombat_suppression_units", "bcombat_hop_anim_cache",
+		"bcombat_suppress_burst_", "bcombat_position_frame", "bcombat_position_scans"];
+	BCT_stateSnapshot = {
+		private _out = createHashMap;
+		{
+			private _name = _x;
+			if (_name select [0, 8] == "bcombat_" && { BCT_stateSkip findIf { _name select [0, count _x] == _x } < 0 }) then {
+				private _value = missionNamespace getVariable [_name, "<nil>"];
+				// A copy, so that a change made in place still shows.
+				if (_value isEqualType [] || { _value isEqualType createHashMap }) then { _value = +_value; };
+				_out set [_name, _value];
+			};
+		} forEach allVariables missionNamespace;
+		_out set ["(sides)", [west, east, independent, civilian] apply { private _s = _x; [west, east, independent, civilian] apply { _s getFriend _x } }];
+		_out set ["(date)", date select [0, 3]];
+		_out
+	};
+	BCT_stateChanged = {
+		params ["_before", "_after"];
+		private _changed = [];
+		{
+			private _now = _after getOrDefault [_x, "<nil>"];
+			if !(_y isEqualTo _now) then {
+				// A number or flag shows its values, enough to tell which save or restore went wrong.
+				_changed pushBack ([_x, format ["%1=%2>%3", _x, _y, _now]] select ({ _x isEqualTypeAny [0, true] } count [_y, _now] == 2));
+			};
+		} forEach _before;
+		{ if !(_x in _before) then { _changed pushBack ("+" + _x); }; } forEach (keys _after);
+		_changed
+	};
+
 	{
 		_x params ["_testName", "_testPath"];
 		BCT_currentTest = _testName;
 		BCT_currentFailures = [];
 		BCT_currentSkipped = "";
+		private _state0 = createHashMap;
+		isNil { _state0 = call BCT_stateSnapshot; };
+		private _perfStart = [diag_tickTime, time, diag_frameNo, call BCT_perfCensus];
+		isNil { BCT_perfWindow = [diag_tickTime, time, 1e9, 1e9, 0]; BCT_groundCells = createHashMap; BCT_dragUnits = []; BCT_dragFirst = -1; };
 
 		call compile preprocessFileLineNumbers _testPath;
+
+		isNil {
+			_perfStart params ["_tick0", "_time0", "_frame0", "_census0"];
+			BCT_perfWindow params ["", "", "_fpsMin", "_ratioMin", "_lagMax"];
+			private _real = diag_tickTime - _tick0;
+			diag_log format ["[BCOMBAT_TEST] PERF %1 t0=%2 real=%3 sim=%4 fps=%5 fpsmin=%6 ratiomin=%7 lag=%8 before=%9 after=%10",
+				_testName, _time0 toFixed 1, _real toFixed 2, (time - _time0) toFixed 2,
+				// A test can finish within one frame: never divide by zero.
+				([0, (diag_frameNo - _frame0) / (_real max 0.001)] select (_real > 0)) toFixed 1,
+				([-1, _fpsMin] select (_fpsMin < 1e9)) toFixed 1, ([-1, _ratioMin] select (_ratioMin < 1e9)) toFixed 2,
+				_lagMax toFixed 2, _census0, call BCT_perfCensus];
+			if (count BCT_groundCells > 0) then {
+				diag_log text format ["[BCOMBAT_TEST] GROUND %1 %2", _testName, ((keys BCT_groundCells) joinString " ") select [0, 900]];
+			};
+			if (BCT_dragUnits isNotEqualTo []) then {
+				diag_log text format ["[BCOMBAT_TEST] POSE %1 drag=%2 first=%3 units=%4", _testName, count BCT_dragUnits, BCT_dragFirst toFixed 1,
+					(BCT_dragUnits apply { [str _x, side _x, animationState _x, (_x in BCT_groundStanding)] }) select [0, 12]];
+			};
+			private _changed = [_state0, call BCT_stateSnapshot] call BCT_stateChanged;
+			if (_changed isNotEqualTo []) then {
+				diag_log text format ["[BCOMBAT_TEST] STATE %1 left changed: %2", _testName, (_changed joinString ",") select [0, 900]];
+			};
+		};
 
 		if (BCT_currentSkipped != "" && { count BCT_currentFailures == 0 }) then {
 			_skipped = _skipped + 1;
@@ -207,6 +307,15 @@ if (!_bootReady) then {
 				diag_log format ["[BCOMBAT_TEST] PASS %1", _testName];
 			} else {
 				_failed = _failed + 1;
+				// The RPT cuts a line at about 1 kB, which used to drop the end of long messages and traces.
+				// Each failure is logged in full first, in numbered parts.
+				{
+					private _msg = _x;
+					private _parts = ceil (count _msg / 900);
+					for "_i" from 0 to (_parts - 1) do {
+						diag_log text format ["[BCOMBAT_TEST] DETAIL %1 %2.%3/%4: %5", _testName, _forEachIndex + 1, _i + 1, _parts, _msg select [_i * 900, 900]];
+					};
+				} forEach BCT_currentFailures;
 				diag_log format ["[BCOMBAT_TEST] FAIL %1: %2", _testName, BCT_currentFailures joinString "; "];
 			};
 		};

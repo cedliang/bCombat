@@ -53,7 +53,7 @@ private _snapshot = {
 };
 private _before = call _snapshot;
 private _plan = [_u, _clear] call bcombat_fnc_hop_probe;
-[_plan get "why", "", format ["G1 a clear 5 m hop should pass the probe (plan=%1)", _plan]] call BCT_assertEqual;
+[_plan get "why", "", format ["G1 a clear 5 m hop should pass the probe (plan=%1 state=%2)", _plan, animationState _u]] call BCT_assertEqual;
 [[_plan get "gait", _plan get "stance", _plan get "move"], ["crouch", "Middle", "AmovPknlMrunSrasWrflDf"], "G1 the default gait should be the crouched rifle run"] call BCT_assertEqual;
 [_u, _base vectorAdd [1, 0, 0]] call bcombat_fnc_hop_probe;
 [_u, _base vectorAdd [14, 0, 0]] call bcombat_fnc_hop_probe;
@@ -84,7 +84,7 @@ _u setUnitPos "UP";
 private _upPlan = [_u, _clear] call bcombat_fnc_hop_probe;
 [[_upPlan get "why", _upPlan get "stance", _upPlan get "move"], ["", "Up", "AmovPercMrunSrasWrflDf"], "G2 a mission UP stance should run upright"] call BCT_assertEqual;
 _u setUnitPos "MIDDLE";
-[([_u, _clear] call bcombat_fnc_hop_probe) get "stance", "Middle", "G2 a mission MIDDLE stance should crouch"] call BCT_assertEqual;
+[([_u, _clear] call bcombat_fnc_hop_probe) getOrDefault ["stance", ""], "Middle", "G2 a mission MIDDLE stance should crouch"] call BCT_assertEqual;
 _u setUnitPos "AUTO";
 
 // A mission speed cap below the run's speed stays the mission's.
@@ -98,7 +98,7 @@ private _capped = [_u, _clear] call bcombat_fnc_hop_probe;
 [(_capped get "why") == "" && { (_capped get "speed") <= 3 }, "G2 a lateral run may not exceed the mission cap"] call BCT_assertTrue;
 _u forceSpeed -1;
 private _launch = [_u, _base vectorAdd [18, 0, 0]] call bcombat_fnc_hop_launch_probe;
-[_launch get "legMoves", ["AmovPknlMrunSrasWrflDf"], "G2 a launch should face the following walk"] call BCT_assertEqual;
+[_launch getOrDefault ["legMoves", []], ["AmovPknlMrunSrasWrflDf"], format ["G2 a launch should face the following walk (why=%1)", _launch getOrDefault ["why", ""]]] call BCT_assertEqual;
 
 // allowDamage false blocks a scripted hit point too.
 _u allowDamage true;
@@ -429,7 +429,10 @@ private _g8Running = [{ vectorMagnitude (velocity _u8) > 1.5 }, 6, 0.05] call BC
 if (_g8Running) then {
 	private _g8HopDest = (getPosATL _u8) vectorAdd [6.5, -3.0, 0];
 	private _g8Plan = [_u8, _g8HopDest] call bcombat_fnc_hop_probe;
-	[_g8Plan get "why", "", format ["G8 angled hop plan should pass (plan=%1)", _g8Plan]] call BCT_assertEqual;
+	// Speed and headings decide hop_can_join, so show them with a refusal.
+	[_g8Plan get "why", "", format ["G8 angled hop plan should pass (plan=%1 speed=%2 dir=%3 motion=%4 bearing=%5 anim=%6)", _g8Plan,
+		(vectorMagnitude velocity _u8) toFixed 2, (getDir _u8) toFixed 0, ([0,0,0] getDir velocity _u8) toFixed 0,
+		(_u8 getDir _g8HopDest) toFixed 0, animationState _u8]] call BCT_assertEqual;
 	BCT_g8MaxStep = 0;
 	BCT_g8Prev = getPosASL _u8;
 	private _g8Pfh = [{

@@ -116,52 +116,69 @@ private _e1b = [_b1 vectorAdd [-103.92, 60, 0]] call _hiddenShooter; // 120 m at
 { [[_x, 8] call BCT_waitUnitInit, "F1: fixture units should initialize"] call BCT_assertTrue; } forEach [_s1, _e1, _e1b];
 _s1 setVariable ["bcombat_skill", 0.5];
 
+// Every pass the engine reports, through F3: it separates a round never delivered from one bCombat did not record.
+_s1 setVariable ["bct_f1_passes", []];
+private _f1Eh = _s1 addEventHandler ["Suppressed", {
+	params ["_unit", "_distance", "_shooter"];
+	(_unit getVariable "bct_f1_passes") pushBack [time toFixed 2, _distance toFixed 2, _shooter];
+}];
+private _f1Fired = time;
 [_e1, _s1] call _fireRound;
 private _recorded = [{ (_s1 getVariable ["bcombat_fire_bearing", []]) isNotEqualTo [] }, 3, 0.05] call BCT_waitUntil;
-[_recorded, "F1: a round from an unseen shooter should record a fire bearing"] call BCT_assertTrue;
-[([_s1, _e1] call bcombat_fnc_get_threat_anchor) select 0, "F1: fixture: the soldier should not be able to place the shooter"] call BCT_assertFalse;
-private _rec1 = _s1 getVariable ["bcombat_fire_bearing", []];
-[(_rec1 param [3, objNull]) isEqualTo _e1, "F1: the record should name the shooter whose round passed"] call BCT_assertTrue;
-// Spread for skill 0.5 at 120 m: (2 + 10 * 0.5) * (0.5 + 120 / 300) = 6.3 deg.
-[_rec1 param [5, -1], 6.3, 0.05, "F1: the spread should follow skill and distance"] call BCT_assertNear;
-([_s1, _e1] call bcombat_fnc_get_fire_bearing) params ["_has1", "_point1", "_err1"];
-[_has1, "F1: the fresh bearing should give an anchor for its shooter"] call BCT_assertTrue;
-// The perceived range: the distance from where the round passed, times a factor between
-// 1 - bcombat_fire_bearing_range_noise and 1, so never past the shooter.
-private _range1 = _rec1 param [6, -1];
-private _passDist1 = (_rec1 select 1) vectorDistance (aimPos _e1);
-[_range1 >= _passDist1 * (1 - bcombat_fire_bearing_range_noise) - 0.01 && { _range1 <= _passDist1 + 0.01 }, format ["F1: the perceived range should fall short of the shooter by at most its noise (%1 m of %2 m)", _range1, _passDist1]] call BCT_assertTrue;
-[_err1, _range1 * (tan 6.3), 0.2, "F1: the error should be the spread at the perceived range"] call BCT_assertNear;
-[(_rec1 select 1) distance _point1, _range1, 1, "F1: the point should lie at the perceived range along the bearing"] call BCT_assertNear;
-private _dev1 = [_s1 getDir _point1, _s1 getDir _e1] call _azDiff;
-[abs _dev1 <= 6.3 + 1.5, format ["F1: the bearing should point at the shooter within the spread (off by %1 deg)", _dev1]] call BCT_assertTrue;
-[([_s1, objNull] call bcombat_fnc_get_fire_bearing) select 0, "F1: any fire should answer for a null enemy"] call BCT_assertTrue;
-[([_s1, _e1b] call bcombat_fnc_get_fire_bearing) select 0, "F1: the bearing should not answer for another shooter"] call BCT_assertFalse;
+[_recorded, format ["F1: a round from an unseen shooter should record a fire bearing (fired at %1, engine passes %2, ai=%3 detail=%4 init=%5 fps=%6)",
+	_f1Fired toFixed 2, _s1 getVariable "bct_f1_passes", [_s1] call bcombat_fnc_is_ai_unit, [_s1] call bcombat_fnc_is_in_detail_range,
+	_s1 getVariable ["bcombat_init_done", false], diag_fps toFixed 0]] call BCT_assertTrue;
+// Every F1 and F2 check below reads this first record. Without it they could only add script errors.
+if (_recorded) then {
+	[([_s1, _e1] call bcombat_fnc_get_threat_anchor) select 0, "F1: fixture: the soldier should not be able to place the shooter"] call BCT_assertFalse;
+	private _rec1 = _s1 getVariable ["bcombat_fire_bearing", []];
+	[(_rec1 param [3, objNull]) isEqualTo _e1, "F1: the record should name the shooter whose round passed"] call BCT_assertTrue;
+	// Spread for skill 0.5 at 120 m: (2 + 10 * 0.5) * (0.5 + 120 / 300) = 6.3 deg.
+	[_rec1 param [5, -1], 6.3, 0.05, "F1: the spread should follow skill and distance"] call BCT_assertNear;
+	([_s1, _e1] call bcombat_fnc_get_fire_bearing) params ["_has1", "_point1", "_err1"];
+	[_has1, "F1: the fresh bearing should give an anchor for its shooter"] call BCT_assertTrue;
+	// The perceived range: the distance from where the round passed, times a factor between
+	// 1 - bcombat_fire_bearing_range_noise and 1, so never past the shooter.
+	private _range1 = _rec1 param [6, -1];
+	private _passDist1 = (_rec1 select 1) vectorDistance (aimPos _e1);
+	[_range1 >= _passDist1 * (1 - bcombat_fire_bearing_range_noise) - 0.01 && { _range1 <= _passDist1 + 0.01 }, format ["F1: the perceived range should fall short of the shooter by at most its noise (%1 m of %2 m)", _range1, _passDist1]] call BCT_assertTrue;
+	[_err1, _range1 * (tan 6.3), 0.2, "F1: the error should be the spread at the perceived range"] call BCT_assertNear;
+	[(_rec1 select 1) distance _point1, _range1, 1, "F1: the point should lie at the perceived range along the bearing"] call BCT_assertNear;
+	private _dev1 = [_s1 getDir _point1, _s1 getDir _e1] call _azDiff;
+	[abs _dev1 <= 6.3 + 1.5, format ["F1: the bearing should point at the shooter within the spread (off by %1 deg)", _dev1]] call BCT_assertTrue;
+	[([_s1, objNull] call bcombat_fnc_get_fire_bearing) select 0, "F1: any fire should answer for a null enemy"] call BCT_assertTrue;
+	[([_s1, _e1b] call bcombat_fnc_get_fire_bearing) select 0, "F1: the bearing should not answer for another shooter"] call BCT_assertFalse;
 
-// F2. Decide once: the next round from the same shooter keeps the soldier's errors; another shooter's round
-// replaces the record; the first shooter's next round brings its own errors back; an old bearing is gone.
-private _t1 = _rec1 select 0;
-[_e1, _s1, -1.5] call _fireRound;
-[[{ ((_s1 getVariable ["bcombat_fire_bearing", []]) param [0, -1]) > _t1 }, 3, 0.05] call BCT_waitUntil, "F2: a second round should refresh the record"] call BCT_assertTrue;
-private _rec2 = _s1 getVariable ["bcombat_fire_bearing", []];
-[_rec2 param [4, 9], _rec1 select 4, 0.0001, "F2: the same shooter should keep the soldier's offset"] call BCT_assertNear;
-private _point2 = ([_s1, _e1] call bcombat_fnc_get_fire_bearing) select 1;
-private _drift = [_s1 getDir _point2, _s1 getDir _point1] call _azDiff;
-[abs _drift < 2, format ["F2: the bearing should not jitter between rounds (moved %1 deg)", _drift]] call BCT_assertTrue;
+	// F2. Decide once: the next round from the same shooter keeps the soldier's errors; another shooter's round
+	// replaces the record; the first shooter's next round brings its own errors back; an old bearing is gone.
+	private _t1 = _rec1 select 0;
+	[_e1, _s1, -1.5] call _fireRound;
+	[[{ ((_s1 getVariable ["bcombat_fire_bearing", []]) param [0, -1]) > _t1 }, 3, 0.05] call BCT_waitUntil, "F2: a second round should refresh the record"] call BCT_assertTrue;
+	private _rec2 = _s1 getVariable ["bcombat_fire_bearing", []];
+	[_rec2 param [4, 9], _rec1 select 4, 0.0001, "F2: the same shooter should keep the soldier's offset"] call BCT_assertNear;
+	private _point2 = ([_s1, _e1] call bcombat_fnc_get_fire_bearing) select 1;
+	private _drift = [_s1 getDir _point2, _s1 getDir _point1] call _azDiff;
+	[abs _drift < 2, format ["F2: the bearing should not jitter between rounds (moved %1 deg)", _drift]] call BCT_assertTrue;
 
-[_e1b, _s1] call _fireRound;
-[[{ ((_s1 getVariable ["bcombat_fire_bearing", []]) param [3, objNull]) isEqualTo _e1b }, 3, 0.05] call BCT_waitUntil, "F2: another shooter's round should replace the record"] call BCT_assertTrue;
-[([_s1, _e1] call bcombat_fnc_get_fire_bearing) select 0, "F2: the first shooter's bearing should be gone"] call BCT_assertFalse;
-private _dev1b = [_s1 getDir (([_s1, _e1b] call bcombat_fnc_get_fire_bearing) select 1), _s1 getDir _e1b] call _azDiff;
-[abs _dev1b <= 6.3 + 1.5, format ["F2: the new bearing should point at the new shooter (off by %1 deg)", _dev1b]] call BCT_assertTrue;
-[_e1, _s1] call _fireRound;
-[[{ ((_s1 getVariable ["bcombat_fire_bearing", []]) param [3, objNull]) isEqualTo _e1 }, 3, 0.05] call BCT_waitUntil, "F2: the first shooter's next round should replace the record again"] call BCT_assertTrue;
-private _rec2b = _s1 getVariable ["bcombat_fire_bearing", []];
-[_rec2b param [4, 9], _rec1 select 4, 0.0001, "F2: fire that alternates between shooters should keep each one's offset"] call BCT_assertNear;
-// The range runs from where each round passed, so compare the factors.
-[((_rec2b param [6, -1]) / (((_rec2b select 1) vectorDistance (aimPos _e1)) max 1)) / ((_range1 / _passDist1) max 0.01), 1, 0.01, "F2: fire that alternates between shooters should keep each one's perceived range"] call BCT_assertNear;
-(_s1 getVariable "bcombat_fire_bearing") set [0, time - bcombat_fire_bearing_lifetime - 0.5];
-[([_s1, objNull] call bcombat_fnc_get_fire_bearing) select 0, "F2: a bearing older than its lifetime should be gone"] call BCT_assertFalse;
+	[_e1b, _s1] call _fireRound;
+	private _replaced = [{ ((_s1 getVariable ["bcombat_fire_bearing", []]) param [3, objNull]) isEqualTo _e1b }, 3, 0.05] call BCT_waitUntil;
+	[_replaced, format ["F2: another shooter's round should replace the record (engine passes %1, record %2)",
+		_s1 getVariable "bct_f1_passes", ((_s1 getVariable ["bcombat_fire_bearing", []]) select [0, 1]) + ((_s1 getVariable ["bcombat_fire_bearing", []]) select [3, 1])]] call BCT_assertTrue;
+	[([_s1, _e1] call bcombat_fnc_get_fire_bearing) select 0, "F2: the first shooter's bearing should be gone"] call BCT_assertFalse;
+	// Without the new record there is no bearing to measure.
+	if (_replaced) then {
+		private _dev1b = [_s1 getDir (([_s1, _e1b] call bcombat_fnc_get_fire_bearing) select 1), _s1 getDir _e1b] call _azDiff;
+		[abs _dev1b <= 6.3 + 1.5, format ["F2: the new bearing should point at the new shooter (off by %1 deg)", _dev1b]] call BCT_assertTrue;
+	};
+	[_e1, _s1] call _fireRound;
+	[[{ ((_s1 getVariable ["bcombat_fire_bearing", []]) param [3, objNull]) isEqualTo _e1 }, 3, 0.05] call BCT_waitUntil, "F2: the first shooter's next round should replace the record again"] call BCT_assertTrue;
+	private _rec2b = _s1 getVariable ["bcombat_fire_bearing", []];
+	[_rec2b param [4, 9], _rec1 select 4, 0.0001, "F2: fire that alternates between shooters should keep each one's offset"] call BCT_assertNear;
+	// The range runs from where each round passed, so compare the factors.
+	[((_rec2b param [6, -1]) / (((_rec2b select 1) vectorDistance (aimPos _e1)) max 1)) / ((_range1 / _passDist1) max 0.01), 1, 0.01, "F2: fire that alternates between shooters should keep each one's perceived range"] call BCT_assertNear;
+	(_s1 getVariable "bcombat_fire_bearing") set [0, time - bcombat_fire_bearing_lifetime - 0.5];
+	[([_s1, objNull] call bcombat_fnc_get_fire_bearing) select 0, "F2: a bearing older than its lifetime should be gone"] call BCT_assertFalse;
+};
 
 // F3. Only an enemy's measured round records: a friendly round, a Cause 9 (no projectile) and a null projectile do not.
 // The engine does not hand a friendly round to the Suppressed EH at all (logged below), so bullet_incoming's guard is
@@ -178,8 +195,10 @@ private _f3Eh = _s1 addEventHandler ["Suppressed", {
 [_f1, _s1] call _fireRound;
 sleep 1;
 _s1 removeEventHandler ["Suppressed", _f3Eh];
+_s1 removeEventHandler ["Suppressed", _f1Eh];
 diag_log format ["[BCOMBAT_TEST] INFO test_fire_bearing F3 friendly round Suppressed events=%1", _s1 getVariable ["bct_f3_suppressed", 0]];
-[(_s1 getVariable ["bcombat_fire_bearing", []]) isEqualTo [], "F3: a friendly round should record nothing"] call BCT_assertTrue;
+[(_s1 getVariable ["bcombat_fire_bearing", []]) isEqualTo [], format ["F3: a friendly round should record nothing (record %1, engine passes %2)",
+	((_s1 getVariable ["bcombat_fire_bearing", []]) select [0, 1]) + ((_s1 getVariable ["bcombat_fire_bearing", []]) select [3, 1]), _s1 getVariable "bct_f1_passes"]] call BCT_assertTrue;
 private _f3Friendly = [];
 private _f3Cause9 = [];
 private _f3Null = [];
@@ -189,10 +208,14 @@ isNil {
 	_round setPosASL (eyePos _f1);
 	_round setVelocity ((vectorNormalized ((eyePos _s1) vectorDiff (eyePos _f1))) vectorMultiply 800);
 	_s1 setVariable ["bcombat_suppression_time", time];
+	// Each call starts from no record, so a check reads only what its own call wrote.
+	_s1 setVariable ["bcombat_fire_bearing", nil];
 	[_s1, _f1, getPosATL _f1, 1.5, _round] call bcombat_fnc_bullet_incoming;
 	_f3Friendly = _s1 getVariable ["bcombat_fire_bearing", []];
+	_s1 setVariable ["bcombat_fire_bearing", nil];
 	[_s1, _e1, getPosATL _e1, 1.5] call bcombat_fnc_bullet_incoming;
 	_f3Cause9 = _s1 getVariable ["bcombat_fire_bearing", []];
+	_s1 setVariable ["bcombat_fire_bearing", nil];
 	[_s1, _e1, objNull, 120] call bcombat_fnc_fire_bearing_record;
 	_f3Null = _s1 getVariable ["bcombat_fire_bearing", []];
 	[_s1, _e1, getPosATL _e1, 1.5, _round] call bcombat_fnc_bullet_incoming;
