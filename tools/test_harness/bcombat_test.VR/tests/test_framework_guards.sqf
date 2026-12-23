@@ -201,6 +201,23 @@ BCT_fg_surrendered = _surrendered;
 	};
 	[[_u] call BCT_fg_state, [true, true, true, false], "F9 a guard posed before the action gets his features back"] call BCT_assertEqual;
 	[getForcedSpeed _u, -1, "F9 and his speed"] call BCT_assertEqual;
+	private _speeds = [];
+	isNil {
+		_u forceSpeed -3;
+		_speeds pushBack (getForcedSpeed _u);
+		[_u, "bcombat_task_ai_state", [], true, 0] call bcombat_fnc_save_ai_state;
+		_u forceSpeed 0;
+		[_u, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
+		_speeds pushBack (getForcedSpeed _u);
+		[_u, "bcombat_task_ai_state", []] call bcombat_fnc_save_ai_state;
+		_u forceSpeed 5;
+		[_u, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
+		_speeds pushBack (getForcedSpeed _u);
+		_u forceSpeed -1;
+	};
+	diag_log format ["[BCOMBAT_TEST] INFO test_framework_guards: F9 forced speed -3 reads %1, after an action %2", _speeds select 0, _speeds select 1];
+	[_speeds select 1, _speeds select 0, "F9 any speed a mission forced comes back"] call BCT_assertEqual;
+	[_speeds select 2, 5, "F9 a speed that was not saved is left alone"] call BCT_assertEqual;
 }] call _run;
 {
 	[format ["F10 pose %1 s late", _x], 7 + _forEachIndex, {
