@@ -19,7 +19,7 @@ Measured with a log-only observer in stock benchmark missions at `d8aa46d`, then
 | `cba_settings.sqf` | `bcombat_suppressive_fire_duration_infantry` 0.2, so `bcombat_suppressive_fire_duration` [0.2, 4] | 1.5, [1.5, 4] | `test_settings_init` alone. It proves that a forced setting arrives before the first soldier initialises | Every benchmark up to now |
 | Scene code | `bcombat_degradation_distance` −1 | 1250 m from a player | No player is connected, so every soldier would count as far away | All scenes but five, see below |
 | Scene code | `bcombat_danger_max_distance` −1 | 1250 m | Long scenes | 11 scenes |
-| Scene code | `bcombat_allowed_sides` one side or both named | empty, which means every side | One side vanilla as a yardstick, or both on purpose | 7 scenes |
+| Scene code | `bcombat_allowed_sides` one side or both named | empty, which means every side | One side out of scope as a yardstick, or both on purpose | 7 scenes |
 | Scene code | Halt Cover, initiative, smoke, contact cover, direct hops or lean switched | shipped values | Isolating one behaviour | By scene. The report now lists them |
 | `server.cfg` | Difficulty Regular, 8 slots, no BattlEye | Regular is the game's own default. What public servers run is *verify* | | Every run. Skill 0.50 gives a final aiming accuracy of 0.46 |
 | Launch | Dedicated server, no player, idle cap 30 fps, `-limitFPS=1000` | A connected client lifts the cap to about 48 | | Every run. Recorded since the frame options |
@@ -63,7 +63,7 @@ A measure **moves** when the difference is at least 3 standard errors over all m
 | The same, small fights | `bench_contact`, `bench_fighting_from_cover`, six repeats per run | More rounds (`wShots`, `eShots`). Hits, suppression and time to first hit open | The same for conclusions resting on these two scenes |
 | Detail distance 1250 against −1 | The five scenes, four repeats per run | No difference where nobody is an enemy (cover launch, cover route, formation). Possible difference in the two stride lanes with opponents and in the heard shot of the waypoint scene | A merged decision is named when a measure it was decided on moves, or when the path it changed never ran in the scene |
 
-**A repeat, written after the first small fights and before the second.** In `vanilla_200m`, where the west runs bCombat and the east plain Arma, the west hit less with the shipped burst: accuracy 23.0% against 18.1% (2.9 standard errors), 16.2 against 12.8 hits a soldier (2.8). That misses the bar and is the only pattern in the small fights that points one way. It gets a second pair of runs with sixteen repeats of `vanilla_200m` and `open_200m`. The burst counts as changing this scene if `wAcc` and `wHits` of `vanilla_200m` fall again by 2 standard errors or more in the new missions alone. Otherwise the first reading stands as noise.
+**A repeat, written after the first small fights and before the second.** In `vanilla_200m`, where the west runs bCombat and the east is outside its scope, the west hit less with the shipped burst: accuracy 23.0% against 18.1% (2.9 standard errors), 16.2 against 12.8 hits a soldier (2.8). That misses the bar and is the only pattern in the small fights that points one way. It gets a second pair of runs with sixteen repeats of `vanilla_200m` and `open_200m`. The burst counts as changing this scene if `wAcc` and `wHits` of `vanilla_200m` fall again by 2 standard errors or more in the new missions alone. Otherwise the first reading stands as noise.
 
 **The large fight at cap 30, written while its missions were still running.** The same panel at the frame cap the recorded panels used most, under the same rule. It also gives the first same-build control on the new mission at that cap. A measure that moved at cap 60 counts as an effect of the burst only if it moves here too, in the same direction.
 
@@ -90,6 +90,29 @@ Four of 114 measures passed the bar, where the same-build rate (2 of 228) predic
 
 The expected rise in rounds did not come. A change of about 12% in the attackers' rounds would have shown. That earlier panel, which changed the burst in the build, gave −21 rounds of 1,368 with an error of 77 at cap 60, and −26 of 1,344 with 124 at cap 30. The reason is known from [a study on shipped lengths](../research/unseen_suppress.md): in these fights nine in ten rifle bursts are asked for at an enemy out of sight and fire nothing, and bursts are 1% of all rounds. The observer here counted about 90 requests a mission for 48 soldiers.
 
+**The same at cap 30.** `ab1-7408d2f73d58` shipped, `ab1-dc0693339790` at 0.2 s, twenty missions each, no failures or script errors, full speed throughout. **None of 114 measures passed the bar**, and 3 of 228 same-build comparisons did. The four that passed at cap 60 did not repeat: `covUseSh` in the west scene is +1.2 with an error of 0.9 and −1.6 with 1.0 in the mirrored one, and the frame rate is the same in both arms.
+
+| Measure | 0.2 s | 1.5 s | Difference | SE |
+| --- | ---: | ---: | ---: | ---: |
+| Rounds fired by the attackers | 954 | 946 | −8 | 48 |
+| Rounds fired by the defenders | 410 | 374 | −36 | 37 |
+| Sustained stops after 20 s, share | 0.484 | 0.474 | −0.010 | 0.011 |
+| Sustained stops while fighting, 20 to 60 s | 0.549 | 0.516 | −0.032 | 0.016 |
+| Mean hold in cover, s | 16.1 | 13.8 | −2.3 | 1.0 |
+| Ground gained, m | 60.3 | 65.7 | +5.4 | 5.6 |
+| Attackers alive at the end, share | 0.77 | 0.83 | +0.057 | 0.041 |
+| Exposed and idle, share | 0.119 | 0.113 | −0.006 | 0.005 |
+
+**Possible small effects, picked after seeing the figures.** With the two earlier panels that changed the burst in the build (`ab1-57163a556b35` at 60, `ab1-6ae815044a53` at 30) there are four, two at each cap. Weighted by their errors, the shipped burst comes out like this:
+
+| Measure over all four panels | 1.5 s minus 0.2 s | SE | Same direction |
+| --- | ---: | ---: | --- |
+| Sustained stops, 20 to 90 s, share | −0.019 | 0.007 | 3 of 4 |
+| Attackers alive at the end, share | +0.060 | 0.024 | 4 of 4 |
+| Mean hold in cover, s | −1.2 | 0.5 | 3 of 4 |
+
+None reaches 3 standard errors, and these are the three largest of 24 measures that partly go together. Chance would put about one beyond 2 errors, and five are. So a small effect of the burst on the level is possible and not shown. It would bear on the figure a scene reads, not on a comparison of two builds.
+
 ### Riflemen's burst, small fights
 
 `ab1-57444835d240` shipped, `ab1-995e2a71f8de` at 0.2 s, twelve missions each. Two of 117 measures passed the bar, where the same-build rate (2 of 234) predicts one.
@@ -97,7 +120,7 @@ The expected rise in rounds did not come. A change of about 12% in the attackers
 | Scene | 0.2 s → 1.5 s, difference in standard errors | Reading |
 | --- | --- | --- |
 | `open_200m`, bCombat on both sides | West's shots 19.4 → 17.4 (−1.1), hits 16.3 → 14.3 (−1.2), east's shots 12.8 → 11.6 (−0.7) | No difference. More rounds were expected and did not come |
-| `vanilla_200m`, the west against plain Arma | West's accuracy 23.0 → 18.1% (−2.9), hits 16.2 → 12.8 (−2.8), survivors 3.4 → 2.8 of 4 (−1.8) | Below the bar, one direction. Repeated below |
+| `vanilla_200m`, the west against soldiers outside bCombat's scope | West's accuracy 23.0 → 18.1% (−2.9), hits 16.2 → 12.8 (−2.8), survivors 3.4 → 2.8 of 4 (−1.8) | Below the bar, one direction. Repeated below |
 | `duel_120m` | East's suppression 35 → 18 (−3.1) and at his first shot 28 → 8 (−3.6) | Passed the bar on the 5 of 12 mission pairs with a value. No duellist asked for a burst in six observed duels, so the setting has no way to act there. Read as chance |
 | `hold_geometry` | None of its measures reaches 2 | No soldier asked for a burst in 14 observed lanes |
 | `approach_and_recover` | None reaches 2 | 4 requests in 8 observed trials |
@@ -106,7 +129,7 @@ In the team scenes a soldier asked for a burst about once in four 45 s meetings.
 
 **The repeat found nothing.** `ab1-59dd4d6ce363` shipped, `ab1-687ab545a954` at 0.2 s, 32 missions each. In `vanilla_200m` the west's accuracy went from 20.3 to 19.2% (−0.7 standard errors) and its hits from 13.6 to 12.9 (−0.8), survivors 3.0 to 2.9 (−0.6). The criterion asked for −2 on accuracy and hits, so the first reading stands as noise. None of the 40 measures of the two scenes passed the bar. A drop of about 3 points in accuracy or 1.7 hits would have shown.
 
-**A caution about `vanilla_200m`.** Four of the 80 same-build comparisons in the repeat passed 3 standard errors, all in this scene, on the shipped arm, and on measures that go together. The head side's plain-Arma soldiers hit 8.4 times against 4.6 (4.9 standard errors by pairs, 4.0 without pairing), with one and the same build on both sides. The 0.2 s run beside it had −0.9 hits, the first two runs +2.1 and +1.9. The two servers of a pair started within a millisecond of each other and booted in the same time, so launch order is an unlikely cause. Chance is the best reading. One run of this scene is not proof of a difference, even at 4 standard errors.
+**A caution about `vanilla_200m`.** Four of the 80 same-build comparisons in the repeat passed 3 standard errors, all in this scene, on the shipped arm, and on measures that go together. The head side's eastern soldiers hit 8.4 times against 4.6 (4.9 standard errors by pairs, 4.0 without pairing), with one and the same build on both sides. The 0.2 s run beside it had −0.9 hits, the first two runs +2.1 and +1.9. The two servers of a pair started within a millisecond of each other and booted in the same time, so launch order is an unlikely cause. Chance is the best reading. One run of this scene is not proof of a difference, even at 4 standard errors.
 
 ### The five scenes in far-away mode
 
@@ -143,7 +166,7 @@ In full detail the squad takes cover and reacts while it is shot at, so it cover
 
 ### What recorded conclusions rest on
 
-**The burst.** Every recorded comparison ran 0.2 s on both arms. A difference between two builds therefore does not depend on it, unless the change was to the bursts themselves. The two closed [covering-fire prototypes](../research/closed_contact_prototypes.md#covering-fire-from-individual-decisions) are the nearest case. Their covering burst lasts as long as the squadmate's run and not as long as the setting (read in code), so their result does not hang on it. The studies of [fire at an unseen enemy](../research/unseen_fire.md) and of [the unseen burst](../research/unseen_suppress.md) already ran shipped lengths. What could shift is the level a scene reads, and in the 24 against 24 fights no level moved: standing, holds, ground gained, losses and rounds. The conclusions that rest on them stand ([larger fights](../research/larger_fights_baseline.md), [harness speed](../research/harness_speed.md), [skill baseline](skill_baseline.md), [teamfight benchmarks](teamfight_benchmarks.md)). The one small-fight level that looked lower, bCombat's shooting against plain Arma in `bench_contact`, did not repeat.
+**The burst.** Every recorded comparison ran 0.2 s on both arms. A difference between two builds therefore does not depend on it, unless the change was to the bursts themselves. The two closed [covering-fire prototypes](../research/closed_contact_prototypes.md#covering-fire-from-individual-decisions) are the nearest case. Their covering burst lasts as long as the squadmate's run and not as long as the setting (read in code), so their result does not hang on it. The studies of [fire at an unseen enemy](../research/unseen_fire.md) and of [the unseen burst](../research/unseen_suppress.md) already ran shipped lengths. What could shift is the level a scene reads, and in the 24 against 24 fights no level passed the bar at both caps: standing, holds, ground gained, losses and rounds. The conclusions that rest on them stand ([larger fights](../research/larger_fights_baseline.md), [harness speed](../research/harness_speed.md), [skill baseline](skill_baseline.md), [teamfight benchmarks](teamfight_benchmarks.md)). The one small-fight level that looked lower, bCombat's shooting in `vanilla_200m`, did not repeat. The east there is [not quite Arma's own soldier](../research/true_arma_arms.md): the fallback still stops him to fire. That holds in both arms here. The same study ran the second ambush with both bursts, and its figures did not move with the burst either.
 
 **The five scenes.**
 
@@ -168,7 +191,7 @@ A fix on `claude/fallback_scope` narrows who gets the fallback's stop to fire. I
 
 **When it merges**
 
-- Every control made with an earlier mission is void for new panels, the one of 24 December (`ab1-df6797743508`, `ab1-88598576db22`) included. The shipped arm of the 24 against 24 comparison above can serve as the new control at cap 60: `ab1-4cc8e21933ed`, build `d8aa46d` on both sides, mission `1117841425645a84`. That holds as long as no other mission change and no addon change merges first.
+- Every control made with an earlier mission is void for new panels, the one of 24 December (`ab1-df6797743508`, `ab1-88598576db22`) included. The shipped arms of the 24 against 24 comparison can serve as the new controls: `ab1-4cc8e21933ed` at cap 60 and `ab1-7408d2f73d58` at cap 30, build `d8aa46d` on both sides, mission `1117841425645a84`. That holds as long as no other mission change and no addon change merges first.
 - A branch keeps running 0.2 s until it takes master in. Its earlier runs cannot be pooled with later ones.
 
 **For the maintainer: should the five scenes run in full detail?** Recommended: yes, all five, as part of the merge, one line in each scene. Three of them give the same results either way. `bench_stride` in contact would then show what a player sees nearby, and its yellow lane reads about half the ground it used to. The mission digest changes with this merge anyway, so the old series ends whatever is chosen. Far-away behaviour deserves a scene of its own if it is to be measured. The scenes are unchanged here. Until the choice is made, `--force-setting bcombat_degradation_distance=-1` runs them in full detail.
