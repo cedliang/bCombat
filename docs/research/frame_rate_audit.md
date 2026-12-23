@@ -528,6 +528,8 @@ Whether the engine refreshes a target's sighting stamp at a rate that follows th
 
 ## Designs that do not depend on the frame rate
 
+> **23 December 2026.** The cover retry and the landing review were [built](../plans/clock_margins.md) as a wait on `time` for both callbacks. The retry's upper limit of 4 s went with it. The route planner was [measured and left](#route-answers). The reassessment window was not touched.
+
 **The cover retry.**
 - Judge the window on the clock that schedules it. Make it a condition on `time`: `CBA_fnc_waitUntilAndExecute` with `time >= earliest` as the condition and the existing check as the statement, the check keeping its `time < expiry` test.
 - The cost is one comparison per pending retry per frame for 2 s. There is at most one retry per soldier, and few at once.
