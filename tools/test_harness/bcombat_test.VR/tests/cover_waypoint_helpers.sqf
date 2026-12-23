@@ -199,61 +199,92 @@ BCT_routePanel = {
 	}, 10, 0.1] call BCT_waitUntil, "self-led plans and actual travel before offer"] call BCT_assertTrue;
 
 	call BCT_routeObserve;
-	private _requests = [];
-	isNil {
-		{
-			private _pair = _x;
-			private _case = _cases select _forEachIndex;
-			(_pair select 0) params ["_u", "_team"];
-			private _forward = _case in ["hop", "hopClear", "opening", "openingClear", "route", "routeClear", "fallback"];
-			private _opening = _case in ["opening", "openingClear"];
-			private _short = _case in ["hop", "hopClear", "cross", "fallback"];
-			private _leg = [19,8] select _short;
-			private _route = _case in ["route", "routeClear"];
-			private _path = switch (true) do {
-				case _opening: { "partial" };
-				case _route: { "route" };
-				default { ["ordinary","fallback"] select (_case == "fallback") };
+	private _requests = _pairs apply { [] };
+	private _dispatch = {
+		params ["_indexes"];
+		isNil {
+			{
+				private _index = _x;
+				private _pair = _pairs select _index;
+				private _case = _cases select _index;
+				(_pair select 0) params ["_u", "_team"];
+				private _forward = _case in ["hop", "hopClear", "opening", "openingClear", "route", "routeClear", "fallback"];
+				private _opening = _case in ["opening", "openingClear"];
+				private _short = _case in ["hop", "hopClear", "cross", "fallback"];
+				private _leg = [19,8] select _short;
+				// He runs toward this spot at 5 m/s until his script has checked the way, and a hop needs a second of
+				// running left ("no room to blend"). The longest whole hop is 12 m.
+				if (!_bench && { _case in ["hop", "hopClear"] }) then { _leg = 11; };
+				private _route = _case in ["route", "routeClear"];
+				private _path = switch (true) do {
+					case _opening: { "partial" };
+					case _route: { "route" };
+					default { ["ordinary","fallback"] select (_case == "fallback") };
+				};
+				private _trigger = ["request","incoming fire"] select (_opening || _route);
+				private _origin = getPosATL _u;
+				private _spot = _origin vectorAdd ([[_leg,0,0], [0,_leg,0]] select _forward);
+				_spot set [2,0];
+				_u setVariable ["BCT_routePair", _pair];
+				_u setVariable ["BCT_editCase", _case];
+				private _probe = if ((_bench && { !_nextFrame }) || { _case in BCT_routeSettled }) then { BCT_routeEdit } else { {} };
+				_u setVariable ["BCT_launchCase", [_path, _case, _probe]];
+				_u setVariable ["BCT_attachedBefore", count formationMembers _u >= 2];
+				private _s = [_u, objNull, false, _trigger, 0, bcombat_task_prio_cover] call bcombat_fnc_cover_situation;
+				// The two simultaneous controls impose no sleep or order of execution.
+				if (_case == "partnerFirst") then { { [_x select 1] call BCT_routePartner } forEach _pair; };
+				private _admitted = [_s, [_spot, objNull, 2, createHashMap]] call bcombat_fnc_cover_dispatch;
+				if (_case == "leaderFirst") then { { [_x select 1] call BCT_routePartner } forEach _pair; };
+				[_admitted, "move", _case + " admitted"] call BCT_assertEqual;
+				_requests set [_index, [_u, diag_frameNo, _spot, _leg, 0, time, 0]];
+			} forEach _indexes;
+			if (_nextFrame) then {
+				BCT_nextEdits = _requests apply { [_x select 0, (_x select 0) getVariable "BCT_editCase"] };
+				BCT_requestFrame = diag_frameNo;
+				addMissionEventHandler ["EachFrame", {
+					if (diag_frameNo <= BCT_requestFrame) exitWith {};
+					removeMissionEventHandler ["EachFrame", _thisEventHandler];
+					{ _x call BCT_routeEdit; } forEach BCT_nextEdits;
+					BCT_nextEdits = nil;
+					BCT_requestFrame = nil;
+				}];
 			};
-			private _trigger = ["request","incoming fire"] select (_opening || _route);
-			private _origin = getPosATL _u;
-			private _spot = _origin vectorAdd ([[_leg,0,0], [0,_leg,0]] select _forward);
-			_spot set [2,0];
-			_u setVariable ["BCT_routePair", _pair];
-			_u setVariable ["BCT_editCase", _case];
-			private _probe = if ((_bench && { !_nextFrame }) || { _case in BCT_routeSettled }) then { BCT_routeEdit } else { {} };
-			_u setVariable ["BCT_launchCase", [_path, _case, _probe]];
-			_u setVariable ["BCT_attachedBefore", count formationMembers _u >= 2];
-			private _s = [_u, objNull, false, _trigger, 0, bcombat_task_prio_cover] call bcombat_fnc_cover_situation;
-			// The two simultaneous controls impose no sleep or order of execution.
-			if (_case == "partnerFirst") then { { [_x select 1] call BCT_routePartner } forEach _pair; };
-			private _admitted = [_s, [_spot, objNull, 2, createHashMap]] call bcombat_fnc_cover_dispatch;
-			if (_case == "leaderFirst") then { { [_x select 1] call BCT_routePartner } forEach _pair; };
-			[_admitted, "move", _case + " admitted"] call BCT_assertEqual;
-			_requests pushBack [_u, diag_frameNo, _spot, _leg, 0, time, 0];
-		} forEach _pairs;
-		if (_nextFrame) then {
-			BCT_nextEdits = _requests apply { [_x select 0, (_x select 0) getVariable "BCT_editCase"] };
-			BCT_requestFrame = diag_frameNo;
-			addMissionEventHandler ["EachFrame", {
-				if (diag_frameNo <= BCT_requestFrame) exitWith {};
-				removeMissionEventHandler ["EachFrame", _thisEventHandler];
-				{ _x call BCT_routeEdit; } forEach BCT_nextEdits;
-				BCT_nextEdits = nil;
-				BCT_requestFrame = nil;
-			}];
 		};
+	};
+	// All cover scripts share three milliseconds a frame. With some forty started at once on a loaded host a hop's plan
+	// waited up to 0.9 s, and the running soldier was by then too near the spot, or past where the plan had him, for
+	// the hop to start: the mod walks him there instead (docs/research/late_orders.md). So the test lets the hops decide
+	// first and sends the rest once they have. The benchmark compares two builds under the same load and sends all.
+	private _all = [];
+	{ _all pushBack _forEachIndex; } forEach _cases;
+	private _first = if (_bench) then { _all } else {
+		_all select { (_cases select _x) in ["hop","opening","route","hopClear","openingClear","routeClear"] }
+	};
+	private _rest = _all - _first;
+	if (_first isEqualTo []) then { _first = _rest; _rest = []; };
+	[_first] call _dispatch;
+	private _decided = {
+		_first findIf {
+			private _u = (_requests select _x) select 0;
+			isNil { _u getVariable "BCT_routeIssue" } && { ([_u, "abandoned"] call BCT_ownerEntries) isEqualTo [] }
+		} < 0
 	};
 	// Measure physical approach independently of the travel log. Sample
 	// cleanup early enough that a reservation cannot time out on its own.
 	private _start = time;
-	private _sampled = false;
+	private _sampled = [];
 	waitUntil {
 		sleep 0.1;
 		if (_bench) then { _units call BCB_sampleTrialTargets; };
-		private _sampleNow = !_sampled && { time - _start >= 1.5 };
+		if (_rest isNotEqualTo [] && { call _decided || { time - _start > 3 } }) then {
+			[_rest] call _dispatch;
+			_rest = [];
+			_start = time;
+		};
 		{
-			_x params ["_u", "", "_spot", "_leg", "_peak", "", "_stride"];
+			if (_x isEqualTo []) then { continue };
+			_x params ["_u", "", "_spot", "_leg", "_peak", "_sent", "_stride"];
+			private _sampleNow = !(_forEachIndex in _sampled) && { time - _sent >= 1.5 };
 			private _gain = _leg - (_u distance2D _spot);
 			_x set [4, _peak max _gain];
 			// Confirm motion with the requested forward animation while
@@ -265,6 +296,7 @@ BCT_routePanel = {
 				&& { toLowerANSI animationState _u == (_hop get "moveL") }
 				&& { vectorMagnitude velocity _u > 1 }) then { _x set [6, _gain]; };
 			if (_sampleNow) then {
+				_sampled pushBack _forEachIndex;
 				if ((_cases select _forEachIndex) == "fallback") then {
 					[getForcedSpeed _u, 1.5, "veto preserves speed cap"] call BCT_assertEqual;
 					_u forceSpeed -1;
@@ -272,7 +304,6 @@ BCT_routePanel = {
 				_u setVariable ["BCT_cleanEarly", [_u, (_cases select _forEachIndex) in BCT_routeDuos] call BCT_routeClean];
 			};
 		} forEach _requests;
-		if (_sampleNow) then { _sampled = true; };
 		time - _start >= 15
 	};
 	call BCT_routeRestore;
@@ -340,8 +371,8 @@ BCT_routePanel = {
 		private _method = _issue param [0, "none"];
 		[_edit >= 0 && { _nextFrame || { _probe param [0, false] } }, _case + " mission intervention"] call BCT_assertTrue;
 		if (_nextFrame) then { [_edit - _frame, 1, _case + " next-frame edit"] call BCT_assertEqual; };
-		diag_log format ["[BCOMBAT_TEST] INFO route launch %1 %2 edit %3 first %4 peak %5 release %6 refusal %7 result/control %8 clean %9",
-			clientOwner, _case, _edit, _issue, _peak, _handback, _veto, _outcomes, [_immediate, _clean]];
+		diag_log format ["[BCOMBAT_TEST] INFO route launch %1 %2 edit %3 first %4 peak %5 release %6 refusal %7 result/control %8 clean %9 probe %10 starts %11",
+			clientOwner, _case, _edit, _issue, _peak, _handback, _veto, _outcomes, [_immediate, _clean], _probe, _u getVariable ["BCT_hopStarts", []]];
 		_results pushBack createHashMapFromArray [
 			["case", _case], ["first", _method], ["approach", _peak], ["forwardHop", _stride],
 			["started", ([_u,"moving"] call BCT_ownerEntries) isNotEqualTo []],

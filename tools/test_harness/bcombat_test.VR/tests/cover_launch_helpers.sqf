@@ -3,6 +3,18 @@
 // "route" is the whole way under fire along a planned route. "partial" is the
 // short launch he makes where no route can be run, so its route is refused.
 BCT_beginCoverLaunch = {
+	// What each hop start answered, with the plan's age, the soldier's travel since the plan and the last frame's
+	// length. A plan older than half a second, or left behind by more than 0.3 to 0.65 m, is refused as "stale plan".
+	BCT_launchStart = bcombat_fnc_hop_start;
+	bcombat_fnc_hop_start = {
+		params ["_u", "_plan"];
+		private _age = time - (_plan getOrDefault ["at", time]);
+		private _moved = (getPosASL _u) distance2D (_plan getOrDefault ["from", getPosASL _u]);
+		private _seen = [canSuspend, _age toFixed 2, _moved toFixed 2, diag_deltaTime toFixed 3];
+		private _hop = _this call BCT_launchStart;
+		_u setVariable ["BCT_hopStarts", (_u getVariable ["BCT_hopStarts", []]) + [[_hop getOrDefault ["result", "?"]] + _seen]];
+		_hop
+	};
 	BCT_launchProbe = bcombat_fnc_hop_probe;
 	bcombat_fnc_hop_probe = {
 		private _plan = _this call BCT_launchProbe;
@@ -37,6 +49,8 @@ BCT_beginCoverLaunch = {
 BCT_endCoverLaunch = {
 	bcombat_fnc_hop_probe = BCT_launchProbe;
 	BCT_launchProbe = nil;
+	bcombat_fnc_hop_start = BCT_launchStart;
+	BCT_launchStart = nil;
 };
 
 BCT_submitCoverLaunch = {

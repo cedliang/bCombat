@@ -54,6 +54,8 @@ private _held = { [_this,"move"] call bcombat_fnc_owner_holds };
 private _go = { [_this] call bcombat_fnc_task_rejoin };
 private _move = objNull;
 private _movePoint = [];
+private _orderAt = -1;
+private _orderLeft = -1;
 private _cutoff = objNull;
 private _route = objNull;
 private _turn = [];
@@ -211,7 +213,7 @@ if (_transfer > 2 && { !isNull _move }) then {
 		call compile preprocessFileLineNumbers "tests\handback_trace.sqf";
 		_this spawn BCT_handbackWatchRemote;
 	}] remoteExec ["call",_transfer];
-	[_move,_cap,32,"BCT_expiryServer",_movePoint] call BCT_handbackWatch;
+	[_move,_cap,60,"BCT_expiryServer",_movePoint] call BCT_handbackWatch;
 	diag_log format ["[expiry transfer] sending %1", [time-_cap,currentCommand _move,(_move call _review) param [1,""]]];
 	"send" call _mark;
 	[_g setGroupOwner _transfer,"transfer extended STOP"] call BCT_assertTrue;
@@ -229,17 +231,27 @@ if (_transfer > 2 && { !isNull _move }) then {
 	BCT_expiryClean = nil;
 	[_g setGroupOwner 2,"return held group"] call BCT_assertTrue;
 	"return" call _mark;
-	[[{ local _move && { _move getVariable ["bcombat_init_done",false] } },10] call BCT_waitUntil,"returned to server"] call BCT_assertTrue;
+	// A group asked back while its soldier takes in an enemy on the headless client comes back about 9 s later, and
+	// the soldier can follow another 9 s after it (docs/research/late_orders.md, 16 of 60 round trips).
+	[[{ local _move && { _move getVariable ["bcombat_init_done",false] } },25] call BCT_waitUntil,"returned to server"] call BCT_assertTrue;
 	"back" call _mark;
 	if (local _move) then {
-		_move doMove _movePoint; [_move,_old] call bcombat_fnc_cover_expire;
+		_orderAt = time;
+		_orderLeft = _move distance2D _movePoint;
+		isNil {
+			_move doMove _movePoint;
+			private _given = [currentCommand _move,expectedDestination _move,count ([_move] call BCT_ownerEntries)];
+			[_move,_old] call bcombat_fnc_cover_expire;
+			private _kept = [currentCommand _move,expectedDestination _move,count ([_move] call BCT_ownerEntries)];
+			[_kept isEqualTo _given,format ["the old cutoff should not touch the new order (%1, before it %2)",_kept,_given]] call BCT_assertTrue;
+		};
 		// After the hand-back the soldier now and then leaves late or walks away from the order. Record each
 		// second for the progress check: time after the cap, metres to the order and to the leader, speed,
 		// command and animation.
 		BCT_expiryTrace = [];
 		[_move,_movePoint,_cap] spawn {
 			params ["_u","_point","_cap"];
-			while { !isNil "BCT_expiryTrace" && { alive _u } && { count BCT_expiryTrace < 25 } } do {
+			while { !isNil "BCT_expiryTrace" && { alive _u } && { count BCT_expiryTrace < 35 } } do {
 				BCT_expiryTrace pushBack [(time-_cap) toFixed 1,(_u distance2D _point) toFixed 1,(_u distance2D leader _u) toFixed 1,
 					(vectorMagnitude velocity _u) toFixed 1,currentCommand _u,animationState _u];
 				sleep 1;
@@ -260,7 +272,12 @@ if (!isNull _successor) then {
 	_x params ["_u","_point"];
 	if (isNull _u) then { continue };
 	private _handback = _transfer > 2 && { _u == _move };
-	private _ok = [{ currentCommand _u == "MOVE" && { (expectedDestination _u select 0) distance2D _point < 0.1 } && { _u distance2D _point < 49 } },10] call BCT_waitUntil;
+	// 2 m of progress. The server lanes start 51 to 54 m out. After the round trip the soldier starts from wherever
+	// his walk on the headless client left him, up to 65 m out, and the engine lets him stand with the right order
+	// and plan first: in 116 of the study's lanes he made the 2 m 2.2 to 17.7 s after the order. So count both from it.
+	private _near = if (_handback) then { _orderLeft - 2 } else { 49 };
+	private _wait = if (_handback) then { (_orderAt + 30 - time) max 1 } else { 10 };
+	private _ok = [{ currentCommand _u == "MOVE" && { (expectedDestination _u select 0) distance2D _point < 0.1 } && { _u distance2D _point < _near } },_wait] call BCT_waitUntil;
 	private _round = if (_handback) then {
 		format [" (round trip=%1, server=%2, headless client=%3)",BCT_expiryMarks,
 			[missionNamespace getVariable ["BCT_expiryServer",[]]] call BCT_handbackText,
