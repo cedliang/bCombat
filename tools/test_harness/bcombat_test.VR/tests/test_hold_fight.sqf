@@ -16,6 +16,9 @@
 //       lock, speed or stance behind
 //   H13 over a low wall he fires from one knee: near rounds put him flat during the burst with the setting off, and
 //       not with it on; heavy fire still does
+//   H14 on one knee with a shot and no task: the stance rule asks for prone with the setting off, under heavy fire,
+//       after a hit, right after he came down, without a hold, under a lock and on hold fire, and keeps him on his
+//       knee otherwise, for 8 s at a stretch
 
 private _saved = [bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_hold_fight,
 	bcombat_allow_cover, bcombat_allow_smoke_grenades];
@@ -242,6 +245,58 @@ diag_log format ["[BCOMBAT_TEST] INFO burst over a low wall [share flat, seconds
 [(_on select 0) < 0.05 && { (_on select 1) > 1 }, format ["H13 setting on: he finishes it (%1)", _on]] call BCT_assertTrue;
 [(_heavy select 0) > 0.5, format ["H13 heavy fire puts him flat (%1)", _heavy]] call BCT_assertTrue;
 [[_u getVariable ["bcombat_peek_stance", ""], getForcedSpeed _u, _u checkAIFeature "AUTOTARGET"], ["", -1, true], "H13 nothing is left behind"] call BCT_assertEqual;
+
+// H14.
+[_u] call bcombat_fnc_suppression_end;
+_u setUnitPosWeak "Middle";
+[{ stance _u == "CROUCH" && { [_u, _e] call bcombat_fnc_is_visible } }, 5] call BCT_waitUntil;
+isNil {
+	// The answer to a near round behind this wall: down for three seconds.
+	private _duck = { _u setVariable ["bcombat_evasive_cover", ["stay", _e, getPosASL _u, time + 1, "Down", [], time + 3]]; };
+	private _asks = {
+		// What the stance rule asks of him under near fire: "" when he should stay as he is.
+		_u setVariable ["bcombat_stance", "Middle"];
+		_u setVariable ["bcombat_hold_fight_stay", nil];
+		call _duck;
+		[_u, time + 5, time + 10, time + 15] call bcombat_fnc_stance_set
+	};
+	[_u] call bcombat_fnc_owner_clear;
+	call _hold;
+	(group _u) setCombatMode "YELLOW";
+	_u setUnitCombatMode "YELLOW";
+	[] call _pressed;
+	bcombat_allow_hold_fight = false;
+	[call _asks, "Down", "H14 setting off: flat"] call BCT_assertEqual;
+	bcombat_allow_hold_fight = true;
+	[call _asks, "", "H14 setting on: he stays on his knee"] call BCT_assertEqual;
+	[61, 1] call _pressed;
+	[call _asks, "Down", "H14 heavy fire: flat"] call BCT_assertEqual;
+	[] call _pressed;
+	_u setVariable ["bcombat_last_hit", time - 2];
+	[call _asks, "Down", "H14 hit 2 s ago: flat"] call BCT_assertEqual;
+	[] call _pressed;
+	_u setVariable ["bcombat_hold_fight_down", time - 1];
+	[call _asks, "Down", "H14 he has just come down: flat"] call BCT_assertEqual;
+	[] call _pressed;
+	{
+		_u disableAI _x;
+		[call _asks, "Down", "H14 respects a lock on " + _x] call BCT_assertEqual;
+		_u enableAI _x;
+	} forEach ["PATH", "FIREWEAPON"];
+	_u setUnitCombatMode "BLUE";
+	[call _asks, "Down", "H14 respects hold fire"] call BCT_assertEqual;
+	_u setUnitCombatMode "YELLOW";
+	[call _asks, "", "H14 he stays on his knee again"] call BCT_assertEqual;
+	_u setVariable ["bcombat_hold_fight_stay", [time - bcombat_hold_fight_up - 1, time - 1]];
+	call _duck;
+	[[_u, time + 5, time + 10, time + 15] call bcombat_fnc_stance_set, "Down", "H14 8 s on his knee: down"] call BCT_assertEqual;
+	[[_u] call bcombat_fnc_hold_fight_due, "H14 and he rests there"] call BCT_assertFalse;
+	[] call _pressed;
+	[_u] call bcombat_fnc_owner_clear;
+	[call _asks, "Down", "H14 without a cover hold: flat"] call BCT_assertEqual;
+	(group _u) setCombatMode "BLUE";
+	_u setUnitCombatMode "BLUE";
+};
 
 _saved params ["_distance", "_initiative", "_haltCover", "_holdFight", "_cover", "_smoke"];
 bcombat_allow_smoke_grenades = _smoke;

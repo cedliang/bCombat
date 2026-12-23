@@ -951,6 +951,7 @@ bcombat_fnc_suppression_reset = {
 	_unit setVariable ["bcombat_fire_bearing_draws", nil];
 	_unit setVariable ["bcombat_contact_look", nil];
 	_unit setVariable ["bcombat_hold_fight_down", nil];
+	_unit setVariable ["bcombat_hold_fight_stay", nil];
 };
 
 // Exit-safe cleanup invoked when suppression ends or unit becomes ineligible.
@@ -1731,6 +1732,8 @@ bcombat_fnc_stance_set = {
 			_st = "Auto";
 		};
 	};
+
+	if (_st == "Down" && { [_unit] call bcombat_fnc_hold_fight_stays }) then { _st = "Middle"; };
 
 	if (bcombat_debug_enable && { 7 in bcombat_debug_levels }) then {
 		private _msg = format [

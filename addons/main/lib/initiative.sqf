@@ -224,6 +224,38 @@ bcombat_fnc_hold_fight_keeps = {
 		&& { ([_unit, "VIEW", _enemy] checkVisibility [(getPosASL _unit) vectorAdd [0, 0, (bcombat_stance_heights get "Middle") select 1], _point]) > bcombat_visibility_threshold }
 };
 
+// The same comparison decides whether he comes down: a kneeling holder with a shot over his cover stays up while the shot
+// is worth more than the screen lying down would add, for bcombat_hold_fight_up seconds at a stretch, then rests.
+// stance_set asks only where it would lay him flat. True when he stays on one knee.
+bcombat_hold_fight_up = 8;
+bcombat_fnc_hold_fight_stays = {
+	params ["_unit"];
+	if (!bcombat_allow_hold_fight || { stance _unit != "CROUCH" } || { !([_unit, "move"] call bcombat_fnc_owner_holds) }
+		|| { !([_unit] call bcombat_fnc_hold_fight_due) }) exitWith { false };
+	private _assigned = assignedTarget _unit;
+	private _raw = [];
+	private _enemy = [_unit, [_assigned, _unit findNearestEnemy _unit] select (isNull _assigned), _raw] call bcombat_fnc_initiative_target;
+	if (isNull _enemy) exitWith { false };
+	private _age = [_unit, _raw] call bcombat_fnc_opening_age;
+	([_unit, [_raw, time] call bcombat_fnc_knowledge_from_raw] call bcombat_fnc_anchor_from_knowledge) params ["_known", "_point"];
+	if (_age < 0 || { !_known } || { !([_unit, _enemy, "Middle", _point] call bcombat_fnc_hold_fight_keeps) }) exitWith { false };
+	private _screen = {
+		private _hits = [_unit, _enemy, _point, _this] call bcombat_fnc_torso_screen_hits;
+		if (count _hits < 3) exitWith { -1 };
+		{ _x > 0 && { _x <= bcombat_cover_opening_range } } count _hits
+	};
+	private _drop = ((bcombat_stance_heights get "Down") select 1) - ((bcombat_stance_heights get "Middle") select 1);
+	private _rises = [["Middle", _drop call _screen, 0 call _screen]];
+	if ((([false, _unit getVariable ["bcombat_suppression_level", 0], [_unit] call bcombat_fnc_initiative_disposition, _age, _rises,
+		false, false, true] call bcombat_fnc_opening_choice) select 0) != "Middle") exitWith { false };
+	(_unit getVariable ["bcombat_hold_fight_stay", [-1e6, -1e6]]) params ["_since", "_last"];
+	if (time - _last > 3) then { _since = time; };
+	_unit setVariable ["bcombat_hold_fight_stay", [_since, time]];
+	if (time - _since < bcombat_hold_fight_up) exitWith { true };
+	_unit setVariable ["bcombat_hold_fight_down", time];
+	false
+};
+
 // _struck: the holder's own round has just stopped in his cover (bcombat_fnc_lean_struck). That is something to
 // react to, so no lull is awaited, but only the look over or round his cover is considered.
 bcombat_fnc_initiative_offer = {
