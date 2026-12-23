@@ -171,6 +171,9 @@ bcombat_fnc_cover_lock = {
 	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
 	if (_kind == "hold") then { [_unit, "move", ["STOP", _pos]] call bcombat_fnc_owner_note_issued; };
 	private _locked = "lock" in _cover;
+	// His plan is still the one from before the hop, and no doStop replaces it. Arma would set him back on it, all the way in
+	// one frame, as soon as MOVE is his again. A plan that ends where he stands does not.
+	_unit setDestination [ASLToAGL getPosASL _unit, "DoNotPlan", true];
 	_cover set ["lock", _kind];
 	_cover set ["lockOrder", [currentCommand _unit, (expectedDestination _unit) select [0, 2]]];
 	if (_locked) exitWith {};
