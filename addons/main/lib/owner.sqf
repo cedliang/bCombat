@@ -903,6 +903,8 @@ bcombat_fnc_cover_issue_move = {
 	_cover set ["issuedMove", _pos];
 	_cover set ["moveStance", _stance];
 	_cover set ["via", _via];
+	// An ATTACK can bury this doMove, and a later moveTo then runs above it (bcombat_fnc_cover_end_leg).
+	if (_via == "doMove") then { _cover set ["ownMove", true]; };
 	_cover deleteAt "inHop";
 };
 
@@ -1015,6 +1017,7 @@ bcombat_fnc_cover_end_move = {
 	_cover deleteAt "issuedMove";
 	_cover deleteAt "moveStance";
 	_cover deleteAt "via";
+	_cover deleteAt "ownMove";
 	_cover deleteAt "hopStance";
 	_cover deleteAt "inHop";
 	// A pending replacement might end before taking over the prior hold.
