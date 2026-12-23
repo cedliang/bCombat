@@ -3,7 +3,7 @@
 // Each lane: a west rifleman (subordinate of a west leader who holds fire, 6 m behind him) in the open, an east
 // rifleman 120 m north in the open (passive, PATH locked). A wall of four Land_CncWall4_F stands 12 m east of the
 // enemy, 3 m in front of the hiding place. 0 s reveal, he engages; 8 s the enemy is moved behind the wall (hidden);
-// 13 s the arm's command; 28 s the end method; 40 s the hand-back order (doFollow leader); 55 s end.
+// 13 s the arm's command; then (defaults) 28 s the end method; 40 s the hand-back order (doFollow leader); 55 s end.
 // Rows: "pt" every 0.5 s per lane (command, rounds, VIEW, last-seen age, attack target, speed, slot distance),
 // "pshot" per round (aim miss of the initial line from the remembered and the actual position), "plane" summary.
 // Arms: none, dsfObj (doSuppressiveFire <enemy>), dsfPos (doSuppressiveFire <remembered position ASL>),
@@ -13,11 +13,12 @@
 // moved 40 m further away, so that the remembered position is a place where nobody is).
 // End methods: keep (nothing), sf0 (suppressFor 0), watchNull (doWatch objNull), stop (doStop), follow (doFollow leader),
 // targetNull (doTarget objNull), move (doMove 10 m east of him).
-FE_params params [["_lanesSpec", []], ["_range", 120]];
+// FE_params: [[[arm, end method, leader may order attacks (default true)], ...], range, end at, hand back at, stop at]
+FE_params params [["_lanesSpec", []], ["_range", 120], ["_endAt", 28], ["_backAt", 40], ["_stopAt", 55]];
 private _pt = [];
 private _lanes = [];
 {
-	_x params ["_arm", "_endBy"];
+	_x params ["_arm", "_endBy", ["_attack", true]];
 	private _i = _forEachIndex;
 	private _o = [700 + 1300 * (_i mod 6), 700 + 1300 * floor (_i / 6), 0];
 	private _g = createGroup [west, true];
@@ -30,6 +31,8 @@ private _lanes = [];
 	{ _x allowDamage false; _x allowFleeing 0; _x setDir 0 } forEach [_lead, _s];
 	_g setBehaviour "COMBAT";
 	_g setCombatMode "YELLOW";
+	// Fixture control only: without it the leader may send the rifleman to attack the enemy he lost.
+	if (!_attack) then { _g enableAttack false };
 	private _eg = createGroup [east, true];
 	private _e = _eg createUnit ["O_Soldier_F", _o vectorAdd [0, _range, 0], [], 0, "CAN_COLLIDE"];
 	_e setPosATL (_o vectorAdd [0, _range, 0]);
@@ -45,7 +48,7 @@ private _lanes = [];
 		_w setDir 0;
 		_walls pushBack _w;
 	} forEach [6, 10, 14, 18];
-	private _lane = createHashMapFromArray [["id", format ["p%1", _i]], ["arm", _arm], ["end", _endBy], ["s", _s], ["lead", _lead],
+	private _lane = createHashMapFromArray [["id", format ["p%1", _i]], ["arm", _arm], ["end", [_endBy, _endBy + "/noattack"] select !_attack], ["s", _s], ["lead", _lead],
 		["e", _e], ["walls", _walls], ["hide", _o vectorAdd [12, _range + 1.5, 0]], ["seen", _o vectorAdd [0, _range, 0]],
 		["mem", []], ["shots", 0], ["origin", _o]];
 	_s setVariable ["FE_lane", _lane];
@@ -81,7 +84,7 @@ private _view = {
 	params ["_lane"];
 	[objNull, "VIEW"] checkVisibility [eyePos (_lane get "s"), eyePos (_lane get "e")]
 };
-while { time - FE_t0 < 55 } do {
+while { time - FE_t0 < _stopAt } do {
 	private _now = time - FE_t0;
 	if (_phase == 0 && { _now >= 8 }) then {
 		_phase = 1;
@@ -123,11 +126,11 @@ while { time - FE_t0 < 55 } do {
 				["cmd", currentCommand _s]]] call FE_row;
 		} forEach _lanes;
 	};
-	if (_phase == 2 && { _now >= 28 }) then {
+	if (_phase == 2 && { _now >= _endAt }) then {
 		_phase = 3;
 		{
 			private _s = _x get "s";
-			switch (_x get "end") do {
+			switch ((_x get "end") splitString "/" select 0) do {
 				case "sf0": { _s suppressFor 0 };
 				case "watchNull": { _s doWatch objNull };
 				case "stop": { doStop _s };
@@ -137,7 +140,7 @@ while { time - FE_t0 < 55 } do {
 			};
 		} forEach _lanes;
 	};
-	if (_phase == 3 && { _now >= 40 }) then {
+	if (_phase == 3 && { _now >= _backAt }) then {
 		_phase = 4;
 		// Hand back: the leader moves 15 m east and the soldier is told to follow him.
 		{

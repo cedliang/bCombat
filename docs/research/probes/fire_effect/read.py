@@ -262,6 +262,14 @@ def place(paths):
         lanes = defaultdict(list)
         shots = defaultdict(list)
         arms = {}
+        win = (28, 40, 55)
+        with open(path, errors="replace") as fh:
+            for line in fh:
+                m = re.search(r"\[FE\] job file=place\.sqf params=(.*)$", line.rstrip().rstrip('"'))
+                if m:
+                    p = json.loads(m.group(1))
+                    win = tuple((p + [None, 28, 40, 55])[k] or d for k, d in ((2, 28), (3, 40), (4, 55)))
+        print(f"   end at {win[0]} s, hand back at {win[1]} s, stop at {win[2]} s")
         for head, kind, v in rows(path):
             if kind == "pt":
                 lanes[v["lane"]].append(v)
@@ -282,12 +290,12 @@ def place(paths):
                 tag = f"{p['cmd'] or '-'}"
                 if not cmds or cmds[-1][1] != tag:
                     cmds.append((p["t"], tag))
-            win = [s for s in shots[lid] if 13 <= num(s["t"]) < 28]
-            mm = mean([num(s["mMem"]) for s in win])
-            ma = mean([num(s["mAct"]) for s in win])
+            sel = [s for s in shots[lid] if 13 <= num(s["t"]) < win[0]]
+            mm = mean([num(s["mMem"]) for s in sel])
+            ma = mean([num(s["mAct"]) for s in sel])
             a = arms.get(lid, {})
-            print(f"{lid} arm={arm} end={end} shots 0-8={shots_between(0, 8)} 8-13={shots_between(8, 13)} 13-28={shots_between(13, 28)}"
-                  f" 28-40={shots_between(28, 40)} 40-55={shots_between(40, 55)} | at arm: view={a.get('parm.view')} lastSeen={a.get('parm.lastSeen')}"
+            print(f"{lid} arm={arm} end={end} shots 0-8={shots_between(0, 8)} 8-13={shots_between(8, 13)} 13-{win[0]}={shots_between(13, win[0])}"
+                  f" {win[0]}-{win[1]}={shots_between(win[0], win[1])} {win[1]}-{win[2]}={shots_between(win[1], win[2])} | at arm: view={a.get('parm.view')} lastSeen={a.get('parm.lastSeen')}"
                   f" memFromSeen={a.get('parm.memFromSeen')} memFromNow={a.get('parm.memFromNow')} err={a.get('parm.err')} | aim miss mem={mm:.1f} act={ma:.1f} | final slot={a.get('plane.slot')}"
                   f" moved={a.get('plane.moved')} cmd={a.get('plane.cmd')}")
             print("     cmd: " + " ".join(f"{t}:{c}" for t, c in cmds))
