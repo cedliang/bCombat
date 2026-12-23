@@ -111,7 +111,7 @@ def mission(log):
         'role': {r: [0, 0, 0] for r in ('leader', 'follower')},  # n, still, still MOVE no task
         'late_role': {r: [0, 0, 0] for r in ('leader', 'follower')},  # the same with six or fewer defenders
         'squad': {s: [0, 0, 0] for s in range(3)},
-        'lead90_n': 0, 'lead90_free_still': 0, 'lead90': collections.Counter(),
+        'lead90_n': 0, 'lead90_free_still': 0, 'lead90': collections.Counter(), 'fol90_n': 0, 'fol90_free_still': 0,
         'stalls': 0, 'stall_s': 0, 'stalls_all': 0, 'stall_s_all': 0,
         'follow': {'still': [0, 0], 'moving': [0, 0]},
         'first_late': None, 'ticks': len(times), 'last_t': times[-1] if times else None,
@@ -191,6 +191,8 @@ def mission(log):
                             tally = m['follow']['still' if still else 'moving']
                             tally[0] += f[4] >= 0.8
                             tally[1] += 1
+                            m['fol90_n'] += 1
+                            m['fol90_free_still'] += f[4] < 0.3 and f[7] == 1 and f[8] == 0
                 if still and u[8] == 0 and far_destination(u):
                     run.setdefault(squad, t)
                 elif squad in run:
@@ -220,6 +222,7 @@ MEASURES = (
     ('leader_still_free', 'Leader still on MOVE without a task', lambda m: share(m['role']['leader'][2], m['role']['leader'][0])),
     ('follower_still_free', 'Follower still on MOVE without a task', lambda m: share(m['role']['follower'][2], m['role']['follower'][0])),
     ('lead90_free_still', 'Leader still on MOVE without a task, after 90 s', lambda m: share(m['lead90_free_still'], m['lead90_n'])),
+    ('fol90_free_still', 'Follower still on MOVE without a task, after 90 s', lambda m: share(m['fol90_free_still'], m['fol90_n'])),
     ('stall_s_all', 'Leader stall seconds (free, still >=10 s, destination >25 m)', lambda m: float(m['stall_s_all'])),
     ('a1_still_free', 'A1 assault YELLOW still on MOVE without a task', lambda m: share(m['squad'][0][2], m['squad'][0][0])),
     ('a2_still_free', 'A2 assault RED still on MOVE without a task', lambda m: share(m['squad'][1][2], m['squad'][1][0])),
