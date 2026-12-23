@@ -3,11 +3,16 @@
 // the landing's own wake-up can bring it.
 //   review   behind a wall, with an enemy he saw a moment ago
 //   gone     the same, but his hold ends while he waits
+// A shot of his own puts the look off by design, and Arma goes on firing at a wall for seconds. So everybody stays on
+// hold fire and out of the danger FSM, and only during the wait is the question whether he may open fire answered yes.
 private _savedDetail = bcombat_degradation_distance;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 BCT_lfTick = bcombat_fnc_maintenance_tick;
 bcombat_fnc_maintenance_tick = {};
+BCT_lfMen = [];
+BCT_lfMayFire = bcombat_fnc_may_open_fire;
+bcombat_fnc_may_open_fire = { (_this select 0) in BCT_lfMen || { _this call BCT_lfMayFire } };
 private _base = [7300, 2600, 0];
 private _made = [];
 private _lanes = [];
@@ -19,6 +24,7 @@ private _lanes = [];
 		_x allowDamage false;
 		_x allowFleeing 0;
 		_x disableAI "PATH";
+		_x disableAI "FSM";
 		(group _x) setBehaviour "COMBAT";
 		(group _x) setCombatMode "BLUE";
 		[[_x, 8] call BCT_waitUnitInit, "actor initialised"] call BCT_assertTrue;
@@ -50,8 +56,7 @@ isNil {
 		_wp setWaypointType "MOVE";
 		_grp setCurrentWaypoint _wp;
 		_u enableAI "PATH";
-		_grp setCombatMode "YELLOW";
-		_u setUnitCombatMode "YELLOW";
+		BCT_lfMen pushBack _u;
 		[_u, _at, "incoming fire"] call bcombat_fnc_cover_begin;
 		[_u, objNull, _at, (_grp call bcombat_fnc_group_get_waypoint) select 0, true] call bcombat_fnc_cover_claim_move;
 		[_u, _at, "STOP"] call bcombat_fnc_owner_move_order;
@@ -76,9 +81,10 @@ sleep 1.2;
 	private _last = _episode getOrDefault ["last", []];
 	if (_case == "review") then {
 		[_next - _landed > 0.4 && { _next - _landed < 0.9 }, format ["the early look is due 0.48 to 0.88 s after landing (%1)", _next - _landed]] call BCT_assertTrue;
-		[_last isNotEqualTo [], format ["compared his position without waiting for the sweep (command %1, permitted %2, sight %3, now %4, fired %5)",
-			currentCommand _u, [_u, _e, _episode] call bcombat_fnc_position_permitted, (_u getVariable ["bcombat_position_sight", []]) select [2], time,
-			_u getVariable ["bcombat_fire_time", -1]]] call BCT_assertTrue;
+		private _shot = _u getVariable ["bcombat_fire_time", -1e6];
+		[_shot > _next || { _next - _shot >= 2 }, format ["no shot of his own put the look off (%1 before it)", _next - _shot]] call BCT_assertTrue;
+		[_last isNotEqualTo [], format ["compared his position without waiting for the sweep (command %1, permitted %2, sight %3, now %4)",
+			currentCommand _u, [_u, _e, _episode] call bcombat_fnc_position_permitted, (_u getVariable ["bcombat_position_sight", []]) select [2], time]] call BCT_assertTrue;
 		if (_last isNotEqualTo []) then {
 			private _late = (_last select 0) - _next;
 			[_late >= 0 && { _late < 0.2 }, format ["at his time (%1 s after it)", _late]] call BCT_assertTrue;
@@ -89,7 +95,8 @@ sleep 1.2;
 } forEach _lanes;
 
 bcombat_fnc_maintenance_tick = BCT_lfTick;
-BCT_lfTick = nil;
+bcombat_fnc_may_open_fire = BCT_lfMayFire;
+{ missionNamespace setVariable [_x, nil]; } forEach ["BCT_lfTick", "BCT_lfMayFire", "BCT_lfMen"];
 { [_x select 1] call bcombat_fnc_task_clear; } forEach _lanes;
 [_made] call BCT_cleanup;
 bcombat_degradation_distance = _savedDetail;

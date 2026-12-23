@@ -42,7 +42,7 @@ The ranked findings below stand as written from the code. This section says what
 | Finding | Status | In short |
 | --- | --- | --- |
 | [1. Callbacks timed by CBA and judged on `time`](#1-callbacks-timed-by-cba-and-judged-on-time) | **Reproduced**, server and Headless Client | One frame of 0.2 s loses every cover retry waiting at that moment and sends every landing review to the sweep. A fast server also puts off some reviews without a long frame, 15 in a hundred at 837 fps. [Fixed](../plans/clock_margins.md) |
-| [2. Route-planner attempts](#2-route-planner-attempts-are-counted-in-frames-and-superseded-after-015-s) | **Reproduced at 20 and 25, and in dense ground at every rate. Refuted for clean lanes at 30 and above** | Below about 33 fps an answer can arrive after its request was replaced. In dense ground the planner itself needs longer than it lives. Measured, not changed |
+| [2. Route-planner attempts](#2-route-planner-attempts-are-counted-in-frames-and-superseded-after-015-s) | **Reproduced at 20 and 25, and in dense ground from 20 to 60. Refuted for clean lanes at 30 and above** | Below about 33 fps an answer can arrive after its request was replaced. In dense ground the planner itself needs longer than it lives, up to 60 fps. Measured, not changed |
 | [3. The maintenance sweep's pace](#3-the-maintenance-sweep-paces-many-decisions-and-its-length-follows-the-frame-rate) | Not run | Pacing, not a fault |
 | [4. Per-frame work](#4-per-frame-work-scales-with-the-frame-rate-on-uncapped-machines) | Not run | |
 | [5. Slower CBA timers in a long mission](#5-a-long-mission-may-slow-every-cba-timer-at-high-frame-rates-verify) | Not run, still *verify* | Only the first premise holds: SQF arithmetic is float32 |
@@ -93,19 +93,23 @@ Every walk is asked twice from the same spot: through `route_request`, polled as
 | 20 | **27 of 120** | 23 | **34** | 55 of 175 requests | 39 of 172 | 43 of 195 |
 | 25 | **15** | 8 | **27** | 30 of 150 | 16 of 146 | 18 of 178 |
 | 30 | 0 | 0 | **23** | 0 of 120 | 4 of 155 | 15 of 167 |
+| 49, Headless Client | 0 | 0 | **15** | 0 of 120 | 0 of 137 | 0 of 150 |
 | 60 | 0 | 0 | **15** | 0 of 120 | 0 of 120 | 0 of 150 |
+| 866, client connected | 0 | 0 | 1 | 0 of 120 | 0 of 120 | 0 of 122 |
 
 | Frames a second | Dense, planner left alive: longer than its life of 0.15 s and 5 frames | Longer than the wait of 0.4 s | Never | Frames to the answer, median / 90% / longest | Longest |
 | ---: | ---: | ---: | ---: | --- | ---: |
 | 20 | 23 of 120 | 14 | 1 | 2 / 12 / 20 | 0.95 s |
 | 25 | 25 of 120 | 14 | 1 | 2 / 13 / 20 | 0.76 s |
 | 30 | 23 of 120 | 9 | 1 | 2 / 12 / 20 | 0.63 s |
+| 49, Headless Client | 14 of 120 | 1 | 1 | 2 / 11 / 21 | 0.40 s |
 | 60 | 14 of 120 | 0 | 1 | 2 / 12 / 20 | 0.31 s |
+| 866, client connected | 0 of 120 | 0 | 1 | 2 / 19 / 40 | 0.06 s |
 
-- **The answer takes a number of frames, not a time.** The same runs need the same 2, 12 and 20 frames at every rate. In the open it is 3, 5 and at most 5.
+- **The answer takes a number of frames, not a time.** From 20 to 60 fps the same runs need the same 2, 12 and 20 frames. In the open it is 3, 5 and at most 5. Only at 866 fps does it take more frames, and there they are over in 60 ms.
 - **Two losses, one below the other.**
   1. *At 20 and 25 the request is replaced after 0.15 s, which is three to four frames, while its planner still lives.* The planner answered every request in the open, and up to a third of the answers went to a request nobody read.
-  2. *In dense ground the planner needs up to 20 frames and lives for 5 to 9.* That happens at every rate, and does not go away at 60.
+  2. *In dense ground the planner needs up to 20 frames and lives for 5 to 9.* That happens at every rate a loaded server runs at, and does not go away at 60.
 - **What it costs.** A walk without an answer has stood for 0.4 s and then falls back to the engine's `doMove`.
 - **The candidate, not built: count the planner's life in frames.** Replace a request only when its planner is deleted, and let it live for at least about 20 frames. In the open the first half alone should remove the loss at 20 and 25, since no answer took more than 5 frames. In dense ground a life as long as the 0.4 s wait could answer all but 15 walks at 20 and 25, 10 at 30 and 1 at 60 (*inferred* from the second table). The price is a planner that stands on the spot for longer and, if the wait grows too, a soldier who stands for longer: 20 frames are 1 s at 20 fps. `claude/route_planner_agent` replaces `calculatePath` with another agent, keeps the same life, and changes the same lines, so the choice belongs with that branch. Its agent should be timed in the same scene first.
 - **A correction to the "9 lost in 120 at 30" quoted below.** The other machine's count came through a planner of class `VirtualMan_F` from that branch, not through master's `calculatePath`. The table above is master's own.
@@ -293,7 +297,7 @@ Every other test over 5 s kept sim/real at 0.98 or above (the median was 1.00). 
 
 ### 2. Route-planner attempts are counted in frames and superseded after 0.15 s
 
-> **Reproduced in part, 23 December 2026.** At 20 and 25 fps answers arrive after their request was replaced. At 30 and 60 in clean lanes none is lost. In dense ground the planner's life is too short at every rate. [Counts](#route-answers). Not changed: to be decided with `claude/route_planner_agent`.
+> **Reproduced in part, 23 December 2026.** At 20 and 25 fps answers arrive after their request was replaced. At 30 and 60 in clean lanes none is lost. In dense ground the planner's life is too short from 20 to 60. [Counts](#route-answers). Not changed: to be decided with `claude/route_planner_agent`.
 
 **Mechanism** (code).
 - `bcombat_fnc_route_request` asks `calculatePath` through a planner agent (`route.sqf:124-152`).
