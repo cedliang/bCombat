@@ -2,7 +2,7 @@
 """Read the per-soldier traces of bench_first_contact from one or more `run_tests.py ab` run directories.
 
     python3 docs/research/probes/first_contact/trace.py .hemttout/test/ab/<run_id> [more run dirs] [--scenario cover_80]
-        [--window 10] [--by-build] [--csv out.csv]
+        [--window 10] [--by-build] [--summary shots10,shots60,taken60]
 
 Every log in a run directory is one mission. A trial is one lane of one scenario in one mission. Times are seconds from
 the ambushers' first round in that lane. Standard library only.
@@ -330,16 +330,47 @@ def report(trials, window, label):
         print("Task requests (task, priority, admitted): " + ", ".join(f"{'/'.join(k)} {v}" for k, v in tasks.most_common(12)))
 
 
+def interval(xs, reps=2000, seed=1):
+    """Mean and a 95% bootstrap interval over trials."""
+    import random
+    xs = [x for x in xs if x is not None]
+    if not xs:
+        return None, None, None
+    rnd = random.Random(seed)
+    means = sorted(statistics.mean(rnd.choices(xs, k=len(xs))) for _ in range(reps))
+    return statistics.mean(xs), means[int(0.025 * reps)], means[int(0.975 * reps) - 1]
+
+
+def summary(trials, scen, keys):
+    """One row per scenario: the mean of each metric over trials, its 95% bootstrap interval, and the mean in each
+    build separately (base / head, an A/A check when both builds carry the same addon)."""
+    print("| scenario | trials | " + " | ".join(keys) + " |")
+    print("|---|---:|" + "---|" * len(keys))
+    for sc in scen:
+        group = [t for t in trials if t.scenario == sc]
+        cells = []
+        for k in keys:
+            vals = [num(t.row.get(k)) for t in group]
+            m, lo, hi = interval(vals)
+            per = [mean(num(t.row.get(k)) for t in group if t.build == b) for b in ("base", "head")]
+            cells.append(f"{fmt(m)} [{fmt(lo)}, {fmt(hi)}] ({fmt(per[0])}/{fmt(per[1])})")
+        print(f"| {sc} | {len(group)} | " + " | ".join(cells) + " |")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("dirs", nargs="+")
     ap.add_argument("--scenario", default="", help="comma-separated substrings of scenario names")
     ap.add_argument("--window", type=float, default=10)
     ap.add_argument("--by-build", action="store_true", help="report base and head separately (an A/A check)")
+    ap.add_argument("--summary", default="", help="comma-separated metrics: print one table across scenarios instead")
     args = ap.parse_args()
     trials = read(args.dirs)
     wanted = [w for w in args.scenario.split(",") if w]
     scen = sorted({t.scenario for t in trials if not wanted or any(w in t.scenario for w in wanted)})
+    if args.summary:
+        summary(trials, scen, args.summary.split(","))
+        return 0
     for sc in scen:
         group = [t for t in trials if t.scenario == sc]
         if args.by_build:
