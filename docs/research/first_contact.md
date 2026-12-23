@@ -213,6 +213,8 @@ The hand-back's 63 against 127 rounds therefore stands as a direction and not as
 3. **Then the blind hold.** One arm in which a soldier in hold, under moderate suppression, may rise to fire without waiting for quiet. The scene is `cover_200_lethal` and the number to beat is the kill gap above. It exposes him, so hits taken decide it as much as kills. Taller cover and moving enemies need a look before anything ships: this wall is the worst case for the hold.
 4. **Benchmarks:** steps 1 and 2 of [the proposal](#where-benchmarks-should-get-the-shipped-defaults).
 
+**Done since, on 24 December.** Step 1 is on `claude/fallback_scope`. Steps 2 and 3 are two prototypes, [measured here](../plans/contact_posture.md): rising from the hold won back 0.39 of the 0.73 kills at no cost in lives, and the crouch did nothing at 200 m with cover and gained 0.2 kills on open ground.
+
 I would not reopen the first cover decision. The prototype did not move it, and neither its timing nor its frequency is where the time goes.
 
 ## How the review measured it

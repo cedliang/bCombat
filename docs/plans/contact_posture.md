@@ -141,18 +141,18 @@ All panels ran on build `04672d8`, before the branch took in `master`'s later ch
 
 ### 2. What survival is given up? None
 
-32 missions at 60 and 30 fps [`BU60b`, `BU30`, `BU30b`], the first 20 s, ambushers who cannot be killed.
+40 missions at 60 and 30 fps [`BU60b`, `BU30`, `BU30b`], the first 20 s, ambushers who cannot be killed.
 
 | Squads | Deaths a soldier | Hits taken a soldier | Rounds a soldier |
 | --- | --- | --- | --- |
-| Shipped | 0.14 | 0.99 | 5.6 |
-| Fight | −0.01 ±0.01 | −0.03 ±0.04 | +1.8 ±0.3 |
-| Look | −0.01 ±0.02 | +0.03 ±0.05 | +0.2 ±0.3 |
-| Both | −0.00 ±0.01 | +0.02 ±0.05 | +1.6 ±0.3 |
-| Reactive Cover off | +0.06 ±0.02 | +0.44 ±0.08 | +4.0 ±0.4 |
-| Arma's handling | **+0.12 ±0.02** | +0.72 ±0.08 | +4.4 ±0.3 |
+| Shipped | 0.14 | 0.99 | 5.7 |
+| Fight | −0.02 ±0.01 | −0.07 ±0.04 | +1.7 ±0.3 |
+| Look | −0.01 ±0.01 | +0.04 ±0.05 | +0.2 ±0.3 |
+| Both | −0.01 ±0.01 | −0.01 ±0.04 | +1.7 ±0.2 |
+| Reactive Cover off | +0.06 ±0.01 | +0.42 ±0.07 | +3.7 ±0.3 |
+| Arma's handling | **+0.10 ±0.02** | +0.70 ±0.07 | +4.5 ±0.3 |
 
-**Success for both.** The saving of 0.12 deaths a soldier is kept whole, and a loss of a quarter of it lies outside two standard errors.
+**Success for both.** The saving of 0.10 deaths a soldier is kept whole, and a loss of a quarter of it lies outside two standard errors.
 
 The first run at 60 fps [`BU60`] was starved in all 24 missions, and 8 of the 24 repeats again. So 60 fps rests on 16 missions instead of 24. The starved missions agree with the clean ones.
 
@@ -184,7 +184,18 @@ An enemy who advances was tried in one pilot mission. Nearly every squad killed 
 
 ### 4. RED against YELLOW: no switch
 
-@@RED@@
+41 missions in RED [`R60`, `R60b`, `R30`] against the 83 of question 1 in YELLOW, the same scene, 60 s.
+
+| Squads | Kills in YELLOW | Kills in RED | Deaths a soldier in YELLOW | Deaths a soldier in RED |
+| --- | --- | --- | --- | --- |
+| Shipped | 1.93 | 1.85 | 0.22 | 0.24 |
+| Fight | +0.39 ±0.08 | +0.30 ±0.13 | −0.05 ±0.01 | −0.05 ±0.02 |
+| Look | +0.13 ±0.08 | +0.12 ±0.15 | −0.01 ±0.02 | +0.00 ±0.03 |
+| Both | +0.41 ±0.08 | +0.36 ±0.13 | −0.05 ±0.01 | −0.03 ±0.02 |
+
+The largest difference between the modes is 0.09 ±0.15 kills, less than one standard error. So a prototype that holds in one mode is used in both. **Restraint in YELLOW needs no rule of its own here:** the fight lets a soldier answer fire he is already under, and it does not move him out of his cover.
+
+RED at 60 fps was starved as well: 15 of its first 20 missions, replaced by 16 clean ones. On its own the RED run would put the fight between "failure" and "success", with half the missions of question 1.
 
 ### 5. A larger fight: nothing breaks
 
@@ -202,7 +213,7 @@ Everything lies within the control's spread. The runner has no count of rounds f
 
 ### Changes of stance
 
-A bCombat rifleman loses most of his accuracy in the seconds after a change of stance, so I counted both.
+The [firing-range study](../research/skill_hit_curve.md) found that a rifleman's first rounds after a change of stance mostly miss, so I counted the changes and those rounds. YELLOW, 60 s.
 
 | Scene | Squads | Changes a soldier in 60 s | Rounds within 2 s of a change | Hits a round |
 | --- | --- | --- | --- | --- |
@@ -253,11 +264,19 @@ To see the decisions, turn on **Enable Debug Logging** with **Debug Levels** `7,
 | Check | Build | Result |
 | --- | --- | --- |
 | Panels for questions 1 to 5 | `04672d8`, before the merge of `master` | Above |
-| Full suite with a headless client, both settings off | `04672d8`, before the merge | 90 of 93, no script error, `test_hc_locality` passed. @@HALT@@ |
+| Full suite with a headless client, both settings off | `04672d8`, before the merge | 90 of 93, no script error, `test_hc_locality` passed. `test_halt_position`, `test_hc_cover_launch` and `test_cover_launch_waypoints` failed; all three fail by turns on `master` too, see below |
 | `hemtt check`, `hemtt build --no-bin`, self-test | `67b7684`, after the merge | Pass |
-| `test_hold_fight` | After the merge | @@HF@@ |
-| `test_contact_look` | After the merge | @@CL@@ |
+| `test_hold_fight` | After the merge | Pass, 7 of 7 runs |
+| `test_contact_look` | After the merge | Pass, 9 of 9 runs |
 | `test_opening`, `test_initiative_guards`, `test_settings_init`, `test_t9_suppression`, `test_phase2_cover_stance`, `test_framework_guards` | After the merge | Pass |
-| Full suite after the merge | | @@SUITE@@ |
+| Full suite after the merge | | **Not run.** It belongs with the merge |
 
-Both tests failed now and then when first written, each time because of the scene and not the prototype: no COMBAT behaviour, a wall as high as a kneeling man's muzzle, a sighting 20 s old, and a magazine that ran empty in the middle of the burst. `test_hold_fight` and `test_contact_look` now set all four.
+**The three failures of the full suite, repeated alone with the settings off** (`04672d8` against v1.29):
+
+| Test | Failed on the branch | Failed on v1.29 | What failed |
+| --- | --- | --- | --- |
+| `test_halt_position` | 0 of 10 | 1 of 10 | The same line in the setup on both, before any decision: a wall should screen three points of a crouching man. The [harness study](../research/harness_speed.md) lists it as marginal |
+| `test_cover_launch_waypoints` | 2 of 8 | 1 of 8 | On the list of unreliable tests |
+| `test_hc_cover_launch` | 0 of 8 | 0 of 8 | On the list: first in a mission, while the client connects |
+
+The two new tests failed now and then when first written, each time because of the scene and not the prototype: no COMBAT behaviour, a wall as high as a kneeling man's muzzle, a sighting 20 s old, and a magazine that ran empty in the middle of the burst. They now set all four.
