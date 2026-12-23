@@ -15,7 +15,7 @@ bcombat_allow_direct_hop = false;
 private _cleanup = [];
 private _mk = {
 	params ["_x0", "_wounded", "_boxed"];
-	private _base = [_x0, 250, 0];
+	private _base = [_x0, 7850, 0]; // where no other test has soldiers within 250 m
 	private _u = [west, _base] call BCT_spawnUnit;
 	_u allowFleeing 0;
 	_u setDir 0;
@@ -55,9 +55,9 @@ private _outcome = {
 
 // All at once: with the rule.
 bcombat_cover_wounded_walk_on = true;
-private _w1 = [2000, true, false] call _mk;
-private _w3 = [2060, true, true] call _mk;
-private _w4 = [2120, false, true] call _mk;
+private _w1 = [5000, true, false] call _mk;
+private _w3 = [5060, true, true] call _mk;
+private _w4 = [5120, false, true] call _mk;
 { [_x] call _send; } forEach [_w1, _w3, _w4];
 {
 	_x params ["_u", "_case", "_arrives"];
@@ -73,7 +73,7 @@ private _w4 = [2120, false, true] call _mk;
 
 // Without the rule.
 bcombat_cover_wounded_walk_on = false;
-private _w2 = [2180, true, false] call _mk;
+private _w2 = [5180, true, false] call _mk;
 [_w2] call _send;
 ([_w2] call _outcome) params ["", "_timedOut", "_took", "_left", "_log"];
 [_timedOut && { _took < 12 } && { _left > 3 }, format ["W2 without the rule the ordinary limit stops him part way (%1 s, %2 m left, %3)", _took, _left, _log]] call BCT_assertTrue;
@@ -81,7 +81,7 @@ private _w2 = [2180, true, false] call _mk;
 // The upper bound.
 bcombat_cover_wounded_walk_on = true;
 bcombat_cover_wounded_max = 13;
-private _w5 = [2240, true, false] call _mk;
+private _w5 = [5240, true, false] call _mk;
 [_w5] call _send;
 ([_w5] call _outcome) params ["", "_timedOut", "_took", "_left", "_log"];
 [_timedOut && { _took > 12 } && { _took < 14.5 } && { _left > 1 }, format ["W5 the upper bound ends the walk (%1 s, %2 m left, %3)", _took, _left, _log]] call BCT_assertTrue;
