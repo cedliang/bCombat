@@ -199,6 +199,12 @@ def parse_worker_log(log_path: Path) -> dict[str, Any]:
                 continue
 
             if tag == "META":
+                if result["meta"] is not None:
+                    # Ticks are keyed by time alone, so a second fight in one log would merge into the first.
+                    result["parse_errors"].append(
+                        f"{log_path.name}:{line_no}: a second fight in one worker log; run teamfight scenarios with --fresh-missions"
+                    )
+                    break
                 result["meta"] = {
                     "scenario": data[0],
                     "world": data[1],

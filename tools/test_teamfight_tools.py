@@ -246,6 +246,14 @@ class TeamfightToolsTest(unittest.TestCase):
         self.assertGreater(parsed["truncated_lines"], 0)
         self.assertTrue(parsed["parse_errors"])
 
+    def test_second_fight_in_one_log_is_an_error(self):
+        log = self.root / "two_fights.log"
+        meta = '12:00:00 "[BTF_META] [""broken_ground_24v24_w"",""VR"",""w"",""full"",150,[3000,3000],[1,1,1,1,1,""1.28""]]"\n'
+        log.write_text(meta + meta.replace("_w", "_e"), encoding="utf-8")
+        parsed = tfa.parse_worker_log(log)
+        self.assertEqual(parsed["meta"]["scenario"], "broken_ground_24v24_w")
+        self.assertTrue(any("second fight" in e for e in parsed["parse_errors"]), parsed["parse_errors"])
+
     def test_v125_missing_fields_graceful(self):
         run_dir = make_synthetic_ab_run(self.root, "ab1-v12500000003", repeats=1, same_build=False, v125_missing_fields=True)
         res = tfa.analyze_runs([run_dir])
