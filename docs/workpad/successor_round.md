@@ -248,5 +248,19 @@ The successor does not recommend the arm as it stands and the coordinator agrees
 
 **Re-read at `64f4001` and recommended to the maintainer for merge on 23 December.** The trial merge was repeated at that tip: no conflict, no line under `addons/`, the mission's `tests/`, the workpad, the roadmap, the readme or the changelog, `git diff --check` clean, and the same checks pass. 40 files, 8,835 lines added, all under `tools/` and `docs/`. `claude/harness_speed` follows when its own work is done. The mission digest then changes a second time on master, for its `fpsmin` correction, which is a smaller cost than holding a finished branch.
 
+**The tip moved to `ca8942d` after the recommendation**, with one addition to the report and nothing else: 17 lines, `git diff --check` clean, still merges cleanly. The recommendation now names that tip.
+
+**Master also takes less ground and kills fewer defenders, with the same losses.** The successor's count over the five ten-pair panels of v1.25 against master, not recounted by the coordinator:
+
+| v1.25 and master | First study, 30 | Reference, 30 | Rerun, 30 | Reference, 60 | Rerun, 60 |
+| --- | --- | --- | --- | --- | --- |
+| Ground gained toward the objective, m | 81 and 67 | 76 and 65 | 85 and 53 | 89 and 72 | 99 and 56 |
+| Defenders alive at the end | 0.09 and 0.18 | 0.17 and 0.16 | 0.15 and 0.20 | 0.09 and 0.16 | 0.07 and 0.20 |
+| Attackers alive at the end | 0.86 and 0.85 | 0.79 and 0.82 | 0.78 and 0.80 | 0.83 and 0.82 | 0.91 and 0.79 |
+
+Master gains 11 to 42 m less in 38 of 50 pairs, where the same-build control moved by 3 m. More defenders survive on master in four of the five panels. Attackers' losses show no consistent difference. With v1.25's recovery put back on master the ground gained goes from 64 to 81 m at cap 30 (7 of 10 pairs) and from 65 to 70 m at cap 60, which is not a clear gain. These differences come with the extra stillness. Nothing shows that they follow from it. **So the gap is not only a matter of looks: on this scene v1.25's assault gets further and kills more for the same losses.**
+
+The 25 m control arm is built: `claude/hold_limit_25` at `c2518ba`, one value changed on master, local only, with what counts as confirmed or refuted written in its commit message before any run. It waits behind plain Arma.
+
 **Why the 80 m limit exists.** The maintainer asked for it in v1.27.1, because men reached shelter and gave it up at once when they were already too far from the leader. On v1.25 the 25 m limit ended 16% to 20% of all follower holds, most of them on arrival. Going back would bring that back, so the control arm is an instrument and not a proposal.
 
