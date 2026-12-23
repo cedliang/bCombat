@@ -31,6 +31,8 @@ Without any order to fire, 0 of 42 fired in plain Arma. Under YELLOW nothing cha
 
 The friend row ran at bCombat's defaults, where `bcombat_allow_lof_safety` is off. What kept him quiet while the friend stood there was Arma's own restraint.
 
+With line-of-fire safety on, a friend blocked the lane, the task ended, and the safety's own lock ran out after six seconds and called the cancel. Hold fire came next. When the friend left the lane before or after that order, 16 of 16 fired on master, 25 rounds each. On the branch 0 of 16 fired. Nobody fired through the friend while the lane was blocked, apart from one round by one soldier of 24 on the branch, which missed him.
+
 ### `doTarget` fires as soon and as often
 
 Plain Arma, YELLOW, `AUTOTARGET` off as in the fire task, ten soldiers a case. Median rounds, `doFire` against `doTarget`: 11 and 11 at 250 m, 7 and 7 at 400 m, 22 and 22 at an enemy nobody had revealed, 17 and 18 at an enemy behind a low barrier, 30 and 30.5 with a nearer rival in view, 37 and 37 for a machine gunner, 10 and 11 for a squad member walking with his leader. First rounds came within 0.3 s of each other. The one gap was a standing squad member under RED, 23 against 14.5. Nine of ten fired in each case and the walking member under RED showed no gap. Neither order made anyone run at the enemy.
