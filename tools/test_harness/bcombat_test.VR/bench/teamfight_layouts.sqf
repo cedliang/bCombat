@@ -251,9 +251,13 @@ BTF_setSquadGoal = {
 	};
 };
 
-// Wait for bcombat_init_done on all units in the scenario.
+// Wait for bcombat_init_done on all units in the scenario. A build with bCombat switched off initialises nobody.
 BTF_waitAllInit = {
 	params ["_units", "_label"];
+	if !(missionNamespace getVariable ["bcombat_enable", true]) exitWith {
+		diag_log text format ["[BCOMBAT_TEST] INFO %1: bCombat is switched off, plain Arma soldiers", _label];
+		sleep 0.5;
+	};
 	private _ready = [{
 		(_units findIf { !(_x getVariable ["bcombat_init_done", false]) }) < 0
 	}, 12, 0.1] call BCT_waitUntil;
