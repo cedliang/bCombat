@@ -30,7 +30,7 @@ import statistics as st
 
 ROW = re.compile(r"\[BCOMBAT_BENCH\] (.*?)\"?$")
 SAMPLE = re.compile(r"\[FAD\] s (\d+) ([\d.]+) (\S+)")
-EVENT = re.compile(r"\[FAD\] ([ot]) (\d+) ([\d.]+) (\d+) (.*?)\"?$")
+EVENT = re.compile(r"\[FAD\] ([otr]) (\d+) ([\d.]+) (\d+) (.*?)\"?$")
 START = re.compile(r"\[FAD\] start ([\d.]+)")
 STATES = ["walk to cover", "hold", "fire task", "other task", "fallback stop", "attack order", "route: stands", "route: prone, moving",
           "route: upright, moving", "no order or STOP"]

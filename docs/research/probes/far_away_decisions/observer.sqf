@@ -1,6 +1,7 @@
 
 // ---- Appended to bench\helpers.sqf by docs/research/probes/far_away_decisions/run.py. Reads only, on every arm alike.
 // Every half second one line for each lane's west soldiers, and one line for every entry of a decision log and every task.
+// [FAD] r <lane> <time> <soldier> marks a renewed formation order. The runs up to the first advance run lack it.
 // [FAD] s <lane> <time> <soldier>;<soldier>... with soldier = east,north (dm) speed (dm/s) task command flags stance plan suppression.
 // task: 0 none, 1 walk to cover, 2 hold, 3 fire, 4 peek, 5 throw, 6 scout, 7 other. command: 0 "", 1 MOVE, 2 STOP, 3 ATTACK, 4 FIRE, 7 other.
 // flags: 1 forced speed 0, 2 stopped by the danger fallback, 4 bCombat fire pause, 8 has an engine attack target, 16 a round in the
@@ -82,6 +83,13 @@ if (isNil "FAD_units") then {
 		if (canSuspend) exitWith { [bcombat_fnc_task_set, _this] call CBA_fnc_directCall };
 		private _result = _this call FAD_set;
 		if (_result isEqualTo true) then { [_this select 0, "t", [_this select 1, _this param [2, -1]]] call FAD_say; };
+		if (isNil "_result") then { nil } else { _result }
+	};
+	FAD_refresh = bcombat_fnc_try_refresh_formation;
+	bcombat_fnc_try_refresh_formation = {
+		if (canSuspend) exitWith { [bcombat_fnc_try_refresh_formation, _this] call CBA_fnc_directCall };
+		private _result = _this call FAD_refresh;
+		if (_result isEqualTo true) then { [_this select 0, "r", [""]] call FAD_say; };
 		if (isNil "_result") then { nil } else { _result }
 	};
 	addMissionEventHandler ["EachFrame", {
