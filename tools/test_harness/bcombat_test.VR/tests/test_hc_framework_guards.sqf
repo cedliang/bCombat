@@ -33,11 +33,11 @@ private _soldier = {
 };
 private _lanes = [["L1", "DOWN", 60], ["L2", "MIDDLE", 0]] apply {
 	_x params ["_label", "_stance", "_min"];
-	private _u = [[1000 + 40 * (count _cleanup), 900, 0]] call _soldier;
+	private _u = [[3300 + 40 * (count _cleanup), 100, 0]] call _soldier;
 	[[_u, 1, 90, time + _min, time + 60, time + 60, objNull] call bcombat_fnc_fsm_trigger, format ["%1 suppressed", _label]] call BCT_assertTrue;
 	[_label, _stance, _u]
 };
-private _runner = [[1000, 960, 0]] call _soldier;
+private _runner = [[3300, 160, 0]] call _soldier;
 private _pin = createVehicle ["Land_HelipadEmpty_F", getPosATL _runner, [], 0, "CAN_COLLIDE"];
 _cleanup pushBack _pin;
 private _all = (_lanes apply { _x select 2 }) + [_runner];

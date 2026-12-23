@@ -73,7 +73,7 @@ private _soldier = {
 private _threads = [];
 private _run = {
 	params ["_label", "_index", "_code"];
-	private _p = [1000 + 45 * _index, 300, 0];
+	private _p = [2010 + 45 * _index, 300, 0];
 	private _u = [_p] call _soldier;
 	_threads pushBack ([_label, _u, _p vectorAdd [10, 0, 0], _code] spawn {
 		params ["_label", "_u", "_dest", "_code"];
@@ -217,11 +217,11 @@ BCT_fg_surrendered = _surrendered;
 } forEach [0.1, 0.2, 0.7];
 
 // F7: 60 m from the shooter, in the open. The free soldier shows that the drop would come.
-private _shooter = [[1060, 440, 0], east] call _soldier;
+private _shooter = [[2070, 440, 0], east] call _soldier;
 _shooter disableAI "ALL";
 private _fire = [];
 {
-	private _u = [[1030 + 30 * _forEachIndex, 380, 0]] call _soldier;
+	private _u = [[2040 + 30 * _forEachIndex, 380, 0]] call _soldier;
 	_fire pushBack (_x + [_u]);
 } forEach [["free", []], ["ANIM", ["ANIM"]], ["revive", ["ANIM", "AUTOTARGET", "FSM", "MOVE", "TARGET"]]];
 { [_x select 2, 8] call BCT_waitUnitInit; (_x select 2) setDir ((_x select 2) getDir _shooter); (_x select 2) reveal [_shooter, 4]; } forEach _fire;
@@ -244,10 +244,10 @@ sleep 2.5;
 // F8: hops off, so the run is a plain doMove.
 { waitUntil { sleep 0.1; scriptDone _x }; } forEach _threads;
 bcombat_allow_direct_hop = false;
-private _r = [[1000, 480, 0]] call _soldier;
+private _r = [[2010, 480, 0]] call _soldier;
 [_r, 8] call BCT_waitUnitInit;
 sleep 2;
-[_r, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[[1030, 480, 0], objNull, 2], objNull, "incoming fire"]] call bcombat_fnc_task_set;
+[_r, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[[2040, 480, 0], objNull, 2], objNull, "incoming fire"]] call bcombat_fnc_task_set;
 [[{ currentCommand _r == "MOVE" && { vectorMagnitude velocity _r > 2 } }, 6, 0.02] call BCT_waitUntil, "F8 running to cover"] call BCT_assertTrue;
 private _commands = [];
 BCT_fg_commands = _commands;
