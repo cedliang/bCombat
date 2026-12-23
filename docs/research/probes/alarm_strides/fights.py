@@ -5,8 +5,8 @@ Reads the worker logs of a `tools/run_tests.py ab` run of bench_teamfight and wr
     python3 -I docs/research/probes/alarm_strides/fights.py [--stand S] RUN_DIR [RUN_DIR ...]
 
 Strides are the decision-log entries the teamfight observer copies into BTF_EVT "own" lines: activity "stride",
-phase "planning" (reason leader or follower) and "walking" (reason path, timeout or fire), trigger "alarm". Only a
-build with alarm strides logs them. For both builds the reader also takes the moments a leader had stood on MOVE
+phase "planning" (reason leader or follower, then "assigned" or "attack" when Arma still kept such a target for him) and "walking" (reason path, timeout or fire), trigger "alarm". Once per
+long stand that did not lead to one, phase "refused" names the first reason. Only a build with alarm strides logs them. For both builds the reader also takes the moments a leader had stood on MOVE
 without a bCombat task for 20 s (a "long stand", the moment the stride rule looks for) and follows the next 10 s.
 
 Tick tuple (teamfight_observer.sqf): 0 uid, 1 x, 2 y, 4 speed, 7 command (1 MOVE), 8 task (0 none),
@@ -80,9 +80,13 @@ def mission(log):
     strides = []
     for e in evts:
         if e[1] == 'own' and e[3][0] == 'stride' and e[3][1] == 'planning':
-            strides.append({'t': e[0], 'uid': e[2], 'role': e[3][3], 'trig': e[3][2], 'def': defenders(e[0]),
+            role, _, held = e[3][3].partition(' ')
+            strides.append({'t': e[0], 'uid': e[2], 'role': role, 'held': held or 'none', 'trig': e[3][2], 'def': defenders(e[0]),
                             'after': follow(e[2], e[0])})
     ends = collections.Counter(e[3][3] for e in evts if e[1] == 'own' and e[3][0] == 'stride' and e[3][1] == 'walking')
+    refused = collections.Counter(e[3][3] for e in evts if e[1] == 'own' and e[3][0] == 'stride' and e[3][1] == 'refused')
+    refused_late = collections.Counter(e[3][3] for e in evts if e[1] == 'own' and e[3][0] == 'stride'
+                                       and e[3][1] == 'refused' and defenders(e[0]) <= 6)
 
     # Long stands: a leader still on MOVE with no task for 20 s running, after 20 s of fight. Once per stand.
     stands, since, done = [], {}, set()
@@ -102,7 +106,7 @@ def mission(log):
             if t >= 20 and t - start >= STAND and key not in done:
                 stands.append({'t': t, 'uid': uid, 'def': defenders(t), 'after': follow(uid, t)})
                 done.add(key)
-    return {'strides': strides, 'ends': ends, 'stands': stands}
+    return {'strides': strides, 'ends': ends, 'stands': stands, 'refused': refused, 'refused_late': refused_late}
 
 
 def summarise(rows):
@@ -122,13 +126,16 @@ def main():
     args = sys.argv[1:]
     if args[:1] == ['--stand']:
         STAND, args = float(args[1]), args[2:]
-    by = collections.defaultdict(lambda: {'strides': [], 'ends': collections.Counter(), 'stands': [], 'missions': 0})
+    by = collections.defaultdict(lambda: {'strides': [], 'ends': collections.Counter(), 'stands': [], 'missions': 0,
+                                          'refused': collections.Counter(), 'refused_late': collections.Counter()})
     for d in args:
         for log in sorted(Path(d).glob('*-s*.log')):
             m = mission(log)
             agg = by[log.name.split('-')[0]]
             agg['strides'] += m['strides']
             agg['ends'].update(m['ends'])
+            agg['refused'].update(m['refused'])
+            agg['refused_late'].update(m['refused_late'])
             agg['stands'] += m['stands']
             agg['missions'] += 1
     print('## Strides under the alarm, by role and phase of the fight\n')
@@ -143,11 +150,20 @@ def main():
               + ' | '.join(str(c(lambda x, k=k: bucket(x['def']) == k)) for k in ('13+', '7-12', '3-6', '0-2')) + ' | '
               + ' | '.join(str(c(lambda x, k=k: window(x['t']) == k)) for k in ('0-30', '30-90', '90+'))
               + f" | {dict(a['ends'])} |")
+    print('\n## Long stands under the alarm that did not lead to a stride: first reason (all / with 6 or fewer defenders)\n')
+    for b, a in sorted(by.items()):
+        if a['refused']:
+            print(f"- {b}: " + ', '.join(f"{k} {v}/{a['refused_late'][k]}" for k, v in a['refused'].most_common()))
+    print('\n## Target Arma still kept for the soldier at the stride\n')
+    for b, a in sorted(by.items()):
+        if a['strides']:
+            print(f"- {b}: " + ', '.join(f"{k} {v}" for k, v in collections.Counter(x['held'] for x in a['strides']).most_common()))
     print(f"\n## The 10 s after a stride, and after a leader's long stand ({STAND:g} s still on MOVE, no task)\n")
     print('| Build | Moment | Defenders | n | Hit | Killed | Exposed share | Own sight share | Moving share | Gain, m | Ahead of squad median, m |')
     print('| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
     for b, a in sorted(by.items()):
-        for name, rows in (('stride', a['strides']), ('long stand', a['stands'])):
+        held = [('stride, ' + h, [x for x in a['strides'] if x['held'] == h]) for h in ('none', 'assigned', 'attack')]
+        for name, rows in [('stride', a['strides'])] + held + [('long stand', a['stands'])]:
             if not rows:
                 continue
             print(f"| {b} | {name} | all | {summarise(rows)} |")

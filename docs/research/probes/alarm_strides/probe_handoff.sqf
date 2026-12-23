@@ -41,7 +41,8 @@ private _k = 0;
 		_g setGroupOwner _hcId;
 		private _moved = [{ !local _a && { !local _b } && { !local _c } }, 10, 0.02] call BCT_waitUntil;
 		BCT_handoffReply = nil;
-		[[_a, _b, _c], {
+		// One argument, the list: remoteExec spawns [[_a, _b, _c]] spawn {...}.
+		[[[_a, _b, _c]], {
 			params ["_units"];
 			private _until = time + 10;
 			waitUntil { sleep 0.02; time > _until || { _units findIf { !local _x } < 0 } };

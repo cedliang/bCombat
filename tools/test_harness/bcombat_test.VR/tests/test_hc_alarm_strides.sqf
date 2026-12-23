@@ -36,8 +36,9 @@ _enemy allowDamage false;
 { _enemy disableAI _x } forEach ["MOVE", "PATH", "TARGET", "AUTOTARGET"];
 (group _enemy) setCombatMode "BLUE";
 private _hide = _base vectorAdd [80, 160, 0];
-private _walls = [[0, 3, 0], [0, -3, 0], [3, 0, 90], [-3, 0, 90]] apply {
-	private _w = createVehicle ["Land_Stone_8m_F", _hide vectorAdd [_x select 0, _x select 1, 0], [], 0, "CAN_COLLIDE"];
+// Tall walls: a leader who can see the place he believes the opponent to be is engaged, and may not plan.
+private _walls = [[0, 2.3, 0], [0, -2.3, 0], [2.3, 0, 90], [-2.3, 0, 90]] apply {
+	private _w = createVehicle ["Land_CncWall4_F", _hide vectorAdd [_x select 0, _x select 1, 0], [], 0, "CAN_COLLIDE"];
 	_w setDir (_x select 2);
 	_w
 };
@@ -46,6 +47,8 @@ private _walls = [[0, 3, 0], [0, -3, 0], [3, 0, 90], [-3, 0, 90]] apply {
 sleep 4;
 _enemy setPosATL _hide;
 _enemy setUnitPos "DOWN";
+// He now believes the opponent to be behind the walls.
+(leader _g) reveal [_enemy, 4];
 sleep (bcombat_stride_alarm_quiet + 1);
 
 {
@@ -64,7 +67,7 @@ sleep (bcombat_stride_alarm_quiet + 1);
 			bcombat_allow_long_strides = false;
 		};
 		!isNull _subject
-	}, 40, 0.02] call BCT_waitUntil, format ["%1 a leader planning under the alarm", _label]] call BCT_assertTrue;
+	}, 40, 0.02] call BCT_waitUntil, format ["%1 a leader planning under the alarm (refused: %2)", _label, [leader _g] call bcombat_fnc_stride_alarm_refusal]] call BCT_assertTrue;
 	if (isNull _subject) then { continue };
 	if (_wait >= 0) then {
 		waitUntil { isNil { _subject getVariable "bcombat_stride" } };

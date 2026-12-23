@@ -23,12 +23,13 @@ bcombat_stride_window = 1;
 bcombat_stride_alarm_quiet = 5;
 
 // Seconds since a pass first found him free on this spot. One that finds him more than a metre away starts over.
+// The decision log keeps its own record (_var), so asking why he may not plan never moves the start of his pause.
 bcombat_fnc_stride_stood = {
-	params ["_unit"];
-	private _stood = _unit getVariable ["bcombat_stride_stood", []];
+	params ["_unit", ["_var", "bcombat_stride_stood"]];
+	private _stood = _unit getVariable [_var, []];
 	if (_stood isEqualTo [] || { _unit distance2D (_stood select 1) > 1 }) then {
 		_stood = [time, getPosATL _unit];
-		_unit setVariable ["bcombat_stride_stood", _stood];
+		_unit setVariable [_var, _stood];
 	};
 	time - (_stood select 0)
 };
@@ -81,7 +82,8 @@ bcombat_fnc_can_stride = {
 		&& { [_unit] call bcombat_fnc_is_ai_unit } && { !([_unit] call bcombat_fnc_is_player_led) }
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
-		&& { !([_unit] call bcombat_fnc_formation_engaged) }
+		// Under the alarm only a target he has just seen, or whose perceived position he can see, holds him.
+		&& { !([_unit, _alarm] call bcombat_fnc_formation_engaged) }
 		// The squad catches up during the leader's stops. Leave them to Arma and only cut the long ones short.
 		&& { !_leads || { ([_unit] call bcombat_fnc_stride_stood) >= ([bcombat_stride_leader_pause, bcombat_stride_alarm_pause] select _alarm) } }
 		&& { !_alarm || { [_unit] call bcombat_fnc_stride_alarm_quiet } }
@@ -92,10 +94,64 @@ bcombat_fnc_can_stride = {
 		} >= 0 } }
 };
 
+// The first reason a leader under the alarm may not plan, in can_stride's order, or "other". For the decision log
+// and tests only: can_stride stays the source of truth.
+bcombat_fnc_stride_alarm_refusal = {
+	params ["_unit"];
+	((group _unit) call bcombat_fnc_group_get_waypoint) params ["_goal", "", "_type"];
+	(expectedDestination _unit) params [["_plan", []], ["_mode", ""]];
+	call {
+		if (currentCommand _unit != "MOVE") exitWith { "command" };
+		if (vectorMagnitude velocity _unit > 0.3) exitWith { "walking" };
+		if !(combatBehaviour _unit in ["AWARE", "COMBAT"]) exitWith { "order" };
+		if !(_unit checkAIFeature "AUTOCOMBAT") exitWith { "autocombat" };
+		if (getForcedSpeed _unit >= 0) exitWith { "speed" };
+		if ((_unit getVariable ["bcombat_suppression_level", 0]) > 25) exitWith { "suppression" };
+		if (_type != "MOVE") exitWith { "waypoint " + _type };
+		if (count _plan < 2 || { _mode != "LEADER PLANNED" } || { _plan distance2D _goal >= 3 }) exitWith { "plan " + _mode };
+		if !([_unit] call bcombat_fnc_can_reposition) exitWith { "reposition" };
+		if !([_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act) exitWith { "task" };
+		if ([_unit, true] call bcombat_fnc_formation_engaged) exitWith {
+			call {
+				if (time - (_unit getVariable ["bcombat_fire_time", -1e6]) <= 3) exitWith { "engaged fired" };
+				if !([_unit, bcombat_owner_prio_background, "fire"] call bcombat_fnc_owner_may_act) exitWith { "engaged firing" };
+				if (!isNull assignedTarget _unit && { [_unit, assignedTarget _unit, true] call bcombat_fnc_target_holds }) exitWith { "engaged assigned" };
+				"engaged attack"
+			}
+		};
+		if (([_unit] call bcombat_fnc_stride_stood) < bcombat_stride_alarm_pause) exitWith { "pause" };
+		if !([_unit] call bcombat_fnc_stride_alarm_quiet) exitWith {
+			private _since = time - bcombat_stride_alarm_quiet;
+			call {
+				if ((_unit getVariable ["bcombat_suppression_time", -1e6]) >= _since) exitWith { "quiet round" };
+				if ((_unit getVariable ["bcombat_last_hit", -1e6]) >= _since) exitWith { "quiet hit" };
+				if ((_unit getVariable ["bcombat_suppression_level", 0]) > 10) exitWith { "quiet suppression" };
+				"quiet sighting"
+			}
+		};
+		"other"
+	}
+};
+
+// Once per long stand of a leader under the alarm, the decision log says why he may not plan. The stand is timed on
+// a record of its own, so asking never moves the start of his pause.
+bcombat_fnc_stride_note_refusal = {
+	params ["_unit"];
+	if (!bcombat_allow_long_strides || { !bcombat_allow_alarm_strides } || { combatBehaviour group _unit != "COMBAT" }
+		|| { _unit != leader _unit } || { !local group _unit } || { currentCommand _unit != "MOVE" }
+		|| { vectorMagnitude velocity _unit > 0.3 } || { !isNil { _unit getVariable "bcombat_stride" } }
+		|| { !([_unit] call bcombat_fnc_is_ai_unit) } || { [_unit] call bcombat_fnc_is_player_led }
+		|| { ([_unit, "bcombat_stride_still"] call bcombat_fnc_stride_stood) < bcombat_stride_alarm_pause }) exitWith {};
+	private _stand = (_unit getVariable "bcombat_stride_still") select 0;
+	if ((_unit getVariable ["bcombat_stride_refused", -1]) == _stand) exitWith {};
+	_unit setVariable ["bcombat_stride_refused", _stand];
+	[_unit, "stride", "refused", "", [_unit] call bcombat_fnc_stride_alarm_refusal, "alarm"] call bcombat_fnc_owner_log;
+};
+
 bcombat_fnc_stride_try = {
 	if (canSuspend) exitWith { [bcombat_fnc_stride_try, _this] call CBA_fnc_directCall };
 	params ["_unit"];
-	if !([_unit] call bcombat_fnc_can_stride) exitWith { false };
+	if !([_unit] call bcombat_fnc_can_stride) exitWith { [_unit] call bcombat_fnc_stride_note_refusal; false };
 
 	private _alarm = combatBehaviour group _unit == "COMBAT";
 	private _borrow = combatBehaviour _unit == "COMBAT";
@@ -108,7 +164,9 @@ bcombat_fnc_stride_try = {
 	_unit setVariable ["bcombat_stride", _stride];
 	if (_alarm) then {
 		[_unit, "bcombat_stride_ai_state", ["AUTOCOMBAT"]] call bcombat_fnc_save_ai_state;
-		[_unit, "stride", "planning", "", ["follower", "leader"] select (_unit == leader _unit), "alarm"] call bcombat_fnc_owner_log;
+		// The reason also says which target Arma still kept for him: these no longer hold a leader under the alarm.
+		private _held = [["", " assigned"] select !isNull assignedTarget _unit, " attack"] select !isNull getAttackTarget _unit;
+		[_unit, "stride", "planning", "", (["follower", "leader"] select (_unit == leader _unit)) + _held, "alarm"] call bcombat_fnc_owner_log;
 	};
 	if (_borrow) then { _unit setCombatBehaviour "AWARE" };
 	[
@@ -163,7 +221,7 @@ bcombat_fnc_stride_lost = {
 	params ["_unit"];
 	private _stride = _unit getVariable "bcombat_stride";
 	private _recent = time - (_unit getVariable ["bcombat_stride_ended", -1e6]) < 3;
-	{ _unit setVariable [_x, nil] } forEach ["bcombat_stride", "bcombat_stride_ended", "bcombat_stride_stood"];
+	{ _unit setVariable [_x, nil] } forEach ["bcombat_stride", "bcombat_stride_ended", "bcombat_stride_stood", "bcombat_stride_still", "bcombat_stride_refused"];
 	if (!isNil "_stride") then {
 		_unit removeEventHandler ["PathCalculated", _stride select 1];
 		_recent = _recent || { _stride select 4 };

@@ -37,8 +37,9 @@ _enemy allowDamage false;
 { _enemy disableAI _x } forEach ["MOVE", "PATH", "TARGET", "AUTOTARGET"];
 (group _enemy) setCombatMode "BLUE";
 private _hide = _base vectorAdd [80, 160, 0];
-private _walls = [[0, 3, 0], [0, -3, 0], [3, 0, 90], [-3, 0, 90]] apply {
-	private _w = createVehicle ["Land_Stone_8m_F", _hide vectorAdd [_x select 0, _x select 1, 0], [], 0, "CAN_COLLIDE"];
+// Tall walls: a leader who can see the place he believes the opponent to be is engaged, and may not plan.
+private _walls = [[0, 2.3, 0], [0, -2.3, 0], [2.3, 0, 90], [-2.3, 0, 90]] apply {
+	private _w = createVehicle ["Land_CncWall4_F", _hide vectorAdd [_x select 0, _x select 1, 0], [], 0, "CAN_COLLIDE"];
 	_w setDir (_x select 2);
 	_w
 };
@@ -47,6 +48,8 @@ private _walls = [[0, 3, 0], [0, -3, 0], [3, 0, 90], [-3, 0, 90]] apply {
 sleep 4;
 _enemy setPosATL _hide;
 _enemy setUnitPos "DOWN";
+// He now believes the opponent to be behind the walls.
+(leader _g) reveal [_enemy, 4];
 // Their own shots and the sighting must be older than the quiet time.
 sleep (bcombat_stride_alarm_quiet + 1);
 [combatBehaviour _g, "COMBAT", "the alarm stays up with a living enemy out of sight"] call BCT_assertEqual;
@@ -67,7 +70,7 @@ private _with = {
 		};
 		_ok
 	}, 40, 0.02] call BCT_waitUntil;
-	[_done, _label] call BCT_assertTrue;
+	[_done, format ["%1 (refused: %2)", _label, [leader _g] call bcombat_fnc_stride_alarm_refusal]] call BCT_assertTrue;
 	_done
 };
 
@@ -120,6 +123,8 @@ if (_seen) then {
 };
 _enemy setPosATL _hide;
 _enemy setUnitPos "DOWN";
+// He now believes the opponent to be behind the walls.
+(leader _g) reveal [_enemy, 4];
 sleep (bcombat_stride_alarm_quiet + 1);
 
 // S1, S2: the moment itself.
@@ -127,7 +132,7 @@ BCT_alarmPaths = [];
 {
 	private _order = _x;
 	private _subject = objNull;
-	[format ["S %1 a leader who plans", _order], {
+	private _planned = [format ["S %1 a leader who plans", _order], {
 		_subject = _this;
 		BCT_alarmPaths = [];
 		_this setVariable ["BCT_pathEh", _this addEventHandler ["PathCalculated", {
@@ -141,6 +146,7 @@ BCT_alarmPaths = [];
 		[[currentCommand _this, expectedDestination _this], _before, "no order given"] call BCT_assertEqual;
 		[(units _g) findIf { _x != _subject && { !(_x checkAIFeature "AUTOCOMBAT") } }, -1, "nobody else is touched"] call BCT_assertEqual;
 	}, _order] call _with;
+	if (!_planned) then { continue };
 	[[{ isNil { _subject getVariable "bcombat_stride" } }, 2, 0.01] call BCT_waitUntil, "stride ends"] call BCT_assertTrue;
 	[_subject checkAIFeature "AUTOCOMBAT", format ["S %1 AUTOCOMBAT given back", _order]] call BCT_assertTrue;
 	[isNil { _subject getVariable "bcombat_stride_ai_state" }, "nothing left to restore"] call BCT_assertTrue;

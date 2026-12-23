@@ -255,7 +255,8 @@ sleep _window;
 	private _units = _x get "units";
 	private _start = _x get "start";
 	private _wp = _x get "wp";
-	private _gain = _units apply { ((_start select _forEachIndex) distance2D _wp) - (_x distance2D _wp) };
+	private _gain = [];
+	{ _gain pushBack (((_start select _forEachIndex) distance2D _wp) - (_x distance2D _wp)) } forEach _units;
 	private _l = _units select 0;
 	private _paths = _x get "paths";
 	([["kind", "sq"], ["arm", _x get "arm"], ["cell", _x get "i"], ["alarmLog", (_x get "alarmLog") select [0, 12]],

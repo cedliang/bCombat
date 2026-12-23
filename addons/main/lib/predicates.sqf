@@ -366,19 +366,29 @@ bcombat_fnc_can_extend_cover = {
 		&& { ["COVER","AUTOCOMBAT","SUPPRESSION","FIREWEAPON","TARGET","AUTOTARGET"] findIf { !(_unit checkAIFeature _x) } < 0 }
 };
 
-// A target assignment can outlast the opening. Keep a shooter on the
-// sector until both recent personal sight and the perceived lane are gone.
-bcombat_fnc_formation_engaged = {
-	params ["_unit"];
-	if (!isNull getAttackTarget _unit || { time - (_unit getVariable ["bcombat_fire_time", -1e6]) <= 3 }
-		|| { !([_unit, bcombat_owner_prio_background, "fire"] call bcombat_fnc_owner_may_act) }) exitWith { true };
-	private _target = assignedTarget _unit;
-	if (isNull _target) exitWith { false };
+// A target he saw in the last 3 s, or whose perceived position he can see, still holds him. Without a usable
+// perceived position it holds him too, unless _lenient.
+bcombat_fnc_target_holds = {
+	params ["_unit", "_target", "_lenient"];
 	private _raw = _unit targetKnowledge _target;
 	if ((_raw param [2, -1]) > 0 && { time - (_raw select 2) <= 3 }) exitWith { true };
 	private _knowledge = [_raw, time] call bcombat_fnc_knowledge_from_raw;
 	([_unit, _knowledge] call bcombat_fnc_anchor_from_knowledge) params ["_known", "_point"];
-	!_known || { ([_unit, "VIEW", _target] checkVisibility [eyePos _unit, _point]) > bcombat_visibility_threshold }
+	if (!_known) exitWith { !_lenient };
+	([_unit, "VIEW", _target] checkVisibility [eyePos _unit, _point]) > bcombat_visibility_threshold
+};
+
+// A target assignment can outlast the opening. Keep a shooter on the
+// sector until both recent personal sight and the perceived lane are gone.
+// _lenient (long strides under the alarm): an attack target is weighed like the assigned one, and a target without a
+// usable perceived position holds him no longer. Arma keeps both for minutes while the alarm is up.
+bcombat_fnc_formation_engaged = {
+	params ["_unit", ["_lenient", false]];
+	if ((!_lenient && { !isNull getAttackTarget _unit }) || { time - (_unit getVariable ["bcombat_fire_time", -1e6]) <= 3 }
+		|| { !([_unit, bcombat_owner_prio_background, "fire"] call bcombat_fnc_owner_may_act) }) exitWith { true };
+	private _targets = [assignedTarget _unit];
+	if (_lenient) then { _targets pushBackUnique getAttackTarget _unit };
+	(_targets select { !isNull _x }) findIf { [_unit, _x, _lenient] call bcombat_fnc_target_holds } >= 0
 };
 
 // Renew only an existing native formation plan. A personal MOVE can have

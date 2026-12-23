@@ -24,6 +24,15 @@ def fmt(x, nd=1):
     return "–" if x is None else (f"{x:.{nd}f}" if isinstance(x, float) else str(x))
 
 
+def lenient(text):
+    """A JSON list of lists, or as much of it as the RPT kept: it cuts a line at about 1 kB."""
+    try:
+        return json.loads(text)
+    except ValueError:
+        cut = text.rfind("],")
+        return json.loads(text[:cut + 1] + "]") if cut > 0 else []
+
+
 def load(dirs):
     rows, paths = [], []
     for d in dirs:
@@ -36,8 +45,18 @@ def load(dirs):
                     rows.append(r)
         for rpt in sorted(d.glob("*.rpt")):
             case = rpt.stem.rsplit("-", 1)[0]
+            if not f.exists():
+                # The runner writes rows.csv from valid missions only. A mission with a script error still logged its rows.
+                for m in re.finditer(r"\[ROW\] (\[.*\])", rpt.read_text(errors="replace")):
+                    try:
+                        pairs = json.JSONDecoder().raw_decode(m.group(1))[0]
+                    except ValueError:
+                        continue
+                    r = {"case": case, "rotation": rpt.stem.rsplit("-", 1)[1], "_dir": d.name}
+                    r.update({k: str(v) for k, v in pairs})
+                    rows.append(r)
             for m in re.finditer(r"\[PATHS\] (\d+) (\S+) (\[.*\])", rpt.read_text(errors="replace")):
-                for p in json.loads(m.group(3)):
+                for p in lenient(m.group(3)):
                     paths.append({"dir": d.name, "case": case, "cell": int(m.group(1)), "arm": m.group(2),
                                   "t": p[0], "k": p[1], "beh": p[2], "len": p[3], "endWp": p[4], "inWin": p[5]})
     return rows, paths
@@ -108,8 +127,9 @@ def squads(rows):
                     seen = True
                 elif seen:
                     lapses += 1
-        print(f"| {case} | {arm} | {len(sq)} | {up} | {lapses} | {fmt(med([float(r['leaderGain']) for r in sq]))} | "
-              f"{fmt(med([float(r['meanGain']) for r in sq]))} | {fmt(med([float(r['minGain']) for r in sq]))} | "
+        num = lambda k: med([v for v in (J(r, k) for r in sq) if isinstance(v, (int, float))])
+        print(f"| {case} | {arm} | {len(sq)} | {up} | {lapses} | {fmt(num('leaderGain'))} | "
+              f"{fmt(num('meanGain'))} | {fmt(num('minGain'))} | "
               f"{sum(int(r['leaderEvents']) for r in sq)} |")
     print()
 
