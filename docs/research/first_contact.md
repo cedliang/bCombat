@@ -312,6 +312,16 @@ A one-term change to the first decision cannot fix this. Most soldiers make that
 5. *Reactive Cover costs kills* if B kills fewer ambushers in 60 s than B with it off by 3 standard errors or more at both frame rates. It *buys lives* if fewer of B's soldiers die by the same standard. The size is quoted with its 95% interval. The same rule is applied to the stance requests.
 6. *The 0.2 s burst matters* if rounds fired while no enemy is in sight, or close passes and suppression at the ambushers, differ between B and B with 0.2 s bursts by 2.5 standard errors or more.
 
+**Added after the first smoke run, before the run it describes.** That run shows the largest gap of all where nobody can be seen: in 20 s Arma's soldiers fire 14 rounds each through the smoke and bCombat's 6, and lying down explains only part of it. One more run says what does, because rounds fired at an enemy out of sight matter to other work.
+
+| Run | Missions | Arms |
+| --- | --- | --- |
+| `hidden_120`, 20 s, 30 fps, two servers | 14 mixed, six waves of six fields | N, B, B with Reactive Cover off, and that with one thing more cut: stance requests, fire tasks and bursts, the switch to COMBAT, 0.2 s bursts; everything cut |
+
+7. *Rounds out of sight.* The gap is N − B in rounds fired with no enemy in sight, in 10 and in 20 s. A cut explains part of it if it gives back rounds by 2.5 standard errors or more against the arm it was cut from. One frame rate, so a cause named here is a lead to check and not a finding to build on.
+
+By rule 4, the seven missions of set C at 60 fps that averaged under 55 fps (46 to 53, while other runs shared the machine) are run again on two servers and replaced.
+
 ## Limits
 
 - **One scene family.** VR flat ground, one barrier type per soldier, three riflemen at skill 0.3 holding still, default squad skill. Real terrain offers taller cover and folds in the ground, which would change what a move buys in sight. The ambushers never move, and their own reactions are bCombat's in every arm.
