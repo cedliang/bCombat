@@ -1,3 +1,8 @@
+Unreleased
+----------
+
+* A soldier gets his normal aiming accuracy and spotting distance back after suppression. Before, he could keep part of the penalty for the rest of the mission. It reached a few soldiers in a large fight on a server. It reached nearly every suppressed soldier controlled from another machine, such as a Headless Client. A mission or Zeus can still change a soldier's skill at any time. Soldiers who already lost skill in a mission under way do not get it back.
+
 v1.29
 -----
 

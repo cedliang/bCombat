@@ -14,6 +14,7 @@ BSW_log = [];
 BSW_calls = createHashMap;
 BSW_losses = createHashMap;
 BSW_cut = 0;
+BSW_most = 0;
 BSW_reads = createHashMap;
 
 BSW_mark = {
@@ -22,7 +23,11 @@ BSW_mark = {
 	if (isNil "_h") then { _h = []; _u setVariable ["BSW_h", _h]; };
 	private _cur = _u skill "aimingAccuracy";
 	private _base = _u getVariable ["bcombat_skill_ac", -1];
-	_h pushBack [diag_frameNo, _kind, _n, _caller, _suspend, _level, (_u getVariable ["bcombat_skill_applied", [-1]]) select 0, _cur, _base];
+	// v1.29 keeps one pair of values, the fix a list of [aimingAccuracy, spotDistance, time].
+	private _applied = _u getVariable ["bcombat_skill_applied", [-1]];
+	private _last = _applied select (count _applied - 1);
+	if (_last isEqualType []) then { _last = _last select 0; BSW_most = BSW_most max count _applied } else { _last = _applied select 0 };
+	_h pushBack [diag_frameNo, _kind, _n, _caller, _suspend, _level, _last, _cur, _base];
 	if (count _h > 14) then { _h deleteAt 0 };
 	if (_kind == "in") then {
 		private _c = BSW_calls getOrDefault [_caller + (["", "*"] select _suspend), [0], true];
@@ -91,8 +96,9 @@ addMissionEventHandler ["EachFrame", { ["frame"] call BSW_look }];
 			private _live = BSW_units select { alive _x };
 			private _off = _live select { abs ((_x getVariable ["bcombat_skill_ac", -1]) - (_x getVariable "BSW_was")) > 0.005 };
 			private _flat = { private _o = []; { _o pushBack [_x, _y] } forEach _this; _o sort true; _o };
-			diag_log text format ["[BCOMBAT_TEST] INFO skillwatch %1 s calls=%2 losses=%3 cut=%4 reads(match,stale)=%5 living=%6 lowered=%7 fps=%8",
-				_t, BSW_calls call _flat, BSW_losses call _flat, BSW_cut, BSW_reads call _flat, count _live, count _off, diag_fps toFixed 0];
+			diag_log text format ["[BCOMBAT_TEST] INFO skillwatch %1 s calls=%2 losses=%3 cut=%4 reads(match,stale)=%5 living=%6 lowered=%7 fps=%8 burst=%9 most=%10",
+				_t, BSW_calls call _flat, BSW_losses call _flat, BSW_cut, BSW_reads call _flat, count _live, count _off, diag_fps toFixed 0,
+				bcombat_suppressive_fire_duration_infantry, BSW_most];
 			{
 				_x params ["_who", "_from", "_to", "_h"];
 				diag_log text format ["[BCOMBAT_TEST] INFO skillwatch loss %1 normal %2 -> %3", _who, _from, _to];

@@ -33,6 +33,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Same-batch competing contact opportunities](contact_opportunities/README.md)
 - [Squad movement in towns](town_fluidity/README.md) on Altis streets, with its own launcher
 - [Full-suite reliability](suite_reliability/README.md): engine probes, archive reader and shard replay
+- [How a soldier's skill reads back](skill_readback/README.md) after a write, on the server and a client
 
 ## Reproduction
 
