@@ -1,0 +1,115 @@
+# Four closed prototypes for movement and fire under contact
+
+[Research index](README.md) · [Roadmap: the advance that stalls during contact](../decision_roadmap.md#movement-fluidity) · Closed by the maintainer on 23 December 2026 · None merged · Summary written by the coordinator from each branch's own record
+
+Four prototypes tried to get a squad in contact moving, or to make its fire cover a man who moves. Each was built behind a setting, passed its guards and was measured. None helped enough to keep. This page records what each tried, what it showed and what would justify trying again, so that the next attempt starts from these results instead of repeating them.
+
+The code and the full records stay on the branches. Read a record with `git show origin/<branch>:docs/plans/<name>.md`.
+
+| Prototype | Branch and tip | The idea | What the measurement showed |
+| --- | --- | --- | --- |
+| [A bound along the route](#a-bound-to-cover-farther-along-the-route) | `claude/advance_under_contact` `707a734` | A soldier who has gained no ground for a while is offered protected cover farther along the squad's route | Chosen about once per squad in a two-minute fight. No change in the advance beyond the spread of one build against itself |
+| [Cover ahead](#a-preference-for-cover-ahead) | `claude/cover_ahead` `8749645` | Progress along the route counts in the choice of reactive cover | Cover choices moved forward. The squad advanced no farther, because there is rarely protected ground near ahead |
+| [Covering fire](#covering-fire-from-individual-decisions) | `claude/covering_fire` `8273776` | A settled soldier chooses to fire on the enemy who can see a squadmate running to cover | Almost nobody to recruit. The enemy's fire at the runner did not follow the squad's fire at 170 m |
+| [Long strides under the alarm](#long-strides-while-armas-alarm-is-up) | `claude/alarm_strides` `b7fd837` | A stopped leader plans a long stretch of his route even while Arma's alarm is up | The mechanism works. Strides are rare in a real fight, the stall hardly moves and the squad does not follow |
+
+## How far these negatives reach
+
+Read each result as "this rule, in this scene, did not help", and no further.
+
+- **Review.** The first three were each built, measured and concluded by one contributor in a single unsupervised night, and no second contributor reviewed them. In the round that followed, every second review reproduced its predecessor's numbers and still changed the conclusion. The coordinator recomputed the headline rows of these three from the raw per-trial results on 23 December and they match the records (`gain`, `leadGain`, `standMove`, `bounds`, `sCover`, `cShots`, `sShots`, `eNear`, `coverFwd`, `coverGain`). The fourth was taken over, measured and concluded by a second contributor against criteria written down before the run.
+- **Power.** The bound and cover ahead were measured in a scene of twelve attackers against six, with eight trials a side. Two copies of the same build differed there by 21 to 26 m in mean ground gained. A gain of 6 to 10 m, which is what both prototypes showed, cannot be told from nothing, and a moderate real effect would not have been seen either.
+- **Scenes.** One or two synthetic scenes each, on a dedicated server, with nobody watching. No prototype was playtested.
+- **Scope.** Each tested one rule with one set of weights. None shows that its idea cannot work.
+
+## What the four say together
+
+- **The stall was not where the first two aimed.** They targeted a soldier standing on his MOVE route with no task, and above all the leader. Later work on [larger fights](larger_fights_baseline.md) found leaders to be about their share of the gap to v1.25, and the rest to be followers: in cover holds early, and standing in formation near their slots late.
+- **There is rarely protected ground near ahead.** In scenes with cover every 40 m, the nearest object ahead of a sideways or backward cover move was a median 40 m away. Where something lay within 25 m ahead, the move already went forward. A rule that prefers forward cover has little to prefer.
+- **At ordinary range the squad's fire does not change the enemy's.** At 170 m the enemy's fire at a runner was independent of the squad's fire at the enemy. Fire and movement can only emerge once incoming fire changes what the soldier receiving it does. That is a question about suppression, not about who decides to shoot.
+- **Moving the leader does not move the squad.** A leader given a long path gains 20 to 24 m in ten seconds while his followers gain 5 to 6 m. The same was found when the old recovery routine was restored for the leader alone.
+
+## A bound to cover farther along the route
+
+`claude/advance_under_contact` at `707a734`, base `c95a855`. Setting **Experimental: Advance Under Contact** (`bcombat_allow_advance_bounds`). Record: `docs/plans/advance_under_contact.md` on the branch. Control arm `claude/advance_under_contact_control` at `5e0656f`.
+
+- **What was built.** A soldier on a live MOVE route who has gained no ground for a while gets one more candidate in the shared voluntary comparison: a protected position farther along the route, within 50 m of the squad's middle. The existing cover task carries him there. No waypoint is made or moved.
+- **Measurement.** `bench_advance_contact`, a 12 against 6 assault with damage on (`contact_assault`) and a sustained contact with damage off and a waypoint moved at 75 s (`contact_sustained`). Eight trials a side. Runs `ab1-a07d734e4426` (prototype) and `ab1-4a6e3e196b53` (control arm).
+
+| `contact_assault` | Master | Prototype |
+| --- | ---: | ---: |
+| Mean ground gained, m | 82.5 | 88.4 |
+| Slowest man's gain, m | 40.7 | 37.0 |
+| Leader's gain, m | 87.8 | 97.9 |
+| Standing on MOVE without a task | 0.43 | 0.37 |
+| Bounds per man | 0 | 0.09 |
+| Attackers alive of 12 | 10.75 | 10.50 |
+
+- **Result.** The bound runs end to end: offered, chosen, run by hop, held and handed back. It is chosen about once per twelve-man squad per fight. Master's own mean gain was 82.5 m in one run and 108.1 m in the other, so the difference above is inside the spread. Measured later on the 24 against 24 panel, the bound rarely acts there either.
+- **What outlives it.** A leader's stands on MOVE come in stops of about two seconds, not long stands. Following a moved waypoint was not hurt. The record's reading that leaders lose their time to bCombat's own cover moves and holds was an inference from time shares, and the next prototype measured it.
+- **Try again if** a scene shows soldiers standing long on a live route with protected cover within reach ahead, or if the offer can be made to followers in formation, who are most of the standing.
+
+## A preference for cover ahead
+
+`claude/cover_ahead` at `8749645`, base `c1302e7`. Setting **Experimental: Cover Ahead on the Route**, off by default. Record: `docs/plans/cover_ahead.md` on the branch. It includes a trace benchmark and reader that record, for every reactive cover move, the direction taken and the candidates that lost.
+
+- **What was built.** One term in the existing cover comparison for progress along the route. Who takes cover, when, how the move runs and how the hold ends are unchanged.
+- **Measurement.** Where reactive cover moves of soldiers with a route duty go, what the other candidates were, and how long the holds last. Then the prototype against master on `bench_advance_contact` (`ab1-4bbf44b90a88`, eight trials a side), with a same-build control (`ab1-dfc98fe69cad`) and traced scenes (`ab1-eec132e99dc2`).
+
+| | Master | Prototype | Same build against itself |
+| --- | ---: | ---: | ---: |
+| Assault: mean ground gained, m | 78.6 | 88.4 | 107.0 and 85.9 |
+| Assault: leader's gain, m | 104.7 | 82.9 | 118.2 and 97.7 |
+| Sustained: forward share of cover moves | 0.41 | 0.58 | 0.54 and 0.48 |
+| Sustained: metres gained per cover move | 5.2 | 9.5 | |
+| Sustained: mean ground gained by 75 s, m | 31.5 | 32.3 | 32.0 and 35.2 |
+
+- **Result.** The term does what it says: followers' cover moves went forward in 47% to 50% of cases against 19% to 25%. The squad advanced no farther, and leaders if anything less.
+- **Why.** A forward spot that protected as well reached the comparison in 6 of 136 sideways or backward moves in the sparse scenes. With cover every 20 m a forward spot was usually on offer and lost by a median 32 points, mostly to the penalty for closing with the threat and to the extra travel. Only 4 of 80 came within 10 points.
+- **What outlives it.** Where a leader's time goes: with damage on, 0.52 of it is standing on his MOVE with no bCombat claim, which is Arma's own stop-and-go, against 0.09 in bCombat's cover cycle. With damage off the cycle takes 0.30 to 0.35. Leaders' holds after a reactive move are short, a median 7.2 s, and most end "order resumed" once the quiet window has passed. Holds are near their floor for a leader. That agrees with the [later count of what ends a hold](../workpad/successor_round.md#what-ends-a-hold), which found the long holds to be the followers'.
+- **Try again if** the question becomes how often a route soldier takes reactive cover at all under sustained fire, which this work did not test. The trace benchmark is the tool for it.
+
+## Covering fire from individual decisions
+
+`claude/covering_fire` at `8273776`, base `c95a855`. On by default on the branch. Record: `docs/plans/covering_fire.md` on the branch.
+
+- **What was built.** When a squadmate starts a bCombat cover move, a settled soldier who has seen the threat within three seconds may choose a burst of suppressive fire at it, in the common comparison. A burst that fires nothing ends after two seconds. A corridor rule refuses a burst whose line passes near a friendly. Hold-fire modes, the `disableAI` fire and target locks, player-led groups and the unfit are excluded.
+- **Measurement.** `bench_covering_fire`: one man crosses open ground under fire from enemies at 170 m (`flank`, `forward`) or 90 m (`close`). Runs `ab1-9f5a6c289cf3` and `ab1-0a8986fa7f64`, 24 to 32 crossings with contact a side.
+
+| Mean per crossing with contact | Flank, 170 m | Forward, 170 m | Close, 90 m |
+| --- | --- | --- | --- |
+| Settled soldiers covering, prototype | 0.54 | 0.54 | 0.19 |
+| Their rounds while covering | 0.27 | 0.15 | 0.09 |
+| Squad rounds in the window, master and prototype | 21.7 and 20.9 | 23.0 and 21.2 | 31.6 and 33.6 |
+| Enemy rounds passing the runner, master and prototype | 3.3 and 3.4 | 9.0 and 8.4 | 4.2 and 4.9 |
+
+- **Result.** No measured effect on the runner at either range. At 170 m a covering burst fires no faster than Arma already does, and half the bursts began on an enemy who had gone out of sight, where `suppressFor` fires nothing. At 90 m three of four settled soldiers are already firing and the fourth is usually pinned.
+- **Safety.** In 158 crossings no round fired during a covering burst passed within 1.5 m of a friendly. Only 47 such rounds were fired, so this is thin.
+- **What outlives it.** In every run at 170 m the enemy's fire at the runner was independent of the squad's fire at the enemy. The enemy's bCombat suppression level averaged 4 to 10 of 100 there, and bCombat's own responses to suppression begin at 35. At 90 m the two did go together (r = −0.41 over 64 crossings, a correlation).
+- **Try again if** either holds: incoming fire at 100 to 200 m is shown to change what the receiving soldier does, or `doSuppressiveFire` is shown to fire at a remembered position and to be cleanly owned and ended. The second would let a soldier without a current view cover a run. The prototype is built and small, and could be picked up as it is.
+
+## Long strides while Arma's alarm is up
+
+`claude/alarm_strides` at `b7fd837`, base `c1302e7`. Extends [long strides](../plans/long_strides.md). Record: `docs/plans/alarm_strides.md` on the branch, with probes under `docs/research/probes/alarm_strides/`.
+
+- **What was built.** Long strides cannot act under Arma's alarm, because an alarmed soldier reads COMBAT whatever he was ordered. Switching off his `AUTOCOMBAT` for a planning moment of a quarter of a second lets his ordered behaviour show, and he plans a long path to the waypoint. A stopped leader does this after standing quiet for six seconds, within 25 m of his squad.
+- **Measurement.** The 24 against 24 panel, ten mirrored pairs at each of 30 and 60 frames a second, against criteria written down before the run: leader stalls of ten seconds or more down by 25 s a mission, in 8 of 10 pairs.
+- **Result.** Leaders made 14 strides in ten fights at 30 frames a second and 5 at 60. Leader stalls fell by 3 s and 8 s a mission, in 5 and 6 of 10 pairs. Standing for the whole squad did not clearly change.
+- **Why.** Nearly half of a leader's stall is a leader who fired in the last three seconds. The quiet standing a stride could act on comes in short pieces, 21 to 23 s a mission in all, which is less than the bar. No setting of the pause could reach it.
+- **What outlives it, all measured.**
+  - The mechanism gives an alarmed leader a long path without any order. A stride is about 35 m on broken ground, against 5 to 8 m for Arma's own next trip.
+  - He then stands again. No leader made more than two strides in a fight.
+  - The squad does not come with him: followers gain 5 to 6 m in the ten seconds in which he gains 20 to 24 m.
+  - The leash bounds where a stride starts, not where it ends. Three of 19 strides put the leader 50 m or more ahead of his squad.
+  - It never touched a mission's own `AUTOCOMBAT` lock, and it is safe across a change of machine.
+- **Found on the way.** A fault on master by which a soldier's skill can stay lowered after suppression, recorded in the [roadmap](../decision_roadmap.md).
+- **Try again if** a use is found for the path mechanism at a better moment, with a bound on where the stride ends. Do not tune the pause.
+
+## Measurement pieces on the branches
+
+These are not on master. Each could be brought over without its prototype if the next attempt needs it.
+
+- `bench_advance_contact` and its test (`claude/advance_under_contact`).
+- The cover trace benchmark `bench_cover_ahead`, `cover_trace.sqf` and the reader `docs/research/probes/cover_ahead/read.py` (`claude/cover_ahead`).
+- `bench_covering_fire` (`claude/covering_fire`).
+- The alarm and `AUTOCOMBAT` probes (`claude/alarm_strides`).
