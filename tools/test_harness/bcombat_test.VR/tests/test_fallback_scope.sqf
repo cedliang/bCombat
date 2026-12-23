@@ -22,8 +22,12 @@ bcombat_allowed_units = [];
 bcombat_degradation_distance = 1250;
 bcombat_player_positions_until = -1;
 
-private _unit = [west, [6100, 350, 0]] call BCT_spawnUnit;
-private _other = [west, [6100, 380, 0]] call BCT_spawnUnit;
+// Where this test stands matters to others. Its squads meet enemies who are deleted alive at the end, and Arma keeps
+// such enemies in a side's memory and treats the ground for some 600 m around as dangerous for the rest of the mission
+// (docs/research/used_ground.md). test_attack_codex needs fresh ground at y 600 right across the map, and failed every
+// time this test had run before it at y 350 to 700. So it stands east of the map's edge, 2 km from the nearest such lane.
+private _unit = [west, [9500, 2000, 0]] call BCT_spawnUnit;
+private _other = [west, [9500, 2030, 0]] call BCT_spawnUnit;
 _spawned append [_unit, _other];
 [[_unit, 8] call BCT_waitUnitInit, "the rifleman should initialize"] call BCT_assertTrue;
 { (group _x) setCombatMode "YELLOW"; _x setUnitCombatMode "YELLOW"; _x forceSpeed -1; } forEach [_unit, _other];
@@ -106,9 +110,9 @@ private _watch = {
 	_out
 };
 
-private _far = [6900, 350] call _squad;
+private _far = [10300, 2000] call _squad;
 bcombat_allowed_groups = [group (_far select 0)];
-private _out = [6100, 700] call _squad;
+private _out = [9500, 2350] call _squad;
 ([[_out, _far], 14] call _watch) params ["_outSaw", "_farSaw"];
 diag_log format ["[BCOMBAT_TEST] INFO fallback scope [held, signalled, shots]: left out %1, beyond the detail distance %2", _outSaw, _farSaw];
 [(_outSaw select 2) > 0, format ["F6 the squad left out should open fire, or the case proves nothing (%1)", _outSaw]] call BCT_assertTrue;
@@ -119,7 +123,7 @@ diag_log format ["[BCOMBAT_TEST] INFO fallback scope [held, signalled, shots]: l
 
 bcombat_allowed_groups = [];
 bcombat_enable = false;
-private _off = [6900, 700] call _squad;
+private _off = [10300, 2350] call _squad;
 private _offSaw = ([[_off], 14] call _watch) select 0;
 diag_log format ["[BCOMBAT_TEST] INFO fallback scope [held, signalled, shots]: setting off %1", _offSaw];
 [(_offSaw select 2) > 0, format ["F7 the squad should open fire, or the case proves nothing (%1)", _offSaw]] call BCT_assertTrue;
