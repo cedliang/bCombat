@@ -191,7 +191,7 @@ A fix on `claude/fallback_scope` narrows who gets the fallback's stop to fire. I
 
 **When it merges**
 
-- Every control made with an earlier mission is void for new panels, the one of 24 December (`ab1-df6797743508`, `ab1-88598576db22`) included. The shipped arms of the 24 against 24 comparison can serve as the new controls: `ab1-4cc8e21933ed` at cap 60 and `ab1-7408d2f73d58` at cap 30, build `d8aa46d` on both sides, mission `1117841425645a84`. That holds as long as no other mission change and no addon change merges first.
+- Every control made with an earlier mission is void for new panels, the one of 24 December (`ab1-df6797743508`, `ab1-88598576db22`) included. The shipped arms of the 24 against 24 comparison can serve as the new controls: `ab1-4cc8e21933ed` at cap 60 and `ab1-7408d2f73d58` at cap 30, build `d8aa46d` on both sides, mission `1117841425645a84`. That holds as long as no other mission change and no addon change merges first. Switching the five scenes below is such a mission change: it would cost these two controls, about 15 minutes each to run again.
 - A branch keeps running 0.2 s until it takes master in. Its earlier runs cannot be pooled with later ones.
 
 **For the maintainer: should the five scenes run in full detail?** Recommended: yes, all five, as part of the merge, one line in each scene. Three of them give the same results either way. `bench_stride` in contact would then show what a player sees nearby, and its yellow lane reads about half the ground it used to. The mission digest changes with this merge anyway, so the old series ends whatever is chosen. Far-away behaviour deserves a scene of its own if it is to be measured. The scenes are unchanged here. Until the choice is made, `--force-setting bcombat_degradation_distance=-1` runs them in full detail.
@@ -202,4 +202,4 @@ A fix on `claude/fallback_scope` narrows who gets the fallback's stop to fire. I
 - The settings of a real server's difficulty and a connected player's view distance are not reproduced by any benchmark.
 - Settings are recorded on the server alone. No benchmark uses a Headless Client today.
 
-**Next action** — Review and merge, then decide on the five scenes.
+**Next action** — Decide on the five scenes, then review and merge. Merging first also works, but then the mission digest changes twice.
