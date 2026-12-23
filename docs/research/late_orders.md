@@ -192,11 +192,29 @@ A second `moveTo` makes no difference, nor does a `doFollow`, `doMove`, `setDest
 
 **What it costs.** Over 20 s the soldier was under the `ATTACK` all the time with the fix or without. He fired 20–28 rounds against 8–27. His first shot came later in about half the lanes (10 of 18 at 4.6–7.2 s; without the fix 13 of 18 by 1.8 s and 5 at 10.7–11.9 s).
 
-**Not fixed.** A cover `moveTo` that runs out of time under the `ATTACK` also walks on to the spot it gave up: 23 of 25. It was outside this assignment.
+**A run that times out** also walked on to the spot it gave up: 23 of 25. That ended with [the change to the hand-back](../plans/handback_keeps_order.md#a-run-that-times-out), which interrupts the `ATTACK` in the same frame.
 
 **K1 asked too much of one soldier.** Left to himself, not every soldier arrives: 121 of 126 did in the probe, and in the corrected test 227 of 288 on v1.29 and 228 of 288 on the branch. In the others the `ATTACK` took the leg back, mostly after they had come within 3.5–4 m of the spot. bCombat then gives the move up as dragged off, or it runs out of time. That is the known shortfall of cover moves under an `ATTACK`, not a new one, and the fix does not change it. Why the test's soldiers fare worse than the probe's is not known: most of those who did not arrive had set off in the first four seconds of the mission.
 
 The released K1 accepted "dragged off" but failed on "timed out". The test now sends nine, asks each one who does not arrive to say why, and asks for four arrivals. By chance fewer than four would arrive in at most one mission of 135. In 64 missions the least was four. A build that gives a `doMove` instead of the `moveTo` had none (2 of 2 missions). The test prints the count in every run, so the shortfall stays visible.
+
+## Orders hidden under an ATTACK (24 December)
+
+A soldier in the engine's `ATTACK` gets a personal order from a script. What becomes of it, and can bCombat know of it? VR, about 30 fps, no Headless Client. Probes [`test_zz_buried.sqf`](probes/late_orders/test_zz_buried.sqf), [`test_zz_covered.sqf`](probes/late_orders/test_zz_covered.sqf), [`test_zz_soft_release.sqf`](probes/late_orders/test_zz_soft_release.sqf), [`test_zz_pulse_fire.sqf`](probes/late_orders/test_zz_pulse_fire.sqf) and [`test_zz_pulse_dofire.sqf`](probes/late_orders/test_zz_pulse_dofire.sqf). "The interruption" is his own combat mode to `BLUE` and back in one frame (`bcombat_fnc_attack_pulse`).
+
+**Nothing betrays the order.** In 81 rounds a `doMove`, `commandMove`, `doStop`, `commandStop` or `doFollow` under an `ATTACK` fired no `CommandChanged` for him. `currentCommand`, `expectedDestination`, `formationLeader`, `formLeader`, `stopped` and `unitReady` stayed as they were. Over a `STOP` the same orders fired it every time.
+
+**Only the interruption shows it**, and he then walks: 6 of 6.
+
+**What bCombat gives next destroys it.** Read by an interruption in the same frame, a `doStop` had replaced the `doMove` in 3 of 3 and a `doFollow` in 3 of 3.
+
+**No milder command was found.** Nine were tried on a soldier in a `STOP` and on one in a `MOVE`. Only `doFollow` and joining the group again lift a `STOP`, and both take a `MOVE` away as well. `stop false`, `doWatch objNull`, `setDestination`, `moveTo`, `PATH` off and on and `setFormationTask` leave the `STOP` standing.
+
+**Arma often loses the order without bCombat's help.** With bCombat off, the `MOVE` came back after the target's death in 0 of 54 rounds: after nothing, a `doStop` or a `doFollow`, in squads of four and two. Nor did it in 3 rounds in which the target became captive. A buried `STOP` does come back ([§4.9](../command_ownership.md#49-engine-attack-stacks-on-top-of-dostop-without-clearing-it--confirmed-probe--fixed)). With YELLOW, `enableAttack false` or the target 3 km away the `ATTACK` simply went on for the 12 s watched.
+
+**That is not the whole rule.** In `bench_attack_codex` the order did come back about 1 s after the target's death whenever a bCombat hand-back had come before it: 55 of 55 in one run, 10 of 10 in another. In the same scene it was lost with bCombat off (4 of 4) and after a hand-back at 3 s (2 of 2). What makes the difference was not found. The pair, a leader who may not fire, a hidden target, combat mode RED on the soldier, a start under BLUE and an `ATTACK` born of a `doFire` were tried, alone and together.
+
+**What the interruption leaves alone.** A script's `doFire` outlives it: 24 of 24 fired on under BLUE afterwards, as 8 of 8 without it. In squads of four on open ground it cost no rounds. Over the next 10 s, with bCombat on, soldiers fired 14.5 rounds after the interruption and a `doFollow`, and 14.8 after the `doFollow` alone (24 each). With a `doFollow` in the same frame the `ATTACK` was back at once in 96 of 96. With the `STOP` left standing it stayed away for 3.6 to 6.4 of the 10 s on average. In fights it is slower to come back: see [the plan](../plans/handback_keeps_order.md#results-and-handoff).
 
 ## Five more tests
 

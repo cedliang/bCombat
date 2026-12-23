@@ -15,7 +15,14 @@ The probes here answer questions the ordinary suite cannot. None is registered i
 | [test_zz_eye_line.sqf](test_zz_eye_line.sqf) | How steady are the sight checks that `test_lean` and `test_edge_response` make once? 25 sites a round, every frame for 6 s. Run it with and without `--hc`. |
 | [test_zz_haze.sqf](test_zz_haze.sqf) | Does a fight leave something behind that blocks an AI's sight with no object in the way, and for how long? Register it right after `test_lean`, with the harness's own clearing of smoke in `initServer.sqf` commented out. Also logs the smoke shells left and fires control rounds. Run it with and without `--hc`. |
 | [test_zz_screen.sqf](test_zz_screen.sqf) | How many frames may pass between creating a soldier and hiding him before he sees an enemy 34 m off? The wall and the locks each follow after a chosen number of frames. |
+| [test_zz_buried.sqf](test_zz_buried.sqf) | What shows that an order lies under an `ATTACK`, without interrupting it? Every `CommandChanged` of the group and the soldier's readable state before and after a `doMove`, `commandMove`, `doStop`, `commandStop` or `doFollow`. Then an interruption that shows what lies below, and the time until the `ATTACK` is back. |
+| [test_zz_covered.sqf](test_zz_covered.sqf) | Does a `doMove` given under an `ATTACK` survive until the `ATTACK` ends? `BCT_coveredWays` picks, per squad: bCombat on or off, what he got before the order, how long until the end, how it ends (death, capture, YELLOW, `enableAttack false`, the target far off, an interruption, or a `doStop` or `doFollow` over the order) and how the `ATTACK` came about. |
+| [test_zz_soft_release.sqf](test_zz_soft_release.sqf) | Is there a command that lifts a `doStop` and leaves a `doMove` alone? No enemy, bCombat off. |
+| [test_zz_pulse_fire.sqf](test_zz_pulse_fire.sqf) | How many rounds does the interruption cost, with and without the `doFollow` of a hand-back? bCombat off, or on with `BCT_pulseOn`. |
+| [test_zz_pulse_dofire.sqf](test_zz_pulse_dofire.sqf) | Does a script's `doFire` outlive the interruption? Rounds under BLUE afterwards. |
 | [read.py](read.py) | Reads the first two from saved RPT logs. Standard library only. |
+
+The last five log one bracketed array per soldier (`[buried]`, `[covered]`, `[soft]`, `[pulsefire]`, `[pulsedofire]`), described in each header. None needs a headless client.
 
 The trace the first three use is committed with the suite: [`tests/handback_trace.sqf`](../../../../tools/test_harness/bcombat_test.VR/tests/handback_trace.sqf). It logs, on each machine, every change of the soldier's locality, command, planned destination, animation, forced speed, stance, behaviour, bCombat task, fire pause, movement hold, danger-FSM state, assigned target, `PATH`/`MOVE` locks and rounds in his weapon, plus his distances every half second. `test_hc_locality` prints it in its "new destination and real progress" message and as `[expiry transfer] ...` lines.
 
