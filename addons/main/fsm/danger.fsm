@@ -3,8 +3,9 @@
 /*
 Thin danger.fsm wrapper:
 - Routes active in-detail-range AI to bcombat_fnc_danger_handle_queue (lib/fsm.sqf).
-- Preserves vanilla fallback for Signal_enemy (Cause 0) and Stop_to_fire (Cause 8)
-  with clean death/locality/vehicle-mount exit guards; Stop_to_fire skips unconscious soldiers.
+- Keeps a fallback for soldiers in bCombat's scope that it is not handling now, such as those beyond the detail
+  distance: Signal_enemy (Cause 0) and Stop_to_fire (Cause 8), with clean death/locality/vehicle-mount exit guards.
+  Stop_to_fire skips unconscious soldiers. With bCombat off, or for a soldier the mission left out, both do nothing.
 */
 /*%FSM</HEAD>*/
 class FSM

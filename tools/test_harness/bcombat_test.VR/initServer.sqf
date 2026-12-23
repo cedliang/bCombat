@@ -16,6 +16,7 @@ private _tests = [
 	["test_settings_init", "tests\test_settings_init.sqf"],
 	["test_degradation", "tests\test_degradation.sqf"],
 	["test_danger_queue", "tests\test_danger_queue.sqf"],
+	["test_fallback_scope", "tests\test_fallback_scope.sqf"],
 	["test_bullet_sensor", "tests\test_bullet_sensor.sqf"],
 	["test_evasive_cover", "tests\test_evasive_cover.sqf"],
 	["test_suppression_fsm", "tests\test_suppression_fsm.sqf"],
