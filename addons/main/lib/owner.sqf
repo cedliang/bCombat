@@ -177,6 +177,7 @@ bcombat_fnc_cover_lock = {
 	_cover set ["lock", _kind];
 	_cover set ["lockOrder", [currentCommand _unit, (expectedDestination _unit) select [0, 2]]];
 	if (_locked) exitWith {};
+	[_unit, "lock"] call bcombat_fnc_cover_unpause;
 	// A hop or the walk still caps the speed at this moment. Save what they found, not what they set.
 	private _speed = ([_unit] call bcombat_fnc_speed_beneath) select 0;
 	[_unit, "bcombat_cover_pause", [], true, bcombat_cover_pause_speed] call bcombat_fnc_save_ai_state;

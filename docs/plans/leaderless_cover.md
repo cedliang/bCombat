@@ -10,7 +10,7 @@ When a leader dies, Arma names the next one after 1 to 30 s. Until then [no man 
 
 | Step | With the switch on |
 | --- | --- |
-| Detection | `bcombat_fnc_is_leaderless`: the squad's leader is dead, the test the hand-back already used. He knows no more than that nobody orders him. Squads of a player are left out, also while the player is dead |
+| Detection | `bcombat_fnc_is_leaderless`: the squad's leader is dead, the test the hand-back already used. It uses nothing else about the death, neither the place nor who did it. Squads of a player are left out, also while the player is dead |
 | Way to cover | Direct hops only, up to three in a row. A running man is braked first. The rule that keeps a follower behind a leader who is himself moving to cover is lifted, as the leader is dead. No `doMove`, and no `moveTo` for a free man, who ignores it. Under an engine ATTACK the `moveTo` of before stays |
 | Hold | `forceSpeed 0.01` on arrival, through `bcombat_fnc_cover_lock` ([owner.sqf](../../addons/main/lib/owner.sqf)), and once `setDestination` onto his own spot |
 | No hop possible | The cover move is given up at once instead of after 10 s. He keeps moving as Arma has him move |
