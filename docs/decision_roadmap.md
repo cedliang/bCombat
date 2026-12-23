@@ -22,7 +22,7 @@
 | [ATTACK](#attack-as-an-objective) and [expiry](plans/cover_reassessment.md) | When can the soldier keep engaging from shelter? | Merged in `3092c49` · watch for static holds |
 | [Movement fluidity](#movement-fluidity) | Can more soldiers make useful progress at once? | Long strides merged in `8b239cc` · COMBAT hand-back built for playtest · the stalled assault is open |
 | [Moving between positions](#moving-between-positions) | Can a soldier leave a blind hold for a better fighting position? | Voluntary positioning merged in `8b239cc` · watch exposure at the shot |
-| [Larger fights](#larger-fights) | Do these choices help across multiple squads? | Harness delivered at `bcfa7f0` · merge review commissioned |
+| [Larger fights](#larger-fights) | Do these choices help across multiple squads? | Harness on `claude/teamfight_harness` · reviewed, merge decision waiting |
 | [Reachable cover](#reachable-cover) | Would a different landing have helped? | Conditional on losses at the stop · keep J experimental |
 | [P4b](#p4b) | Does Halt still preempt useful initiative? | Conditional on remaining conflicts after P4a |
 | [P5b](#p5b) | Is a new voluntary detour worth taking on contact? | Deferred · Contact Cover remains opt-in |
@@ -110,7 +110,7 @@ Check the current checkout before scoping work. Function names in this document 
 2. **[The advance that stalls during contact](#movement-fluidity).** A bound to cover farther along the route, offered to a soldier who stands, was built on `claude/advance_under_contact` and chosen about once per squad per fight. A leader's stands are two-second stops. About 40% of his time is bCombat's reactive cover and the hold after it, and Arma's `ATTACK` is the largest state across the squad. Next is the direction of that reactive cover move for a soldier with a route: `claude/cover_ahead`, commissioned.
 3. **Does fire suppress at ordinary range?** Covering fire was built on `claude/covering_fire` and found almost nobody to recruit. At 170 m the squad's fire had no relation to the enemy's fire at a runner. Measure what incoming fire does to a soldier's own fire before any further work on fire and movement: `claude/fire_effect`, commissioned.
 4. **The first seconds of contact.** Caught walking in AWARE, bCombat's squads fired 63 rounds against plain Arma's 127 and hit less than half as often. Nobody has traced why: `claude/first_contact`, commissioned.
-5. **[Larger fights](#larger-fights).** The teamfight harness on current master, reviewed for merge, with a baseline against v1.25: `claude/teamfight_harness`, commissioned.
+5. **[Larger fights](#larger-fights).** The teamfight harness is on `claude/teamfight_harness` at `9dcc7c4`, reviewed and ready for a merge decision. Its [baseline](workpad/overnight_batch.md#results-of-the-second-round) shows master standing still more than v1.25 in 10 of 10 mirrored pairs, late in the fight, leaders first, with Arma's alarm up throughout. The bound prototype of item 2 is being run on that panel.
 6. **Two orders carried out late.** A soldier who stands after his group returns from a Headless Client, slow or failed in 9 of 33 missions, and a cover move under an engine `ATTACK`, failed in 9 of 41: `claude/late_orders`, commissioned.
 7. **[Loose end of the merge](plans/long_strides.md#remaining-work).** A joint automated scene for a release from a hold followed by a stride.
 
@@ -139,7 +139,7 @@ The [old helper](plans/perceived_evidence/follow.md#master-needs-the-personal-mo
 
 ### Larger fights
 
-**Harness delivered at `bcfa7f0`, local on dev2 with no origin head. The maintainer wants it reviewed for merge. A contributor was commissioned on 23 December to bring it onto current master as `claude/teamfight_harness`, review it and run a baseline.** The [benchmark brief](workpad/fluidity_and_cover.md#larger-fights-and-replay) starts at 24 versus 24 with damage. Compare fresh paired missions, balanced roles and same-build controls. Report distributions across missions, including the worst outcomes, observer cost and simulation load. Use replay to distinguish effective pauses from stalling. Preserve the small controls. Measure how often each branch actually has an opportunity to act before crediting it for a field outcome.
+**The harness is on `claude/teamfight_harness` at `9dcc7c4`, on current master plus the suite fixes, reviewed by a contributor and the coordinator and waiting for the maintainer's merge decision.** Its first [baseline](workpad/overnight_batch.md#results-of-the-second-round) on 23 December: sustained stops 0.29 on v1.25 against 0.39 on master in ten mirrored pairs, 10 of 10, with a same-build spread of ±0.02. The stall is late, on a live MOVE route without a task, leaders first, and Arma's alarm never lapsed in 192 squad-fights. The [benchmark brief](workpad/fluidity_and_cover.md#larger-fights-and-replay) starts at 24 versus 24 with damage. Compare fresh paired missions, balanced roles and same-build controls. Report distributions across missions, including the worst outcomes, observer cost and simulation load. Use replay to distinguish effective pauses from stalling. Preserve the small controls. Measure how often each branch actually has an opportunity to act before crediting it for a field outcome.
 
 ### P1
 

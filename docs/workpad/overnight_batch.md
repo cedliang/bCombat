@@ -139,3 +139,34 @@ Launched on 23 December after the review, one agent at a time. Each builds on `c
 | `claude/fire_effect` | How much does a soldier's fire fall when he is fired on, by range and miss distance, for bCombat and plain Arma? Can a soldier fire at a remembered position? |
 | `claude/late_orders` | The stand after a Headless Client round trip, then the cover move under `ATTACK`: bCombat or the engine? |
 | `claude/teamfight_harness` | The harness at `bcfa7f0` on current master, a review for merge, and a 24 against 24 baseline of master against v1.25 |
+
+## Results of the second round
+
+### The teamfight harness and the baseline · `claude/teamfight_harness` at `9dcc7c4`
+
+Reported 12:20 on 23 December after 72 missions in four panels. The branch is `c1302e7` plus the harness re-applied and nine small commits, with nothing under `addons/`. Its report is `docs/research/larger_fights_baseline.md` and its merge review is in `docs/plans/teamfight_benchmarks.md`, both on the branch.
+
+**Master still stands still more than v1.25 in a 24 against 24 assault, in 10 of 10 mirrored pairs, and it did so before this week's merges.**
+
+| Broken ground, 150 s, ten pairs | v1.25 | Master | Pairs lower/equal/higher |
+| --- | ---: | ---: | :---: |
+| Sustained stops, share of living attackers | 0.29 | 0.39 | 0/0/10 |
+| Same, master against itself | 0.38 | 0.39 | 6/1/3 |
+| Leader still on MOVE, no task, six or fewer defenders left | 0.39 | 0.54 | 0/0/8 |
+| Follower, the same | 0.47 | 0.57 | 1/0/7 |
+| Leader stalls of 10 s or more, ten missions | 17, 232 s | 40, 769 s | 0/0/10 by seconds |
+| Cover moves that make progress | 0.68 | 0.82 | 10 of 10 |
+| Cover moves abandoned per mission | 34 | 11 | 10 of 10 |
+| Blind stationary time | 0.10 | 0.17 | 8 of 10 higher |
+| Defenders alive at 150 s | 0.09 | 0.18 | 8 of 10 higher |
+
+- **Early in the fight the extra stillness is cover holds, which is intended. Late, with six or fewer defenders left, it is soldiers on MOVE with no task, leaders first.** The leader who stands is no more suppressed than one who walks. He knows where an enemy is, mostly sees none, is screened, and is ahead of his squad. His planned destination is his own waypoint, 27 to 138 m away. That he waits for his squad is inferred and not confirmed.
+- **Arma's alarm rose 4 to 11 s into every fight and never lapsed**: 0 lapses in 192 squad-fights. Long strides and the hand-back both wait for it to lapse. Neither can reach this soldier. The hand-back gave no order back in 36 squad-fights, so this panel says nothing for or against it.
+- `5f6d839`, master before this week's three merges, reads 0.39 against 0.41. The week did not reduce the stall. Its clearest gain is more hits from protected positions, 10 of 10.
+- Attacker losses did not change against v1.25. Gain toward the objective fell from 81 to 67 m in 7 of 10 pairs, inside the same-build spread.
+
+**Coordinator's checks.** Self-test, `test_teamfight_tools` (7 run, 1 skipped for want of node) and `test_analyze_benchmarks` (55 of 55) pass in a separate checkout of `9dcc7c4`. The recount rerun on the raw logs of `ab1-f6a503c2a9af` reproduces the leader rows above. No full suite was run on the branch.
+
+**This rehabilitates the question the bound prototype asked.** In the small scene of `claude/advance_under_contact` a leader's stands lasted two seconds and the bound was rarely offered. Late in a larger fight leaders stand for 10 s and more, unsuppressed and screened, which is what that trigger was written for. The same contributor was sent back to run master against `707a734` on this panel, ten pairs, then master against the formation-refresh control `5e0656f`.
+
+**Merge review of the harness.** The contributor's verdict is ready to merge after the branch's fixes, and the coordinator agrees on what was read. It changes nothing for someone who never runs a teamfight beyond one more file per `ab` run and a stricter parse of the benchmark list. One decision first: in full mode the observer replaces `bcombat_fnc_cover_evaluate` with a pass-through timing wrapper for the length of the fight. It changes no decision and is the observer's only write into the mod. Making it opt-in would keep the observer read-only. Larger items can follow a merge: log records read by position with no layout version, the leader approximated as the lowest living soldier of a squad, frames about every 1.25 s where the readers assume 1 s, and archived runs that drop the worker logs the readers need. The raw runs are in the contributor's worktree `.claude/worktrees/agent-a35d4d84388214fc2` under `.hemttout/test/ab/` and `tmp/runner/.hemttout/test/ab/`. Copy them out before removing that worktree.
