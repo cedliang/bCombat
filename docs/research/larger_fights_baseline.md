@@ -101,6 +101,16 @@ Sustained stops, v1.25 → master. The parts are shares of the gap. Pairs are lo
 
 **What the limit was raised for.** The maintainer asked for 80 m in v1.27.1 because soldiers reached shelter and gave it up at once when they were already too far from the leader ([record](../plans/cover_cohesion.md)). Here the 25 m limit called back 16 to 20% of v1.25's holds, most of them at the moment the man arrived. In the wall test behind that change, the first hold under fire went from 0 s to about 10 s, with no measured gain in screening. A later study of larger fights [did not compare 25 m with 80 m](../plans/using_cover.md). Going back to 25 m would bring those lost arrivals back. A middle value, or a limit that applies only once it is quiet, might not. None of the three has been measured on this scene as a single change. A build with only the limit changed back is the next run.
 
+### The 25 m limit put back: how the run will be read
+
+Written 23 December, 19:50, before the run had started. Master against `claude/hold_limit_25` (`c2518ba`), ten pairs at each cap. The criteria in that commit's message were set before the [same-build floor](#same-build-floor) was known. This is what still holds of them:
+
+- **Mean hold length decides, at both caps.** Every same-build side has a pooled mean of 14.3 to 15.3 s, and two sides of one build differ by 0.1 to 0.8 s a mission (SE up to 1.5). The threshold of 11 s or less for "confirmed" and over 13 s for "not the cause" still tells the two apart. The drop must also be 3 SE or more with at least nine pairs lower.
+- **Held seconds without fire, lower in 8 of 10 pairs, no longer counts at 60 fps.** One same-build run there gave a rise in 6 of 6 pairs at nearly 4 SE. At either cap it now needs 3 SE and nine pairs, and it only supports the verdict. Failing it refutes nothing.
+- **Did the change act?** "Anchor too far" must end holds on the changed side. v1.25 had 3.5 to 4.5 a mission, master almost none.
+- **Sustained stops** are read from 20 to 90 s, where the holds are. A change under 0.05 is no evidence either way.
+- **Costs.** With ten pairs one SE is 5 to 8 points of attackers alive and about 8 to 11 m of ground. Only a large cost can show. "None seen" will not mean there is none.
+
 ### The recovery routine, put back on master
 
 The late-stall study (`git show claude/late_stall_origin:docs/research/late_stall_origin.md`) built this arm (`claude/late_stall_legacy_recovery`, run as the local commit `343083a`) and ran it against master `c95a855`, ten pairs at each cap. The runs are theirs. The counts below are mine, with this kit's readers, because their written report predates the runs. These runs used observer 1: the leader is rebuilt from pause events, and the kind of plan is not logged.
