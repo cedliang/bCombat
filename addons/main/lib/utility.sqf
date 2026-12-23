@@ -28,7 +28,7 @@ bcombat_fnc_utility_best = {
 
 // What staying down is worth at this suppression level: more for a cautious soldier. Under steady fire (_pressed) the
 // level does not fall while he lies there, so staying is worth less than in a lull, but it still rises with the fire.
-bcombat_hold_fight_pressure = 0.6;
+bcombat_hold_fight_pressure = 0.4;
 bcombat_fnc_recover_value = {
 	params ["_level", "_bold", ["_pressed", false]];
 	_level * (0.4 - 0.2 * _bold) * ([1, bcombat_hold_fight_pressure] select _pressed)

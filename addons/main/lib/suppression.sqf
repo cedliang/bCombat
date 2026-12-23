@@ -950,6 +950,7 @@ bcombat_fnc_suppression_reset = {
 	_unit setVariable ["bcombat_fire_bearing", nil];
 	_unit setVariable ["bcombat_fire_bearing_draws", nil];
 	_unit setVariable ["bcombat_contact_look", nil];
+	_unit setVariable ["bcombat_hold_fight_down", nil];
 };
 
 // Exit-safe cleanup invoked when suppression ends or unit becomes ineligible.
@@ -1032,6 +1033,7 @@ bcombat_fnc_suppression_pfh_tick = {
 				_level = [_unit] call bcombat_fnc_suppression_recover;
 				[_unit, 0] call bcombat_fnc_suppression_step;
 				_unit setVariable ["bcombat_suppression_next_recover", _now + 1];
+				[_unit] call bcombat_fnc_hold_fight_step;
 				private _stanceWait = _unit getVariable ["bcombat_suppression_stance_wait", 0];
 				_unit setVariable ["bcombat_suppression_next_stance", _stanceWait max (_now + 3)];
 
@@ -1542,6 +1544,7 @@ bcombat_fnc_peek_clear = {
 	private _wasPeek = _unit getVariable ["bcombat_peek_stance", ""];
 	if (_wasPeek == "") exitWith {};
 	_unit setVariable ["bcombat_peek_stance", nil];
+	if (bcombat_allow_hold_fight) then { _unit setVariable ["bcombat_hold_fight_down", time]; };
 	// A lean never changed the stance request: restoring the pose is all there is to undo.
 	if ([_wasPeek] call bcombat_fnc_lean_is_pose) exitWith { [_unit, "peek clear"] call bcombat_fnc_lean_exit; };
 

@@ -532,7 +532,11 @@ bcombat_fnc_task_fire_update_peek = {
 	if (_stance == "Up") exitWith {};
 
 	private _curMuzzleZ = (bcombat_stance_heights get _stance) select 0;
-	if ([_unit, _threatASL, _curMuzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear) exitWith {};
+	if ([_unit, _threatASL, _curMuzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear) exitWith {
+		if (_held && { [_unit, _enemy, _stance, _threatASL] call bcombat_fnc_hold_fight_keeps }) then {
+			[_unit, _state, "Down", _stance] call bcombat_fnc_task_fire_raise;
+		};
+	};
 
 	private _baseASL = getPosASL _unit;
 	private _nextStance = "";

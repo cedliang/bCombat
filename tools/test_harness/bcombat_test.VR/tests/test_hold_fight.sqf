@@ -14,6 +14,8 @@
 // The body:
 //   H12 he stands up under a round every second, comes down within 12 s, stays down for at least 2 s and leaves no
 //       lock, speed or stance behind
+//   H13 over a low wall he fires from one knee: near rounds put him flat during the burst with the setting off, and
+//       not with it on; heavy fire still does
 
 private _saved = [bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_hold_fight,
 	bcombat_allow_cover, bcombat_allow_smoke_grenades];
@@ -61,7 +63,7 @@ private _hold = {
 private _pressed = {
 	params [["_level", 40], ["_bold", 0.5]];
 	[_u] call bcombat_fnc_task_clear;
-	{ _u setVariable [_x, time - 60]; } forEach ["bcombat_fire_time", "bcombat_task_end_time"];
+	{ _u setVariable [_x, time - 60]; } forEach ["bcombat_fire_time", "bcombat_task_end_time", "bcombat_hold_fight_down"];
 	_u setVariable ["bcombat_suppression_time", time - 1];
 	_u setVariable ["bcombat_last_hit", nil];
 	_u setVariable ["bcombat_initiative", nil];
@@ -96,7 +98,7 @@ isNil {
 	_u setVariable ["bcombat_last_hit", time - 2];
 	[true call _try, "", "H4 hit 2 s ago: he stays"] call BCT_assertEqual;
 	[] call _pressed;
-	_u setVariable ["bcombat_task_end_time", time - 1];
+	_u setVariable ["bcombat_hold_fight_down", time - 1];
 	[true call _try, "", "H5 down for a second only: he stays"] call BCT_assertEqual;
 
 	{
@@ -109,10 +111,13 @@ isNil {
 	_u setUnitCombatMode "BLUE";
 	[true call _try, "", "H6 respects hold fire"] call BCT_assertEqual;
 	_u setUnitCombatMode "YELLOW";
+	// bCombat's own tag would make the order look like its own request.
+	_u setVariable ["bcombat_stance", nil];
 	_u setUnitPos "MIDDLE";
 	[true call _try, "", "H6 respects a mission stance"] call BCT_assertEqual;
 	_u setUnitPos "AUTO";
 	_u setUnitPosWeak "Middle";
+	_u setVariable ["bcombat_stance", "Middle"];
 	_u setCaptive true;
 	[true call _try, "", "H6 leaves a captive alone"] call BCT_assertEqual;
 	_u setCaptive false;
@@ -188,6 +193,55 @@ diag_log format ["[BCOMBAT_TEST] INFO fight from cover: up after %1 s, down afte
 [_again < 0 || { _again - _down >= 2 }, format ["H12 he does not bob (down %1, up %2)", _down, _again]] call BCT_assertTrue;
 [[_u getVariable ["bcombat_peek_stance", ""], getForcedSpeed _u, _u checkAIFeature "AUTOTARGET", _u checkAIFeature "TARGET"],
 	["", -1, true, true], "H12 nothing is left behind"] call BCT_assertEqual;
+
+// H13. A lower wall: one knee sees over it, lying down does not.
+deleteVehicle _wall;
+_wall = createVehicle ["Land_BagFence_Long_F", _base vectorAdd [0, -2, 0], [], 0, "CAN_COLLIDE"];
+_wall setDir 0;
+_wall setPosATL (_base vectorAdd [0, -2, 0]);
+private _burst = {
+	params ["_on", "_level"];
+	bcombat_allow_hold_fight = false;
+	[_u] call bcombat_fnc_task_clear;
+	[_u] call bcombat_fnc_owner_clear;
+	[_u] call bcombat_fnc_suppression_end;
+	_u setUnitPosWeak "Middle";
+	_u setVariable ["bcombat_stance", "Middle"];
+	[{ stance _u == "CROUCH" && { [_u, _e] call bcombat_fnc_is_visible } }, 5] call BCT_waitUntil;
+	isNil {
+		call _hold;
+		[_level] call _pressed;
+		_u setUnitPosWeak "Middle";
+		_u setVariable ["bcombat_stance", "Middle"];
+		bcombat_allow_hold_fight = _on;
+		(group _u) setCombatMode "YELLOW";
+		_u setUnitCombatMode "YELLOW";
+		[_u, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_e, 2]] call bcombat_fnc_task_set;
+	};
+	private _t = time;
+	private _shot = time + 0.7;
+	private _flat = 0;
+	private _all = 0;
+	while { time < _t + 4 && { [_u] call bcombat_fnc_has_task } } do {
+		if (time >= _shot) then { [_u, _e, getPosATL _e, 3] call bcombat_fnc_bullet_incoming; _shot = time + 1; };
+		_all = _all + 1;
+		if (toUpper unitPos _u == "DOWN" || { stance _u == "PRONE" }) then { _flat = _flat + 1; };
+		sleep 0.05;
+	};
+	(group _u) setCombatMode "BLUE";
+	_u setUnitCombatMode "BLUE";
+	private _end = [_flat / (_all max 1), time - _t, _u getVariable ["bcombat_suppression_level", 0]];
+	[_u] call bcombat_fnc_task_clear;
+	_end
+};
+private _off = [false, 20] call _burst;
+private _on = [true, 20] call _burst;
+private _heavy = [true, 70] call _burst;
+diag_log format ["[BCOMBAT_TEST] INFO burst over a low wall [share flat, seconds, level]: off %1, on %2, on under heavy fire %3", _off, _on, _heavy];
+[(_off select 0) > 0.2, format ["H13 setting off: near rounds put him flat during the burst (%1)", _off]] call BCT_assertTrue;
+[(_on select 0) < 0.05 && { (_on select 1) > 1 }, format ["H13 setting on: he finishes it (%1)", _on]] call BCT_assertTrue;
+[(_heavy select 0) > 0.5, format ["H13 heavy fire puts him flat (%1)", _heavy]] call BCT_assertTrue;
+[[_u getVariable ["bcombat_peek_stance", ""], getForcedSpeed _u, _u checkAIFeature "AUTOTARGET"], ["", -1, true], "H13 nothing is left behind"] call BCT_assertEqual;
 
 _saved params ["_distance", "_initiative", "_haltCover", "_holdFight", "_cover", "_smoke"];
 bcombat_allow_smoke_grenades = _smoke;

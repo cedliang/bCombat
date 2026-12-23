@@ -187,22 +187,41 @@ bcombat_fnc_opening_commit = {
 	"fire"
 };
 
-// Experimental: Fight From the Hold. Steady fire never gives the quiet that a rise otherwise waits for, so a soldier
-// who holds cover blind lies there while the fight is lost. With the setting on, the rise is also compared while rounds
-// are still coming in, with the pressure as its cost (bcombat_fnc_recover_value). Heavy fire and a recent hit keep him
-// down, and he stays down for a few seconds after every rise.
+// Experimental: Fight From Cover. Steady fire never gives the quiet that a rise otherwise waits for, so a soldier who
+// holds cover blind lies there while the fight is lost. With the setting on, the rise is also compared while rounds are
+// still coming in, with the pressure as its cost (bcombat_fnc_recover_value). Heavy fire and a recent hit keep him
+// down, and he stays down for a few seconds every time he has come down.
 bcombat_hold_fight_level = 60;
 bcombat_hold_fight_hit = 5;
-bcombat_hold_fight_rest = [2, 6];
+bcombat_hold_fight_rest = [1, 4];
 
 // True when _unit, holding cover under fire, may weigh a rise now although there has been no lull.
 bcombat_fnc_hold_fight_due = {
-	params ["_unit", "_s", "_struck", "_cmd"];
-	bcombat_allow_hold_fight && { _s get "held" } && { !_struck } && { _cmd == "STOP" }
-		&& { time - (_unit getVariable ["bcombat_suppression_time", -1e6]) < ([_unit] call bcombat_fnc_initiative_lull) }
-		&& { (_s get "level") <= bcombat_hold_fight_level }
+	params ["_unit"];
+	if (!bcombat_allow_hold_fight || { currentCommand _unit != "STOP" }) exitWith { false };
+	private _bold = [_unit] call bcombat_fnc_initiative_disposition;
+	time - (_unit getVariable ["bcombat_suppression_time", -1e6]) < ([_unit] call bcombat_fnc_initiative_lull)
+		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= bcombat_hold_fight_level }
 		&& { time - (_unit getVariable ["bcombat_last_hit", -1e6]) >= bcombat_hold_fight_hit }
-		&& { time - (_unit getVariable ["bcombat_task_end_time", -1e6]) >= linearConversion ([1, 0, _s get "bold"] + bcombat_hold_fight_rest) }
+		&& { time - (_unit getVariable ["bcombat_hold_fight_down", -1e6]) >= linearConversion ([1, 0, _bold] + bcombat_hold_fight_rest) }
+};
+
+// Once a second while he is suppressed: the maintenance pass comes round too seldom for a gap between two bursts.
+bcombat_fnc_hold_fight_step = {
+	params ["_unit"];
+	if (!bcombat_allow_hold_fight || { [_unit] call bcombat_fnc_has_task } || { !([_unit, "move"] call bcombat_fnc_owner_holds) }
+		|| { !([_unit] call bcombat_fnc_hold_fight_due) }) exitWith { "" };
+	[_unit, _unit findNearestEnemy _unit, true] call bcombat_fnc_initiative_try
+};
+
+// A soldier who fires from one knee over cover that would hide him prone is up for this burst, like one who rose to it:
+// the next near round does not put him flat before he is done. True when the caller should note him as raised.
+bcombat_fnc_hold_fight_keeps = {
+	params ["_unit", "_enemy", "_stance", "_point"];
+	bcombat_allow_hold_fight && { _stance == "Middle" }
+		&& { [_unit, _enemy, false] call bcombat_fnc_may_raise_in_cover }
+		&& { !([_unit, _point, (bcombat_stance_heights get "Down") select 0, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear) }
+		&& { ([_unit, "VIEW", _enemy] checkVisibility [(getPosASL _unit) vectorAdd [0, 0, (bcombat_stance_heights get "Middle") select 1], _point]) > bcombat_visibility_threshold }
 };
 
 // _struck: the holder's own round has just stopped in his cover (bcombat_fnc_lean_struck). That is something to
@@ -246,7 +265,7 @@ bcombat_fnc_initiative_offer = {
 
 	private _bold = _s get "bold";
 	private _level = _s get "level";
-	private _pressed = [_unit, _s, _struck, _cmd] call bcombat_fnc_hold_fight_due;
+	private _pressed = _holdingCover && { !_struck } && { [_unit] call bcombat_fnc_hold_fight_due };
 	if (_level > 30 + 30 * _bold && { !_pressed }) exitWith { "" };
 
 	// [last attempt time, attempts without contact, last action]. Each attempt that drew no contact
