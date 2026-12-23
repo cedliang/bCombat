@@ -12,6 +12,7 @@ The scene, observer and paired tables are the teamfight harness on `claude/teamf
 | [who_stands.py](who_stands.py) | Who stands still, leader or follower, and in what state: cover hold, fire pause, free on MOVE, other? Splits the gap between two builds so the parts add up, per mission pair, after 20 s, from 20 to 90 s and after 90 s. Checks every mission's frame rate first. Uses the real leader. `python3 -I who_stands.py RUN_DIR` |
 | [followers_by_leader.py](followers_by_leader.py) | When a follower stands free on a move order late in the fight, what is his leader doing, how far away is his planned destination, and what kind of plan does he hold? Separates a knock-on from the leader from the rest. `python3 -I followers_by_leader.py RUN_DIR [--since 90] [--until S]` |
 | [holds.py](holds.py) | How long is a soldier held in cover, what lets him go, does the hold outlast the threat, what does he do next, and how much of it lies beyond the old leash and the short cap? `python3 -I holds.py RUN_DIR [--role follower\|leader\|all]` |
+| [while_fighting.py](while_fighting.py) | Do the builds win or lose at different speeds, and how much do attackers stand while a defender still lives? Read it before any late row when casualties differ. `python3 -I while_fighting.py RUN_DIR` |
 | [leader_profile.py](leader_profile.py) | What does a leader standing on MOVE without a task late in the fight look like, against one walking? Stance, suppression, knowledge, sight, screening, followers and position in the squad. `python3 -I leader_profile.py LABEL RUN_DIR:head RUN_DIR:base ...` |
 | [bounds.py](bounds.py) | How often does the advance-under-contact prototype (`claude/advance_under_contact`) bound, who, when, how far, where it lands and what follows? Counts cover tasks with the trigger `advance` from the owner-log events the observer already writes, so both builds run the same mission. Also the leader's lead over the squad per mission pair. `python3 -I bounds.py RUN_DIR [--list late\|all\|none]`; `--trigger 'incoming fire'` checks the reader on ordinary cover moves. |
 | [episodes_alarm.py](episodes_alarm.py) | Arma's alarm, the leader's order and the hand-back record through each leader stall, from the squad line. `python3 -I episodes_alarm.py RUN_DIR base\|head` |
@@ -74,6 +75,8 @@ The evening of 23 December, after the host's memory upgrade. Directories are rel
 | `ab1-f9be1517fd04` | the same | 60 | 20270112 | 10 | same |
 | `ab1-ddcb1da8c53e` | v1.25 / master, observer 2 | 30 | 20270311 | 10 | `W/runner_new/.hemttout/test/ab/` |
 | `ab1-c2d2978bc8f4` | the same | 60 | 20270312 | 10 | same |
+| `ab1-1124d144f0c0` | plain Arma `2e7063c` / master, observer 2 | 30 | 20270411 | 10 | `W/runner_off/.hemttout/test/ab/` |
+| `ab1-e10d20edb2b3` | the same | 60 | 20270412 | 10 | same |
 | `ab1-8e0a0abade74` | master / master, observer 1 | 60 | 20270301 | 6 | `W/runner_old/.hemttout/test/ab/` |
 | `ab1-2e830a394da9` | master / master, observer 2 | 60 | 20270301 | 6 | `W/runner_new/.hemttout/test/ab/` |
 | `ab1-7087aae34849` | first run of observer 2, `searches_w` | 30 | | 1 | same |

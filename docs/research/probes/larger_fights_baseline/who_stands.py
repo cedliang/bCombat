@@ -129,16 +129,19 @@ def main():
             for kind in ('still', 'sustained'):
                 tot = {b: sum((p[3][b]['c'] for p in pairs), collections.Counter()) for b in ('base', 'head')}
                 gap = part(tot['head'], win, kind) - part(tot['base'], win, kind)
-                whole = [part(p[3]['head']['c'], win, kind) - part(p[3]['base']['c'], win, kind) for p in pairs]
+                # A side with no living attacker in the window has no rate, so its pair is left out of the signs.
+                live = [p for p in pairs if all(part(p[3][b]['c'], win, kind) is not None for b in ('base', 'head'))]
+                whole = [part(p[3]['head']['c'], win, kind) - part(p[3]['base']['c'], win, kind) for p in live]
                 n = tot['head'][win, 'n', 'leader'] / (tot['head'][win, 'n', 'leader'] + tot['head'][win, 'n', 'follower'])
                 print(f"  -- {kind}, {label}: base {part(tot['base'], win, kind):.3f} head {part(tot['head'], win, kind):.3f} "
-                      f"gap {gap:+.3f} pairs {signs(whole)}; leaders are {n:.0%} of attacker time")
+                      f"gap {gap:+.3f} pairs {signs(whole)}; leaders are {n:.0%} of attacker time"
+                      + (f"; {len(pairs) - len(live)} pairs without living attackers left out of the signs" if len(live) < len(pairs) else ''))
                 print('     part of the gap'.ljust(34) + ''.join(s.rjust(24) for s in STATES + ('all',)))
                 for role in ROLES + (None,):
                     cells = []
                     for state in STATES + (None,):
                         v = part(tot['head'], win, kind, role, state) - part(tot['base'], win, kind, role, state)
-                        ds = [part(p[3]['head']['c'], win, kind, role, state) - part(p[3]['base']['c'], win, kind, role, state) for p in pairs]
+                        ds = [part(p[3]['head']['c'], win, kind, role, state) - part(p[3]['base']['c'], win, kind, role, state) for p in live]
                         rows[f'{win}/{kind}/{role or "all"}/{state or "all"}'] = {'gap': v, 'pairs': ds}
                         share = f'{v / gap:+.0%}' if abs(gap) > 0.02 else ''
                         cells.append(f'{v:+.3f} {share:>5} {signs(ds)}'.rjust(24))

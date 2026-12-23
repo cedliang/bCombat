@@ -78,8 +78,8 @@ Planned and never run:
 
 ## The remaining plan
 
-1. **Plain Arma against master**, both caps, ten pairs each: base `2e7063c` (local commit, bCombat off by default and Arma's own danger FSM), head `c95a855`, seeds 20270411 and 20270412, from `tmp/runner_off`. Read with `perf.py --each`, `who_stands.py` and `followers_by_leader.py`. It says whether v1.25 or master is the unusual one.
-2. **The hold limit back at 25 m against master**, both caps, ten pairs each. An instrument on its own branch, never to be merged. Read with `holds.py`: held seconds without fire, holds given up on arrival, then sustained stops and losses.
+1. *Done:* plain Arma against master. Up to 60 s master stands about as much as plain Arma, and v1.25 less than either. The late phase cannot be compared.
+2. **The hold limit back at 25 m against master**, both caps, ten pairs each. `claude/hold_limit_25` (`c2518ba`), an instrument, never to be merged. Its commit message says what counts as confirmed. Script `tmp/p2/limit.sh`, seeds 20270511 and 20270512, from `tmp/runner_new`. Read with `holds.py`: held seconds without fire, holds given up on arrival, then sustained stops and losses.
 3. **Formation-refresh control `5e0656f`**, ten pairs a cap, if the queue allows. Six earlier pairs lowered sustained stops through the followers.
 4. **The harness's `fpsmin`:** skip the first second, report the longest frame in milliseconds and when it happened. Not changed here.
 

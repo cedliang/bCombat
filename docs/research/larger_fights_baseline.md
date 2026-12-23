@@ -14,6 +14,7 @@
 - **Holds.** An attacking follower's cover hold lasts about 15 to 16 s on master against 9 to 10 s on v1.25. He is held longer than the fire lasts, though mostly not longer than he knows of an enemy. First suspect, from counting: `990c240`, which raised the hold's distance limit from 25 to 80 m at the maintainer's request.
 - **Late standing.** Putting v1.25's recovery routine back on master, an experiment of the late-stall study, cuts sustained stops after 90 s from 0.438 to 0.308 at 30 fps (10 of 10 pairs) and from 0.411 to 0.331 at 60 (7 of 10). It also gives followers far destinations again. So much of the late part, about half of it at 60 fps and most of it at 30, comes from losing the routine that v1.26 switched off for soldiers with an order.
 - **Ground and losses.** Master gains less ground on all five v1.25 panels, 11 to 42 m less, in 38 of 50 pairs, and more defenders survive in four of the five. Attackers' losses show no consistent difference.
+- **Against plain Arma.** Up to 60 s, while both sides are still fighting, master stands about as much as Arma without bCombat, and v1.25 stands less than either. Plain soldiers stand free in the open, master's in cover. Plain attackers get to the objective far more often, and far fewer of them live (0.37 and 0.52 alive at the end against 0.78 and 0.86). Their fights are over too soon to compare the late phase.
 - **Not all of it is idle.** Of master's extra sustained standing after 90 s, 53% at 30 fps and 28% at 60 is soldiers who have fired in the last 3 s.
 - **What else moved.** In master's favour: cover moves that make progress (0.82 against 0.68 of moves, 10 of 10), screened landings, fewer abandoned cover moves (11 against 34 a mission, 10 of 10), more rounds and hits from protected positions with a confirmed sighting (8 of 10 each), less exposed idling (7 of 10) and fewer stragglers (6 of 10). Against it: more blind stationary time (0.17 against 0.10, 8 of 10; soldiers in a blind stretch of 12 s or more 0.14 against 0.04, 9 of 10), fewer squads with four soldiers advancing at once (8 of 10), and defenders who survive the 150 s (0.18 against 0.09 of them, 8 of 10). Gain toward the objective fell from 81 to 67 m in 7 of 10 pairs, inside the same-build spread. Attacker losses did not change. *(23 December, evening: with four more panels the loss of ground is no longer within the spread, see [ground and losses](#what-goes-with-it-ground-and-losses).)*
 - **Since when.** Before this week. `5f6d839`, master on 22 December before voluntary positioning, long strides and Keep Moving Under Fire, reads 0.39 against master's 0.41 in the same panel (+0.02, higher on master in 8 of 10, interval −0.01 to +0.04). This week's merges did not reduce the stall. Master's leaders may stand a little more late in the fight than on `5f6d839` (7 of 8 pairs, about twice the same-build swing), which ten pairs do not settle. The week's clearest gain is more hits from protected positions with a confirmed sighting (10 of 10).
@@ -73,7 +74,7 @@ Sustained stops, v1.25 → master. The parts are shares of the gap. Pairs are lo
 - **What changed is his plan.** In the rerun a living v1.25 follower holds a plan of his own for 0.56 of the time after 90 s at both caps, and a formation plan for 0.39 and 0.40. On master it is 0.23 and 0.18 against 0.67 and 0.71.
 - **So his place is near.** Time free on MOVE with a destination over 25 m away falls from 0.42–0.48 of follower time to 0.14–0.21. The extra sustained standing is all at places within 25 m: up to 5 m +0.038 to +0.055, 5 to 25 m +0.044 to +0.103, over 25 m −0.014 to −0.036. The same-build control `ab1-56e41edb9bf2` stays within ±0.011 in each row.
 - **Why.** About every 3 s v1.25's recovery routine gave any formation leader standing at rest a personal move to his own planned point (the late-stall study's reading of the code). Restoring it on master brings the far destinations back ([below](#the-recovery-routine-put-back-on-master)), so it is the main candidate and has an experiment behind it. A second difference is only read in code: after cover, v1.25 sends a soldier back with a personal move to his remembered destination, and master sends one on a shared route back with `doFollow` (`a676d6a`, `912483d`). No build with only that changed has been measured.
-- Whether plain Arma sits near master or near v1.25 here is being measured. See [what is left](#state-and-what-is-left).
+- **Plain Arma's followers hold formation plans too**, for 0.86 and 0.89 of their time from 20 to 60 s. v1.25's personal destinations are the exception, not master's formation. See [plain Arma](#plain-arma-against-master).
 
 ### Followers' cover holds
 
@@ -135,6 +136,44 @@ Means over missions from `teamfight_analysis.py`, v1.25 → master, pairs lower/
 - **Attackers.** No consistent difference. Master's lost more in the 60 fps rerun and about the same elsewhere.
 - **With v1.25's recovery put back on master** the ground gained is 64 → 81 m at 30 fps (higher in 7 of 10 pairs, interval +2 to +35) and 65 → 70 m at 60 (6 of 10, −17 to +27). At 60 fps that does not show a gain.
 
+### Plain Arma against master
+
+Base is `2e7063c`, a local commit on `39c1998` with bCombat off by default and its danger FSM override removed. Head is master. Ten pairs at each cap, observer 2, healthy (30.1 and 61.8 to 62.2 fps, no script error). In the smoke run the plain side had no bCombat task, owner event or STOP command. **Both sides change**: plain attackers fight plain defenders.
+
+| Plain Arma → master | 30 fps, `ab1-1124d144f0c0` | 60 fps, `ab1-e10d20edb2b3` |
+| --- | ---: | ---: |
+| Attackers alive at the end | 0.37 → 0.78 (1/1/8) | 0.52 → 0.86 (1/0/9) |
+| Defenders alive at the end | 0.26 → 0.18 (4/0/6) | 0.07 → 0.12 (2/1/7) |
+| Attackers who came within 35 m of the objective (`aObjArr`) | 0.33 → 0.03 (8/1/1) | 0.40 → 0.05 (9/0/1) |
+| Fights without a living defender before the end | 4 → 1 of 10 | 8 → 1 of 10 |
+| Ground gained, m (`aFwdM`) | 78 → 60 (6/0/4) | 90 → 73 (6/0/4) |
+| Still, unscreened, with no fire or cover move (`expIdle`) | 0.26 → 0.13 (10/0/0) | 0.26 → 0.12 (10/0/0) |
+
+**The late phase cannot be compared.** After 90 s, 73 and 78% of the plain side's attacker time comes after the last defender died, and in four of the twenty plain missions two or fewer attackers were alive at 90 s. Rows after 90 s from `who_stands.py` or `followers_by_leader.py` describe winners and survivors. The table below therefore counts only while a defender lives ([while_fighting.py](probes/larger_fights_baseline/while_fighting.py)). The v1.25 rows come from the rerun panels. They were not run against plain Arma, so compare each build with the master beside it.
+
+| Sustained stops while the fight lasts | 30 fps | 60 fps |
+| --- | ---: | ---: |
+| 20 to 45 s, plain Arma → master | 0.507 → 0.546 (4/0/6) | 0.512 → 0.524 (5/0/5) |
+| 20 to 45 s, v1.25 → master | 0.499 → 0.576 (1/0/9) | 0.518 → 0.592 (3/0/7) |
+| 45 to 60 s, plain Arma → master | 0.546 → 0.523 (6/0/4) | 0.550 → 0.473 (9/0/1) |
+| 45 to 60 s, v1.25 → master | 0.448 → 0.510 (4/0/6) | 0.398 → 0.518 (1/0/9) |
+| After 90 s, v1.25 → master | 0.287 → 0.449 (0/0/10) | 0.250 → 0.454 (0/0/10) |
+
+| 20 to 60 s | Plain Arma, 30 / 60 | Master beside it | v1.25, 30 / 60 | Master beside it |
+| --- | ---: | ---: | ---: | ---: |
+| Sustained stops | 0.52 / 0.52 | 0.54 / 0.51 | 0.48 / 0.47 | 0.55 / 0.57 |
+| … free on MOVE | 0.43 / 0.47 | 0.16 / 0.18 | 0.26 / 0.26 | 0.20 / 0.20 |
+| … in a hold or fire pause | 0 / 0 | 0.32 / 0.28 | 0.19 / 0.16 | 0.30 / 0.32 |
+| A follower's plan: formation | 0.86 / 0.89 | 0.47 / 0.52 | 0.38 / 0.39 | 0.52 / 0.54 |
+| A follower's plan: his own | 0.14 / 0.11 | 0.27 / 0.21 | 0.47 / 0.48 | 0.25 / 0.23 |
+| Leader stalls of 10 s or more, share of leader time from 20 s while the fight lasts | 0.37 / 0.31 | 0.11 / 0.19 | 0.08 / 0.08 | 0.17 / 0.10 |
+
+- **Amount.** Master stands about as much as plain Arma. v1.25 is the build that differs, and the gap opens after 45 s.
+- **Kind.** Plain soldiers stand free on their move order. Master's stand in cover or in a fire pause.
+- **Leaders.** Plain leaders stall 3.2 and 1.6 times as much as master's. The stalling leader is there without bCombat. Master has less of it, and v1.25 less still.
+- **Formation.** Plain Arma's followers are in formation. v1.25's mostly were not, and the [restored routine](#the-recovery-routine-put-back-on-master) points to its recovery as the reason. Master's are again in formation more than in a plan of their own.
+- **What it means for a player.** Next to v1.25, master is more static. Next to Arma without the mod it is not, and 1.7 to 2.1 times as many of its attackers survive. But 3 to 5% of them come within 35 m of the objective in 150 s, against 33 to 40%.
+
 ### Who is shooting while he stands
 
 | Share of master's extra standing after 90 s that is soldiers who fired in the last 3 s | 30 fps | 60 fps |
@@ -175,6 +214,7 @@ Raw runs, ignored by Git, relative to the main checkout. Leave them in place: ot
 | Reference panel | `tmp/ov/runner_hs/.hemttout/test/ab/` |
 | Rerun | `.claude/worktrees/agent-a5948a8db8696755f/tmp/runner_new/.hemttout/test/ab/` |
 | Restored recovery | `.claude/worktrees/agent-ad80ebe8889e63311/tmp/runner/.hemttout/test/ab/` |
+| Plain Arma | `.claude/worktrees/agent-a5948a8db8696755f/tmp/runner_off/.hemttout/test/ab/` |
 | First study | see [Reproduction](#reproduction) |
 
 ## Question and scope
@@ -483,7 +523,6 @@ These were written with the first study. Where they put leaders first, read the 
 
 Complete for the question of who stands and in what state.
 
-- **Queued:** plain Arma (local commit `2e7063c`: bCombat off by default and Arma's own danger FSM) against master at both caps.
-- **Next:** master with only the hold's distance limit back at 25 m, against master, at both caps. It is an instrument, judged by held seconds without fire, holds given up on arrival, sustained stops and losses.
+- **Queued:** master with only the hold's distance limit back at 25 m (`claude/hold_limit_25`, `c2518ba`, never to be merged), against master, at both caps. It is an instrument, judged by held seconds without fire, holds given up on arrival, sustained stops and losses.
 - **With the late-stall study:** which part of the recovery routine does the work, and a form that respects orders.
 - **Not measured:** v1.25's alarm and orders, the return after cover on its own, the other scenes (village, waypointless shift, route edit, Altis), a headless client, and any playtest.
