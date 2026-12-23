@@ -434,7 +434,7 @@ bcombat_fnc_hop_probe = {
 		_gaitAnims params ["_df", "_stop", "_speed", "_slide", ["_diagonals", []], ["_shifts", []]];
 
 		// A mission speed cap below the gait's speed stays the mission's.
-		private _cap = getForcedSpeed _unit;
+		private _cap = [_unit] call bcombat_fnc_mission_speed;
 		if (_cap >= 0 && { _cap < _speed }) exitWith { "speed cap" };
 
 		private _moves = getText (configOf _unit >> "moves");
@@ -715,7 +715,7 @@ bcombat_fnc_hop_start = {
 	if (_reason != "") exitWith { createHashMapFromArray [["result", _reason]] };
 	if (_weapon != (_plan get "weapon")) exitWith { createHashMapFromArray [["result", "weapon"]] };
 	if !(_missionStance in ["AUTO", toUpper (_plan get "stance")]) exitWith { createHashMapFromArray [["result", "mission stance"]] };
-	private _speedCap = getForcedSpeed _unit;
+	private _speedCap = [_unit] call bcombat_fnc_mission_speed;
 	if (_speedCap >= 0 && { _speedCap < (_plan get "speed") }) exitWith { createHashMapFromArray [["result", "speed cap"]] };
 	private _path = _plan get "path";
 	private _moveOff = _plan get "moveOff";
