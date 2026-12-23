@@ -99,8 +99,17 @@ Found by the first-contact contributor and confirmed by the coordinator in the c
 - **What reads it**: the reaction burst at whoever fired, the default inside `bcombat_fnc_suppress`, and the fire task's burst at an enemy out of sight. Machine gunners keep 4 s.
 - **What it does not spoil**: a comparison of two bCombat builds has it on both sides.
 - **What it may spoil**: every comparison with plain Arma or with a build that lacks the setting, every statement about how much bCombat's riflemen suppress, and the fire-effect study's finding that the burst at an unseen enemy fires almost nothing. The closed covering-fire prototype may have been short of burst length for the same reason. Both are for the covering-fire contributor to check, and it has been told.
-- **Size unknown.** The first-contact contributor will run its scenes at 1.5 s with 0.2 s as an extra arm.
-- **Owed**: benchmarks should run the shipped defaults. The repair belongs in the harness, with a fresh same-build control afterwards because every level may move. Not started.
+- **On the 24 against 24 panel it changes nothing that ten pairs can see.** The coordinator ran master's mod against the same mod with the burst kept at 1.5 s (`claude/burst_default_instrument`, `5dc869c`, local, never to be merged), ten mirrored pairs at each cap, criteria written before the run: `ab1-6ae815044a53` at 30 and `ab1-57163a556b35` at 60 in `tmp/ov/runner_hs`. The base PBO is the released 1.29 and the head PBO carries the instrument.
+
+  | Attackers, 1.5 s minus 0.2 s | Cap 30 | Cap 60 |
+  | --- | --- | --- |
+  | Standing share after 20 s | −0.024 (SE 0.017, higher in 2 of 10) | −0.001 (0.017, 4 of 10) |
+  | Standing share after 90 s | −0.025 (0.028, 2 of 10) | +0.026 (0.026, 5 of 10) |
+  | Shot records with no assigned target, a mission | +19.5 on 72 (SE 11.1, 7 of 10) | +20.3 on 73 (13.7, 6 of 10) |
+  | Defenders alive at the end | 0.20 to 0.10 | 0.18 to 0.19 |
+
+  No measure of `tools/teamfight_analysis.py` meets the rule of 3 standard errors and 9 of 10 pairs at either cap, and the hints at 30 do not repeat at 60. The same-build controls move the untargeted shot records by +9 and +8, so that line is inside the floor as well. **So the panels of the last days stand as measured.** The panel does not count bursts, and shot records are throttled to one in 1.2 s a shooter, so this says nothing about how many more rounds a rifleman fires at 1.5 s. The first-contact and covering-fire contributors measure that in their own scenes.
+- **Owed**: benchmarks should run the shipped defaults. The repair belongs in the harness. On this evidence it does not need a new baseline for the panel, only a same-build control as after any harness change. Not started.
 
 ## `claude/harness_speed`
 
