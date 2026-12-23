@@ -92,6 +92,7 @@ Planned and never run:
 
 ## State
 
-- Branch `claude/teamfight_harness`, from `c1302e7`. Tip: see the final commit below. Pushed to origin. Nothing changed under `addons/`, `docs/workpad/` or the roadmap.
+- Branch `claude/teamfight_harness`, from `c1302e7`, pushed to origin. Its tip is the commit that added this line, the one after `1ac9894`. Nothing changed under `addons/`, `docs/workpad/` or the roadmap.
 - Worktree `/home/ced/Projects/bCombat/.claude/worktrees/agent-a35d4d84388214fc2`. Inside it are two registered detached git worktrees, `tmp/runner` (`6f3fa60`) and `tmp/base_c1302e7` (`c1302e7`), holding raw runs. Remove them only with `git worktree remove`, after the runs are no longer read.
-- Scratch, ignored by Git: `tmp/analysis/` (reader outputs `*_recount.txt`, `*.md`, `*_bounds.txt`, helper scripts `episodes_alarm.py`, `pairtable.py`, `perf.py`, `analyze_run.sh`), `tmp/drafts/`, `tmp/runs/` (run scripts and console logs).
+- Committed readers in this folder: `recount.py`, `bounds.py`, `leader_profile.py`, `episodes_alarm.py` (alarm through leader stalls: `python3 -I episodes_alarm.py RUN_DIR base|head`), `perf.py` (harness `PERF` line per mission: `python3 -I perf.py RUN_DIR [--each]`), `controller_in_chromium.py`.
+- Scratch, ignored by Git: `tmp/analysis/` (reader outputs `*_recount.txt`, `*.md`, `*_bounds.txt`, `*_alarm.txt`; `pairtable.py`, `analyze_run.sh`), `tmp/drafts/`, `tmp/runs/` (run scripts and console logs, e.g. `b3_advance.log`, `b4_refresh.log`).
