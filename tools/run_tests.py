@@ -190,6 +190,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_evasive_cover": 7.0,
     "test_fire_bearing": 6.0,
     "test_hold_fire": 6.0,
+    "test_fire_order": 26.0,
     "test_bullet_sensor": 2.5,
     "test_mission_compat": 1.0,
     "test_smoke_init": 0.9,
