@@ -33,7 +33,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Same-batch competing contact opportunities](contact_opportunities/README.md)
 - [Squad movement in towns](town_fluidity/README.md) on Altis streets, with its own launcher
 - [Full-suite reliability](suite_reliability/README.md): engine probes, archive reader and shard replay
-- [The first seconds of contact](../first_contact.md#reproduce): trace reader for `bench_first_contact`
+- [The first seconds of contact](../first_contact.md#reproduce): trace reader for `bench_first_contact`, and a per-scene server-load reader from its sampler
 
 ## Reproduction
 
