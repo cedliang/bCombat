@@ -34,7 +34,7 @@ A seventh piece followed at 21:50, in the place the follower's bound left free:
 | `claude/sweep_and_routes` | How long is a maintenance sweep in a large fight, and route answers that come too late | **Handed back** at `9d67a09`. [Recounted](#the-sweep-the-route-answers-and-the-squad-without-a-leader): two fixes, and a squad without a leader takes no order. Waits for the maintainer |
 | `claude/true_arma_arms` | Run the "plain Arma" arms again as Arma's own | **Handed back** at `3d13997`, research on master in `3ea8915`. [Recounted](#the-combat-hand-back-against-armas-own-soldier): the hand-back walks at 91% of Arma's pace and is caught nearly like Arma |
 | `claude/fire_order_release` | A soldier bCombat told to fire keeps firing after a hold-fire order | **Handed back** at `19de933`. [Recounted](#the-fire-order-that-outlived-hold-fire-under-review): one line, the fire task assigns a target and no longer orders fire. 18 of 18 fired on under hold fire on master and none on the branch. The coordinator's check under RED found no fire lost. Waits for the maintainer |
-| `claude/leaderless_cover` | A soldier whose leader has just died walks off his cover or towards the dead man. Hold him by bCombat's own lock until Arma names a leader | Commissioned about 05:40 from the contributor of `claude/sweep_and_routes`. Prototype behind a script switch |
+| `claude/leaderless_cover` | A soldier whose leader has just died walks off his cover or towards the dead man. Hold him by bCombat's own lock until Arma names a leader | **Handed back** at `b82db13`. [Recounted](#the-soldier-without-a-leader-the-prototype-under-review): he stays in cover, 36 of 36 against 0 of 36. Not shown to save lives, and a doubt under RED. A playtest, not a merge |
 | `claude/handback_keeps_order` | The end of a cover hold must not wipe a mission's order | **Handed back** at `80b7ebc`. [Recounted](#the-end-of-a-hold-that-kept-a-missions-order-under-review): every such order was lost and none is now. The fix interrupts Arma's attack order at the end of every hold under one, which the fights do not show as harm. A playtest before a merge |
 | `claude/close_contact` | Why does bCombat as shipped lose at 80 m, where half its dead die on a run to cover? | Running, by the first-contact contributor |
 | `claude/used_ground` | Why do squads turn back in a scene played on ground where an earlier fight took place? | **Handed back** at `7c84aff`. [Recounted](#ground-that-has-seen-a-fight-the-cause-and-what-it-touches): Arma routes a side round enemies deleted alive, for the rest of the mission, with or without the mod. Research on master. Its analyser change waits for the maintainer |
@@ -62,6 +62,7 @@ Kept current through the night. Each line links to the review that backs it.
 
 - **Fight From Cover**, an experimental setting on `claude/contact_posture`, default off: a soldier in a hold under moderate fire rises to shoot. [Review](#two-contact-postures-one-earns-a-playtest-one-stops). On first waves alone it wins back +0.30 of three kills at 200 m and +0.77 at 80 m, at no cost in lives. Its merge must be a squash. The second prototype on the branch, Look Before Lying Down, stops.
 - **`claude/handback_keeps_order`**: a mission's order given to a soldier in cover during an attack survives the end of his hold. Every such order was lost before. The fix interrupts Arma's attack order at the end of each hold under one, so it touches every fight, and the fights show no harm from it. [Review](#the-end-of-a-hold-that-kept-a-missions-order-under-review). Two of its commits can merge without a playtest: the overwatch pause that wiped an order, and a benchmark repair.
+- **`claude/leaderless_cover`**, a script switch: a soldier whose squad leader has just fallen stays in the cover he reached and does not walk to the dead man. It changes how a close fight looks and is not shown to change who lives. [Review](#the-soldier-without-a-leader-the-prototype-under-review).
 - **`claude/combat_handback_playtest`**: bCombat gives its COMBAT order back once Arma's alarm has lapsed. [Figures against Arma's own soldier](#the-combat-hand-back-against-armas-own-soldier).
 - **`claude/route_planner_agent`**, held since the successor round.
 
@@ -82,6 +83,7 @@ Kept current through the night. Each line links to the review that backs it.
 - The danger FSM of a soldier who becomes remote stands still on the machine he left and goes on in the frame after he returns (`claude/locality_audit`).
 - `setUnitPos` reaches a new owner only sometimes: lost in 17 of 44 handovers (`claude/locality_audit`).
 - A squad whose leader has just died takes no move or stop order until Arma names another, for up to 63 s (`claude/sweep_and_routes`).
+- After a scripted move Arma can set a soldier back onto his old path, 8 to 14 m in one frame, under any speed or `PATH` lock. A `setDestination` with `DoNotPlan` onto his own spot ends it (`claude/leaderless_cover`).
 - An enemy deleted alive stays in his opponents' side memory for the rest of the mission, and that side plans routes up to about 600 m round the spot. Make him captive 15 s before deleting him, or kill him while a soldier who knows him lives on (`claude/used_ground`, research on master).
 - A `calculatePath` answer takes frames, not seconds: two as a rule, up to twenty among houses (`claude/sweep_and_routes`).
 - Mission `time` gains at most 100 ms in one frame, while CBA's timers gain the whole frame (`claude/clock_margins`).
@@ -766,6 +768,45 @@ Plain Arma does the same with a script's `doFire`, 18 of 18, and without any ord
 
 - **Merge?** The coordinator recommends it. The handler fix alone is a plain correctness repair. The planner's longer life has one cost a mission maker could see: the hidden civilian that Arma's route planning puts on the spot can now stand for up to 20 frames where he stood for 5, so a "civilian present" trigger over a firefight can see him for longer. `claude/route_planner_agent`, which waits for a playtest, replaces that civilian, conflicts with this branch in `route.sqf`, and gains as much from the longer life. The plan says how to merge the two.
 - **The squad without a leader is a design question.** The options: leave the wait as it is; while the leader is dead use only direct hops and hold the man by a lock of bCombat's own; let a man whose hold is over move by `moveTo`; or name a leader at once. The last one changes a group and was not tested. The contributor recommends the second if the fault is worth a change. The coordinator would first ask what a man without a leader should do at all, since the answer decides between the second and the third.
+
+## The soldier without a leader: the prototype under review
+
+`claude/leaderless_cover` at `b82db13`, handed back 24 December about 09:25. Cut from `claude/sweep_and_routes` at `9d67a09`. An experiment behind a script switch, not merged. The record is `docs/plans/leaderless_cover.md` on the branch.
+
+**What it does.** While a squad's leader is dead and Arma has not named the next, no `doMove`, `doStop` or `doFollow` reaches its men. On master a soldier who hops into cover then walks off again, and one sent by order walks towards the dead man. With the switch `bcombat_leaderless_cover` at 1:
+
+- **He gets to cover by hops alone**, up to three in a row, straight, round a corner or along a route. A running man is braked first. The refusal "leader is moving to cover" does not apply to a dead leader.
+- **He is held there by a speed cap** of 0.01 through the snapshot the cover pause already uses, not by a lock of `PATH` or `MOVE`. So a mission's `PATH` lock is never touched, and he still turns and fires. With `MOVE` off 0 of 15 did.
+- **When Arma names a leader** the cap becomes the ordinary `STOP` of a hold within a quarter of a second, and the hold ends by its usual rules. Under a new leader who is a player the cap goes and nothing is ordered.
+- **Value 2** lets him rejoin at once. **Value 0** is master.
+
+**A new engine fact from it**: after a hop Arma can set a man back onto his old path, 8 to 14 m in one frame, under every speed or `PATH` lock tried. One `setDestination` with `DoNotPlan` onto his own spot ends it: 0 of 24 jumped against 9 of 24.
+
+**Recounted by the coordinator**
+
+- **The diff under `addons/`** read in full: about 350 lines, most in `lib/owner.sqf` and the cover move of `lib/task.sqf`. One new function decides whether a squad is leaderless, and a squad under a player keeps master's rules. Hygiene scan and `git diff --check` clean.
+- **The probe that showed the fault**, with an own reader over his logs: a soldier who hops into cover under a dead leader is at his spot when the next leader is named in 36 of 36 on the branch and 0 of 36 on the base, six runs each at 30 and 60 frames and on a Headless Client. With a living leader both builds hold him, 36 of 36. His record counts five runs, 30 of 30.
+- **Sent by order with hops off**, nobody is held on either build, and he ends 16 to 21 m from his spot on the branch against 35 m on the base.
+- **It merges into the reviewed branches** with conflicts in the changelog, the written shard plan and one test that two branches extend.
+- **Not recounted**: the fights. No suite by the coordinator: his was 95 of 96 with `test_cover_launch_waypoints` failing, which fails 1 of 3 alone on both builds.
+
+**The fights, his figures.** First contact at 80 m, new path minus two copies of the reference, per squad whose leader fell, 90% intervals:
+
+| Missions | Deaths while leaderless and 5 s after | Deaths in the whole fight | Ambushers killed |
+| --- | ---: | ---: | ---: |
+| YELLOW, 64 | −0.23 (−0.44 to −0.03) | −0.34 (−0.61 to −0.07) | +0.18 (−0.04 to +0.39) |
+| RED, 96 with the repeat | +0.03 (−0.12 to +0.18) | +0.24 (+0.02 to +0.45) | −0.19 (−0.36 to −0.01) |
+| All 160 | −0.08 (−0.20 to +0.04) | +0.01 (−0.16 to +0.17) | −0.04 (−0.18 to +0.09) |
+
+- **It is not shown to save lives.** YELLOW leans its way and RED leans against it, and his two identical references differ "significantly" in 5 of 70 comparisons, so one row proves little either way.
+- **It runs often in a close fight**: 16% of cover moves at 80 m under YELLOW and 18% under RED are asked for under a dead leader, 2% at 200 m. The lock held a man 557 times in 160 missions, 1.7 s in the median and 31 s at most.
+- **Nothing got worse** at 200 m or in 24 against 24.
+
+**The coordinator's reading.** The prototype does what was asked: nobody leaves his cover to walk to where the leader fell. What it buys is how the fight looks, not who lives. It costs 350 lines in the cover move, which is the mod's most intricate part, a check five times a second for each held man, and a doubt under RED that 96 missions did not settle.
+
+**Recommendation**: a playtest, not a merge. Walk a squad into close fire so that its leader falls first, with the switch at 1 and at 0. If the maintainer wants it, the RED doubt should be settled first with more missions, and it should merge after `claude/sweep_and_routes` and `claude/handback_keeps_order`, which touch the same functions.
+
+**Not checked by him**: a human playtest, fights on a Headless Client, how often the new path runs in 24 against 24, frameworks that name leaders themselves, and a mission's `forceSpeed 0` given before the lock.
 
 ## The reviewed branches together
 
