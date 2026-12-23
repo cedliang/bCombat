@@ -65,6 +65,8 @@ The helper has a second cost. A local, still, far-away helipad object is not in 
 
 `test_fire_order` plays seven lanes side by side: hold fire for the group during the task, for him alone, after the task, across a `FIREWEAPON` lock that is lifted under BLUE, after a blocked lane with line-of-fire safety on, and the mission's own `doFire` at the same and at another enemy. On master the first five fire 15 or 16 rounds. On the branch they fire none, and the last two fire on. It passed 10 of 10 repeats.
 
+Adding a test changes which tests share a mission at `-j 4`. In the new grouping `test_attack_codex` failed in three of three suites, and in 4 of 4 replays of that shard on master, with or without the new test. The cause is `test_framework_guards`, which stood 500 m from its first lane, in the band that lane needs unused. Together the two failed 3 of 6. With the framework guards moved to x 9510, their shard mates passed with it 6 of 6. That move is a commit of its own and touches the test alone.
+
 ## Fight measurement
 
 Written before the runs. The question is whether fights lose fire.
