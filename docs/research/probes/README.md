@@ -42,6 +42,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Used ground](used_ground/README.md): soldiers walking over ground where an earlier scene ended in different ways, and benchmark scenes chained against fresh
 - [Fire at an enemy out of sight](unseen_fire/README.md): what makes a soldier fire at a remembered place, how to end it, and readers for the covering-fire panels and whole fights
 - [Late pose after a claim](framework_compatibility/README.md), for the framework guards
+- [Frame rate and clocks](clock_margins/README.md): long frames, the two cover timers and the route planner's answers, for the ordinary test runner
 
 ## Reproduction
 

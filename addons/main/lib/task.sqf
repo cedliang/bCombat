@@ -1930,18 +1930,20 @@ bcombat_fnc_cover_retry_schedule = {
 	params ["_unit", "_enemy", "_trigger", "_oldPos", ["_wasAttack", false]];
 	if !(_trigger in ["incoming fire", "hit"] && { [_unit] call bcombat_fnc_is_ai_unit } && { _wasAttack || { [_unit] call bcombat_fnc_in_engine_attack } }) exitWith {};
 	[group _unit] call bcombat_fnc_owner_watch_group;
-	private _token = [time + 2.05, time + 4, group _unit, _enemy, _trigger, _oldPos];
+	private _token = [time + 2.1, group _unit, _enemy, _trigger, _oldPos];
 	_unit setVariable ["bcombat_cover_retry", _token];
-	[bcombat_fnc_cover_retry_check, [_unit, _token], 2.1] call CBA_fnc_waitAndExecute;
+	// Wait on mission time itself. A CBA delay runs on real time, and a frame adds at most 0.1 s to mission time (VR
+	// probe): after one long frame the delay ends too early for anything judged on "time".
+	[{ time >= ((_this select 1) select 0) }, bcombat_fnc_cover_retry_check, [_unit, _token]] call CBA_fnc_waitUntilAndExecute;
 };
 
 bcombat_fnc_cover_retry_check = {
 	params ["_unit", "_token"];
 	if (isNull _unit || { !local _unit } || { !((_unit getVariable ["bcombat_cover_retry", []]) isEqualRef _token) }) exitWith {};
 	_unit setVariable ["bcombat_cover_retry", nil];
-	_token params ["_earliest", "_expiry", "_group", "_enemy", "_trigger", "_oldPos"];
+	_token params ["", "_group", "_enemy", "_trigger", "_oldPos"];
 	if !(
-		time >= _earliest && { time < _expiry } && { group _unit == _group }
+		group _unit == _group
 		&& { time - (_unit getVariable ["bcombat_move_to_cover_checktime", 0]) > 1 }
 		&& { [_unit] call bcombat_fnc_is_ai_unit } && { [_unit] call bcombat_fnc_in_engine_attack }
 		&& { [_unit] call bcombat_fnc_can_move_to_cover } && { !([_unit] call bcombat_fnc_has_task) }
