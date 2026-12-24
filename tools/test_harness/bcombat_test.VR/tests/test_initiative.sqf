@@ -21,6 +21,22 @@ private _iniClean = {
 	[isNil { _u getVariable "bcombat_peek_move" }, format ["%1: bcombat_peek_move must be cleared", _label]] call BCT_assertTrue;
 };
 
+// The low-barrier cases need a soldier who lies at the instant of the decision. Prone, his line over the barrier is
+// closed and he must rise to fire: "fire". Crouched, the line is open, and a "suppress" is as good an answer while the
+// engine has not renewed his sighting. The engine keeps a weak "Down" (12 of 12 soldiers outside bCombat), but the
+// sighting opens bCombat's own stance window, whose first check raises him to a crouch, usually within a second and
+// at times before he lies (docs/research/late_orders.md). The SUPPRESSION lock takes his stance out of that window.
+private _iniProne = {
+	params ["_u"];
+	_u disableAI "SUPPRESSION";
+	[{ !(_u getVariable ["bcombat_suppression_active", false]) }, 3, 0.05] call BCT_waitUntil;
+	[{
+		if (toUpper (unitPos _u) != "DOWN") then { _u setUnitPosWeak "Down"; _u setVariable ["bcombat_stance", "Down"]; };
+		// The drop to prone carries the soldier forward; initiative only acts on a soldier standing still.
+		stance _u == "PRONE" && { vectorMagnitude (velocity _u) < 0.1 }
+	}, 8, 0.1] call BCT_waitUntil
+};
+
 private _taskPrio = { params ["_u"]; (_u getVariable ["bcombat_task", []]) param [2, -99] };
 
 // Low barrier (0.78 m): prone the soldier is hidden, crouched it sees over.
@@ -33,14 +49,12 @@ private _wall = [["Land_Stone_8m_F", [0, 0, 0]]];
 // 1. fire: a prone soldier behind a low barrier gets a fire task at initiative priority.
 // -------------------------------------------------------------------------
 ([[1000, 7000, 0], _barrier, [0, -1.2, 0], [0, 80, 0]] call _iniMake) params ["_u1", "_t1", "_o1"];
-_u1 setUnitPosWeak "Down";
-_u1 setVariable ["bcombat_stance", "Down"];
-[{ stance _u1 == "PRONE" }, 6, 0.1] call BCT_waitUntil;
-// The drop to prone carries the soldier forward; initiative only acts on a soldier standing still.
-[{ vectorMagnitude (velocity _u1) < 0.1 }, 4, 0.1] call BCT_waitUntil;
+[[_u1] call _iniProne, format ["fire: the soldier should lie still behind the barrier (stance=%1 unitPos=%2)", stance _u1, unitPos _u1]] call BCT_assertTrue;
 [_u1] call _iniQuiet;
+private _pose1 = stance _u1;
 private _r1 = [_u1, _t1] call _iniTry;
-[_r1, "fire", format ["fire: prone soldier behind a low barrier should take a fire action (stance=%1)", stance _u1]] call BCT_assertEqual;
+_u1 enableAI "SUPPRESSION";
+[_r1, "fire", format ["fire: prone soldier behind a low barrier should take a fire action (stance=%1)", _pose1]] call BCT_assertEqual;
 [[_u1] call bcombat_fnc_task_get_name, "bcombat_fnc_task_fire", "fire: a fire task should run"] call BCT_assertEqual;
 [[_u1] call _taskPrio, bcombat_task_prio_initiative, "fire: the task should run at initiative priority"] call BCT_assertEqual;
 // Reactions gate on has_reactive_task, so an initiative task never makes the soldier look busy to them.
@@ -65,15 +79,14 @@ _u1 setVariable ["bcombat_initiative", [time, 1, "fire"]];
 {
 	_x params ["_lock"];
 	([[1600 + _forEachIndex * 300, 7000, 0], _barrier, [0, -1.2, 0], [0, 80, 0]] call _iniMake) params ["_u", "_t", "_o"];
-	_u setUnitPosWeak "Down";
-	_u setVariable ["bcombat_stance", "Down"];
-	[{ stance _u == "PRONE" }, 6, 0.1] call BCT_waitUntil;
-	[{ vectorMagnitude (velocity _u) < 0.1 }, 4, 0.1] call BCT_waitUntil;
+	[[_u] call _iniProne, format ["lock-%1: the soldier should lie still behind the barrier (stance=%2 unitPos=%3)", _lock, stance _u, unitPos _u]] call BCT_assertTrue;
 	if (_lock != "") then { _u disableAI _lock; };
 	[_u] call _iniQuiet;
+	private _pose = stance _u;
 	private _res = [_u, _t, true] call _iniTry;
+	_u enableAI "SUPPRESSION";
 	if (_lock == "") then {
-		[_res, "fire", "lock-control: the unlocked fixture should fire"] call BCT_assertEqual;
+		[_res, "fire", format ["lock-control: the unlocked fixture should fire (stance=%1)", _pose]] call BCT_assertEqual;
 		[_u] call bcombat_fnc_task_yield_initiative;
 		[[_u] call bcombat_fnc_has_task, "yield: task_yield_initiative should end an initiative task"] call BCT_assertFalse;
 		[_u, "yield"] call _iniClean;
@@ -231,15 +244,17 @@ private _longWall = [["Land_Stone_8m_F", [-3.9, 0, 0]], ["Land_Stone_8m_F", [3.9
 //    first confirms the soldier is in a standing, task-free ATTACK at that instant.
 // -------------------------------------------------------------------------
 private _iniAttackTry = {
-	params ["_u", "_t"];
+	params ["_u", "_t", "_prone"];
 	private _res = "not_ready";
 	isNil {
 		if (
 			currentCommand _u == "ATTACK"
 			&& { vectorMagnitude (velocity _u) < 0.5 }
 			&& { !([_u] call bcombat_fnc_has_task) }
+			&& { !_prone || { stance _u == "PRONE" } }
 		) then {
 			[_u] call _iniQuiet;
+			_pose = stance _u;
 			_res = [_u, _t, true] call _iniTry;
 		};
 	};
@@ -251,31 +266,32 @@ private _iniAttackTry = {
 	if (_prone) then {
 		// PATH off keeps the engine's attack from walking the soldier out from behind the barrier.
 		_u disableAI "PATH";
-		_u setUnitPosWeak "Down";
-		_u setVariable ["bcombat_stance", "Down"];
-		[{ stance _u == "PRONE" }, 6, 0.1] call BCT_waitUntil;
+		[[_u] call _iniProne, format ["attack-%1: the soldier should lie still behind the barrier (stance=%2 unitPos=%3)", _label, stance _u, unitPos _u]] call BCT_assertTrue;
 	};
 	[{ unitReady _u && { vectorMagnitude (velocity _u) < 0.1 } }, 6, 0.1] call BCT_waitUntil;
 	(group _u) setCombatMode "RED";
 	_u doTarget _t;
 	private _res = "not_ready";
+	private _pose = "";
 	private _deadline = time + 10;
 	waitUntil {
 		sleep 0.1;
-		_res = [_u, _t] call _iniAttackTry;
+		// The engine's attack may raise him; a decision from a crouch would answer a different question.
+		if (_prone && { stance _u != "PRONE" }) then { _u setUnitPosWeak "Down"; _u setVariable ["bcombat_stance", "Down"]; };
+		_res = [_u, _t, _prone] call _iniAttackTry;
 		(group _u) setCombatMode "RED";
 		_res != "not_ready" || { time > _deadline }
 	};
 	(group _u) setCombatMode "BLUE";
 	if (_res == "not_ready") then {
 		if (_mustReach) then {
-			[format ["attack-%1: fixture never reached a standing, task-free ATTACK (cmd=%2)", _label, currentCommand _u]] call BCT_fail;
+			[format ["attack-%1: fixture never reached a still, task-free ATTACK in its pose (cmd=%2 stance=%3)", _label, currentCommand _u, stance _u]] call BCT_fail;
 		} else {
 			// Behind a tall wall the engine does not always keep attacking an unseen target.
 			diag_log format ["[BCOMBAT_TEST] INFO attack-%1: fixture never reached ATTACK, case not exercised", _label];
 		};
 	} else {
-		[_res in _allowed, format ["attack-%1: got %2, allowed %3 (stance=%4)", _label, _res, _allowed, stance _u]] call BCT_assertTrue;
+		[_res in _allowed, format ["attack-%1: got %2, allowed %3 (stance=%4)", _label, _res, _allowed, _pose]] call BCT_assertTrue;
 		// The engine's own attack may walk the soldier afterwards, so only the decision is checked.
 		[([_u] call bcombat_fnc_task_get_name) != "bcombat_fnc_task_peek", format ["attack-%1: no peek walk during an engine attack", _label]] call BCT_assertTrue;
 		[isNil { _u getVariable "bcombat_peek_move" }, format ["attack-%1: no peek destination during an engine attack", _label]] call BCT_assertTrue;

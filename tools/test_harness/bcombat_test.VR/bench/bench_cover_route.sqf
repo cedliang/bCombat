@@ -1,6 +1,10 @@
 // A real cover detour, then a waypoint turn. Measure the original team even
 // when Arma has passed formation leadership on to someone else.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
+// Full detail: with nobody connected every soldier is beyond the shipped detail distance, and bCombat's reactions
+// to fire, its cover search and its hearing would not run. A benchmark shows the soldier a player meets nearby.
+private _savedDetail = bcombat_degradation_distance;
+bcombat_degradation_distance = -1;
 private _scenarios = [
 	["turn_in_cover", 55, 4, true],
 	["turn_after_cover", 55, 4, false]
@@ -76,3 +80,4 @@ private _scenarios = [
 	} forEach _cases;
 	[_name] call BCB_endIsolationCheck;
 } forEach _scenarios;
+bcombat_degradation_distance = _savedDetail;

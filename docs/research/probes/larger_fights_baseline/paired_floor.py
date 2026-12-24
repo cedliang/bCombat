@@ -66,16 +66,29 @@ def values(log, row):
     return v
 
 
+def conditions(run):
+    """Frame settings and forced bCombat settings. Runs that differ in either are not each other's control."""
+    try:
+        meta = json.loads((run / 'manifest.json').read_text())['metadata']
+    except (OSError, KeyError, ValueError):
+        return 'conditions not recorded'
+    frame = meta.get('frame') or {}
+    forced = meta.get('forced_settings', {'bcombat_suppressive_fire_duration_infantry': '0.2'})  # Before the record, the suite's file.
+    return f"idle cap {frame.get('idle_fps') or 'stock'}, " + (', '.join(f'{k}={v}' for k, v in sorted(forced.items())) or 'shipped settings')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('runs', nargs='+', type=Path)
     ap.add_argument('--json', type=Path)
     args = ap.parse_args()
     out = {}
+    if len({conditions(run) for run in args.runs}) > 1:
+        print('NOTE: these runs differ in frame cap or forced settings, so none is a control for another')
     for run in args.runs:
         rows = {(r['build'], r['scenario'], r['rep']): r for r in csv.DictReader((run / 'rows.csv').open())}
         pairs = [[values(run / f'{b}-s{i}.log', rows.get((b, sc, str(rep)), {})) for b in ('base', 'head')] for i, sc, rep in rc.missions_of(run)]
-        print(f'===== {run.name}: {len(pairs)} mission pairs')
+        print(f'===== {run.name}: {len(pairs)} mission pairs, {conditions(run)}')
         for k in pairs[0][0]:
             ok = [(b[k], h[k]) for b, h in pairs if b[k] is not None and h[k] is not None]
             if len(ok) < 3:

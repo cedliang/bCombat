@@ -21,6 +21,10 @@ bcombat_cover_quiet_default = 5;
 bcombat_cover_hold_max_anchor = 30;
 bcombat_cover_hold_max_prior = 15;
 bcombat_cover_reassessment_window = 10;
+// The first look at an expired hold comes one maintenance interval after the last visit, plus the length of the sweep in
+// between. That took 0.4 s as a rule and 1.5 s at the most over 48 soldiers at 30 frames a second (VR, December 2026).
+// The extra time ends with the window above all the same, so this lends nobody more of it.
+bcombat_cover_reassessment_sweep = 1.5;
 // The threat counts as lost after this many seconds without a sighting or being endangered by it.
 bcombat_cover_threat_lost_age = 10;
 // A groupmate within this range who fired this recently, and knows the threat, covers the soldier's exit.
@@ -970,7 +974,9 @@ bcombat_fnc_task_fire_engage = {
 
 		[_unit] call bcombat_fnc_lof_retire_suppress;
 		_state set ["directActive", true];
-		_unit doFire _enemy;
+		// Never doFire: the engine lets that order outrank hold fire until the target dies, and doTarget objNull does
+		// not take it back. Under YELLOW and RED he opens fire on an assigned target just as soon and as often.
+		_unit doTarget _enemy;
 		if (bcombat_allow_lof_safety) then {
 			[_unit, _enemy, false, -1, true, true] call bcombat_fnc_lof_watch_set;
 		};
@@ -1332,7 +1338,7 @@ bcombat_fnc_cover_reassess = {
 	_hold params ["_original", "", "_prior", "", "_cap", "_quiet", "", "_distance", "_wait"];
 	private _first = (_review select 1) == "";
 	if (time >= _cap + bcombat_cover_reassessment_window) exitWith { ["resume", "spent"] };
-	if (_first && { time - _cap > (3 min bcombat_features_clock)
+	if (_first && { time - _cap > (3 min bcombat_features_clock) + bcombat_cover_reassessment_sweep
 		|| { (_unit getVariable ["bcombat_task_end_time", -1]) >= _cap } }) exitWith { ["resume", "late"] };
 	if (_wait >= 0 || { _anchor isNotEqualTo _original } || { !([_unit] call bcombat_fnc_can_extend_cover) }) exitWith { ["resume", "guard"] };
 	private _shared = (_review select 0) select 3;
@@ -1595,6 +1601,7 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 	// Stop an active cover doMove BEFORE hop_stop restores MOVE, so preempting a snap mid-run never
 	// exposes the stale doMove spline to Arma's path-follower (VR probe, December 2026).
 	private _stopped = false;
+	private _yield = false;
 	if (
 		!_stoppedAlready
 		&& { _issuedMove isNotEqualTo [] }
@@ -1614,14 +1621,20 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 	) then {
 		// Atomic, as on arrival: an order given between the doStop and its note would be taken for bCombat's STOP.
 		isNil {
+			if (_preempted && { [_unit, _issuedMove] call bcombat_fnc_cover_end_leg }) exitWith { _yield = true; };
 			[_unit, _issuedMove, "STOP"] call bcombat_fnc_owner_move_order;
+			_stopped = true;
 		};
-		_stopped = true;
+	};
+	// Whoever gave the order the ATTACK covered has the soldier now.
+	if (_yield) then {
+		[_unit, "move"] call bcombat_fnc_owner_release;
+		_reason = "order under attack";
 	};
 	_unit setVariable ["bcombat_route", nil];
 	[_unit, "cover ended"] call bcombat_fnc_hop_stop;
 	// A moveTo's travel watched the cover spot (bcombat_fnc_cover_travel); stop staring at it.
-	if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" && { local _unit } && { alive _unit } && { isNull assignedTarget _unit }) then { _unit doWatch objNull; };
+	if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo") then { [_unit] call bcombat_fnc_watch_release; };
 	// The task logs its own ending; a preempted one cannot.
 	if (_preempted && { _moving }) then {
 		[_unit, "cover", "abandoned", ["none", "doStop"] select _stopped, _reason] call bcombat_fnc_owner_log;
@@ -1860,6 +1873,14 @@ bcombat_fnc_task_fire = {
 bcombat_cover_attack_extra_time = 8;
 // How many times a cover moveTo is given again after the engine ATTACK's planning replaced it.
 bcombat_cover_attack_reasserts = 8;
+// The ATTACK's own plan often replaces a cover moveTo 0.2 to 0.8 s after it went out, with a point beyond the enemy (VR,
+// December 2026). Give the moveTo again as soon as that shows, not after the classifier's grace. The limits above hold.
+bcombat_cover_attack_prompt = true;
+bcombat_fnc_cover_plan_left = {
+	params ["_unit", "_pos"];
+	(expectedDestination _unit) params [["_plan", [0, 0, 0]], ["_kind", ""]];
+	bcombat_cover_attack_prompt && { _kind != "DoNotPlan" } && { _plan distance2D _pos > 2.5 }
+};
 // A real detour round a wall or into a building can cross this threshold while the plan
 // still points to the cover. A divergent engine plan needs independent movement evidence.
 bcombat_cover_attack_drag = 5;
@@ -1929,18 +1950,20 @@ bcombat_fnc_cover_retry_schedule = {
 	params ["_unit", "_enemy", "_trigger", "_oldPos", ["_wasAttack", false]];
 	if !(_trigger in ["incoming fire", "hit"] && { [_unit] call bcombat_fnc_is_ai_unit } && { _wasAttack || { [_unit] call bcombat_fnc_in_engine_attack } }) exitWith {};
 	[group _unit] call bcombat_fnc_owner_watch_group;
-	private _token = [time + 2.05, time + 4, group _unit, _enemy, _trigger, _oldPos];
+	private _token = [time + 2.1, group _unit, _enemy, _trigger, _oldPos];
 	_unit setVariable ["bcombat_cover_retry", _token];
-	[bcombat_fnc_cover_retry_check, [_unit, _token], 2.1] call CBA_fnc_waitAndExecute;
+	// Wait on mission time itself. A CBA delay runs on real time, and a frame adds at most 0.1 s to mission time (VR
+	// probe): after one long frame the delay ends too early for anything judged on "time".
+	[{ time >= ((_this select 1) select 0) }, bcombat_fnc_cover_retry_check, [_unit, _token]] call CBA_fnc_waitUntilAndExecute;
 };
 
 bcombat_fnc_cover_retry_check = {
 	params ["_unit", "_token"];
 	if (isNull _unit || { !local _unit } || { !((_unit getVariable ["bcombat_cover_retry", []]) isEqualRef _token) }) exitWith {};
 	_unit setVariable ["bcombat_cover_retry", nil];
-	_token params ["_earliest", "_expiry", "_group", "_enemy", "_trigger", "_oldPos"];
+	_token params ["", "_group", "_enemy", "_trigger", "_oldPos"];
 	if !(
-		time >= _earliest && { time < _expiry } && { group _unit == _group }
+		group _unit == _group
 		&& { time - (_unit getVariable ["bcombat_move_to_cover_checktime", 0]) > 1 }
 		&& { [_unit] call bcombat_fnc_is_ai_unit } && { [_unit] call bcombat_fnc_in_engine_attack }
 		&& { [_unit] call bcombat_fnc_can_move_to_cover } && { !([_unit] call bcombat_fnc_has_task) }
@@ -1949,6 +1972,43 @@ bcombat_fnc_cover_retry_check = {
 	) exitWith {};
 	_unit setVariable ["bcombat_evasive_cover", nil];
 	[_unit, _enemy, true, true, [], "reconsider", -1, _oldPos] call bcombat_fnc_evasive_cover;
+};
+
+// Interrupts the engine's ATTACK: his combat mode to BLUE and back within this unscheduled call. Returns the command
+// the ATTACK covered. The caller asks bcombat_fnc_can_interrupt_attack first.
+bcombat_fnc_attack_pulse = {
+	params ["_unit"];
+	private _mode = unitCombatMode _unit;
+	_unit setUnitCombatMode "BLUE";
+	private _below = currentCommand _unit;
+	if (local _unit && { alive _unit && { unitCombatMode _unit == "BLUE" } }) then {
+		_unit setUnitCombatMode _mode;
+	};
+	_below
+};
+
+// A doStop alone does not end a moveTo given under the ATTACK. The soldier stands, but the plan stays on the spot, and
+// 3 to 7 s later the ATTACK walks him there after all (VR probe, December 2026: 40 of 42 reached it within 20 s, none of 48
+// after the pulse). Called before that doStop, so that the ATTACK plans afresh from where he stands. Returns true
+// when the ATTACK had covered an order that is not bCombat's: the caller then gives no command.
+bcombat_cover_end_leg = true;
+bcombat_fnc_cover_end_leg = {
+	params ["_unit", "_spot"];
+	if (
+		!bcombat_cover_end_leg
+		|| { ([_unit, "via", ""] call bcombat_fnc_cover_field) != "moveTo" }
+		|| { !([_unit] call bcombat_fnc_in_engine_attack) }
+		|| { !(((expectedDestination _unit) param [0, []]) isEqualTypeParams [0, 0]) }
+		|| { ((expectedDestination _unit) select 0) distance2D _spot > 2.5 }
+		|| { !([_unit, _spot, true] call bcombat_fnc_can_interrupt_attack) }
+	) exitWith { false };
+	private _below = [_unit] call bcombat_fnc_attack_pulse;
+	// The doStop that follows clears what may be bCombat's own: the STOP of the hold he was leaving, and the first
+	// doMove of this same move. The plan does not tell whose MOVE it is, it reports where he stands.
+	private _foreign = !(_below in (["", "STOP"] + bcombat_engine_attack_commands))
+		&& { _below != "MOVE" || { !([_unit, "ownMove", false] call bcombat_fnc_cover_field) } };
+	[_unit, "attack", ["interrupted", "yielded"] select _foreign, _below, "cover leg ended"] call bcombat_fnc_owner_log;
+	_foreign
 };
 
 // Only the first planner leg of a fresh reaction can cancel ATTACK.
@@ -1974,11 +2034,7 @@ bcombat_fnc_cover_travel = {
 		// pending write can follow the soldier across locality or a task.
 		[_unit] call bcombat_fnc_cover_spend_review;
 		private _mode = unitCombatMode _unit;
-		_unit setUnitCombatMode "BLUE";
-		private _below = currentCommand _unit;
-		if (local _unit && { alive _unit && { unitCombatMode _unit == "BLUE" } }) then {
-			_unit setUnitCombatMode _mode;
-		};
+		private _below = [_unit] call bcombat_fnc_attack_pulse;
 		_attack = [_unit] call bcombat_fnc_in_engine_attack;
 		// A buried personal MOVE can still report DoNotPlan at the old
 		// point. Only an empty command permits a new doMove.
@@ -2599,7 +2655,10 @@ bcombat_fnc_task_move_to_cover = {
 				};
 				if (
 					!_done && { _active } && { time >= _reassertNext } && { _reasserts < bcombat_cover_attack_reasserts }
-					&& { [_action, _leg, time, _progT, _startDistance] call bcombat_fnc_cover_reissue_due }
+					&& {
+						[_unit, _pos] call bcombat_fnc_cover_plan_left
+						|| { [_action, _leg, time, _progT, _startDistance] call bcombat_fnc_cover_reissue_due }
+					}
 				) then {
 					_reasserts = _reasserts + 1;
 					_reassertNext = time + 1.5;
@@ -3084,7 +3143,7 @@ bcombat_fnc_task_peek_cleanup = {
 	_unit setVariable ["bcombat_peek_move", nil];
 	if (_unit getVariable ["bcombat_peek_watch", false]) then {
 		_unit setVariable ["bcombat_peek_watch", nil];
-		if (local _unit && { alive _unit } && { isNull assignedTarget _unit }) then { _unit doWatch objNull; };
+		[_unit] call bcombat_fnc_watch_release;
 	};
 	// Hand the walking stance back unless something else (suppression, a peek, a cover move) took it over.
 	private _stance = ((_task param [3, []]) param [2, ""]);

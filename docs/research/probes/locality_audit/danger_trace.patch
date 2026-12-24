@@ -1,0 +1,40 @@
+diff --git a/addons/main/fsm/danger.fsm b/addons/main/fsm/danger.fsm
+index b803948..3d5bd00 100644
+--- a/addons/main/fsm/danger.fsm
++++ b/addons/main/fsm/danger.fsm
+@@ -16,7 +16,7 @@ class FSM
+     class End
+     {
+       name = "End";
+-      init = /*%FSM<STATEINIT""">*/"_this setVariable [""bcombat_debug_danger_state"", nil];"/*%FSM</STATEINIT""">*/;
++      init = /*%FSM<STATEINIT""">*/"_this setVariable [""BCT_fsm"", (_this getVariable [""BCT_fsm"", []]) + [[""end"", serverTime, diag_frameNo, local _this]]]; _this setVariable [""bcombat_debug_danger_state"", nil];"/*%FSM</STATEINIT""">*/;
+       precondition = /*%FSM<STATEPRECONDITION""">*/""/*%FSM</STATEPRECONDITION""">*/;
+       class Links
+       {
+@@ -122,7 +122,7 @@ class FSM
+     class Stop_to_fire
+     {
+       name = "Stop_to_fire";
+-      init = /*%FSM<STATEINIT""">*/"_this setVariable [""bcombat_debug_danger_state"", ""stop/fire""];" \n
++      init = /*%FSM<STATEINIT""">*/"_this setVariable [""BCT_fsm"", (_this getVariable [""BCT_fsm"", []]) + [[""stop"", serverTime, diag_frameNo, local _this]]]; _this setVariable [""bcombat_debug_danger_state"", ""stop/fire""];" \n
+        "_stopUntil = time + 4 + random 4;" \n
+        "if (isNull objectParent _this) then { _this forceSpeed 0; };"/*%FSM</STATEINIT""">*/;
+       precondition = /*%FSM<STATEPRECONDITION""">*/""/*%FSM</STATEPRECONDITION""">*/;
+@@ -134,7 +134,7 @@ class FSM
+           priority = 0.000000;
+           to="Continue_after_stop";
+           precondition = /*%FSM<CONDPRECONDITION""">*/""/*%FSM</CONDPRECONDITION""">*/;
+-          condition=/*%FSM<CONDITION""">*/"!alive _this || { !local _this } || { !isNull objectParent _this } || { time > _stopUntil } || { !alive _dangerCausedBy }"/*%FSM</CONDITION""">*/;
++          condition=/*%FSM<CONDITION""">*/"(call { _this setVariable [""BCT_beat"", [serverTime, diag_frameNo, local _this]]; false }) || { !alive _this } || { !local _this } || { !isNull objectParent _this } || { time > _stopUntil } || { !alive _dangerCausedBy }"/*%FSM</CONDITION""">*/;
+           action=/*%FSM<ACTION""">*/""/*%FSM</ACTION""">*/;
+         };
+         /*%FSM</LINK>*/
+@@ -145,7 +145,7 @@ class FSM
+     class Continue_after_stop
+     {
+       name = "Continue_after_stop";
+-      init = /*%FSM<STATEINIT""">*/"_this setVariable [""bcombat_debug_danger_state"", ""resume""];" \n
++      init = /*%FSM<STATEINIT""">*/"_this setVariable [""BCT_fsm"", (_this getVariable [""BCT_fsm"", []]) + [[""resume"", serverTime, diag_frameNo, local _this]]]; _this setVariable [""bcombat_debug_danger_state"", ""resume""];" \n
+        "if (local _this && { alive _this } && { getForcedSpeed _this == 0 }) then { _this forceSpeed -1; };"/*%FSM</STATEINIT""">*/;
+       precondition = /*%FSM<STATEPRECONDITION""">*/""/*%FSM</STATEPRECONDITION""">*/;
+       class Links
