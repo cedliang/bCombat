@@ -32,6 +32,13 @@ bcombat_hop_snap_dist = 8;
 // Continue a forward stride when the turn can stay close to the cleared line.
 bcombat_hop_moving_speed = 1.2;
 bcombat_hop_turn_rate = 170;
+// Dev feature Body: a hop that takes over a moving soldier (bcombat_fnc_hop_takeover_wanted). It is a part of its own, so
+// that a benchmark can leave it out. The least angle between his motion and the way to the spot, in degrees. Whether a
+// soldier who is up runs upright, or crouched like the other hops. The frame of this machine's last check of a stop's ground.
+bcombat_hop_takeover = true;
+bcombat_hop_takeover_bearing = 90;
+bcombat_hop_takeover_upright = true;
+bcombat_hop_takeover_frame = -1;
 // The run must begin within this many seconds of the start. Leaving an AI idle animation takes ~1.8-2.3 s (probe),
 // stretching past 3 s under heavy server load.
 bcombat_hop_start_time = 3.5;
@@ -406,6 +413,89 @@ bcombat_fnc_hop_corner = {
 		if (_found isNotEqualTo []) exitWith {};
 	} forEach _cands;
 	_found
+};
+
+// A running soldier's pace _t seconds after a stop was asked for, measured in lanes to within 0.1 m/s. _paces: his pace
+// now, those he passes through, and 0. The stop takes hold 0.27 to 0.37 s after it was asked for, so the last full step is
+// counted up to 0.38 s. A step at a twelfth of the pace follows.
+bcombat_fnc_hop_stop_pace = {
+	params ["_paces", "_t"];
+	private _i = floor ((_t - 0.38) / 0.2);
+	if (_i < 0) exitWith { _paces select 0 };
+	private _k = floor (_i / 2) min (count _paces - 2);
+	private _next = _paces select (_k + 1);
+	if (_i > 2 * _k) exitWith { _next };
+	if (_next == 0) then { 0.08 * (_paces select _k) } else { ((_paces select _k) + 2 * _next) / 3 }
+};
+
+// The ground a moving soldier crosses when a hop stops him now, turns him towards _spotASL while he slides, and runs him
+// there in a straight line (docs/research/moving_start.md). Only checks. Returns [why not, or "" when all of it is free; his
+// ways as lists of points]. Arma moves him in steps of 0.2 s, each along the way he faces when it comes, and nothing shows
+// when the next one is due. So the way is worked out for four moments of it, and again for a man with his rifle lowered,
+// who raises it first and stands 0.4 s later, now and then 0.2 s. Every leg passes the check of a hop's leg.
+// Two stops in a hundred at the end of the run take one step more than the others and carry him up to 1.28 m past the
+// spot, 0.79 m crouched. That ground has to be free as well. _boxes: the obstacles bcombat_fnc_hop_boxes_collect found.
+bcombat_fnc_hop_stop_ground = {
+	params ["_unit", "_spotASL", "_upright", "_boxes"];
+
+	private _anim = toLowerANSI (animationState _unit);
+	private _heights = (bcombat_hop_gaits get (["crouch", "upright"] select (_upright || { _anim find "amovperc" == 0 }))) select 2;
+	private _speed = vectorMagnitude velocity _unit;
+	private _paces = [_speed, 0];
+	private _moments = [[0.01, 0], [0.09, 0], [0.17, 0], [0.2, 0]];
+	if (_anim find "slowwrfl" >= 0) then {
+		_paces = [_speed, 0.94 * _speed, 0];
+		_moments = _moments + (_moments apply { [_x select 0, 0.2] });
+	};
+	private _from = getPosASL _unit;
+	private _facing = getDir _unit;
+	private _ways = [];
+	private _why = "";
+	{
+		_x params ["_wait", "_early"];
+		_from params ["_px", "_py"];
+		private _dir = _facing;
+		private _points = [_from];
+		private _turn = bcombat_hop_turn_rate * _wait;
+		for "_i" from 0 to 12 do {
+			private _pace = [_paces, _wait + _early + 0.2 * _i] call bcombat_fnc_hop_stop_pace;
+			if (_pace == 0) exitWith {};
+			private _diff = (((([_px, _py, 0] getDir _spotASL) - _dir + 540) mod 360) - 180);
+			_dir = _dir + ((_diff min _turn) max -_turn);
+			_px = _px + sin _dir * _pace * 0.2;
+			_py = _py + cos _dir * _pace * 0.2;
+			_points pushBack [_px, _py, getTerrainHeightASL [_px, _py]];
+			// After his first step bcombat_fnc_hop_steer turns him by half as much as after each later one.
+			_turn = bcombat_hop_turn_rate * ([0.2, 0.1] select (_i == 0));
+		};
+		// He would run past the spot.
+		if ((_points select -1) distance2D _spotASL < 0.6) exitWith { _why = "stop too near"; };
+		_points pushBack _spotASL;
+		private _end = count _points - 1;
+		for "_i" from 1 to _end do {
+			private _a = _points select (_i - 1);
+			private _b = _points select _i;
+			if (_a distance2D _b < 0.35) then { continue };
+			if (([_unit, _b, _heights, _a, _i == _end, _boxes, true] call bcombat_fnc_hop_path_clear) != "") exitWith { _why = "stop not clear"; };
+		};
+		if (_why != "") exitWith {};
+		_ways pushBack _points;
+	} forEach _moments;
+	if (_why != "") exitWith { [_why, _ways] };
+
+	private _metres = [0.8, 1.3] select _upright;
+	{
+		private _dir = (_x select -2) getDir _spotASL;
+		private _past = _spotASL vectorAdd [_metres * sin _dir, _metres * cos _dir, 0];
+		_past set [2, getTerrainHeightASL _past];
+		if (
+			surfaceIsWater _past || { abs ((_past select 2) - (_spotASL select 2)) > 0.45 }
+			|| { [_unit, _spotASL, _past] call bcombat_fnc_hop_man_in_lane }
+			// Past soldiers with the rays: a rifle reaches a metre out from the man who holds it.
+			|| { !([_unit, _spotASL, _past, _heights, _boxes, true, false] call bcombat_fnc_hop_capsule_clear) }
+		) exitWith { _why = "not clear past the spot"; };
+	} forEach _ways;
+	[_why, _ways]
 };
 
 // Dry run: may _unit hop to _destAGL now? Changes nothing. Returns a plan whose "why" is "" when the hop may start

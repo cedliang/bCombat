@@ -589,6 +589,37 @@ bcombat_fnc_hop_can_join = {
 	_alignment >= 0.5 && { _radius * (1 - _alignment) <= 0.35 }
 };
 
+// True while the squad's leader is dead and Arma has not named the next one. Until it does, the engine takes no doMove,
+// doStop or doFollow for any of the men, and an order given then is lost for good (docs/research/leaderless_squad.md).
+bcombat_fnc_is_leaderless = {
+	params ["_unit"];
+	private _leader = leader _unit;
+	!isNull _leader && { !alive _leader }
+};
+
+// Dev feature Body: may a hop to _toASL take a moving soldier over, that is stop him itself, turn him meanwhile and run?
+// Only for a spot well beside or behind his motion. With the spot ahead Arma's own walk is there first, and
+// bcombat_fnc_hop_can_join never admits a man this one admits. The stop was measured with the rifle in his hands, out of
+// a forward stride, and he has to be on his feet and in one posture. Without a leader the arrival's doStop would be lost.
+// The ground of the stop is another question (bcombat_fnc_hop_stop_ground).
+bcombat_fnc_hop_takeover_wanted = {
+	params ["_unit", "_toASL"];
+
+	if (!bcombat_dev_body || { !bcombat_hop_takeover }) exitWith { false };
+	private _velocity = velocity _unit;
+	if (vectorMagnitude _velocity < bcombat_hop_moving_speed) exitWith { false };
+	private _heading = [0, 0, 0] getDir _velocity;
+	if (cos ((_unit getDir _toASL) - _heading) > cos bcombat_hop_takeover_bearing + 0.0001) exitWith { false };
+	if (cos (getDir _unit - _heading) < 0.7) exitWith { false };
+	if (currentWeapon _unit != primaryWeapon _unit) exitWith { false };
+	private _anim = toLowerANSI (animationState _unit);
+	if (_anim select [0, 5] != "amovp" || { _anim find "wrfl" < 0 } || { _anim find "ppne" >= 0 }) exitWith { false };
+	// "amovperc..._amovpknl...": on his way from one posture into another.
+	private _into = _anim find "_amovp";
+	if (_into >= 0 && { _anim select [4, 4] != _anim select [_into + 5, 4] }) exitWith { false };
+	!([_unit] call bcombat_fnc_is_leaderless)
+};
+
 // A hop temporarily has MOVE off. Check the order it inherited both in flight and after braking.
 // A new engine ATTACK can stack over cover and the snapped doMove may finish planning during the hop.
 bcombat_fnc_hop_order_replaced = {
