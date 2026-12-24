@@ -78,6 +78,6 @@ Base `58724f7`, [shared probe instructions](probes/body_floor/README.md). Use th
 | C | `codex/body_floor_c` | replayed | `40d174c398` |
 | D | `codex/body_floor_d` | replayed | `645469bc54` |
 | E | `codex/body_floor_e` | replayed | `ed0623d5d0` |
-| F | `codex/body_floor_f` | handed back | `a3abeb7eb2` |
+| F | `codex/body_floor_f` | replayed | `a3abeb7eb2` |
 | G | `codex/body_floor_g` | handed back | `2025a3ebb4` |
 | H | `codex/body_floor_h` | running | `d898289e5d` |
