@@ -210,7 +210,9 @@ Assignment 3 counts with the same two tests how often a hold on a real map has a
 
 ### B. Decisions: fight from cover, and cover to cover
 
-One writer. **The order is B2, then B4.** B3 is welcome and not pressing. B1 is set aside.
+One writer. **The order is B2, then B4.** B3 is welcome and not pressing. B1 is set aside. All behind a second dev feature, **Cover** (`bcombat_dev_cover`), agreed by the maintainer on 25 December.
+
+**Settled for B2 by the maintainer on 25 December,** from the [holds research](../research/holds_and_places.md): a squadmate's own sight time may date his report, within the squad and no further; a heard shot keeps the threat alive and is not a view; staying in cover resists the formation no further than today's leash. Recorded with the [draft plan](../plans/blind_hold_return.md#decisions-for-the-maintainer).
 
 | | Feature | Where it stands | Next step |
 | --- | --- | --- | --- |
@@ -342,13 +344,14 @@ A first statement for the maintainer to correct, not a design.
 | 2 | A1, A2 and the funnel records? | **Yes.** Started on the maintainer's word, 24 December |
 | 3 | The first decision feature? | **B2.** B1 set aside, B3 low, B4 the goal |
 | 4 | The waiting branches and the real-server checks | **Deferred** until this round of feature work is done |
-| 5 | Who builds? | **Claude sessions,** unless the maintainer asks otherwise |
+| 5 | Who builds? | **Claude sessions on Opus 5.6,** unless the maintainer asks otherwise |
+| 6 | The dev feature for the decisions in and around cover? | **`bcombat_dev_cover`,** a second switch beside the body's |
+| 7 | What a soldier may use of his squad's knowledge at the end of a blind hold? | **A squadmate's place for the enemy and that squadmate's own sight time, within the squad.** A heard shot keeps the threat alive and is not a view |
 
 **Open, for the maintainer.**
 
 - Whether work behind a dev feature that is off by default, passes all three tiers and the coordinator's review may be merged on a standing word, reported each time. Until answered, each merge is asked for.
 - Whether [B4 in a few lines](#b4-in-a-few-lines) says what is wanted, above all the part on YELLOW and RED.
-- The name and place of dev features in the menu. Taken here as a section of its own, `bCombat Dev`, with every entry labelled `Dev:`.
 - Which mods showed the behaviour the maintainer has in mind, if they are for Arma 3. How they drive the body is worth reading before assignment 4 measures.
 
 **A release to aim at,** the maintainer's to call: v1.30 when the body line is done and its dev feature is dissolved into the mod.
@@ -365,6 +368,7 @@ Each with where it stands: the [second version of the position comparison](body_
 - **24 December 2026, later still.** A6 added at the maintainer's request: a toolkit for moving a soldier round structures and ground, as a standing aim, with the ways rejected before read again. Rule 6 added: in the body line a benchmark that shows nothing, or a soldier who ended elsewhere, closes nothing by itself. Assignment 4 and C3 widened.
 - **24 December 2026, after that.** A5 takes the shape the maintainer proposed: a routine for each kind of place, as the how under the decision's what, built from A6's tools, with today's behaviour as the fallback. Assignment 4 adds the count of the kinds of place and writes its method as the first two routines.
 - **24 December 2026, before the word to start.** The corner is the first routine, on the maintainer's word. The count of the kinds of place moves to assignment 3, so that assignment 4 is the step and the corner. C4 added at the maintainer's request, with rules for how experiments are run: the cheap rung first, everything asked at once, lanes first at twice the speed, a control on the shelf, deciding panels that stop when decided.
+- **25 December 2026, B2's ground rules.** The maintainer's answers to the draft plan's questions recorded: squad knowledge with its sight time, the heard shot, the leash, and `bcombat_dev_cover`. The section `bCombat Dev` with `Dev:` labels is settled by the merge of the first switch.
 - **25 December 2026, the holds.** The research of assignment 3 merged as a draft with its probes. Assignment 3 is not restarted: what remains is review and the first step of B2's plan.
 - **25 December 2026, the first merges.** The body switch with A1 and the funnel records, stage 1, merged into master on the maintainer's word. **From here on every assignment runs on Opus 5.6,** at the effort agreed for it: the maintainer's word, for cost. The two research assignments were asked to write a handoff, commit and stop, and are restarted so.
 - **25 December 2026.** First deliveries of assignments 1 and 2 reviewed and merged on a local branch, waiting for the maintainer's word. The control on the shelf written. The coordinator's answers to the open points of A2's plan recorded.

@@ -100,12 +100,14 @@ Everything behind one dev feature, off by default (decision 6).
 
 ## Decisions for the maintainer
 
-1. **May a squadmate's own sight time date a report?** The engine hands over the place but no time. Without this the report cannot be told from one six minutes old.
-2. **What is a corner routine for on real ground?** A view of a known place from his corner is on offer in one hold in ten on Altis. A watch from the end of his cover is on offer in half.
-3. **Is a heard shot a sighting?** The engine sets the sight time from it within about 50 m.
-4. **How far may staying resist the formation?** A man who stays while his squad moves on.
-5. **The 1.5 m height of the place.** Keep it, or test the view against a kneeling man.
-6. **Which dev feature** this line of work belongs to.
+Answered on 25 December 2026. Those marked *maintainer* are the maintainer's, the others the coordinator's.
+
+1. **May a squadmate's own sight time date a report?** The engine hands over the place but no time. Without this the report cannot be told from one six minutes old. **Yes, within his own squad** (*maintainer*). Another squad's knowledge is not used: the engine does not hand it over, and nothing is built to.
+2. **What is a corner routine for on real ground?** A view of a known place from his corner is on offer in one hold in ten on Altis. A watch from the end of his cover is on offer in half. **The view of a known place first,** since it can be measured by the shot it gives, and the choice of cover is to prefer an end that shows the threat's place, which is what raises the one in ten. The watch from the end of his cover comes second.
+3. **Is a heard shot a sighting?** The engine sets the sight time from it within about 50 m. **It keeps the threat alive and is not a view** (*maintainer*). A hold does not end as "threat lost" while the enemy fires nearby, and no shot or view is credited to a place for it.
+4. **How far may staying resist the formation?** A man who stays while his squad moves on. **No further than today's leash** (*maintainer*). Orders, then formation, then his own initiative.
+5. **The 1.5 m height of the place.** Keep it, or test the view against a kneeling man. **Trace both** in the plan's first step and decide from the trace.
+6. **Which dev feature** this line of work belongs to. **A second one, `bcombat_dev_cover`,** for the decisions in and around cover (*maintainer*). The body's routines stay behind `bcombat_dev_body`.
 
 ## Results and handoff
 
