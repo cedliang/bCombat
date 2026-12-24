@@ -1867,6 +1867,14 @@ bcombat_fnc_task_fire = {
 bcombat_cover_attack_extra_time = 8;
 // How many times a cover moveTo is given again after the engine ATTACK's planning replaced it.
 bcombat_cover_attack_reasserts = 8;
+// The ATTACK's own plan often replaces a cover moveTo 0.2 to 0.8 s after it went out, with a point beyond the enemy (VR,
+// December 2026). Give the moveTo again as soon as that shows, not after the classifier's grace. The limits above hold.
+bcombat_cover_attack_prompt = true;
+bcombat_fnc_cover_plan_left = {
+	params ["_unit", "_pos"];
+	(expectedDestination _unit) params [["_plan", [0, 0, 0]], ["_kind", ""]];
+	bcombat_cover_attack_prompt && { _kind != "DoNotPlan" } && { _plan distance2D _pos > 2.5 }
+};
 // A real detour round a wall or into a building can cross this threshold while the plan
 // still points to the cover. A divergent engine plan needs independent movement evidence.
 bcombat_cover_attack_drag = 5;
@@ -2641,7 +2649,10 @@ bcombat_fnc_task_move_to_cover = {
 				};
 				if (
 					!_done && { _active } && { time >= _reassertNext } && { _reasserts < bcombat_cover_attack_reasserts }
-					&& { [_action, _leg, time, _progT, _startDistance] call bcombat_fnc_cover_reissue_due }
+					&& {
+						[_unit, _pos] call bcombat_fnc_cover_plan_left
+						|| { [_action, _leg, time, _progT, _startDistance] call bcombat_fnc_cover_reissue_due }
+					}
 				) then {
 					_reasserts = _reasserts + 1;
 					_reassertNext = time + 1.5;

@@ -29,6 +29,8 @@ Unreleased
 
 * A soldier who moves to another machine and back while he looks out from cover, or walks to it, no longer keeps facing the old spot.
 
+* During an attack, a soldier on his way to cover is less often led past it toward the enemy.
+
 v1.29
 -----
 

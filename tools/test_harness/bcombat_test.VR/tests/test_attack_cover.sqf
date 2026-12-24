@@ -1,11 +1,12 @@
 // Cover moves coexist with an engine ATTACK (lib/task.sqf bcombat_fnc_cover_travel).
 // Under an ATTACK the engine buries doMove without moving the soldier, so the cover move runs as a moveTo, and the
 // ATTACK is no order that replaces it.
-// K1 and K2 run in nine squads side by side. One soldier's moveTo under an ATTACK is no promise: here the engine's attack
-// took the leg back in 68 of 288 squads, on v1.29 and with later changes alike, and the move then ran out of time or was
-// given up as dragged off (docs/research/late_orders.md).
+// K1 and K2 run in nine squads side by side. One soldier's moveTo under an ATTACK is no promise. The ATTACK has a point
+// of its own beyond the enemy, and its plan takes about a quarter of these legs over within a second. bCombat gives the
+// moveTo again at once. Before it did, a fifth of these soldiers never arrived. That was no rate for fights, where it
+// happened to about 1% of cover moves (docs/research/cover_under_attack.md).
 //   K1: a RED subordinate in ATTACK, sent to a spot 16 m off (no hop), walks toward it by moveTo, is not abandoned as
-//       "order replaced", and gives TARGET/AUTOTARGET back; a hold's hand-back (doFollow) leaves no STOP. Four of the
+//       "order replaced", and gives TARGET/AUTOTARGET back; a hold's hand-back (doFollow) leaves no STOP. Six of the
 //       nine arrive; the others say why they gave up.
 //   K2: preempting such a moveTo mid-run stops the soldier short of the spot, ends the cover move, and he does not
 //       come back to the spot in the next 14 s: the ATTACK must not walk the abandoned leg after the stop.
@@ -332,9 +333,9 @@ private _late = [];
 } forEach _taken;
 diag_log format ["[BCOMBAT_TEST] INFO K1 %1 of %2 arrived (sent at, arrived, metres left: %3)", count _taken - count _late, count _taken,
 	_taken apply { [_x getOrDefault ["k1at", ""], _x getOrDefault ["k1arrived", false], _x getOrDefault ["k1left", ""]] }];
-// 21 to 24 in a hundred do not arrive, so fewer than four of nine would be chance in at most one mission of 135. In 64
-// missions the least was four. A build that gives a doMove under the ATTACK instead gets none there.
-[count _taken - count _late >= 4, format ["K1 at least four soldiers should arrive (%1 of %2 did; the others: %3)", count _taken - count _late, count _taken, _late]] call BCT_assertTrue;
+// About 3 in a hundred do not arrive (280 of 288 did), so fewer than six of nine is not chance.
+// With bcombat_cover_attack_prompt off 21 to 24 in a hundred do not. A doMove under the ATTACK instead gets none there.
+[count _taken - count _late >= 6, format ["K1 at least six soldiers should arrive (%1 of %2 did; the others: %3)", count _taken - count _late, count _taken, _late]] call BCT_assertTrue;
 
 private _ran = _taken select { _x getOrDefault ["k2running", false] };
 // The engine's attack keeps some soldiers from setting off within 16 s, which is no concern of this check. Three
