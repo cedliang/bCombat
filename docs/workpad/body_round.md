@@ -241,6 +241,7 @@ On the maintainer's word of 24 December about 16:50 a Sonnet contributor brought
 - **The combat hand-back needs its first finding fixed before a playtest.** The repair is small: every processed near miss and every hit stirs the clock. It needs a test with a SAFE patrol under distant fire, and the setting's text corrected for the second finding.
 - **`claude/handback_keeps_order` can be played.** Watch for a leader who leaves good cover to drift along the route, and after several hand-backs give the group hold fire and see that everyone obeys.
 - **A second reader before a playtest paid for itself.** Both branches had passed the suite and my own review.
+- **The repair is commissioned,** on the maintainer's word of 24 December about 17:50: one Opus contributor on `claude/combat_handback_playtest`. The main fault in a commit of its own, with cases that fail on `86282c5`; the eight smaller points each repaired, written down as a limit or refuted; the texts made to say what the code does; and the benchmark once more, so that the gain after a contact that has ended is seen to stand.
 
 ## The record, audited
 
@@ -266,7 +267,7 @@ A Sonnet contributor built a ground map on `claude/ground_map` at `ac6e2d8`: for
 
 **What follows, and is not decided.** The rule of place cannot be kept on this map. What spoils a test is a fight earlier in the same mission, so the rule that can be kept is one of missions: the written shard plan could keep two tests apart whose grounds are too near, and the tool already knows which pairs share a mission. The other way is to release the engine's memory at cleanup, which the [study of used ground](../research/used_ground.md) says a death known to a living soldier does. Neither is built.
 
-**Owed before a merge:** one full suite on the branch with the default grid, which must log as before, and one with `--ground-cell 25`.
+**Owed before a merge, and agreed with the maintainer on 24 December about 17:50:** the coordinator runs one full suite on the branch with the default grid, which must pass and log as before, and one with `--ground-cell 25`, which must pass and log the finer cells whole. Both are queued behind the release check (`tmp/ov/gm_suites.sh`, results in `tmp/ov/branch_logs/notes`). Then the merge goes to the maintainer, with the finer map and the choice of how to keep tests apart.
 
 ## A design for funnel records
 
@@ -280,7 +281,7 @@ A Sonnet contributor built a ground map on `claude/ground_map` at `ac6e2d8`: for
 
 **Faults it found in today's records,** read in code and not yet checked by me: the benchmark's `covMov` counts log lines and not runs; an arrival whose hold a newer order refuses gets no ending; a dead soldier's last entries are dropped; the owner log is wiped when a soldier changes machine. *The first matters for reading any cover funnel: both builds of a comparison are counted alike, so differences stand, and the absolute numbers do not mean runs.*
 
-**Its questions,** and what I would answer: the records ship switched off, so that a comparison tests the build players get; only the fight benchmark and the arms probe switch them on; and stage 1 comes before a prototype of the moving start, so that the prototype is measured with it. The first is the maintainer's: it puts code into the mod.
+**Its questions,** and what I would answer: the records ship switched off, so that a comparison tests the build players get; only the fight benchmark and the arms probe switch them on; and stage 1 comes before a prototype of the moving start, so that the prototype is measured with it. The first was the maintainer's, since it puts code into the mod. **He agreed on 24 December about 17:50:** the records may ship, switched off. Stage 1 is not commissioned yet.
 
 ## The evening's commissions
 
@@ -314,10 +315,10 @@ The maintainer asked on 24 December for a reassessment of the [recommendation ag
 
 - **The [position comparison](#the-position-comparison-a-design-reviewed):** its questions 1 to 3. The replay that comes before anything is built is commissioned.
 - **Formation renewal while the alarm is up:** the maintainer has the prompt for a session on the second host.
-- **The combat hand-back:** whether to commission the repair of [the quiet clock](#two-branches-made-ready-for-play-and-what-a-second-reader-found) before any playtest of it.
+- **The combat hand-back:** the repair of [the quiet clock](#two-branches-made-ready-for-play-and-what-a-second-reader-found) is commissioned. No playtest of it before the repair is reviewed.
 - **`claude/handback_keeps_order`** can be played. Its lanes need one more run beside the attack test on a quiet host before a merge.
 - **The [ground map](#the-test-ground-is-nearly-full):** a suite in Arma, then the decision to merge the tool, and which way to keep tests apart now that the map is full.
-- **[Funnel records](#a-design-for-funnel-records):** whether they ship in the mod, switched off.
+- **[Funnel records](#a-design-for-funnel-records):** agreed that they ship switched off. Open: when to commission stage 1.
 - **A playtest of master:** as Zeus, take over and release a soldier in contact; watch an armed captive and a hostile civilian-side fighter meet an enemy. They should keep moving.
 - **The playtests of the [morning's list](evening_round.md#playtests)** stand, except that Answer Close Fire is no longer first. The maintainer expects the body work to put the six branches in a new light, so none of them is urgent before it.
 - **Choices still open** are [those of the morning](evening_round.md#choices-still-open).
