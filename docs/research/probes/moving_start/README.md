@@ -25,12 +25,16 @@ The panel of the report is these runs, by first mission number:
 | From the side, `--bearing 100` | `--first 600`, 8 | `608`, 8 |
 | On patrol, `--mood SAFE` | `--first 700`, 4 | `704`, 4 |
 
+Missions 17 (low barriers, 80 m, 60 frames) and 215 (high walls, 80 m, 30 frames) had soldiers stuck in the drag pose, a [known fault of the test host](../../suite_reliability.md). The reader finds such missions and leaves them out. `--first 32` with one mission and `--first 216` with one mission took their places.
+
 **Reach.** [reach.sqf](fights/reach.sqf) goes in front of the scene with the prototype's ground check. Wherever the shipped rule refuses a moving soldier, the check is asked too and its answer noted. Nobody acts on it.
 
 ```sh
 python3 docs/research/probes/moving_start/fights/run.py 8 --kind cover --range 80 --fps 60 --extra \
   docs/research/probes/moving_start/start/arc.sqf docs/research/probes/moving_start/fights/reach.sqf --out REACH
 ```
+
+The report's 44 missions are 8 a scene and frame rate at 80 m and 6 at 200 m with low barriers, and 4 each with high walls.
 
 ## Lanes
 
@@ -42,10 +46,12 @@ python3 $P/run.py $P/start.sqf 16 --fps 60 --jobs 2 --timeout 1500 --set 'MS_pan
 python3 $P/run.py $P/start.sqf 4 --fps 60 --plain --set 'MS_panel="main";MS_reps=18;' --out OUT
 python3 $P/run.py $P/start.sqf 2 --fps 60 --set 'MS_panel="blocked";MS_reps=18;' --out OUT
 python3 $P/run.py $P/start.sqf 2 --fps 60 --hc --set 'MS_panel="client";MS_reps=18;' --out OUT
-python3 -I $P/read.py OUT --weights WEIGHTS --reach REACH_WEIGHTS --tsv results.tsv
+python3 $P/run.py $P/start.sqf 4 --fps 60 --set 'MS_panel="raised";MS_reps=18;' --out OUT
+python3 $P/run.py $P/start.sqf 2 --fps 60 --set 'MS_panel="lowered";MS_reps=18;' --out AGAIN
+python3 -I $P/read.py OUT --replace AGAIN --weights WEIGHTS --reach REACH_WEIGHTS --tsv results.tsv
 ```
 
-`--plain` is Arma without the mod and `--hc` puts the soldiers on a Headless Client. `WEIGHTS` and `REACH_WEIGHTS` come from `fights/read.py --weights`. A single line of [results.tsv](results.tsv) replays with the command in its last column.
+The other panels are `corner` and `squad`. `raised` holds the crouched gaits with the rifle up, as crouched men run in the fights, and is run with `--plain` as well. `lowered` is the second run of the crouched gaits with the rifle down, after the check of the ground had been extended: `--replace` puts its cells in the place of the first ones. `--plain` is Arma without the mod and `--hc` puts the soldiers on a Headless Client, which holds about 50 frames a second whatever the server is told. `WEIGHTS` and `REACH_WEIGHTS` come from `fights/read.py --weights`. A single line of [results.tsv](results.tsv) replays with the command in its last column.
 
 Two scripts were used to design the prototype and are kept because the report quotes them: [blend.sqf](start/blend.sqf) asks a running man for one stride or stop after another and times what his legs do, and [gaits.sqf](start/gaits.sqf) finds the caps and stances that hold each gait.
 

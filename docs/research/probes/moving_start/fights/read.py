@@ -319,6 +319,9 @@ def main():
         taken = [a for a in answers.values() if a[0] and len(a) > 5]
         if taken:
             print("metres free past the spot, of those it takes over:", {f"{k} m": share(sum(float(a[5]) == k for a in taken), len(taken)) for k in (1, 0.6, 0)})
+            known = [a for a in taken if len(a) > 6]
+            if known:
+                print("a man in the ground a late stop can carry him over, of those it takes over:", share(sum(a[6] == "man" for a in known), len(known)))
     if args.weights:
         weights = Counter((lane(r), bucket(r["off"], BEARINGS).strip("°"), bucket(r["d0"], DISTANCES).split()[0], (r["what"].split("#")[1] or "left") if "#" in r["what"] else "") for r in no)
         with args.weights.open("w") as f:

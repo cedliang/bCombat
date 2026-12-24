@@ -37,6 +37,14 @@ switch (MS_panel) do {
 	case "raised": { [["crouchup", "stalkup"], [0, 45, 90, 135, 180], [3, 6, 10], ["today", "brake", "carry", "turn"]] call _grid; };
 	// The crouched with their rifles lowered again, after the check was given their second way to stop.
 	case "lowered": { [["crouch", "stalk"], [0, 45, 90, 135, 180], [3, 6, 10], ["today", "turn"]] call _grid; };
+	// "clear" in every cell of the fights, and something straight on past the spot: a man at 1 m, or the face of a wall at 0.6 m.
+	case "clear": { [["walk", "tactical", "run", "sprint", "crouchup", "stalkup"], [0, 45, 90, 135, 180], [3, 6, 10], ["clear"]] call _grid; };
+	case "past": {
+		{ private _g = _x; { private _b = _x; { private _m = _x; {
+			private _far = 6 + (_x select 1);
+			_cells pushBack [_g, _b, 6, _m, _x select 0, [_far * cos _b, _far * sin _b]];
+		} forEach [["beyond", 1], ["back", 0.6 + MS_wallHalf]]; } forEach ["today", "turn", "clear"]; } forEach [90, 135]; } forEach ["run", "sprint"];
+	};
 	// The cells that carry the answer, for the soldier on a Headless Client.
 	case "client": { [["run", "sprint"], [90, 135, 180], [3, 6], _all] call _grid; };
 };

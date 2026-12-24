@@ -166,6 +166,15 @@ A method that passes 3 to 5 and misses 1 or 2 is reported as clean and not worth
 - *The check missed one way to stop.* In 5 of 3,012 takeovers by *turn*, all crouched with the rifle lowered, he stood one step sooner than the check had allowed for and then ran up to 0.45 m beside the checked ground. The check now covers that stop as well. *turn* and *today* are run again in all cells with the rifle lowered, and both results are reported.
 - One mission without the mod had every soldier in the drag pose from the start, the known fault of the test host, and is run again. Four cells of sprinters with 14 or 15 valid trials get six more each.
 
+**Added after that, before its runs: the ground past the spot.** By the letter *turn* misses the third criterion. In 10 of 3,012 takeovers he ran past the spot by more than the 0.75 m it allows, 1.08 m at most (bCombat today: 1.68 m). A stop asked for shortly before his next step takes hold one step later, and nothing in a script shows when that step comes. One more method, *clear*, is *turn* with one more thing to check: straight on past the spot, 1 m for an upright man and 0.6 m for a crouched one, nobody stands and there is no step and no water. A wall may stand there, since it stops him. That metre then counts as checked ground.
+
+| Panel | Cells | Machine and frames a second |
+| --- | --- | --- |
+| Clear | the six gaits of the fights × 0, 45, 90, 135, 180° × 3, 6, 10 m, *clear* | server, 30 and 60 |
+| Past | run and sprint, 90 and 135°, 6 m, a squadmate 1 m or the face of a wall 0.6 m past the spot, straight on. *today*, *turn*, *clear* | server, 30 and 60 |
+
+It is judged by the same criteria. It must refuse the squadmate in every trial, and beside the wall it must neither come nearer than 0.1 m nor hand back worse. How often a man stands there in the fights is asked in 16 more missions with the dry run, 80 m, low barriers.
+
 ## Resume
 
 Part 1 is read. Part 2 is running.

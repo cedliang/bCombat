@@ -2,6 +2,7 @@
 // soldier his hop, the prototype's check is asked as well and its answer noted with the request:
 //   mode # why not the stop # why not the stride # milliseconds # "corner" when the way to the cover has two legs
 //   # metres free past the spot, straight on from the last leg: 1 (the longest overrun of an upright stop), 0.6 or 0
+//   # "man" when somebody stands in the ground straight on past the spot that a late stop can carry him over
 // Nobody acts on it.
 MS_join = bcombat_fnc_hop_can_join;
 bcombat_fnc_hop_can_join = {
@@ -25,7 +26,9 @@ bcombat_fnc_hop_can_join = {
 					_past set [2, getTerrainHeightASL _past];
 					[_unit, _cover, _past, [0.3, 0.8, 1.3, 1.7], [], false, false] call bcombat_fnc_hop_capsule_clear
 				};
-				_r set ["what", [_r get "what", _answer select 0, _answer select 4, _answer select 5, _ms toFixed 2, ["", "corner"] select _corner, _free param [0, 0]] joinString "#"];
+				private _far = [0.6, 1] select ((toLowerANSI animationState _unit) find "amovpknl" != 0);
+				private _man = [_unit, _cover, _cover vectorAdd [_far * sin _dir, _far * cos _dir, 0]] call bcombat_fnc_hop_man_in_lane;
+				_r set ["what", [_r get "what", _answer select 0, _answer select 4, _answer select 5, _ms toFixed 2, ["", "corner"] select _corner, _free param [0, 0], ["", "man"] select _man] joinString "#"];
 			};
 		};
 	};

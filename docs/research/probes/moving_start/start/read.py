@@ -16,8 +16,11 @@ from statistics import mean, median, quantiles
 
 GAITS = ["walk", "tactical", "run", "sprint", "crouchup", "stalkup", "crouch", "stalk", "dive", "still"]
 CROUCHED = ("crouchup", "stalkup", "crouch", "stalk")
-METHODS = ["arma", "today", "brake", "carry", "upright", "turn"]
+METHODS = ["arma", "today", "brake", "carry", "upright", "turn", "clear"]
+TAKES = ("carry", "upright", "turn", "clear")
+# Metres past the spot, straight on, that a hop has checked: the ring round the spot, and what "clear" asks for on top.
 AHEAD = 0.45
+FARTHER = {"upright": 1.0, "crouched": 0.6}
 CUT = 1.1
 CLEAN = re.compile(r"^1111/-1/")
 
@@ -120,11 +123,12 @@ def measure(r):
         h = r["hops"][0]
         ways = [[turn(*map(float, q.split(","))) for q in way.split("/")] for way in h["path"].split("+")]
         on_past = []
+        ahead = FARTHER["crouched" if r["gait"] in CROUCHED else "upright"] if r["method"] == "clear" else AHEAD
         for w in ways:
             (ax, ay), (bx, by) = w[-2:]
-            k = AHEAD / (hypot(bx - ax, by - ay) or 1)
+            k = ahead / (hypot(bx - ax, by - ay) or 1)
             w.append((bx + (bx - ax) * k, by + (by - ay) * k))
-            on_past.append([(ax, ay), (bx + (bx - ax) * 9 * k, by + (by - ay) * 9 * k)])
+            on_past.append([(ax, ay), (bx + (bx - ax) * 4 * k / ahead, by + (by - ay) * 4 * k / ahead)])
         # Round a corner he changes legs early. The shipped corner search has checked that short cut as well.
         for w in ways[:] if "corner" in h["mode"] or (h["mode"] == "-" and len(ways[0]) == 4) else []:
             a, p1, z = w[-4], w[-3], w[-2]
@@ -147,12 +151,12 @@ def measure(r):
         m["slide"] = hypot(m["at"][1] - stops[0][1], m["at"][2] - stops[0][2]) if stops else 0
     # How near his middle came to the wall end's face or to the squadmate's middle: in his first hop, and up to the cover.
     m["block"] = m["blockAll"] = None
-    walls = ("wall", "shut", "corner")
+    walls = ("wall", "shut", "corner", "back")
     if r["obstacle"] and "blockAt" in r and (r["wall"] or r["obstacle"] not in walls):
         ahead, aside = (float(v) for v in str(r["blockAt"]).strip("[]").split(","))
         since = 0.3 if r["obstacle"] == "late" else 0
-        # The wall across the straight line of "corner" is turned with it, the others lie across his course.
-        t = b if r["obstacle"] == "corner" else 0
+        # The wall across the straight line of "corner" and "back" is turned with it, the others lie across his course.
+        t = b if r["obstacle"] in ("corner", "back") else 0
 
         def near(q):
             x, y = q[1] - aside, q[2] - ahead
@@ -224,7 +228,9 @@ def gains(cells, weights, reach):
                 return 0
             now, then = (middle(cells, (fps, on, g, b, d, "", m), name) for m in ("today", method))
             return None if now is None or then is None else now - then
-        for method in ("brake", "carry", "upright", "turn"):
+        for method in METHODS[2:]:
+            if not any(k[:2] == (fps, on) and k[6] == method for k in cells):
+                continue
             line, late, weight = [], [], 0
             for name in names:
                 got = [(gain(*k, method, name), n) for k, n in all_weights.items()]
@@ -242,13 +248,14 @@ def gains(cells, weights, reach):
         if reach:
             asked = load(reach)
             total = sum(n for *_, n in asked)
-            line = []
-            for name in names:
-                got = [(0 if c == "left" else gain(g, b, d, {"carry": "upright", "turn": "turn"}[c], name), n, c) for g, b, d, c, n in asked]
-                got = [(v, n, c) for v, n, c in got if v is not None]
-                in_reach = [(v, n) for v, n, c in got if c != "left"]
-                line.append(f"{sum(v * n for v, n in in_reach) / max(1, sum(n for _, n in in_reach)):+.2f} / {sum(v * n for v, n, _ in got) / max(1, sum(n for _, n, _ in got)):+.2f}")
-            print(f"| {fps} | {on} | as the check would choose in the fights: taken over / all refused | {total} asked | " + " | ".join(line) + " | |")
+            for choice, use in (("carried where the check allows it, else turn", {"carry": "upright", "turn": "turn"}), ("turn alone", {"carry": "turn", "turn": "turn"}), ("clear alone", {"carry": "clear", "turn": "clear"})):
+                line = []
+                for name in names:
+                    got = [(0 if c == "left" else gain(g, b, d, use[c], name), n, c) for g, b, d, c, n in asked]
+                    got = [(v, n, c) for v, n, c in got if v is not None]
+                    in_reach = [(v, n) for v, n, c in got if c != "left"]
+                    line.append(f"{sum(v * n for v, n in in_reach) / max(1, sum(n for _, n in in_reach)):+.2f} / {sum(v * n for v, n, _ in got) / max(1, sum(n for _, n, _ in got)):+.2f}")
+                print(f"| {fps} | {on} | over the requests of the dry run, {choice}: taken over / all refused | {total} asked | " + " | ".join(line) + " | |")
 
 
 def criteria(cells):
@@ -258,16 +265,16 @@ def criteria(cells):
     print("|" + " --- |" * 19)
     groups = defaultdict(list)
     for (fps, on, gait, _, _, obstacle, method), got in cells.items():
-        panel = "main" if not obstacle else obstacle if obstacle in ("squad", "corner") else "blocked"
+        panel = "main" if not obstacle else obstacle if obstacle in ("squad", "corner") else "past" if obstacle in ("beyond", "back") else "blocked"
         groups[fps, on, "still" if gait == "still" else panel, method] += [(c, obstacle) for c in got]
     for (fps, on, panel, method), all_ in sorted(groups.items(), key=lambda g: (*g[0][:3], METHODS.index(g[0][3]))):
         got = [(c[1], o) for c, o in all_ if c]
         ms = [m for m, _ in got]
         # Ground and obstacles are judged where the method took him over. A man it left alone is moved by the shipped code.
-        mine = [(m, o) for m, o in got if panel == "still" or method not in ("carry", "upright", "turn") or m["mode"].startswith(("carry", "turn"))]
+        mine = [(m, o) for m, o in got if panel == "still" or method not in TAKES or m["mode"].startswith(("carry", "turn"))]
         col = lambda k: sorted(m[k] for m in (ms if k in ("jump", "step", "maxTurn") else [m for m, _ in mine]) if m.get(k) is not None)
         high = lambda v, form="{:.2f}": f"{form.format(v[min(len(v) - 1, int(len(v) * 0.99))])} / {form.format(v[-1])}" if v else "-"
-        limit = lambda o: 0.35 if o in ("man", "late") else 0.1
+        limit = lambda o: 0.35 if o in ("man", "late", "beyond") else 0.1
         near = [sum(m[k] is not None and m[k] < limit(o) for m, o in mine) for k in ("block", "blockAll")]
         obstacles = [m for m, o in mine if m["block"] is not None]
         print("| " + " | ".join(map(str, [fps, on, panel, method, len(all_), len(got), sum(m["mode"].startswith(("carry", "turn")) for m in ms), high(col("off")), f"{sum(v > 0.3 for v in col('off'))} of {len(col('off'))}", f"{col('aside')[-1]:.2f}" if col("aside") else "-", high(col("past")),
@@ -343,7 +350,7 @@ def by_bearing(cells, weights):
                     for (g, b1, d), n in all_weights.items():
                         if b is not None and b1 != b:
                             continue
-                        use = "carry" if method == "upright" and g in CROUCHED else "turn" if g == "dive" and method in ("carry", "upright") else method
+                        use = "carry" if method == "upright" and g in CROUCHED else "turn" if g == "dive" and method in TAKES else method
                         v = middle(cells, (fps, "server", g, b1, d, "", use), name)
                         if v is not None:
                             got.append((v, n))
@@ -368,8 +375,8 @@ def write(cells, path, order):
             most = lambda k: num(max(col(k)) if col(k) else None)
             of = lambda k: f"{sum(col(k))}/{len(col(k))}" if col(k) else ""
             fps, on, gait, bearing, dist, obstacle, method = key
-            panel = {"": "main", "squad": "squad", "corner": "corner"}.get(obstacle, "blocked") if on == "server" else "client"
-            panel = "raised" if gait in ("crouchup", "stalkup") else panel
+            panel = {"": "main", "squad": "squad", "corner": "corner", "beyond": "past", "back": "past"}.get(obstacle, "blocked") if on == "server" else "client"
+            panel = "clear" if method == "clear" and panel == "main" else "raised" if gait in ("crouchup", "stalkup") else panel
             command = f"start/run.py start/start.sqf 1 --fps {fps}{' --plain' if method == 'arma' else ''}{' --hc' if on == 'client' else ''} --set 'MS_panel=\"{panel}\";MS_only=[\"{gait}\",{bearing},{dist},\"{method}\",\"{obstacle}\"];MS_reps=16;' --out OUT"
             w.writerow([fps, on, gait, bearing, dist, obstacle, method, len(cells[key]), len(got), len(cells[key]) - len(got), len(col("half")), med("half"), len(col("two")), med("two"), *quart("two"),
                         len(col("stand")), med("stand"), *quart("stand"), med("miss"), med("stray"), most("off"), most("aside"), most("past"), med("slide"), med("turns", "{:.0f}"), most("maxTurn"), most("step"), most("jump"),

@@ -5,11 +5,22 @@
 //   "upright"    the same in the upright run, crouched on arrival, for a man who is up
 //   "turn"       stopped by the hop itself and turned meanwhile, the run asked for once 75 degrees or less are left; an
 //                upright run if he is up, else the crouched one
+//   "clear"      the same, and only where nobody stands straight on past the spot: 1 m upright, 0.6 m crouched
 // "carry" and "upright" fall back to the stop of "turn" where the arc is refused or the way goes round a corner. Where that is refused too he is left to
 // the shipped code, and so is everyone else, and every later hop of the same soldier.
 
-MS_active = { private _u = _this; (_u getVariable ["MS_method", ""]) in ["carry", "upright", "turn"] && { (_u getVariable ["MS_hops", []]) isEqualTo [] } };
-MS_upright = { private _u = _this; (_u getVariable ["MS_method", ""]) in ["upright", "turn"] && { (toLowerANSI animationState _u) find "amovpknl" != 0 } };
+MS_active = { private _u = _this; (_u getVariable ["MS_method", ""]) in ["carry", "upright", "turn", "clear"] && { (_u getVariable ["MS_hops", []]) isEqualTo [] } };
+MS_upright = { private _u = _this; (_u getVariable ["MS_method", ""]) in ["upright", "turn", "clear"] && { (toLowerANSI animationState _u) find "amovpknl" != 0 } };
+
+// A stop asked for shortly before his next step carries him past the spot, 1.08 m at most upright and 0.78 m crouched.
+// Straight on from the last leg _from to _spot nobody may stand in that ground, since an animation passes through a man,
+// and it must be dry and without a step. A wall may stand there: it stops him.
+MS_pastFree = {
+	params ["_unit", "_from", "_spot", "_metres"];
+	private _dir = _from getDir _spot;
+	private _end = _spot vectorAdd [_metres * sin _dir, _metres * cos _dir, 0];
+	!surfaceIsWater _end && { abs (getTerrainHeightASL _end - (_spot select 2)) <= 0.45 } && { !([_unit, _spot, _end] call bcombat_fnc_hop_man_in_lane) }
+};
 
 MS_ship_can_join = bcombat_fnc_hop_can_join;
 bcombat_fnc_hop_can_join = {
@@ -22,8 +33,18 @@ bcombat_fnc_hop_can_join = {
 		isNil {
 			private _t = diag_tickTime;
 			// The first leg round a corner is not the spot: he is stopped for it, as the shipped corner hop starts from rest.
-			private _corner = _to distance2D (_unit getVariable ["MS_goal", _to]) > 0.1;
-			_answer = [_unit, _to, _unit call MS_upright, [["carry", "turn"], ["turn"]] select (_corner || { (_unit getVariable "MS_method") == "turn" }), _offset] call MS_takeover;
+			private _goal = _unit getVariable ["MS_goal", _to];
+			private _corner = _to distance2D _goal > 0.1;
+			private _method = _unit getVariable "MS_method";
+			_answer = [_unit, _to, _unit call MS_upright, [["carry", "turn"], ["turn"]] select (_corner || { _method in ["turn", "clear"] }), _offset] call MS_takeover;
+			if (_method == "clear" && { _answer select 0 != "" }) then {
+				private _spot = [_goal select 0, _goal select 1, getTerrainHeightASL _goal];
+				private _metres = [0.6, 1] select (_unit call MS_upright);
+				private _before = if (_corner) then { [_to] } else { (_answer select 2) apply { _x select (count _x - 2) } };
+				if ((_before findIf { !([_unit, _x, _spot, _metres] call MS_pastFree) }) >= 0) then {
+					_answer = ["", "a man past the spot", [], 0, "a man past the spot", _answer select 5];
+				};
+			};
 			_unit setVariable ["MS_taken", [_answer, (diag_tickTime - _t) * 1000, getPosASL _unit, _to]];
 			_unit setVariable ["MS_checks", (_unit getVariable ["MS_checks", 0]) + 1];
 		};

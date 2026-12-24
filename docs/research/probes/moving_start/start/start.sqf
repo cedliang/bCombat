@@ -1,15 +1,22 @@
 // Part 2: a soldier on a waypoint, at a steady gait, is given a cover. plans.sqf lists the cells of the panel MS_panel as
 // [gait, bearing, distance, method, obstacle, where it stands]. Every cell has MS_reps trials, spread over MS_missions
 // missions and both sides. The records are named in read.py.
-//   method    today, brake, carry, upright, turn (with the mod, prototype.sqf), arma (doMove and nothing else)
+//   method    today, brake, carry, upright, turn, clear (with the mod, prototype.sqf), arma (doMove and nothing else)
 //   after     by the number of the repeat. "order": a doMove 15 m off once he stands; "waypoint": left alone, does he go on?
 //   obstacle  "": none. "squad": none either, but he is the last man of a squad of four that runs on. "wall": the end
 //             of a wall in the ground a turning runner sweeps, clear of the ground a stop needs. "shut": a wall end that closes
-//             that too. "corner": a wall end across the straight line. "man": a squadmate in the swept ground. "late": he appears there 0.3 s after the cover is named
+//             that too. "corner": a wall end across the straight line. "man": a squadmate in the swept ground. "late": he appears there 0.3 s after the cover is named.
+//             "beyond" and "back": a squadmate 1 m or the face of a wall 0.6 m past the spot, straight on
 // The cover is a high wall 1.45 m beyond the spot, square to a threat 60 m off at 90 degrees to his motion, on the side of
 // the cover. There is no enemy: the threat is a point. He counts as under fire until he is there, as in a fight.
 call compile preprocessFileLineNumbers "ms_arc.sqf";
 if (MS_mod) then { call compile preprocessFileLineNumbers "ms_prototype.sqf"; };
+MS_wallHalf = 0;
+isNil {
+	private _wall = createVehicle ["Land_CncWall4_F", [100, 100, 0], [], 0, "CAN_COLLIDE"];
+	MS_wallHalf = (boundingBoxReal [_wall, "Geometry"]) select 1 select 1;
+	deleteVehicle _wall;
+};
 private _cells = call compile preprocessFileLineNumbers "ms_plans.sqf";
 if (isNil "MS_mood") then { MS_mood = "COMBAT"; };
 MS_window = 12;
@@ -43,18 +50,18 @@ MS_ask = {
 	if (MS_mood != "AWARE") then { (group _u) setBehaviour MS_mood; };
 	// The obstacle stands off the straight line, at the outside of the arc.
 	private _what = _rec get "obstacle";
-	if (_what in ["wall", "shut", "corner", "man", "late"]) then {
+	if (_what in ["wall", "shut", "corner", "back", "man", "beyond", "late"]) then {
 		(_rec get "spot") params ["_ahead", "_aside"];
 		private _fwd = [sin _course, cos _course, 0];
 		_rec set ["block", (_from vectorAdd (_fwd vectorMultiply _ahead)) vectorAdd (_out vectorMultiply _aside)];
 		_rec set ["blockAt", [_ahead, _aside]];
-		if (_what in ["wall", "shut", "corner"]) then {
+		if (_what in ["wall", "shut", "corner", "back"]) then {
 			private _o = createVehicle ["Land_CncWall4_F", (_rec get "block"), [], 0, "CAN_COLLIDE"];
-			_o setDir (_course + ([0, _side * (_rec get "bearing")] select (_what == "corner")));
+			_o setDir (_course + ([0, _side * (_rec get "bearing")] select (_what in ["corner", "back"])));
 			_o setPosATL (_rec get "block");
 			MS_things pushBack _o;
 		};
-		if (_what == "man") then { [_u, _rec] call MS_mate; };
+		if (_what in ["man", "beyond"]) then { [_u, _rec] call MS_mate; };
 	};
 	_rec set ["phase", 2];
 	_rec set ["go", false];
@@ -81,7 +88,7 @@ MS_go = {
 		_u forceSpeed 0.01;
 	};
 	// A takeover that is refused outright leaves him to the shipped code from here on.
-	if (_method in ["carry", "upright", "turn"] && { _moving }) then {
+	if (_method in ["carry", "upright", "turn", "clear"] && { _moving }) then {
 		private _why = ([_u, _goal] call bcombat_fnc_hop_probe) get "why";
 		(_u getVariable ["MS_taken", [["", ""], 0]]) params ["_answer", "_ms"];
 		_rec set ["ms", _ms];
@@ -196,7 +203,7 @@ for "_wave" from 0 to _waves - 1 do {
 			["obstacle", _obstacle], ["spot", _spot], ["side", [1, -1] select (_rep mod 2)], ["phase", 0]];
 		_u setVariable ["MS_method", _method];
 		_u setVariable ["MS_hops", []];
-		if (_obstacle in ["man", "late"]) then {
+		if (_obstacle in ["man", "beyond", "late"]) then {
 			private _m = (group _u) createUnit ["B_Soldier_F", _start vectorAdd [0, -60, 0], [], 0, "CAN_COLLIDE"];
 			(group _u) selectLeader _u;
 			_m disableAI "ALL";
