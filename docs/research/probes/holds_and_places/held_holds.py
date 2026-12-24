@@ -14,6 +14,10 @@ himself within 3 s, the reported place is within 5 m of the truth and the observ
 A shot logged with that flag counts too. The soldier's own clocks are not in these logs: the exit rule reads
 targetKnowledge (seen or endangered within 10 s), which can be fresher than this.
 
+A rise to shoot is not a record of its own here: the frame's task code reads "hold" for the whole hold, so a rise
+shows only as a frame at which a soldier who knelt or lay earlier in the hold is standing. Frames are about 1.3 s
+apart and the last frames of a hold can show him standing because he is already leaving, so read it as an upper bound.
+
 "A line as he is" is frame field 13, observer truth: one of the three nearest living enemies within 300 m is in view
 from his eyes at that frame. What a rise, a step or a short move would have shown is not in these logs.
 """
@@ -125,7 +129,7 @@ def holds_of(m):
                      point=sum(bool(f[1][15]) for f in blind_frames) / len(blind_frames) if blind_frames else None,
                      mate=sum(sees(mates, f[0], 0.7) for f in blind_frames) / len(blind_frames) if blind_frames else None,
                      side=sum(sees(side, f[0], 0.7) for f in blind_frames) / len(blind_frames) if blind_frames else None,
-                     peeks=sum(1 for t, k, d in evs if k == 'own' and d[0] in ('peek', 'lean') and d[1] in ('moving', 'entered', 'requested') and t0 <= t <= t1))
+                     rose=rose(inside))
             if how in ('released', 'departed', 'replaced'):
                 h['mate_at_end'] = sees(mates, t1, 3)
                 h['mate_10'] = sees(mates, t1, 10)
@@ -146,6 +150,17 @@ def holds_of(m):
                     h['next_dist'] = dist(place, (f[1][1], f[1][2]))
             out.append(h)
     return out
+
+
+def rose(inside):
+    """Whether a frame shows him standing after an earlier frame of the hold showed him kneeling or lying."""
+    low = False
+    for _, f in inside:
+        if f[5] in (1, 2):
+            low = True
+        elif f[5] == 0 and low:
+            return True
+    return False
 
 
 def blind_seconds(inside, t0, t1):
@@ -201,7 +216,7 @@ def main():
         held = sum(h['length'] for h in hs)
         print(f'   held seconds: {held / n:.0f} a fight, {sum(h["blind_s"] for h in hs) / held:.0%} of them without a sighting of his own')
         print(f'   fired during the hold: blind {pct(sum(h["fired"] > 0 for h in blind), len(blind))}, with a sighting {pct(sum(h["fired"] > 0 for h in seen), len(seen))}')
-        print(f'   a look, lean or step of the mod during the hold: blind {pct(sum(h["peeks"] > 0 for h in blind), len(blind))}, with a sighting {pct(sum(h["peeks"] > 0 for h in seen), len(seen))}')
+        print(f'   stood up at some frame after kneeling or lying in the hold: blind {pct(sum(h["rose"] for h in blind), len(blind))}, with a sighting {pct(sum(h["rose"] for h in seen), len(seen))}')
         print('   stance most of the hold (blind): ' + ', '.join(f'{("standing", "kneeling", "prone", "other")[k]} {v}' for k, v in sorted(collections.Counter(h['stance'] for h in blind).items())))
         fr = [h for h in blind if h['line'] is not None]
         print(f'   blind frames with a line as he is (truth): {statistics.mean(h["line"] for h in fr):.0%}; blind holds with such a line at any frame: {pct(sum(h["line"] > 0 for h in fr), len(fr))}')

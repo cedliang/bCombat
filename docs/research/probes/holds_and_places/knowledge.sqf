@@ -128,11 +128,7 @@ private _all = [];
 		{
 			private _role = _x;
 			private _at = (_spots select (_spots findIf { (_x select 0) == _role })) select 1;
-			private _g = _squads select (["S1", "M1", "M2", "N1", "N2", "F1", "V1"] find _role max 2 min 5) - 2;
-			if (_role in ["S1", "M1", "M2"]) then { _g = _squads select 0; };
-			if (_role in ["N1", "N2"]) then { _g = _squads select 1; };
-			if (_role == "F1") then { _g = _squads select 2; };
-			if (_role == "V1") then { _g = _squads select 3; };
+			private _g = _squads select ([0, 0, 0, 1, 1, 2, 3] select (["S1", "M1", "M2", "N1", "N2", "F1", "V1"] find _role));
 			private _u = _g createUnit ["B_Soldier_F", _at, [], 0, "NONE"];
 			_u setPosATL _at;
 			_u setDir (_at getDir _ePos);
