@@ -175,6 +175,8 @@ A method that passes 3 to 5 and misses 1 or 2 is reported as clean and not worth
 
 It is judged by the same criteria. It must refuse the squadmate in every trial, and beside the wall it must neither come nearer than 0.1 m nor hand back worse. How often a man stands there in the fights is asked in 16 more missions with the dry run, 80 m, low barriers.
 
+**Corrected after the first of these runs, before it was run again.** Two things written above were wrong. A wall does not stop him: a driven body goes through walls, as the head of [`hop.sqf`](../../addons/main/lib/hop.sqf) says, and beside the wall one guarded man of 72 ended inside it. And the overruns do not come from stops asked for late, which are asked for farther out. They come from the 2% of stops that take one step more than the others although they were asked for right after a step. *clear* now refuses solid things in the ground past the spot as well, and the panel *Past* is run again with that. The panel *Clear* is not: its soldiers move the same way, and in its scene the cover's own wall stands 0.94 m past the spot when the cover is at 90°, so that all of these would be refused.
+
 ## Resume
 
 Part 1 is read. Part 2 is running.

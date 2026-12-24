@@ -5,21 +5,23 @@
 //   "upright"    the same in the upright run, crouched on arrival, for a man who is up
 //   "turn"       stopped by the hop itself and turned meanwhile, the run asked for once 75 degrees or less are left; an
 //                upright run if he is up, else the crouched one
-//   "clear"      the same, and only where nobody stands straight on past the spot: 1 m upright, 0.6 m crouched
+//   "clear"      the same, and only where the ground straight on past the spot is free: 1 m upright, 0.6 m crouched
 // "carry" and "upright" fall back to the stop of "turn" where the arc is refused or the way goes round a corner. Where that is refused too he is left to
 // the shipped code, and so is everyone else, and every later hop of the same soldier.
 
 MS_active = { private _u = _this; (_u getVariable ["MS_method", ""]) in ["carry", "upright", "turn", "clear"] && { (_u getVariable ["MS_hops", []]) isEqualTo [] } };
 MS_upright = { private _u = _this; (_u getVariable ["MS_method", ""]) in ["upright", "turn", "clear"] && { (toLowerANSI animationState _u) find "amovpknl" != 0 } };
 
-// A stop asked for shortly before his next step carries him past the spot, 1.08 m at most upright and 0.78 m crouched.
-// Straight on from the last leg _from to _spot nobody may stand in that ground, since an animation passes through a man,
-// and it must be dry and without a step. A wall may stand there: it stops him.
+// Two stops in a hundred take one step more than the others and carry him past the spot, 1.08 m at most upright and 0.78 m
+// crouched. An animation passes through men and walls alike, so straight on from the last leg _from to _spot that ground
+// must be free of both, dry and without a step.
 MS_pastFree = {
 	params ["_unit", "_from", "_spot", "_metres"];
 	private _dir = _from getDir _spot;
 	private _end = _spot vectorAdd [_metres * sin _dir, _metres * cos _dir, 0];
-	!surfaceIsWater _end && { abs (getTerrainHeightASL _end - (_spot select 2)) <= 0.45 } && { !([_unit, _spot, _end] call bcombat_fnc_hop_man_in_lane) }
+	!surfaceIsWater _end && { abs (getTerrainHeightASL _end - (_spot select 2)) <= 0.45 }
+	&& { !([_unit, _spot, _end] call bcombat_fnc_hop_man_in_lane) }
+	&& { [_unit, _spot, _end, [0.3, 0.8, 1.3, 1.7], [], false, false] call bcombat_fnc_hop_capsule_clear }
 };
 
 MS_ship_can_join = bcombat_fnc_hop_can_join;
@@ -42,7 +44,7 @@ bcombat_fnc_hop_can_join = {
 				private _metres = [0.6, 1] select (_unit call MS_upright);
 				private _before = if (_corner) then { [_to] } else { (_answer select 2) apply { _x select (count _x - 2) } };
 				if ((_before findIf { !([_unit, _x, _spot, _metres] call MS_pastFree) }) >= 0) then {
-					_answer = ["", "a man past the spot", [], 0, "a man past the spot", _answer select 5];
+					_answer = ["", "not free past the spot", [], 0, "not free past the spot", _answer select 5];
 				};
 			};
 			_unit setVariable ["MS_taken", [_answer, (diag_tickTime - _t) * 1000, getPosASL _unit, _to]];

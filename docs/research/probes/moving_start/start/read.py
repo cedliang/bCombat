@@ -36,11 +36,11 @@ def to_path(p, points):
     return min(to_segment(p, a, b) for a, b in zip(points, points[1:]))
 
 
-def trials(paths, again=None):
+def trials(paths, again=()):
     for path in paths:
         lines = path.read_text(errors="replace").splitlines()
         meta = json.loads(lines[0])
-        meta["again"] = again is not None and again in path.parents
+        meta["again"] = any(a in path.parents for a in again)
         names, rs, perf = {}, {}, None
         for line in lines[1:]:
             if "[MS] " not in line:
@@ -69,7 +69,11 @@ def trials(paths, again=None):
                 number, _, rest = rest.partition(" ")
                 r = rs[int(number)]
                 if kind == "H":
-                    r["hops"].append(dict(p.partition("=")[::2] for p in rest.split()))
+                    h = dict(p.partition("=")[::2] for p in rest.split())
+                    if len(line) > 1030:
+                        # The log cuts a line here: within the last of the checked ways, or within the place where he braked.
+                        h["path"], h["end"] = h["path"] if "end" in h else h["path"].rpartition("+")[0], "-"
+                    r["hops"].append(h)
                 elif kind == "O":
                     r["notes"] += [n.split("~") for n in rest.split(";")]
                 else:
@@ -388,13 +392,13 @@ def main():
     parser.add_argument("paths", type=Path, nargs="+")
     parser.add_argument("--weights", type=Path, help="refused requests by cell, written by ../fights/read.py --weights")
     parser.add_argument("--reach", type=Path, help="the same from missions with the dry run of the prototype")
-    parser.add_argument("--replace", type=Path, help="a folder whose cells take the place of the same cells elsewhere")
+    parser.add_argument("--replace", type=Path, action="append", default=[], help="a folder whose cells take the place of the same cells elsewhere; may be given again")
     parser.add_argument("--tsv", type=Path, help="write one line a cell")
     args = parser.parse_args()
-    files = [f for p in args.paths + ([args.replace] if args.replace else []) for f in (sorted(p.glob("start-*.rpt")) if p.is_dir() else [p])]
+    files = [f for p in args.paths + args.replace for f in (sorted(p.glob("start-*.rpt")) if p.is_dir() else [p])]
     cells, out, whys, health = defaultdict(list), Counter(), defaultdict(Counter), []
     replaced, stuck = set(), []
-    for meta, perf, rs in trials(sorted(files, key=lambda f: args.replace not in f.parents), args.replace):
+    for meta, perf, rs in trials(sorted(files, key=lambda f: not any(a in f.parents for a in args.replace)), args.replace):
         if meta["stuck"]:
             stuck.append((meta["fps"], meta["mission"], "without the mod" if not any("accepted" in r for r in rs) else "with it"))
             continue
