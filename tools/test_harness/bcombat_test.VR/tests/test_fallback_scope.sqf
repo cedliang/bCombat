@@ -69,13 +69,19 @@ private _squad = {
 	_men
 };
 
-// Watches the squads for _time s: for each one [soldiers seen held at forced speed 0, soldiers who signalled, shots,
-// soldiers who know of the enemy]. The signal shows only now and then, but whoever may give it has its cooldown written.
+// Watches the squads for _time s, and up to 45 s while a squad on foot has not fired: Arma now and then takes longer over the
+// first shot, and until then the case has not begun. For each squad [soldiers seen held at forced speed 0, soldiers who
+// signalled, shots, soldiers who know of the enemy]. The signal shows only now and then, but whoever may give it has its cooldown written.
 private _watch = {
 	params ["_squads", "_time"];
 	private _held = _squads apply { [] };
 	private _end = time + _time;
-	while { time < _end } do {
+	private _latest = time + 45;
+	private _silent = {
+		private _men = _x;
+		isNull objectParent (_men select 0) && { _men findIf { (_x getVariable ["BCT_shots", 0]) > 0 } < 0 }
+	};
+	while { time < _end || { time < _latest && { _squads findIf _silent >= 0 } } } do {
 		{
 			private _seen = _held select _forEachIndex;
 			{ if (getForcedSpeed _x == 0) then { _seen pushBackUnique _x; }; } forEach _x;
