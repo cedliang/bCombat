@@ -33,6 +33,8 @@ def make_synthetic_ab_run(
     fail_last_head: bool = False,
     v125_missing_fields: bool = False,
     forced: dict | None = None,
+    clock: dict | None = None,
+    lost_pair: int | None = None,
 ) -> Path:
     run_dir = root / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -202,6 +204,20 @@ def make_synthetic_ab_run(
     }
     if forced is not None:
         meta["forced_settings"] = forced
+    if clock:
+        client = clock.get("idle_client", False)
+        fps = clock.get("server_fps", 60)
+        census = {"delays": clock.get("delays", 2)}
+        meta["clock"] = dict(time_scale=2, server_fps=fps, idle_client=client,
+                             census=dict(base=census, head=census), missions=[])
+        for pair, mapping in enumerate(plan, 1):
+            for side in ("base", "head"):
+                clipped = pair == lost_pair and side == "head"
+                scenario = dict(benchmark="bench_teamfight", scenario=next(iter(mapping)).split("/")[1],
+                                mission_s=20, real_s=10, frames=10 * fps, lost=int(clipped),
+                                median_ms=32, p95_ms=34, max_ms=100 if clipped else 40, lag_s=10 if client else None)
+                meta["clock"]["missions"].append(dict(side=side, pair=pair, scenarios=[scenario],
+                                                      reasons=["lost step"] if clipped else []))
     ba_manifest.publish(run_dir, report, meta)
     return run_dir
 
@@ -289,6 +305,33 @@ class TeamfightToolsTest(unittest.TestCase):
         self.assertEqual(len(tfa.analyze_runs([old, suite])["runs"]), 2)
         with self.assertRaisesRegex(ValueError, "different set of forced settings"):
             tfa.analyze_runs([old, shipped])
+
+    def test_accelerated_teamfight_reports_and_exclusions(self):
+        fast = make_synthetic_ab_run(self.root, "fast1-example", clock={"server_fps": 60}, lost_pair=3)
+        result = tfa.analyze_runs([fast])
+        self.assertTrue(tfa.render_markdown(result).startswith(ba_manifest.ACCELERATED_WARNING))
+        self.assertIn("1/8 missions excluded", tfa.render_markdown(result))
+        self.assertEqual([m["status"] for m in result["ledger"] if m["pair_index"] == 3],
+                         ["partner_excluded", "clock_excluded"])
+        family = result["families"]["broken_ground_24v24"]
+        self.assertEqual(family["ok_pairs"], 3)
+        self.assertEqual(family["metrics"]["aFwdM"]["paired_n"], 3)
+        replay = self.root / "replay.html"
+        payload = tfr.generate_html([fast], replay)
+        self.assertIn("Accelerated", payload["title"])
+        self.assertTrue(tfr.validate_replay_against_raw(replay, [fast])["ok"])
+
+    def test_incompatible_clocks_never_enter_teamfight_comparisons(self):
+        fast = make_synthetic_ab_run(self.root, "fast1-example", clock={"server_fps": 60}, same_build=False)
+        normal = make_synthetic_ab_run(self.root, "ab1-normal", same_build=False)
+        with self.assertRaisesRegex(ValueError, "clock time_scale"):
+            tfa.analyze_runs([fast, normal])
+        for key, value in (("server_fps", 30), ("idle_client", True), ("delays", 3)):
+            other = make_synthetic_ab_run(self.root, "fast1-" + key, clock={key: value}, same_build=False)
+            with self.assertRaisesRegex(ValueError, "incompatible clock"):
+                tfa.analyze_runs([fast, other])
+            with self.assertRaisesRegex(ValueError, "incompatible clock"):
+                tfa.analyze_runs([fast], minimal_dirs=[other])
 
     def test_v125_missing_fields_graceful(self):
         run_dir = make_synthetic_ab_run(self.root, "ab1-v12500000003", repeats=1, same_build=False, v125_missing_fields=True)

@@ -7,6 +7,7 @@ from fractions import Fraction
 from statistics import mean
 
 from .artifacts import Case, Run
+from .manifest import accelerated
 from .metrics import unit
 
 
@@ -46,6 +47,8 @@ def per_run(run: Run, case: Case, metric: str, trial: int | None) -> dict:
     layouts = set()
     repeats = []
     for rep in case.repeats:
+        if rep in case.excluded_repeats:
+            continue
         pair = {"rep": rep, "worker": case.workers.get(rep)}
         for role, side in zip(("baseline", "candidate"), run.sides):
             cells = []
@@ -61,7 +64,9 @@ def per_run(run: Run, case: Case, metric: str, trial: int | None) -> dict:
     left, right = sample(all_cells["baseline"]), sample(all_cells["candidate"])
     kinds = {left["kind"], right["kind"]} - {"empty"}
     reason = ""
-    if len(kinds) > 1 or "mixed" in kinds:
+    if not repeats:
+        reason = "no mission pair met the clock requirements"
+    elif len(kinds) > 1 or "mixed" in kinds:
         reason = "mixed numeric and categorical values"
     elif left["missing"] or right["missing"]:
         reason = "missing trials"
@@ -186,6 +191,7 @@ def provenance(run: Run, filters: dict) -> dict:
             continue
         cases.append({
             "benchmark": bench, "scenario": scenario, "trials": case.trials, "workers": case.workers,
+            **({"excluded_repeats": sorted(case.excluded_repeats)} if case.excluded_repeats else {}),
             "rows": [{"build": side, "rep": rep, "trial": trial,
                       "values": {k: v for k, v in row.items() if matches(k, filters["metric"])}}
                      for (side, rep, trial), row in sorted(case.rows.items()) if filters["trial"] in (None, trial)],
@@ -202,7 +208,9 @@ def analyse(runs: list[Run], baseline: str, filters: dict) -> dict:
     by_candidate = defaultdict(list)
     for run in sorted(runs, key=lambda r: r.name):
         by_candidate[run.ids[1]].append(run)
-    references = make_group(baseline, by_candidate.pop(baseline, []), filters)
+    # An accelerated A/A can describe one experiment, never act as a noise reference.
+    fast = runs[0].manifest and accelerated(runs[0].manifest["metadata"])
+    references = make_group(baseline, [] if fast else by_candidate.pop(baseline, []), filters)
     comparisons = [make_group(build, inputs, filters) for build, inputs in sorted(by_candidate.items())]
     lookup = {scenario_key(m): m for m in references["metrics"]}
     for comparison in comparisons:

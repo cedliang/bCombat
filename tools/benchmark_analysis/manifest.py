@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 
@@ -11,6 +12,8 @@ from .tables import TABLE_SUM
 
 INPUTS = ("rows.csv", "plan.json", "report.md")
 MANIFEST = "manifest.json"
+ACCELERATED_PREFIX = "fast1-"
+ACCELERATED_WARNING = "> **Accelerated 2× benchmark.** Screening only. Only normal speed can support a merge or release."
 MARKER = "- Artifact manifest"
 SHA256 = r"[0-9a-f]{64}"
 REVISION = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
@@ -29,8 +32,85 @@ def frame_settings(meta: dict) -> dict:
 def describe_frame(meta: dict) -> str:
     frame = frame_settings(meta)
     idle = "stock (engine 30)" if frame["idle_fps"] is None else frame["idle_fps"]
-    limit = "1000 on the server, none on the client" if frame["limit_fps"] is None else frame["limit_fps"]
+    if meta.get("clock", {}).get("idle_client"):
+        limit = f"{meta['clock']['server_fps']} on the server with an idle client"
+    elif frame["limit_fps"] is None:
+        limit = "1000 on the server, none on the client"
+    else:
+        limit = frame["limit_fps"]
     return f"idle cap {idle} · -limitFPS {limit}{' · step trace' if frame['step_trace'] else ''}"
+
+
+def accelerated(meta: dict) -> bool:
+    return meta.get("clock", {}).get("time_scale") == 2
+
+
+def clock_reasons(clock: dict, scenario: dict) -> list[str]:
+    """Apply the same per-scenario admission rules at collection and review."""
+    def number(value):
+        return type(value) in (int, float) and math.isfinite(value)
+
+    if (any(not number(scenario.get(k)) or scenario[k] <= 0 for k in ("mission_s", "real_s", "frames"))
+            or type(scenario.get("lost")) is not int or scenario["lost"] < 0
+            or any(not number(scenario.get(k)) for k in ("median_ms", "p95_ms", "max_ms"))
+            or not 0 <= scenario["median_ms"] <= scenario["p95_ms"] <= scenario["max_ms"]):
+        return ["missing or invalid clock measurements"]
+    reasons = []
+    scale = clock["time_scale"]
+    target = clock["server_fps"] / scale
+    speed = scenario["mission_s"] / scenario["real_s"]
+    rate = scenario["frames"] / scenario["mission_s"]
+    if not 0.97 * scale <= speed <= 1.03 * scale:
+        reasons.append(f"speed {speed:.4g}× outside ±3% of {scale}×")
+    if not 0.90 * target <= rate <= 1.10 * target:
+        reasons.append(f"{rate:.4g} frames/mission s outside ±10% of {target:g}")
+    if scenario["lost"] or scenario["max_ms"] >= 99.9:
+        reasons.append(f"{scenario['lost']} lost step(s) at the 100 ms ceiling" if scenario["lost"]
+                       else "maximum step reached the 100 ms ceiling")
+    if clock["idle_client"] and not number(scenario.get("lag_s")):
+        reasons.append("missing client lag")
+    elif not clock["idle_client"] and scenario.get("lag_s") is not None:
+        reasons.append("unexpected client lag")
+    return reasons
+
+
+def excluded_pairs(meta: dict) -> set[int]:
+    return {m["pair"] for m in meta.get("clock", {}).get("missions", []) if m["reasons"]}
+
+
+def clock_lines(meta: dict) -> list[str]:
+    if "clock" not in meta:
+        return []
+    clock = meta["clock"]
+    client = "idle client" if clock["idle_client"] else "no client"
+    bad = [m for m in clock["missions"] if m["reasons"]]
+    pairs = len(clock["missions"]) // 2
+    lines = [f"Clock · {clock['time_scale']}× · target {clock['server_fps']} server FPS · {client} · "
+             f"{len(bad)}/{2 * pairs} missions excluded · {pairs - len(excluded_pairs(meta))}/{pairs} pairs retained"]
+    if accelerated(meta):
+        lines.append("Compensation census SHA-256 · " + " · ".join(
+            f"{side} {digest(clock['census'][side])}" for side in ("base", "head")))
+    lines.extend(f"Excluded {m['side']}-s{m['pair']} · " + ", ".join(m["reasons"]) for m in bad)
+    return lines
+
+
+def check_clocks(inputs: list[tuple[str, dict]]) -> None:
+    """Match requests and the complete census. Reversing the same two builds is safe."""
+    seen = {}
+    for name, meta in inputs:
+        clock = meta.get("clock", {})
+        fields = {k: clock.get(k) for k in ("time_scale", "server_fps", "idle_client")}
+        if accelerated(meta):
+            fingerprints = []
+            for side, census in clock["census"].items():
+                fingerprint = digest(census)
+                fingerprints.append(fingerprint)
+                fields["census " + meta["builds"][side]["mod_sha256"]] = fingerprint
+            fields["compensation census"] = sorted(fingerprints)
+        for field, value in fields.items():
+            other, expected = seen.setdefault(field, (name, value))
+            if value != expected:
+                raise ValueError(f"incompatible clock {field} in {other} and {name}, analyse separately")
 
 
 # bCombat settings a run forced on top of the shipped defaults (run_tests.py ab --force-setting), as written in the
@@ -104,6 +184,9 @@ def marker(data: dict) -> str:
 
 def publish(path: Path, report: str, metadata: dict) -> str:
     validate_metadata(metadata)
+    validate_clock(path, metadata)
+    if accelerated(metadata):
+        report = ACCELERATED_WARNING + "\n\n" + report
     data = {"version": 1, "run_id": path.name, "metadata": metadata,
             "files": {name: file_digest(path / name) for name in INPUTS if name != "report.md"}}
     report = report.replace("# bCombat A/B benchmark\n\n", "# bCombat A/B benchmark\n\n" + marker(data) + "\n", 1)
@@ -184,12 +267,52 @@ def validate_metadata(meta: dict) -> None:
                 and all(v is None or re.fullmatch(r"\d+(?:\.\d+)+", v) for v in versions), key)
 
 
+def validate_clock(path: Path, meta: dict) -> None:
+    """An accepted mission needs exactly one good measurement for every assigned scenario."""
+    if "clock" not in meta:
+        require(not path.name.startswith(ACCELERATED_PREFIX), "missing accelerated clock record")
+        return
+    clock = meta["clock"]
+    require(isinstance(clock, dict), "clock")
+    scale, fps = clock["time_scale"], clock["server_fps"]
+    require(type(scale) is int and scale in (1, 2), "time_scale")
+    require(path.name.startswith(ACCELERATED_PREFIX) == accelerated(meta), "accelerated run prefix")
+    require(type(fps) is int and 5 <= fps <= 1000, "server_fps")
+    require(type(clock["idle_client"]) is bool and (fps <= 60 or clock["idle_client"]), "idle_client")
+    census = clock["census"]
+    require(isinstance(census, dict) and set(census) == {"base", "head"}
+            and all(isinstance(c, dict) and (scale == 2 or not c) for c in census.values()), "clock census")
+    plan = json.loads((path / "plan.json").read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
+    require(isinstance(plan, list) and len(plan) == len(meta["worker_pbos"]), "clock mission plan")
+    pending = {(side, pair) for side in census for pair in range(1, len(plan) + 1)}
+    require(isinstance(clock["missions"], list), "clock missions")
+    for m in clock["missions"]:
+        side, pair = m["side"], m["pair"]
+        require(type(pair) is int and (side, pair) in pending, "clock mission assignment")
+        pending.remove((side, pair))
+        require(isinstance(m["reasons"], list) and all(isinstance(r, str) and r.strip() for r in m["reasons"]),
+                "clock exclusion reasons")
+        require(isinstance(m["scenarios"], list), "clock scenarios")
+        if m["reasons"]:
+            continue
+        require(scale == 1 or census[side], "missing compensation census")
+        keys = [s["benchmark"] + "/" + s["scenario"] for s in m["scenarios"]]
+        require(sorted(keys) == sorted(plan[pair - 1]) and keys, "clock scenario assignments")
+        for s in m["scenarios"]:
+            require(not clock_reasons(clock, s), f"accepted clock measurements for {side}-s{pair}")
+    require(not pending, "missing clock missions")
+    if (meta["builds"]["base"]["mod_sha256"] == meta["builds"]["head"]["mod_sha256"]
+            and census["base"] and census["head"]):
+        require(census["base"] == census["head"], "compensation census differs for identical builds")
+
+
 def read_manifest(path: Path) -> dict | None:
     """Only old unmarked directories can be legacy. A broken bundle is unusable."""
     manifest = path / MANIFEST
     report = path / "report.md"
     if not manifest.exists() and not manifest.is_symlink():
-        if path.name.startswith("ab1-") or (report.exists() and MARKER in report.read_text(encoding="utf-8")):
+        if (path.name.startswith(("ab1-", ACCELERATED_PREFIX))
+                or (report.exists() and MARKER in report.read_text(encoding="utf-8"))):
             raise ValueError(f"{path.name}: missing required {MANIFEST}")
         return None
     try:
@@ -203,6 +326,9 @@ def read_manifest(path: Path) -> dict | None:
         lines = report.read_text(encoding="utf-8").splitlines()
         require([line for line in lines if line.startswith(MARKER)] == [marker(data)], "report metadata binding")
         validate_metadata(data["metadata"])
+        validate_clock(path, data["metadata"])
+        if accelerated(data["metadata"]):
+            require(lines and lines[0] == ACCELERATED_WARNING, "accelerated report label")
     except (KeyError, TypeError, AttributeError, ValueError, OSError) as error:
         raise ValueError(f"{path.name}/{MANIFEST}: {error}") from error
     return data
