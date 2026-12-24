@@ -28,7 +28,7 @@ bcombat_allow_initiative = false;
 bcombat_allow_halt_cover = false;
 bcombat_allow_smoke_grenades = false;
 
-private _base = [3600, 400, 0];
+private _base = [400, 6500, 0];
 private _u = [west, _base vectorAdd [0, -2.84, 0]] call BCT_spawnUnit;
 private _e = [east, _base vectorAdd [0, 75, 0]] call BCT_spawnUnit;
 {
