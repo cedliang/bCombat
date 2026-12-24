@@ -9,7 +9,7 @@
 - **Every waiting branch held master as of the early afternoon** and passed the full suite on it, apart from one test that fails by turns. Two of them are since merged in whole or in part: see below.
 - **Answer Close Fire is no longer a playtest candidate by itself.** See [below](#the-maintainers-two-objections-to-the-close-contact-result).
 - **Later the same evening:** two branches were made ready for play and [read by a second reviewer](#two-branches-made-ready-for-play-and-what-a-second-reader-found), who found that the combat hand-back relaxes a squad under distant fire; [the record was audited](#the-record-audited); [the test ground turned out nearly full](#the-test-ground-is-nearly-full); and a [design for funnel records](#a-design-for-funnel-records) is merged as a proposal. The [check before 1.29.1](#the-check-before-1291-and-the-release) found no difference in play, and the maintainer released v1.29.1 that evening.
-- **Late on 24 December, after the release:** the [replay stopped the position comparison as designed](#the-replay-the-sum-fails-its-own-stop-rule); a [study of distant and silenced fire](#fire-from-far-away-and-from-a-silenced-weapon), a [plan for keeping tests apart](#the-test-ground-is-nearly-full) and a second pass of the audit are merged; and the [run queue](#the-queue-built-review) is built, merged in `8c218f9` and in use on this host in place of the temporary script.
+- **Late on 24 December, after the release:** the [replay stopped the position comparison as designed](#the-replay-the-sum-fails-its-own-stop-rule); a [study of distant and silenced fire](#fire-from-far-away-and-from-a-silenced-weapon), a [plan for keeping tests apart](#the-test-ground-is-nearly-full) and a second pass of the audit are merged; and the [run queue](#the-queue-built-review) is built, merged in `8c218f9` and in use on this host in place of the temporary script. The [accelerated benchmark mode](#the-mode-built-and-measured-review) came back from its Codex contributor, is reviewed and waits for the maintainer's word on a merge.
 - **Two documentation studies came back the same evening and are merged:** a [design for one comparison of positions](#the-position-comparison-a-design-reviewed), a proposal with nothing built, and a [re-read of the closed prototypes](#the-closed-prototypes-read-again-with-the-funnel), which found that the body did not sink them.
 
 ## The maintainer's direction
@@ -438,7 +438,46 @@ The maintainer asked on 24 December for a reassessment of the [recommendation ag
 - **The idle Headless Client** restores 62 frames a mission second at 2×, costs a second process of about 1 GiB, and ran 23 s behind the server. With it a mission saves 32% of its time, not 39%, and the frames a mission costs the host are those of 1×: it shortens the wait for a result and saves the host nothing.
 - **Recommended to the maintainer:** build the opt-in mode with the two parameters he named, keep 1× the default and the only ground for a merge or a release, and settle by one experiment which benchmarks may use which mode. The reply of 24 December has the design and the experiment.
 
+### The mode, built and measured: review
+
+A Codex contributor delivered `codex/accelerated_benchmarks` at `3193868` on 24 December: 23 commits from master `ee20d0a`, about 2,300 lines in 29 files of `tools/` and `docs/`, nothing under `addons/`. Its plan is `docs/plans/accelerated_benchmarks.md` and its report `docs/research/benchmark_acceleration.md`, both on the branch.
+
+**What it is.** `run_tests.py ab --time-scale 2 --server-fps 60` runs a comparison at twice the speed with 30 frames a mission second, and `--server-fps 120` adds an idle Headless Client for 60. Nothing else accelerates: the suite refuses the option. The mission copy of such a run loads a clock that reads each build's own loaded functions, divides its CBA delays, periods and timeouts by two, doubles its steering deltas, and stops the mission at any clock or CBA call it does not know. Every scene records its speed, frames a mission second and step lengths. A mission that misses its speed by 3%, its cadence by 10%, or has one step at the 100 ms ceiling is excluded with its partner, in the runner and in both readers, while its raw rows stay. Such runs are named `fast1-`, carry a warning on their first line, and no reader takes a noise estimate from them or pools them with other clocks. This answers the fault found in the second look above: the correction is now made from each build's own code.
+
+**Its experiment, and what it clears.** Five modes run side by side in blocks on dev2 under shared load, 330 missions, with the rules fixed in a commit before the first panel.
+
+| Scene | Result | May use |
+| --- | --- | --- |
+| Dense route answers | Unanswered walks of 120 at normal speed and 30 frames, normal and 60, 2× and 60, 2× and 120 with client: 11, 1, 10, 1, the same in a second copy | 2× only with the client |
+| `bench_steady_travel/travel_ambush`, Keep Moving Under Fire against its parent | Arrivals +21.4 points at normal speed, +25.75 at 2× and 60 in 8 of 8 valid pairs. Two of ten pairs lost to one step at the ceiling each, which is exactly the limit, and the difference from normal was +5.1 inside ±5.7 | 2× and 60, to find the direction of an effect this large |
+| Broken ground 24 against 24, v1.25 against master | Normal speed: sustained stops +0.094 in 10 of 10 pairs. At 2×, 27 of 40 missions lost steps without the client and 39 of 40 with it | Normal speed only |
+| Everything else | Not measured | Normal speed only |
+
+A mission of the ambush took 57.5 s against 96.3 s and three quarters of the CPU time. With the client a mission costs two processes and more CPU time than at normal speed, for a third less waiting.
+
+**Recounted three ways.** A reader of the coordinator's own over the tracked table of 330 missions returns every figure of the report's three tables and both decision rules. The contributor's extraction, run with the combined revision's readers on copies of the 21 raw bundles, gives the tracked table byte for byte. Counted straight from the raw logs: the route lines (11, 1, 1, 10, 1 unanswered, twice each) and the steps at the ceiling (2 in the ambush at 2× and 60; 135 in 27 missions and 369 in 38 for the fight). The contributor's worktree and its raw bundles were read and copied, not changed.
+
+**What the coordinator adds to its reading.**
+- The fight failed under the load of its own experiment: sixteen server processes of one block beside other sessions. Whether a fight alone on the machine keeps 2× is not known, and the report says so.
+- The ambush passed at two of its limits at once. It clears a screen for an effect of twenty points, not a measurement.
+- At normal speed not one of 82 missions had a step at the ceiling, the 24 against 24 fights included. That agrees with the [correction on what limits the host](#the-host-runs-at-a-fifth-what-binds-and-the-queue-to-be-formalised).
+- The clock record also works at normal speed (`--server-fps 60` without `--time-scale`). That gives any timing-sensitive comparison a measured cadence and drops missions that lost a step, which the body work can use. Nobody has used it that way yet.
+- The second look's recommendation is met, and its boundaries are now the table above. The [earlier study](../research/time_acceleration.md#integration-recommendation) stays as the record of why.
+
+**It no longer merges as delivered.** The branch extends the scheduler that the [run queue](#the-queue-built-review) replaced a few hours before the hand-back: five conflicts in the scheduler, one in its tests, small ones in the runner. The coordinator combined the two on `claude/accelerated_benchmarks_combined` (merge `4de8845`, tip `8c6d219`, pushed):
+
+- The queue's files are master's. The delivery's own rule is left out: one process a logical CPU on the whole machine while a fast worker lives, through a ticket that older checkouts read as held places, and its six tests.
+- A run at 2× takes the queue's quiet mode: while it is up, every session starts servers only below 40% of the CPUs and 5% pressure. It never plans more processes than logical CPUs, and what its missions take is learned under a kind of their own.
+- Weaker than the delivery in two respects: a checkout from before the queue is not held back, and on a machine busy with something else the first server starts anyway. The clock check protects the result in both cases.
+- The research collector and the extraction no longer name the old interface. **No panel was collected under the queue**, so the experiment's figures describe the host under the rule of the time.
+
+**Checked on the combined revision `4de8845` on dev2**, beside eight to twenty server processes of other sessions: `hemtt check`, build and self-test pass; 63 analyzer, 12 teamfight (one skipped for want of Node) and 14 ground-map tests pass; the live rewrite passes on five builds in 58 s; a default `ab` of master against itself from a clean master checkout and from the combined one has the same mission, configuration, plan, addon and unpacked worker bytes; at 2× and 120 the client connects and the pair is kept, with a turn in 23 frames as at normal speed and 60; at 2× and a cap of 15 both missions are excluded and the raw rows kept; a run at 2× shows the quiet mark and the 40% and 5% limits in the queue's status; **the full suite with a Headless Client passes 99 of 99 in 189 s** with no script errors. The tip adds unit assertions and the record, after which the self-test passes again.
+
+**Recommended to the maintainer: merge the combined branch.** It is tooling that is off unless asked for, the default path is shown unchanged on today's master, the mode refuses where it cannot vouch for a clock, and the rule that only normal speed supports a merge or a release is written into `tools/AGENTS.md` with it. What the maintainer takes on with it: about 2,100 lines of tooling; a rewrite that must be taught every new timer the mod gains, or fast runs of that build stop with its name; and a fast run that slows every other session while it is up. Before a third scene is cleared for 2×, a panel should be collected under the queue. The contributor's worktree and raw bundles can go once the merge is decided.
+
 ## What waits for the maintainer
+
+- **[Accelerated benchmarks](#the-mode-built-and-measured-review):** the Codex delivery is reviewed, recounted and combined with the run queue on `claude/accelerated_benchmarks_combined` at `8c6d219`. The suite passes on it. **Open: the merge**, which is tooling and so the maintainer's decision.
 
 - **[Back into the fight from cover, and what the squad tells a soldier](rejoining_the_fight.md):** a discussion in progress with the maintainer, meant to end in charter wording. Open: the count it proposes, and the engine probe on what a squad knows.
 - **The [position comparison](#the-replay-the-sum-fails-its-own-stop-rule)** is stopped as designed. Open: whether to commission a second version, with fire in two parts, and the panel it needs.
