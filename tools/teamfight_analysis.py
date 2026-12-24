@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline paired analysis for bCombat multi-squad teamfight benchmarks.
 
-Reads one or more `ab1-*` directories produced by `tools/run_tests.py ab`
+Reads one or more `ab1-*` or `fast1-*` directories produced by `tools/run_tests.py ab`
 (including `manifest.json`, `plan.json`, `rows.csv`, `schedule.json`, and raw
 worker RPT logs with `[BTF_*]` records).
 
@@ -322,9 +322,12 @@ def parse_worker_log(log_path: Path) -> dict[str, Any]:
 
 
 def load_ab_run(run_dir: Path, *, parse_logs: bool = True) -> dict[str, Any]:
-    """Load one `ab1-*` run directory, preserving provenance, health, rows and logs."""
+    """Load one benchmark run directory, preserving provenance, health, rows and logs."""
     run_dir = run_dir.resolve()
     manifest = ba_manifest.read_manifest(run_dir)
+    meta = (manifest or {}).get("metadata", {})
+    rejected = {(m["side"], m["pair"]) for m in meta.get("clock", {}).get("missions", []) if m["reasons"]}
+    excluded_pairs = ba_manifest.excluded_pairs(meta)
     plan = json.loads((run_dir / "plan.json").read_text(encoding="utf-8"))
     schedule_path = run_dir / "schedule.json"
     schedule = json.loads(schedule_path.read_text(encoding="utf-8")) if schedule_path.is_file() else None
@@ -376,6 +379,10 @@ def load_ab_run(run_dir: Path, *, parse_logs: bool = True) -> dict[str, Any]:
                     status = "missing_row"
                 elif log_data and log_data["parse_errors"]:
                     status = "parse_error"
+                elif (build, pair_idx) in rejected:
+                    status = "clock_excluded"
+                elif pair_idx in excluded_pairs:
+                    status = "partner_excluded"
 
                 missions.append({
                     "run_id": run_dir.name,
@@ -708,10 +715,17 @@ def select_showcases(pairs: Sequence[dict[str, Any]]) -> dict[str, Any]:
     return showcases
 
 
-def check_poolable(runs: Sequence[dict[str, Any]]) -> None:
+def check_poolable(runs: Sequence[dict[str, Any]], minimal_runs: Sequence[dict[str, Any]] = ()) -> None:
     """Refuse to pool runs whose fights were not made under the same conditions: another observer (it logs and costs
     something else), another server config (the frame cap) or other forced settings. Comparing two such runs needs two
     reports. The same goes for fights that followed another in one mission and fights in fresh ones."""
+    # The overhead comparison deliberately changes observer, but must hold clocks constant.
+    inputs = [(r["run_id"], (r.get("manifest") or {}).get("metadata", {})) for r in [*runs, *minimal_runs]]
+    ba_manifest.check_clocks(inputs)
+    if len({json.dumps(ba_manifest.frame_settings(meta), sort_keys=True) for _, meta in inputs}) > 1:
+        raise ValueError("cannot pool runs with different frame settings")
+    if (len(runs) > 1 and ba_manifest.accelerated(inputs[0][1]) and any(r["is_aa"] for r in runs)):
+        raise ValueError("review each accelerated A/A separately")
     for what, value in (
         ("teamfight observer", lambda r: sorted({m["log"]["meta"].get("observer", 1) for m in r["missions"]
                                                  if m.get("log") and m["log"].get("meta")})),
@@ -730,7 +744,7 @@ def check_poolable(runs: Sequence[dict[str, Any]]) -> None:
 def analyze_runs(run_dirs: Sequence[Path], *, minimal_dirs: Sequence[Path] = ()) -> dict[str, Any]:
     runs = [load_ab_run(p, parse_logs=True) for p in run_dirs]
     minimal_runs = [load_ab_run(p, parse_logs=True) for p in minimal_dirs]
-    check_poolable(runs)
+    check_poolable(runs, minimal_runs)
     pairs = build_mission_pairs(runs)
 
     # Group pairs by exact scenario AND by balanced mirrored family.
@@ -841,6 +855,8 @@ def analyze_runs(run_dirs: Sequence[Path], *, minimal_dirs: Sequence[Path] = ())
                 "head_pbo": r["head_pbo"],
                 "mission_sha256": (r["manifest"] or {}).get("metadata", {}).get("mission_sha256"),
                 "server_cfg_sha256": (r["manifest"] or {}).get("metadata", {}).get("server_cfg_sha256"),
+                **({"clock": r["manifest"]["metadata"]["clock"]} if r["manifest"]
+                   and "clock" in r["manifest"]["metadata"] else {}),
                 "settings": ba_manifest.settings_lines(r["manifest"]["metadata"]) if r["manifest"] else [],
                 "schedule": r["schedule"],
             }
@@ -869,6 +885,8 @@ def fmt_delta(v: float | None, digits: int = 2) -> str:
 
 def render_markdown(result: dict[str, Any]) -> str:
     lines: list[str] = ["# Multi-squad teamfight paired analysis", ""]
+    if any(ba_manifest.accelerated(r) for r in result["runs"]):
+        lines[:0] = [ba_manifest.ACCELERATED_WARNING, ""]
     lines.append(
         "> **Method note:** Every estimate uses the matched fresh **mission pair** as the unit of replication. "
         "Soldiers, squads, shots and frames are nested inside missions. Original-roster denominators are preserved. "
@@ -893,7 +911,7 @@ def render_markdown(result: dict[str, Any]) -> str:
         )
     lines.append("")
     for r in result["runs"]:
-        lines.extend(f"- `{r['run_id']}` {line}" for line in r.get("settings", []))
+        lines.extend(f"- `{r['run_id']}` {line}" for line in r.get("settings", []) + ba_manifest.clock_lines(r))
     lines.append("")
 
     # 2. Observer overhead comparison (when supplied)
@@ -996,14 +1014,17 @@ def strip_heavy_ticks(result: dict[str, Any]) -> dict[str, Any]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("runs", nargs="+", type=Path, help="One or more ab1-* run directories.")
-    parser.add_argument("--minimal", nargs="*", type=Path, default=[], help="Optional minimal-observation ab1-* run directories.")
+    parser.add_argument("runs", nargs="+", type=Path, help="One or more benchmark run directories.")
+    parser.add_argument("--minimal", nargs="*", type=Path, default=[], help="Optional minimal-observation benchmark run directories.")
     parser.add_argument("--report", type=Path, help="Write Markdown paired report to PATH.")
     parser.add_argument("--json", dest="json_out", type=Path, help="Write summary JSON to PATH.")
     parser.add_argument("--parsed", type=Path, help="Write full parsed replay dataset JSON to PATH.")
     args = parser.parse_args(argv)
 
-    result = analyze_runs(args.runs, minimal_dirs=args.minimal)
+    try:
+        result = analyze_runs(args.runs, minimal_dirs=args.minimal)
+    except (ValueError, OSError) as error:
+        parser.error(str(error))
     md = render_markdown(result)
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)

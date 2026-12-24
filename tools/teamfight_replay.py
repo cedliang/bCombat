@@ -21,6 +21,7 @@ if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
 import teamfight_analysis as tfa  # noqa: E402
+from benchmark_analysis.manifest import accelerated  # noqa: E402
 
 DATA_START = "/*__BTF_REPLAY_DATA_START__*/"
 DATA_END = "/*__BTF_REPLAY_DATA_END__*/"
@@ -101,9 +102,13 @@ def build_replay_payload(run_dirs: Sequence[Path], *, title: str | None = None) 
             "head": sides_out["head"],
         })
 
+    title = title or "bCombat Multi-Squad Teamfight Replay"
+    if any(accelerated(r) for r in analysis["runs"]):
+        warning = "Accelerated 2× · screening only · "
+        title = warning + title.removeprefix(warning)
     return {
         "version": 1,
-        "title": title or "bCombat Multi-Squad Teamfight Replay",
+        "title": title,
         "runs": analysis["runs"],
         "showcases": analysis["showcases"],
         "pairs": replay_pairs,
@@ -1149,7 +1154,7 @@ def validate_replay_against_raw(html_path: Path, run_dirs: Sequence[Path]) -> di
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("runs", nargs="+", type=Path, help="One or more ab1-* run directories.")
+    parser.add_argument("runs", nargs="+", type=Path, help="One or more benchmark run directories.")
     parser.add_argument("--out", type=Path, help="Output self-contained HTML replay path.")
     parser.add_argument("--title", help="Optional replay page title.")
     parser.add_argument("--validate", type=Path, help="Validate an existing HTML replay against raw run directories.")

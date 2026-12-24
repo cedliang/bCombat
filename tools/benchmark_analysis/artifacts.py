@@ -11,7 +11,10 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
-from .manifest import chained, describe_forced, describe_missions, forced_settings, frame_settings, read_manifest
+from .manifest import (
+    accelerated, chained, check_clocks, clock_lines, describe_forced, describe_missions,
+    excluded_pairs, forced_settings, frame_settings, read_manifest,
+)
 from .tables import comparison_cells
 
 SIDES = ("base", "head")
@@ -37,6 +40,7 @@ class Case:
     rows: dict[tuple[str, int, int], dict[str, str]] = field(default_factory=dict)
     repeats: list[int] = field(default_factory=list)
     trials: int = 0
+    excluded_repeats: set[int] = field(default_factory=set)
 
 
 @dataclass
@@ -236,7 +240,9 @@ def check_tables(run: Run) -> None:
     """Reproduce the runner in CSV order, before orientation and any analysis filters."""
     emitted = {}
     for (bench, scenario), case in run.cases.items():
-        for (side, _, _), row in case.rows.items():
+        for (side, rep, _), row in case.rows.items():
+            if rep in case.excluded_repeats:
+                continue
             for name, raw in row.items():
                 values = emitted.setdefault((bench, scenario, name), {"base": [], "head": []})
                 values[side].append(raw)
@@ -318,6 +324,15 @@ def load_run(path: Path) -> Run:
     else:
         run.notes.append("Legacy · rounded tables only. Origin, binaries, fixtures and trailing trials unverified.")
     check_coverage(run, repeats, benches)
+    # Validate every raw trial first. Clock failures remove the entire pair, including
+    # its healthy partner, from the runner table and all subsequent contrasts.
+    if manifest and "clock" in manifest["metadata"]:
+        bad = excluded_pairs(manifest["metadata"])
+        run.notes.extend(clock_lines(manifest["metadata"]))
+        for case in run.cases.values():
+            case.excluded_repeats = {rep for rep, pair in case.workers.items() if pair in bad}
+        if len(bad) == len(run.plan):
+            run.problems.append("no mission pair met the clock requirements")
     check_tables(run)
     return run
 
@@ -391,6 +406,7 @@ def check_compatibility(runs: list[Run]) -> None:
     if not all(run.manifest for run in runs):
         raise ValueError("analyse legacy and manifested runs separately, fixture and binary equality unknown")
     seen = {}
+    check_clocks([(run.name, run.manifest["metadata"]) for run in runs])
     main_pbos = {}
     for run in runs:
         meta = run.manifest["metadata"]
@@ -441,6 +457,9 @@ def load_inputs(paths: list[Path], noise: list[Path], labels: list[str]) -> list
     check_missions(runs)
     check_compatibility(runs)
     identify(runs, labels)
+    if runs[0].manifest and accelerated(runs[0].manifest["metadata"]):
+        if noise or (len(runs) > 1 and any(r.ids[0] == r.ids[1] for r in runs)):
+            raise ValueError("accelerated runs cannot supply noise estimates, review each accelerated A/A separately")
     for run in runs:
         if (run.manifest and run.ids[0] != run.ids[1]
                 and run.builds["base"].mod_sha256 == run.builds["head"].mod_sha256):

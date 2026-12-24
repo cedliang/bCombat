@@ -6,7 +6,7 @@ from collections import defaultdict
 from itertools import groupby
 
 from .analysis import scenario_key
-from .manifest import describe_frame, settings_lines
+from .manifest import ACCELERATED_WARNING, accelerated, describe_frame, settings_lines
 from .metrics import NOTES, RELATED
 
 DASH = "—"
@@ -236,6 +236,10 @@ def overview(data: dict, limit: int, *, links: bool = False) -> list[str]:
         f"Baseline **{baseline}**. Δ = candidate − baseline. A/A = original head − base.",
         "Execution health is separate from gameplay quality. Counts show measured/emitted trials.",
     ]
+    manifest = data["runs"][0]["manifest"]
+    fast = manifest and accelerated(manifest["metadata"])
+    if fast:
+        lines[:0] = [ACCELERATED_WARNING, ""]
     filters = [f"{key}={','.join(arg) if isinstance(arg, list) else arg}"
                for key, arg in data["filters"].items() if arg or arg == 0]
     if filters:
@@ -254,12 +258,16 @@ def overview(data: dict, limit: int, *, links: bool = False) -> list[str]:
     elif any(b["working_tree"] for r in data["runs"] for b in r["builds"].values()):
         lines.append("- Working trees are separate snapshots unless explicitly identified.")
     references = data["references"]
-    if data["comparisons"]:
+    if fast:
+        lines.append("- Accelerated runs cannot supply noise estimates.")
+    elif data["comparisons"]:
         ids = ", ".join(references["runs"]) or "none"
         lines.append(f"- A/A inputs · {ids}. Observed differences are context only.")
     for index, group in enumerate(data["comparisons"] or [references]):
         aa = group is references
         title = "A/A reference" if aa else f"{baseline} → {group['candidate']}"
+        if fast and group["candidate"] == baseline:
+            title = "A/A screening control"
         metrics = group["metrics"]
         eligible = sum(bool(m["estimate"]) for m in metrics)
         contrasts = sum(bool(m["estimate"] and m["estimate"]["value_runs"]) for m in metrics)
@@ -270,7 +278,7 @@ def overview(data: dict, limit: int, *, links: bool = False) -> list[str]:
             lines.append("No matching rows in " + ", ".join(group["unmatched"]) + ".")
         if not eligible:
             lines.append("**No combined estimates. Individual values below are for inspection only.**")
-        if not aa and metrics:
+        if not fast and not aa and metrics:
             matches = sum(bool(m.get("reference")) for m in metrics)
             lines.append(f"{matches} with compatible A/A evidence.")
         selected = leads(metrics, limit)
