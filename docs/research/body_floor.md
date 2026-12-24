@@ -1,6 +1,6 @@
 # What a soldier's body can do, and what bCombat's soldier takes for it
 
-[Research queue](README.md) · Brief written 24 December 2026 by the coordinator · Tested ref: *not started* · Branch for the work: `codex/body_floor` from `origin/master`
+[Research queue](README.md) · Brief written 24 December 2026 by the coordinator · Tested ref: `58724f7` · Branch for the work: `codex/body_floor` from `origin/master`
 
 ## Answer
 
@@ -69,4 +69,15 @@ Commit to `codex/body_floor` and push that branch. No merge into `master` and no
 
 ## Resume
 
-Not started.
+Base `58724f7`, [shared probe instructions](probes/body_floor/README.md). Use the main checkout's small queue and at most three active Arma workers. Start B, C and D after A, then E through H. Each part needs a fresh independent replay before merging. A dash means no branch cut yet.
+
+| Part | Branch | State | Last commit |
+| --- | --- | --- | --- |
+| A | `codex/body_floor_a` | — | — |
+| B | `codex/body_floor_b` | — | — |
+| C | `codex/body_floor_c` | — | — |
+| D | `codex/body_floor_d` | — | — |
+| E | `codex/body_floor_e` | — | — |
+| F | `codex/body_floor_f` | — | — |
+| G | `codex/body_floor_g` | — | — |
+| H | `codex/body_floor_h` | — | — |
