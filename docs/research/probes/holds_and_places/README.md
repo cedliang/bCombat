@@ -60,7 +60,7 @@ The reader prints one block a scene. `--list N` prints single holds with their p
 
 **What the dry run reads.** The soldier's owner record (`bcombat_owner`) and decision log each frame, to see a hold begin and end. `targetKnowledge` of every living enemy for him, his squad and his side. `bcombat_fnc_get_threat_anchor`, called unchanged, for the place he takes the enemy to be. The enemy's true place is read for the log alone and stands beside each answer from the perceived one.
 
-**What it costs.** Rays are queued and worked off within 4 ms a frame. In 88 fights the dry run took 3 to 6 s of a 150 s fight in total, the longest single measurement 70 ms, and every fight kept `simWall` 1.00.
+**What it costs.** Rays are queued and worked off within 4 ms a frame. In 88 fights the dry run took 0.8 to 8.7 s of a 150 s fight in total, the longest single measurement 74 ms, and every fight kept `simWall` 1.00.
 
 ## What a squad knows
 
