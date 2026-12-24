@@ -210,7 +210,7 @@ def verdict_lines(state: dict) -> tuple[str, list[str]]:
                 deltas = [head - base for base, head in pairs]
                 found = interval(deltas)
                 lines.append(f"| {scene} | {measure} | {mean(b for b, _ in pairs):.3g} | {mean(h for _, h in pairs):.3g} | "
-                             f"{mean(deltas):+.3g} | {f'{found[0]:+.3g} to {found[1]:+.3g}' if found else 'too few pairs'} | {len(pairs)} |")
+                             f"{round(mean(deltas), 9):+.3g} | {f'{found[0]:+.3g} to {found[1]:+.3g}' if found else 'too few pairs'} | {len(pairs)} |")
         for name in run_ids:
             schedule = json.loads((RUNS / name / "schedule.json").read_text(encoding="utf-8"))
             hours += sum(launch["wall_elapsed_s"] or 0 for launch in schedule["launches"]) / 3600

@@ -5,7 +5,9 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
 ## Running
 
 - **Tier 1**: `hemtt check`, then `hemtt build --no-bin`.
-- **Tier 2**: `python3 tools/run_tests.py self-test` (offline).
+- **Tier 2**: `python3 tools/run_tests.py self-test` (offline). It includes the [release guard](release_guard.py), which fails while the repository is in a release state and the mod still registers a dev feature.
+  - A release state is a changelog that begins with a version instead of `Unreleased`, or a version in `script_version.hpp` or `mod.cpp` that is not the changelog's newest. So the commit that prepares a release fails until every dev feature is dissolved. After the release, put `Unreleased` back on top before the next dev feature is merged.
+  - The dev features are the settings registered in the section `bCombat Dev` of the mod's own files, so there is no list to maintain. The guard also fails, in any state, when the action records are not 0 at load or something in the mod raises them.
 - **Tier 3**: `python3 tools/run_tests.py --hc -j auto`. For focused SQF iteration use `--pool -k <substr>`. Use `--no-build -k <substr>` only if the built PBO is current.
 - A green run needs all of these:
   - `SUITE_DONE`

@@ -3487,7 +3487,7 @@ def _run_parser_unit_tests() -> None:
 
 def cmd_self_test(_args: argparse.Namespace) -> int:
     """Offline self-test: PBO pack + manifest injection round-trip + sharding & RPT parser unit tests."""
-    print("[self-test] 1/4 Checking CBA preset parsing...")
+    print("[self-test] 1/5 Checking CBA preset parsing...")
     workshop_ids = parse_preset_workshop_ids(CBA_PRESET_PATH)
     if workshop_ids != ["450814997"]:
         print(
@@ -3497,7 +3497,7 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
         return 1
     print("[self-test]     OK: cba_preset.html -> ['450814997']")
 
-    print("[self-test] 2/4 Packing mission PBO & verifying via HEMTT inspect + unpack...")
+    print("[self-test] 2/5 Packing mission PBO & verifying via HEMTT inspect + unpack...")
     hemtt_env = _hemtt_env()
     with tempfile.TemporaryDirectory(prefix="bcombat_pbo_selftest_") as tmp:
         tmp_path = Path(tmp)
@@ -3597,7 +3597,7 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
             f"inspected, and unpacked with byte-for-byte equality."
         )
 
-    print("[self-test] 3/4 Running sharding, filtering & RPT parser unit tests...")
+    print("[self-test] 3/5 Running sharding, filtering & RPT parser unit tests...")
     try:
         _run_parser_unit_tests()
     except AssertionError as exc:
@@ -3608,7 +3608,13 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
         return 1
     print("[self-test]     OK: All sharding, filtering, merge, and RPT parser cases passed.")
 
-    print("[self-test] 4/4 Running the run queue's tests on simulated machines...", flush=True)
+    print("[self-test] 4/5 Checking that no release ships a dev feature and that the action records are off...", flush=True)
+    for script in ("release_guard.py", "test_release_guard.py"):
+        if subprocess.run([sys.executable, str(REPO_ROOT / "tools" / script)], check=False).returncode:
+            print(f"[self-test] FAIL: tools/{script}", file=sys.stderr)
+            return 1
+
+    print("[self-test] 5/5 Running the run queue's tests on simulated machines...", flush=True)
     if subprocess.run([sys.executable, str(REPO_ROOT / "tools/test_harness_scheduler.py")], check=False).returncode:
         print("[self-test] FAIL: tools/test_harness_scheduler.py", file=sys.stderr)
         return 1
