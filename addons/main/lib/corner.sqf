@@ -144,8 +144,8 @@ bcombat_fnc_corner_ahead = {
 //   "why" "" if all is there, else what is missing     "side" "R" or "L", the open side     "anchor" where he hides
 //   "out" where a step out ends    "facing" towards the point    "lean" whether a lean has the room and reaches the point
 //   "reach" metres from _place to the anchor
-// First the places across the line to the point, 0.2 m apart to 1.6 m on either side: "B" a body there is covered, "O" eye
-// and muzzle there reach the point, "P" neither, "X" he cannot get there. An edge is where "B" ends.
+// First the places across the line to the point, 0.2 m apart to 1.6 m on either side: "B" a body there is covered, "O" it is
+// not, "X" he cannot get there. An edge is where "B" meets "O".
 bcombat_fnc_corner_find = {
 	params ["_unit", "_place", "_point"];
 	private _foot = +_place;
@@ -166,11 +166,7 @@ bcombat_fnc_corner_find = {
 			_at set [2, getTerrainHeightASL _at];
 			if (!_shut && { _i > 0 }) then { _shut = [_before, _at, _unit] call bcombat_fnc_corner_shut; };
 			_before = _at;
-			_states set [_count + _side * _i, switch (true) do {
-				case (_shut): { "X" };
-				case ([_at, _point, _unit] call bcombat_fnc_corner_covered): { "B" };
-				default { ["P", "O"] select ([_at, _point, _unit] call bcombat_fnc_corner_line_open) };
-			}];
+			_states set [_count + _side * _i, if (_shut) then { "X" } else { ["O", "B"] select ([_at, _point, _unit] call bcombat_fnc_corner_covered) }];
 		};
 	} forEach [-1, 1];
 
@@ -182,7 +178,7 @@ bcombat_fnc_corner_find = {
 		for "_k" from 0 to (2 * _count) do {
 			private _i = _count + (ceil (_k / 2)) * ([1, -1] select (_k mod 2));
 			private _j = _i + _side;
-			if (_j >= 0 && { _j <= 2 * _count } && { (_states select _i) == "B" } && { (_states select _j) in ["O", "P"] }) exitWith { _edgeAt = _i; };
+			if (_j >= 0 && { _j <= 2 * _count } && { (_states select _i) == "B" } && { (_states select _j) == "O" }) exitWith { _edgeAt = _i; };
 		};
 		if (_edgeAt < 0) then { continue };
 		private _corner = [_unit, _foot, _point, _fwd, _right, _side, (_edgeAt - _count) * 0.2] call bcombat_fnc_corner_at_edge;
@@ -493,6 +489,14 @@ bcombat_fnc_corner_end = {
 	};
 };
 
+// An order, a lock or a grenade came: he is given over where he is. A grenade does not end the hold, so he can be seated again.
+bcombat_fnc_corner_give_way = {
+	params ["_r", "_why"];
+	if (_why != "grenade") exitWith { [_r, _why] call bcombat_fnc_corner_end; };
+	[_r, _why] call bcombat_fnc_corner_break;
+	[_r, "away", 1] call bcombat_fnc_corner_set;
+};
+
 // The soldier's hold is released, or he is lost to this machine (owner_release, on_unit_local).
 bcombat_fnc_corner_release = {
 	params ["_unit", ["_why", "hold over"]];
@@ -685,7 +689,7 @@ bcombat_fnc_corner_tick_wait = {
 		_r set ["offer", createHashMap];
 		[_r, "ask", bcombat_corner_ask_every] call bcombat_fnc_corner_set;
 	};
-	if ([_unit] call bcombat_fnc_has_task) exitWith {};
+	if ([_unit] call bcombat_fnc_has_task || { [_unit] call bcombat_fnc_grenade_evading }) exitWith {};
 	[_r, _unit] call bcombat_fnc_corner_kneel;
 	private _threat = [_unit, [_unit, _r get "hold"] call bcombat_fnc_corner_enemies] call bcombat_fnc_corner_threat;
 	private _barred = if (_threat isEqualTo []) then { "no threat placed" } else { [_r, _unit, _threat select 0] call bcombat_fnc_corner_barred };
@@ -758,6 +762,8 @@ bcombat_fnc_corner_tick_hold = {
 	// The hold's cap has passed: what is left of it belongs to the hold's own review, not to the routine.
 	if (time >= ((_r get "hold") select 4)) exitWith { [_r, "hold at its cap"] call bcombat_fnc_corner_end; };
 	if !([_unit] call bcombat_fnc_cover_at_hold && { [_unit] call bcombat_fnc_cover_owns_stop }) exitWith { [_r, "left position"] call bcombat_fnc_corner_end; };
+	private _lock = [_unit, call bcombat_fnc_corner_commands] call bcombat_fnc_step_locked;
+	if (_lock != "") exitWith { [_r, _lock] call bcombat_fnc_corner_give_way; };
 	[_r, _unit] call bcombat_fnc_corner_keep;
 	[_r, _unit] call bcombat_fnc_corner_kneel;
 	[_unit, true] call bcombat_fnc_corner_hush;
@@ -828,9 +834,7 @@ bcombat_fnc_corner_tick_out = {
 	private _walking = !_lean && { _step == "" };
 	// A running step reads the orders and locks itself.
 	private _lock = if (_walking) then { "" } else { [_unit, call bcombat_fnc_corner_commands] call bcombat_fnc_step_locked };
-	if (_lock != "") exitWith {
-		[_r, _lock] call bcombat_fnc_corner_end;
-	};
+	if (_lock != "") exitWith { [_r, _lock] call bcombat_fnc_corner_give_way; };
 	private _since = time - (_r get (["outAt", "fireAt"] select _firing));
 	private _rounds = _r get "rounds";
 	private _why = switch (true) do {
@@ -880,7 +884,7 @@ bcombat_fnc_corner_back = {
 bcombat_fnc_corner_tick_back = {
 	params ["_r", "_unit"];
 	private _lock = [_unit, call bcombat_fnc_corner_commands] call bcombat_fnc_step_locked;
-	if (_lock != "") exitWith { [_r, _lock] call bcombat_fnc_corner_end; };
+	if (_lock != "") exitWith { [_r, _lock] call bcombat_fnc_corner_give_way; };
 	if (([_unit] call bcombat_fnc_corner_pose) != "Middle") exitWith {
 		if (time - (_r get "backAt") > 5) then { [_r, "not back"] call bcombat_fnc_corner_end; };
 	};
@@ -895,7 +899,7 @@ bcombat_fnc_corner_tick_fix = {
 	private _result = (_r get "step") get "result";
 	if (_result == "") exitWith {};
 	private _lock = [_unit, call bcombat_fnc_corner_commands] call bcombat_fnc_step_locked;
-	if (_lock != "") exitWith { [_r, _lock] call bcombat_fnc_corner_end; };
+	if (_lock != "") exitWith { [_r, _lock] call bcombat_fnc_corner_give_way; };
 	private _home = _result in ["arrived", "there"];
 	private _why = _r get "backWhy";
 	private _rounds = _r get "rounds";
@@ -926,7 +930,7 @@ bcombat_fnc_corner_tick_fix = {
 bcombat_fnc_corner_tick_away = {
 	params ["_r", "_unit"];
 	_r set ["next", time + 0.5];
-	if ([_unit] call bcombat_fnc_has_task || { time - (_unit getVariable ["bcombat_task_end_time", -1e6]) < 1 }) exitWith {};
+	if ([_unit] call bcombat_fnc_has_task || { [_unit] call bcombat_fnc_grenade_evading } || { time - (_unit getVariable ["bcombat_task_end_time", -1e6]) < 1 }) exitWith {};
 	if !([_unit] call bcombat_fnc_cover_at_hold) exitWith { [_r, "left position"] call bcombat_fnc_corner_end; };
 	private _threat = [_unit, [_unit, _r get "hold"] call bcombat_fnc_corner_enemies] call bcombat_fnc_corner_threat;
 	if (_threat isEqualTo []) exitWith {};
