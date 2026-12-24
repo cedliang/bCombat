@@ -104,7 +104,8 @@ At 40 m every fourth crouched soldier who holds stands beside his barrier, 18 of
 ## Tests and handoff
 
 - `test_screened_stop`: the comparison itself with its refusals, and six runs of 7.9 to 8.55 m along a barrier. With the part off two of the six end in the open, with it on none.
-- CHECKS
+- **Checks,** on the addon of the panel: build and self-test pass, the full suite with a Headless Client passes at the first attempt, without a script error. `test_screened_stop`, `test_upright_start` and `test_moving_start` ten times each: one failure in 30, a run that ended 1.35 m past the spot where the new test allowed 1.35. The limit was too tight for a late stop after the extra stride and is now 1.5 m, and the new test passed ten of ten again.
+- **Cost:** 205 ambush missions, about six process hours, besides the tests.
 - **Script variable** `bcombat_hop_stop_screened`. With `bcombat_dev_body` off nothing changes: only the two parts of that switch hand over the threat the comparison needs.
 - **How far past the spot:** up to 0.61 m by choice, where the ground is checked. One stop in seventy takes hold a stride late, as with every upright stop, and then he ends up to 1.4 m past it. This was seen once in 60 runs of the test. What stands there is checked only as at the start of the run: men, steps and water to 1.3 m, solid things to 0.4 m past the spot or to the end of the extra stride.
 - **Not measured:** the strides of a soldier near a player. The probe's servers move their soldiers five times a second. Where Arma moves a man every frame, his stop falls within a few centimetres and the choice never arises, so the gain of the repair would be smaller there, and so would the fault. *Verify in play.*
