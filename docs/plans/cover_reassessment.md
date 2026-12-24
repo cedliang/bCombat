@@ -1,6 +1,6 @@
 # Reconsidering an expiring cover hold
 
-**Integrated on master in `3092c49` · unreleased.** See the [combined playtest and integration record](attack_tactical_authority_synthesis.md#integration-on-master). The original branch notes and measurements follow.
+**Integrated on master in `3092c49` · released in v1.29.** See the [combined playtest and integration record](attack_tactical_authority_synthesis.md#integration-on-master). The original branch notes and measurements follow.
 
 [Leaving cover](../decision_roadmap.md#leaving-cover) · Experiment · 20 December 2026 · `codex/cover_reassessment` from the [combined playtest](fire_pause_ownership.md#combined-playtest), `b1d5b96ff0027f1299602767c6d6741939cd93e1`
 
