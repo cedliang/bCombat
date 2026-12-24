@@ -19,6 +19,8 @@
 // How long a sighting of his squad counts (s), and how many of its enemies are asked about each place, the latest first.
 bcombat_place_seen = 30;
 bcombat_place_enemies = 5;
+// How many of them the way to a closer cover is asked against. It must be out of view of every one.
+bcombat_place_watchers = 12;
 // The longest trip (m) in YELLOW and in RED, and a leader's.
 bcombat_place_trip = [15, 25];
 bcombat_place_trip_leader = 6;
@@ -69,7 +71,7 @@ bcombat_fnc_place_known = {
 	_order sort true;
 	_known = [];
 	{
-		if (count _known > bcombat_place_enemies) then { break };
+		if (count _known >= bcombat_place_watchers) then { break };
 		private _enemy = _x select 2;
 		private _age = [_unit, _enemy] call bcombat_fnc_squad_view_age;
 		if (_age < 0 || { _age >= bcombat_place_seen }) then { continue };
@@ -208,6 +210,12 @@ bcombat_fnc_place_way = {
 		_seen = _seen + _open * ([0.5, 1] select (_forEachIndex == 0));
 	} forEach (_against select [0, 2]);
 	[bcombat_place_second * _seconds + bcombat_place_seen_second * 1.7 * _seen / bcombat_place_pace * ([1, 0.5] select _covered), _seconds, _seen]
+};
+
+// Whether the whole straight way is out of view of every one of these enemies: hard cover at each of its samples.
+bcombat_fnc_place_way_hidden = {
+	params ["_unit", "_from", "_to", "_watchers"];
+	_watchers findIf { (([_from, _to, _x select 1, _unit, _x select 0, true] call bcombat_fnc_cover_path_term) select 1) > 0.05 } < 0
 };
 
 // Whether a squadmate has fired in the last seconds.
@@ -404,7 +412,7 @@ bcombat_fnc_place_search = {
 		[bcombat_place_second * _metres / bcombat_place_pace - bcombat_place_nearer * _nearer, _number, _nearer, _slot]
 	};
 	_ranked sort true;
-	bcombat_place_running = [_unit, _state, _against, _from, _given, _ranked select [0, bcombat_place_shortlist select 1], [], 0, [], time, [0, 0]];
+	bcombat_place_running = [_unit, _state, _against, _from, _given, _ranked select [0, bcombat_place_shortlist select 1], [], 0, [], time, [0, 0], [_unit] call bcombat_fnc_place_known, 0];
 	[bcombat_fnc_place_run] call CBA_fnc_execNextFrame;
 };
 
@@ -414,6 +422,7 @@ bcombat_fnc_place_run = {
 	private _clock = diag_tickTime;
 	private _done = [bcombat_place_running] call bcombat_fnc_place_step;
 	private _spent = bcombat_place_running select 10;
+	private _seen = [count (bcombat_place_running select 11), bcombat_place_running select 12];
 	_clock = 1000 * (diag_tickTime - _clock);
 	_spent set [0, (_spent select 0) + _clock];
 	_spent set [1, (_spent select 1) max _clock];
@@ -424,7 +433,7 @@ bcombat_fnc_place_run = {
 	if (bcombat_action_record > 0) then {
 		[_unit, "closer cover", if (_best isEqualTo []) then { "nothing eligible" } else { ["lost", "won"] select (_best select 0 > bcombat_place_margin) },
 			"", if (_best isEqualTo []) then { -1 } else { abs ((_best select 0) - bcombat_place_margin) }] call bcombat_fnc_action_count;
-		["TRIP", clientOwner, time, netId _unit, _spent, _given, count _against, if (_best isEqualTo []) then { [] } else {
+		["TRIP", clientOwner, time, netId _unit, _spent, _given, count _against, _seen, if (_best isEqualTo []) then { [] } else {
 			[_best select 0, _from distance2D ((_best select 1) select 0), _best select 2, _best select 3, _best select 4]
 		}] call bcombat_fnc_action_write;
 	};
@@ -444,7 +453,7 @@ bcombat_fnc_place_answered = {
 // [gain, slot, seconds, metres in view, metres nearer].
 bcombat_fnc_place_step = {
 	params ["_run"];
-	_run params ["_unit", "_state", "_against", "_from", "_given", "_left", "_worth", "_judged", "_best", "_since"];
+	_run params ["_unit", "_state", "_against", "_from", "_given", "_left", "_worth", "_judged", "_best", "_since", "", "_watchers", "_barred"];
 	if (!alive _unit || { !local _unit } || { _left isEqualTo [] } || { _judged >= (bcombat_place_shortlist select 0) } || { time - _since > 2 }) exitWith { true };
 	private _ages = _against apply { _x select 3 };
 	private _stances = [_unit] call bcombat_fnc_cover_peek_stances;
@@ -465,6 +474,11 @@ bcombat_fnc_place_step = {
 	// The task asks the same when he arrives: something close by hides him from the enemy he knows best.
 	if !(([_to, 0.6, _at, _unit, _enemy] call bcombat_fnc_close_cover_probe) select 0) exitWith { false };
 	if ([_to, _unit] call bcombat_fnc_cover_is_occupied || { !([_to, _unit] call bcombat_fnc_cover_pos_clear) }) exitWith { false };
+	// Nobody goes where an enemy his squad has had in view could see him on the way. Whoever last shot at him is one of those weighed.
+	if !([_unit, _from, _to, _watchers + (_against select { private _who = _x select 0; _watchers findIf { _x select 0 == _who } < 0 })] call bcombat_fnc_place_way_hidden) exitWith {
+		_run set [12, _barred + 1];
+		false
+	};
 	_run set [7, _judged + 1];
 	([_unit, _to, _against, _stances, _range] call bcombat_fnc_place_recall) params ["_answers", "_sides"];
 	private _there = [_answers, _ages, _sides] call bcombat_fnc_place_points;

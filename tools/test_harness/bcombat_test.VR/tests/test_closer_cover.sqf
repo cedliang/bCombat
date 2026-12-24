@@ -1,5 +1,5 @@
 // From cover to cover in RED (lib/places.sqf, dev feature Cover). A soldier crouches behind a high wall, 75 m from an enemy only
-// his leader sees, who stands in the open beside him. Two walls stand ahead of him, 14 and 24 m nearer.
+// his leader sees, who stands in the open beside him. Two walls stand straight ahead of him, 12 and 22 m nearer.
 //   D1: nothing is offered with the feature off, in YELLOW, while nobody covers him, on a route, after a mission's stop, to a man
 //       shot at or suppressed, or while half of those near him move.
 //   D2: in RED he goes: the comparison picks the trip, he arrives behind a wall nearer to the enemy and holds there under the
@@ -8,6 +8,7 @@
 //   D4: a waypoint given on the way ends the trip.
 //   D5: what a search costs.
 //   D6: the enemy he goes by dies on the way: the trip goes on.
+//   D7: a way that any enemy his squad has had in view could look onto is barred.
 (call compile preprocessFileLineNumbers "tests\blind_hold_helpers.sqf") params ["_make", "_begin"];
 private _saved = [bcombat_dev_cover, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_contact_cover, bcombat_allow_suppressive_fire];
 bcombat_degradation_distance = -1;
@@ -21,7 +22,8 @@ bcombat_dev_cover = false;
 // Every trip has a squad of its own: in RED Arma's attack orders and what is left of an earlier trip would mix with the next one.
 private ["_u", "_mate", "_e", "_objects", "_grp", "_base", "_start"];
 private _squad = {
-	([_this, true, "Land_CncWall4_F", [0, 0, 0], [0, -1.2, 0]] call _make) params ["_a", "_b", "_c", "_d"];
+	params ["_at", ["_walls", [[0, 12, 0], [0, 22, 0]]]];
+	([_at, true, "Land_CncWall4_F", [0, 0, 0], [0, -1.2, 0]] call _make) params ["_a", "_b", "_c", "_d"];
 	_u = _a; _mate = _b; _e = _c; _objects = _d;
 	_grp = group _u;
 	_base = getPosATL (_objects select 0);
@@ -29,7 +31,7 @@ private _squad = {
 		private _wall = createVehicle ["Land_CncWall4_F", _base vectorAdd _x, [], 0, "CAN_COLLIDE"];
 		_wall setDir 0;
 		_objects pushBack _wall;
-	} forEach [[-3, 12, 0], [3, 22, 0]];
+	} forEach _walls;
 	sleep 0.2;
 	[[{ ([_u, _e] call bcombat_fnc_squad_view_age) >= 0 && { ([_grp] call bcombat_fnc_group_halt_state) select 0 } }, 12] call BCT_waitUntil,
 		"the squad stands and its leader sees the enemy"] call BCT_assertTrue;
@@ -87,13 +89,30 @@ private _goes = {
 	[[_u] call bcombat_fnc_task_get_name, "bcombat_fnc_task_move_to_cover", _name + " he goes as soon as the search has an answer"] call BCT_assertEqual;
 };
 
-[8525, 6275, 0] call _squad;
+bcombat_fnc_place_answered = {};
+[[8525, 6275, 0], [[-3, 12, 0], [3, 22, 0]]] call _squad;
 isNil {
 	[] call _ready;
-	bcombat_fnc_place_answered = {};
+	[call _offer, [], "D7 no trip over ground the enemy looks onto"] call BCT_assertEqual;
+	private _hidden = bcombat_fnc_place_way_hidden;
+	bcombat_fnc_place_way_hidden = { true };
+	[call _offer isNotEqualTo [], "D7 which is all that keeps him"] call BCT_assertTrue;
+	bcombat_fnc_place_way_hidden = _hidden;
+	bcombat_dev_cover = false;
+};
+call _gone;
+
+[[8525, 6325, 0]] call _squad;
+isNil {
+	[] call _ready;
 	private _best = call _offer;
 	diag_log format ["[closer] D1 why %1 block %2 offer %3", call _why, [_u] call bcombat_fnc_place_block, _best];
 	[_best isNotEqualTo [], "D1 in RED with a squadmate's view he is offered a trip"] call BCT_assertTrue;
+	private _to = ((_best select 2) select 0) select 1 select 0;
+	private _watchers = [_u] call bcombat_fnc_place_known;
+	[[_u, getPosASL _u, _to, _watchers] call bcombat_fnc_place_way_hidden, "D7 his way is out of view"] call BCT_assertTrue;
+	private _beside = AGLToASL (_base vectorAdd [60, 15, 1.5]);
+	[[_u, getPosASL _u, _to, _watchers + [[objNull, _beside, _beside, 20]]] call bcombat_fnc_place_way_hidden, false, "D7 but not from a second enemy to the side"] call BCT_assertEqual;
 	private _case = {
 		params ["_what", "_set", "_undo"];
 		call _set;
@@ -151,7 +170,7 @@ isNil {
 
 call _gone;
 
-[8525, 6325, 0] call _squad;
+[[8525, 6275, 0]] call _squad;
 "D4" call _goes;
 sleep 0.6;
 [[_u] call bcombat_fnc_has_task, "D4 he is on his way"] call BCT_assertTrue;
@@ -164,7 +183,7 @@ isNil {
 };
 call _gone;
 
-[8525, 6275, 0] call _squad;
+[[8525, 6325, 0]] call _squad;
 "D6" call _goes;
 sleep 0.6;
 _e allowDamage true;

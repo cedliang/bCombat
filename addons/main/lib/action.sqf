@@ -67,7 +67,7 @@ bcombat_action_fields = [
 	["PLACE", ["machine", "time", "soldier", "body", "block", "at", "against", "views", "here", "places", "clock"],
 		["red", "leader", "command", "stance", "level", "sinceShotAt", "sinceFired", "here", "toLeader", "toMate", "covered"], [], [], [], ["answers", "sides", "step"], ["ask", "collect", "judge"]],
 	["SPOT", ["machine", "time", "soldier", "places"], ["metres", "at", "type", "answers", "sides", "way", "nearer", "step"]],
-	["TRIP", ["machine", "time", "soldier", "ms", "covered", "enemies", "best"], ["all", "longest"], ["gain", "metres", "seconds", "seen", "nearer"]],
+	["TRIP", ["machine", "time", "soldier", "ms", "covered", "enemies", "way", "best"], ["all", "longest"], ["watchers", "barred"], ["gain", "metres", "seconds", "seen", "nearer"]],
 	["END", ["machine", "time", "opened", "closed"]]
 ];
 

@@ -15,7 +15,7 @@ from random import Random
 import re
 from statistics import mean, median
 
-LINE = re.compile(r'"?\[(CTC|BTF_META|BTF_EVT|BTF_TICK|BC_ACT)\] (\[.*\])')
+LINE = re.compile(r'"?\[(CTC|CTE|BTF_META|BTF_EVT|BTF_TICK|BC_ACT)\] (\[.*\])')
 
 
 def fights(folder, side):
@@ -33,14 +33,17 @@ def fights(folder, side):
             if tag == "BTF_META":
                 if fight:
                     yield fight
-                fight = {"scene": re.sub("_[we]$", "", row[0]), "seconds": row[4], "tosses": [], "marks": [], "events": [], "acts": [], "ticks": defaultdict(dict),
+                fight = {"scene": re.sub("_[we]$", "", row[0]), "seconds": row[4], "tosses": [], "steps": [], "ends": [], "marks": [], "events": [], "acts": [], "ticks": defaultdict(dict),
                          "squad": {}, "name": f"{path}:{row[0]}"}
             elif not fight:
                 continue
             elif tag == "CTC":
                 if row[1] >= 0 and float(row[0]) >= 0:
-                    fight["tosses"].append((float(row[0]), *row[1:]))
+                    fight["tosses"].append((float(row[0]), *row[1:6]))
+                    fight["steps"].append(row[6] if len(row) > 6 else None)
                     fight["marks"].append(len(fight["acts"]))
+            elif tag == "CTE":
+                fight["ends"].append((float(row[0]), *row[1:]))
             elif tag == "BC_ACT":
                 fight["acts"].append(row)
             elif tag == "BTF_TICK":
@@ -121,7 +124,7 @@ def interval(sample, name, rng, draws=1000):
 
 def funnel(folders, side):
     count, waits, ends, scenes = Counter(), Counter(), Counter(), Counter()
-    ms, longest, seconds, promised = [], [], [], []
+    ms, longest, ways, seconds, promised = [], [], [], [], []
     for folder in folders:
         for fight in fights(folder, side):
             scenes[fight["scene"]] += 1
@@ -130,8 +133,10 @@ def funnel(folders, side):
                 if act[0] == "TRIP":
                     ms.append(act[4][0])
                     longest.append(act[4][1])
-                    if act[7]:
-                        offer[act[3]] = act[7]
+                    if len(act) > 8:
+                        ways.append(act[7])
+                    if act[-1]:
+                        offer[act[3]] = act[-1]
                 elif act[0] == "WIN":
                     for name, trigger, answer, winner, n, *_ in act[5]:
                         if trigger == "closer cover":
@@ -155,6 +160,9 @@ def funnel(folders, side):
     print("  " + ", ".join(f"{k} {v}" for k, v in ends.most_common() if ":" in k))
     if seconds:
         print(f"  seconds to arrive median {median(seconds):.1f}, promised {median(promised):.1f}")
+    if ways:
+        print(f"enemies the way is asked against: median {median(w[0] for w in ways)}, most {max(w[0] for w in ways)}; "
+            f"places barred by it {sum(w[1] for w in ways) / len(ways):.1f} a search, in {mean(w[1] > 0 for w in ways):.0%} of them")
     if ms:
         for what, sample in ("a search", ms), ("its longest frame", longest):
             sample.sort()
@@ -180,12 +188,15 @@ def body(folders, window, side):
                 hits = [e[0] - at for e in fight["events"] if e[1] == "hit" and e[3][0] == uid and at < e[0] <= at + window]
                 ticks = [(t, fight["ticks"][t]) for t in sorted(fight["ticks"]) if at <= t <= at + window and uid in fight["ticks"][t]]
                 then = [m[uid] for t, m in ticks if t > at + took and m[uid][11]]
+                on_way = [m[uid] for t, m in ticks if t <= at + took and m[uid][11]]
+                end = next((e for e in fight["ends"] if e[1] == uid and abs(e[0] - at - took) < 1), None)
                 how = {"arrived": "arrived", "dead": "dead"}.get(close[3], "called off")
                 trips.append({"how": how, "took": took, "left": close[6] if isinstance(close[6], (int, float)) else 0, "gone": opened[9][4], "seen": seen if seen > 0.05 else 0,
                     "first": f"{legs[opened[1]][0][4]}{' round a corner' if 'corner' in legs[opened[1]][0][6] else ''}" if legs[opened[1]] else "none", "legs": len(legs[opened[1]]),
                     "run": sum(h <= took for h in hits), "after": sum(h > took for h in hits), "hidden": [m[12] >= 2 for m in then],
                     "view": [bool(m[13]) for m in then], "rounds": sum(e[1] == "shot" and e[2] == uid and at + took < e[0] <= at + window for e in fight["events"]),
-                    "still": sum(m[5] < 0.5 for m in then), "seconds": len(then)})
+                    "still": sum(m[5] < 0.5 for m in then), "seconds": len(then), "seen on the way": [bool(m[13]) for m in on_way],
+                    "end": end, "gained view": any(m[13] for m in then)})
 
     def tell(name, sample):
         if len(sample) < 5:
@@ -204,6 +215,18 @@ def body(folders, window, side):
     tell("no metre in view expected", [t for t in trips if t["seen"] == 0])
     tell("up to 5 m in view expected", [t for t in trips if 0 < t["seen"] <= 5])
     tell("more in view expected", [t for t in trips if t["seen"] > 5])
+    looks = [v for t in trips for v in t["seen on the way"]]
+    if looks:
+        print(f"  on the way a line of sight between him and an enemy in {mean(looks):.0%} of {len(looks)} ticks")
+    ends = [t["end"] for t in trips if t["how"] == "arrived" and t["end"]]
+    if ends:
+        near = [e for e in ends if e[3] > 0]
+        print(f"  arrivals asked for a step of up to 3 m that shows an enemy: {len(ends)}, found {len(near) / len(ends):.0%}"
+            f" (within 1 m {sum(e[3] == 1 for e in near)}, 2 m {sum(e[3] == 2 for e in near)}, 3 m {sum(e[3] == 3 for e in near)}),"
+            f" no other known enemy has him open there {sum(e[4] == 0 for e in near) / len(ends):.0%}")
+    steps = [s for f in folders for g in fights(f, side) for s in g["steps"] if s]
+    if steps:
+        print(f"  the same where he stood at the toss: {mean(s[0] > 0 for s in steps):.0%} of {len(steps)}, no other open {mean(s[0] > 0 and s[1] == 0 for s in steps):.0%}")
     tell("one leg", [t for t in trips if t["legs"] == 1])
     tell("more legs", [t for t in trips if t["legs"] > 1])
 

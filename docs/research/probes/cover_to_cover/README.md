@@ -18,7 +18,7 @@ Both sides are the same build and both count. For Altis: `-k bench_teamfight_alt
 For [the trial of trips in RED](../../../plans/cover_to_cover.md#the-trial-of-trips-in-red).
 
 - [trips.sqf](trips.sqf) — a coin at the moment a soldier would go. For a scratch build alone: add it to the end of `addons/main/lib/places.sqf`, build, and take it out again. It is not to be committed there.
-- [trips.py](trips.py) — compares the two arms within the fights. `--funnel` tells what stood in the way of a search, what a search costs and how the trips ended.
+- [trips.py](trips.py) — compares the two arms within the fights. `--funnel` tells what stood in the way of a search, what a search costs and how the trips ended. `--body` tells what the runs took and cost, and whether a step beside the new place shows an enemy.
 
 ```sh
 cat docs/research/probes/cover_to_cover/trips.sqf >> addons/main/lib/places.sqf
