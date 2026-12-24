@@ -353,8 +353,12 @@ if (!_bootReady) then {
 		isNil { _state0 = call BCT_stateSnapshot; };
 		private _perfStart = [diag_tickTime, time, diag_frameNo, call BCT_perfCensus];
 		isNil { BCT_perfWindow = [diag_tickTime, time, 1e9, 1e9, 0]; BCT_frameFrom = diag_tickTime; BCT_frameLongest = [-1, -1]; BCT_groundCells = createHashMap; BCT_dragUnits = []; BCT_dragFirst = -1; };
+		// `run_tests.py --action-records N`: the mod's action records for this test, on every machine and under its name.
+		private _actionRecords = missionNamespace getVariable ["BCT_actionRecordsAsked", 0];
+		if (_actionRecords > 0) then { ["bcombat_actionRecord", [_actionRecords, _testName]] call CBA_fnc_globalEvent; };
 
 		call compile preprocessFileLineNumbers _testPath;
+		if (_actionRecords > 0) then { ["bcombat_actionRecord", [0]] call CBA_fnc_globalEvent; };
 
 		isNil {
 			_perfStart params ["_tick0", "_time0", "_frame0", "_census0"];
