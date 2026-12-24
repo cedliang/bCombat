@@ -5,11 +5,12 @@
 ## Where things stand
 
 - **Master holds, since the [integration of the morning](evening_round.md#integrated-on-24-december):** the removal of the danger fallback (`cdf7d47`) and the route planner on a helper of bCombat's own (`ab5f758`), both merges the maintainer decided; the maintainer's line on driving the body (`30ca605`); the brief for the study that follows from it (`58724f7`); and the first-contact benchmark and close-contact probe as tools (`8e5a5d7`).
-- **The next work is the body, not another decision.** The maintainer made it first priority on 24 December. Stage 1, a measurement by a Codex session, is [done and reviewed](#the-body-study-reviewed): the gap is not where the coordinator expected it. It is the soldier who is already moving when he needs cover. Stage 2, the [study of that moving start](../research/moving_start.md), runs in a session of its own on `claude/moving_start` since the afternoon of 24 December.
+- **The next work is the body, not another decision.** The maintainer made it first priority on 24 December. Stage 1, a measurement by a Codex session, is [done and reviewed](#the-body-study-reviewed): the gap is not where the coordinator expected it. It is the soldier who is already moving when he needs cover. Stage 2, the [study of that moving start](../research/moving_start.md), is [done, reviewed and merged as research](#the-moving-start-measured-review): a hop that orders the stop itself and turns him meanwhile is worth building, in lanes. No fight has been run with it and nothing is built.
 - **Every waiting branch held master as of the early afternoon** and passed the full suite on it, apart from one test that fails by turns. Two of them are since merged in whole or in part: see below.
 - **Answer Close Fire is no longer a playtest candidate by itself.** See [below](#the-maintainers-two-objections-to-the-close-contact-result).
 - **Later the same evening:** two branches were made ready for play and [read by a second reviewer](#two-branches-made-ready-for-play-and-what-a-second-reader-found), who found that the combat hand-back relaxes a squad under distant fire; [the record was audited](#the-record-audited); [the test ground turned out nearly full](#the-test-ground-is-nearly-full); and a [design for funnel records](#a-design-for-funnel-records) is merged as a proposal. The [check before 1.29.1](#the-check-before-1291-and-the-release) found no difference in play, and the maintainer released v1.29.1 that evening.
 - **Late on 24 December, after the release:** the [replay stopped the position comparison as designed](#the-replay-the-sum-fails-its-own-stop-rule); a [study of distant and silenced fire](#fire-from-far-away-and-from-a-silenced-weapon), a [plan for keeping tests apart](#the-test-ground-is-nearly-full) and a second pass of the audit are merged; and the [run queue](#the-queue-built-review) is built, merged in `8c218f9` and in use on this host in place of the temporary script. The [accelerated benchmark mode](#the-mode-built-and-measured-review) came back from its Codex contributor, was reviewed, combined with the queue and merged in `7ab9e17`.
+- **Formation renewal under the alarm came back negative** and is [closed](#formation-renewal-under-the-alarm-review-and-closing), its record and readers on master.
 - **Two documentation studies came back the same evening and are merged:** a [design for one comparison of positions](#the-position-comparison-a-design-reviewed), a proposal with nothing built, and a [re-read of the closed prototypes](#the-closed-prototypes-read-again-with-the-funnel), which found that the body did not sink them.
 
 ## The maintainer's direction
@@ -146,6 +147,49 @@ Then 2.9 m/s crouched and 3.9 m/s upright, and a slide of 0.6 to 0.9 m at the st
 
 **Next assignment, recommended to the maintainer:** the moving start. First measure on live fights what a moving soldier's cover request looks like and how long he then takes to gain ground toward the cover. Then, in probes only, compare today's `doMove` with a brake and a hop (which `claude/leaderless_cover` already does for a squad without a leader) and with a stride carried into the hop on a wider cleared lane.
 
+## The moving start, measured: review
+
+`claude/moving_start` at `51ead1f`, handed over by the maintainer late on 24 December. [Report](../research/moving_start.md), [probes](../research/probes/moving_start/README.md). Merged as research in `175268b`: nothing under `addons/` or `tools/`. The review's own changes are in `8e27ed1` and `dcf358c`.
+
+**What it says.** Half of all cover requests in a fight come from a soldier who moves. Six in ten of those are refused a hop for want of room to blend, 31% of all requests, and get `doMove`: they run on, stop, turn on the spot and start again. Braking first does not help. A hop that orders the stop itself, turns him while he stops and asks for the run when he nearly faces the cover was 0.7 to 0.8 s sooner at 2 m and at the cover, where the cover lies beside or behind him. An upright man runs upright and kneels on arrival.
+
+**What I checked.**
+
+| Check | Result |
+| --- | --- |
+| `results.tsv` from the raw logs with the branch's reader | Byte for byte. Four single-cell replays of the first scene are pooled in, six trials each |
+| The second lane scene, which nobody had recounted, with a reader of my own over its 18 missions | All 1,524 cell medians within 0.005 s. Gains +0.67 / +0.68 s at 60 frames and +0.75 / +0.71 at 30. Reach 720 of 1,096, 683 with the cover in the 90° cell or beyond |
+| The ground, with a second reader of my own | None of 3,586 takeovers of the open lanes more than 0.3 m off the checked ground, 0.28 m at most. None of 4,180 with the blocked and squad lanes. Shipped hops in the same lanes: about 230 of 3,142 |
+| Part 1 | Tables and both weight files reproduce. A plain count of request lines gives 7,216 and 3,640 moving. My cruder join of the dry run to the request finds 2,194 refused where the report has 2,208 |
+| The runners on `master` | The call to the old queue script is out of both. Two heavy cells ran again, 16 trials each: 0.60 / 0.59 s and 0.86 / 0.80 s gained. One fight ran and read cleanly |
+| History and files | No private path, host name or roadmap code in nine commits |
+
+**Sized in the review: the guard a build should use.** The report recommends checking 1.3 m past the spot, 0.8 m crouched, and had asked the reach with 1 m and 0.6 m only. In 16 further fights (1,402 requests, 445 refused, 31.7%) the wider guard takes over 272 of 445 against 280. With the cover in the 90° cell or beyond that is 257, **58% of the refused and 18% of all requests**. If the limit is drawn at 90° itself it is 53% and 17%: the cell begins at 67.5°, and no lane was run between 45° and 90°. The script and its counter are in the probe folder.
+
+**My reading.**
+
+- **The verdict holds as far as lanes can carry it.** The saving is a quarter of the three seconds such a man takes to stand at his cover today, for one request in five or six. The method keeps within the charter's line: the stops, the turn rates of the shipped hop, the run at its own speed, `setVectorDir`.
+- **It is slower than today with the cover ahead,** by up to 0.6 s in 16 of 79 cells. The limit at 90° is therefore part of the method and not a tuning.
+- **What lanes cannot say:** whether the 0.8 s appears in a fight, whether an upright runner is hit more, how often the stop's ground is free on a slope or in a street, and corners, which 38% of these men have on their way and which were run at 6 m only.
+- **The check costs about 3 ms in one frame,** once a refused request. That is acceptable once a request and not on a timer.
+
+**The contributor's four questions.**
+
+| Question | Answer | Whose |
+| --- | --- | --- |
+| Merge the research? | Done, as research | Coordinator |
+| Commission a prototype in the mod? | **Not yet. First the prototype in fights, where it lives now: in the probe's mission.** Four of the nine squads, 32 missions, low barriers at 80 m, with lane cells at 60° and 75° beside it. The dry run with the longer guard is done, above. A build in the mod follows only if the 0.8 s shows there, and should be the first user of [funnel records](#a-design-for-funnel-records) | Maintainer: one research session |
+| Should an upright man run upright and kneel on arrival? | **Yes, within the takeover.** He is already running upright, and the crouch costs him 0.2 s at 2 m and 0.4 s at the cover. No panel of 180 missions an arm for it now: read the hits between request and hold in the fight run above, and judge the look in play | Maintainer |
+| Repair the unguarded ground past the spot in the shipped hop, as a fix of its own? | **Not as a fix of its own.** Sized below | Coordinator, with the maintainer |
+
+**The three things found in the shipped mod, sized.**
+
+- **A hop that runs past its spot.** In the fights 112 of 1,847 first hops that ended in a hold stood more than 0.45 m past the spot along the line of the request (6.1%), 42 more than 0.8 m and 19 more than 1 m. Solid things are looked for up to 0.45 m. *Nobody has counted a soldier who ended inside one in a fight.* The lanes' two of 441 had a wall placed 0.6 m past the spot on purpose. The plain repair, a longer check, would refuse about one hop in ten: for the refused movers 10% of spots have something solid within a metre. So count first, with one more note in the fight run above, and solve it once for both hops in the build, by braking a step earlier where that ground is not free.
+- **A soldier refused a hop because the man he follows is moving to cover, in a squad whose leader is dead,** loses his `doMove`: 60 of 62. That is 62 of 7,216 requests. It belongs to `claude/leaderless_cover`, which waits, and is one more reason for that branch.
+- **Wounded with sound legs:** 313 of 903 refused as wounded, 4% of all requests, 2 m nearer after 3.3 s where a hop takes 1.8 to 1.9 s. One condition in the hop's guard, reading the legs and not the whole body. This is the cheapest of the three and the only one I would build now: a small branch with its test and the fight probe as its measure.
+
+**Kept outside the repository:** the raw logs of the study in the contributor's worktree `.claude/worktrees/agent-aa9a55ef847646ee3` (135 MB), and the review's runs under the main checkout's `tmp/ov/branch_logs/ms_smoke` and `ms_reach13`. The worktree can go once the fight run has started from a copy of what it needs.
+
 ## The position comparison: a design, reviewed
 
 `claude/position_comparison` at `83457cb`, handed back 24 December about 17:00 and merged as documentation in `c4932a4`. [The design](../plans/position_comparison.md). Nothing is built or run. It is a proposal, and its questions wait for the maintainer.
@@ -228,6 +272,25 @@ Then 2.9 m/s crouched and 3.9 m/s upright, and a slide of 0.6 to 0.9 m at the st
 - **The body work stays first, for its own reason:** the run to cover of every soldier, measured in the close-contact fights. It is not a key to the closed prototypes.
 - **"One man's move is not the squad's"** points at what follows a leader's move: the formation renewal, not another single mover.
 - **A prototype logs every offer and the time to the first metre from now on.** The roadmap says so.
+
+## Formation renewal under the alarm: review and closing
+
+`claude/alarm_renewal` at `366e34b`, base `a8a0b54`, built and measured on the second host and handed over by the maintainer late on 24 December. [Record](../plans/alarm_renewal.md), on master with its [readers](../research/probes/alarm_renewal/README.md) since `b37da0d`. The behaviour is **not merged and closed**, as its contributor recommends. It is the fifth entry of the [closed prototypes](../research/closed_contact_prototypes.md#formation-orders-renewed-while-armas-alarm-is-up).
+
+**What it showed.** In 40 mirrored pairs of 24 against 24 sustained stops moved +0.007 ± 0.008 with every follower ordered and +0.011 ± 0.008 with only standing men, against −0.004 ± 0.008 for the build against itself. Its own log says where it fails: late in a fight the conditions for the order hold in 9 to 12% of the time followers stand free. A standing man who does qualify sets off as often without the order. A walking man it reaches drops to a near halt in 88% of cases against 39%.
+
+**What I checked.** With a reader of my own over each run's table of missions: every panel of sustained stops, ground, attackers and defenders alive for the three arms and the repeated village panel, and the two side leads. All as recorded. The branch's `panel.py` and `funnel.py`, run from master on copies of the logs, print the record's tables. The head sides ran with the setting on. *Not recounted:* the table of refusals and the contact lanes.
+
+**The three questions of the handoff.**
+
+1. **Close it in the roadmap and the closed-prototypes page: yes.** Done.
+2. **Take only the record and the readers: yes.** Done. The setting, the test, the changelog line and the inventory entry stay on the branch. Its first commit, `85a7f3a`, only makes the guards name their refusal and is there for whoever builds funnel records.
+3. **Does a lead deserve a study of its own?** None now:
+   - *Within 8 m of a place that does not move* (28 to 29% of late standing). He is where the formation wants him, and the place stands because the leader does. This is evidence for [rejoining the fight](rejoining_the_fight.md): what is left to such a man is a choice of his own within the leash.
+   - *Following a team-mate* (15 to 16% late, about 30% before). Arma pairs men off in COMBAT, and an order to follow the leader would break the pairing. If the maintainer wants the stalled advance pursued, one reading of the logs already made tells what the man he follows is doing. No new run.
+   - *Standing men only, in the minute after a won contact.* The lanes' gain lies in the 45 quiet seconds that the [hand-back](#the-combat-hand-back-repaired-review) waits, and the branch is older than the hand-back. Watch that half minute when the hand-back is played. If squads dawdle, a shorter wait is one constant on master, and this setting would be a second mechanism for the same stretch.
+
+**Kept outside the repository:** the twelve runs, about 280 MB, in the contributor's worktree on the second host and copied to the main checkout's `tmp/ov/branch_logs/alarm_renewal/` on dev2. With the copy made, the worktree on the second host is no longer needed.
 
 ## Two branches made ready for play, and what a second reader found
 
@@ -525,7 +588,8 @@ A mission of the ambush took 57.5 s against 96.3 s and three quarters of the CPU
 - **[Keeping tests apart](#the-test-ground-is-nearly-full):** whether the six-hour comparison is worth the machine. The rule can go in without it, but then nobody should claim fewer failures.
 - **The [run queue](#the-queue-built-review)** is merged in `8c218f9` on the maintainer's word. A fresh clone queued and passed one test with no setup. The temporary script on this host was [replaced by the shim in place](#the-queue-built-review) the same evening. Open: removing its folder once nothing calls it, and the usage figure a day later.
 - **Absolute paths and a host's network name in what is published.** Master's files are clean of them since `22722a2`: nine older records named a home directory or the second host's network name. They remain in master's history, and one commit with a contributor's absolute paths is on the pushed branches `claude/route_planner_agent` and `claude/combat_handback_playtest`, both merged without their history. Taking them out of what is public means deleting those branches on origin and, for master, rewriting history. Both are the maintainer's to decide.
-- **Formation renewal while the alarm is up:** the maintainer has the prompt for a session on the second host.
+- **[The moving start](#the-moving-start-measured-review)** is measured and merged as research. Open, in this order: whether to commission the prototype in fights (one research session, no change to the mod); whether an upright man keeps his upright run in the takeover, which I recommend; and a small branch that lets a wounded man with sound legs hop.
+- **[Formation renewal under the alarm](#formation-renewal-under-the-alarm-review-and-closing)** is closed, negative in whole fights. Open only if the stalled advance is pursued: one reading of its logs on men who follow a team-mate. The worktree on the second host can go.
 - **The combat hand-back** is [merged](#the-combat-hand-back-repaired-review) in `aa1a1ba` on the maintainer's decision of 24 December, without a dedicated playtest. Open from it: nobody has played it, so watch a squad that is caught again within a minute of standing up, and whether `bcombat_fnc_react_safe_ambush` ever runs in play.
 - **`claude/handback_keeps_order`** can be played. Its lanes need one more run beside the attack test on a quiet host before a merge.
 - **The [ground map](#the-test-ground-is-nearly-full)** is merged. Open: the rule of missions that the plan proposes, which can now be built on it. The first suite on merged master failed at one of the pairs the plan names. **Decided 24 December: to be built at some point, not now.** It stands under the roadmap's deferred opportunities, with what would bring it forward.
