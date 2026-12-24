@@ -9,11 +9,11 @@
 //   P7  requests and replies: a path is sent once, and again only when it changes
 //   P8  the listening ends by itself, at once when the overlay goes off here, and when the soldier dies
 //   P9  thinning and drawing keep every bend, and the drawing code runs
-private _savedDev = bcombat_dev_mode;
+private _savedDev = bcombat_diagnostic_overlays;
 private _savedLinger = bcombat_debug_watch_linger;
-bcombat_dev_mode = false;
+bcombat_diagnostic_overlays = false;
 private _cleanup = [];
-private _base = [7730, 1960, 0];
+private _base = [6510, 1612, 0];
 private _spawn = {
 	params ["_row"];
 	private _at = _base vectorAdd [0, 25 * _row, 0];
@@ -180,7 +180,7 @@ private _ask = {
 	[[{ BCT_overlayRows isNotEqualTo [] }, 3, 0.01] call BCT_waitUntil, "P7 a reply"] call BCT_assertTrue;
 	BCT_overlayRows param [0, []]
 };
-bcombat_dev_mode = true;
+bcombat_diagnostic_overlays = true;
 private _first = [_turner] call _ask;
 [[count _first, count (_first param [1, []])], [4, 4], format ["P7 the first reply carries the path (%1)", _first]] call BCT_assertEqual;
 [(_turner getVariable ["bcombat_debug_path", ["", []]]) select [0, 2], [_first param [2, "?"], (_first param [3, []]) param [1, ["?"]]], "P7 the viewer keeps it by name"] call BCT_assertEqual;
@@ -198,7 +198,7 @@ isNil {
 };
 doStop _turner;
 [[{ (([_turner] call _ask) select 2) == "" }, 3, 0.05] call BCT_waitUntil, "P7 a stopped soldier has none"] call BCT_assertTrue;
-bcombat_dev_mode = false;
+bcombat_diagnostic_overlays = false;
 private _was = _turner getVariable "bcombat_debug_sample";
 [_turner] call _ask;
 [_turner getVariable "bcombat_debug_sample", _was, "P7 a machine that shows no overlay keeps nothing"] call BCT_assertEqual;
@@ -241,5 +241,5 @@ _drawn = 0;
 BCT_overlayPlans = nil;
 BCT_overlayRows = nil;
 bcombat_debug_watch_linger = _savedLinger;
-bcombat_dev_mode = _savedDev;
+bcombat_diagnostic_overlays = _savedDev;
 [_cleanup] call BCT_cleanup;

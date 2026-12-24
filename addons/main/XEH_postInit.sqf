@@ -19,7 +19,7 @@ if (isServer && { isFilePatchingEnabled } && { fileExists "\@bcombat\config.sqf"
 	diag_log "[bcombat] Legacy \@bcombat\config.sqf detected and ignored; migrate overrides to CBA Settings (cba_settings.sqf / Eden Addon Options).";
 };
 
-if (hasInterface && { bcombat_enable } && { bcombat_dev_mode }) then {
+if (hasInterface && { bcombat_enable } && { bcombat_diagnostic_overlays }) then {
 	call bcombat_fnc_debug_balloons;
 	call bcombat_fnc_stats;
 };

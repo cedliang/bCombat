@@ -51,8 +51,8 @@ if (!isNil "BCT_steadyReply") then {
 };
 BCT_steadyReply = nil;
 // The overlay's path of a soldier on the client.
-private _savedDev = bcombat_dev_mode;
-bcombat_dev_mode = true;
+private _savedDev = bcombat_diagnostic_overlays;
+bcombat_diagnostic_overlays = true;
 private _viewer = createVehicle ["Land_HelipadEmpty_F", _start vectorAdd [0, -20, 0], [], 0, "CAN_COLLIDE"];
 BCT_overlayRows = [];
 private _replies = ["bcombat_debug_sample_reply", { BCT_overlayRows append _this }] call CBA_fnc_addEventHandler;
@@ -71,6 +71,6 @@ call _ask;
 [BCT_overlayRows findIf { count _x > 3 }, -1, format ["a path the viewer has is not sent again (%1)", BCT_overlayRows]] call BCT_assertEqual;
 ["bcombat_debug_sample_reply", _replies] call CBA_fnc_removeEventHandler;
 BCT_overlayRows = nil;
-bcombat_dev_mode = _savedDev;
+bcombat_diagnostic_overlays = _savedDev;
 [_u, _viewer] call BCT_cleanup;
 bcombat_route_quiet_wait = _oldWait;

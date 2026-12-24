@@ -104,6 +104,8 @@ def main():
         pairs = [[values(run / f'{b}-s{i}.log', rows.get((b, sc, str(rep)), {})) for b in ('base', 'head')]
                  for i, sc, rep in rc.missions_of(run) if i not in excluded]
         print(f'===== {run.name}: {len(pairs)} mission pairs, {conditions(run)}')
+        for line in manifest.side_lines(metadata[run]):
+            print(line)
         if not pairs:
             continue
         for k in pairs[0][0]:

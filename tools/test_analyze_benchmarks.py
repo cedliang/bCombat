@@ -1,7 +1,9 @@
 """Run with python3 tools/test_analyze_benchmarks.py. No game, checkout or network needed."""
 
+from contextlib import redirect_stdout
 import csv
 import hashlib
+import io
 import json
 from pathlib import Path
 import re
@@ -80,7 +82,7 @@ class Benchmarks(unittest.TestCase):
 
     def seal(self, path, *, modes=("git", "cached"), revisions=None, binaries=None,
              trials=1, seconds=10, mission="1", arma="2.22", cba="3.20", dirty=False,
-             table_sum="neumaier-v1", frame=None, config="2", forced=None, clock=None):
+             table_sum="neumaier-v1", frame=None, config="2", forced=None, clock=None, sides=None, overridden=None):
         """Publish a synthetic run through the same binding used by the runner."""
         plan = json.loads((path / "plan.json").read_text())
         count = len(plan)
@@ -114,6 +116,13 @@ class Benchmarks(unittest.TestCase):
             meta["forced_settings"] = forced
         if clock is not None:
             meta["clock"] = clock
+        if sides is not None:
+            # (settings, records) for each side. Its mission differs from the common one where it has settings of its own.
+            meta["sides"] = {side: dict(settings=settings, records=records, worker_pbos=["3" * 64] * count,
+                                        mission_sha256=hashlib.sha256(repr(settings).encode()).hexdigest() if settings else mission * 64)
+                             for side, (settings, records) in zip(("base", "head"), sides)}
+        if overridden is not None:
+            meta["settings_overridden"] = overridden
         manifest.publish(path, report, meta)
         return path
 
@@ -340,6 +349,42 @@ class Benchmarks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.seal(self.fixture(name, [[1]], [[1]]), forced=forced)
 
+    def test_one_sided_switch_is_no_same_build_run(self):
+        same, on, off = ("a" * 40, "a" * 40), {"bcombat_dev_body": "true"}, {}
+        def seal(name, sides, head=3, **kwargs):
+            return self.seal(self.fixture(name, [[2], [2]], [[head], [head]]), revisions=same, forced={}, sides=sides, **kwargs)
+        first = seal("ab1-first", ((off, None), (on, None)), overridden={"base": {}, "head": {"bench_probe/lane": ["bcombat_dev_body"]}})
+        again = seal("ab1-again", ((off, None), (on, None)), head=5)
+        swapped = seal("ab1-swapped", ((on, None), (off, None)))
+        control = self.seal(self.fixture("ab1-control", [[2]], [[2.5]]), revisions=same, forced={})
+        self.assertEqual(json.loads((first / "manifest.json").read_text())["version"], 2)
+        self.assertEqual(json.loads((control / "manifest.json").read_text())["version"], 1)
+        out = self.cli(first, again, "--noise", control, "--report", self.md)
+        self.assertIn("aaaaaaa → aaaaaaa+bcombat_dev_body=true", out)
+        self.assertIn("each side's own setup · base: nothing of its own · head: bcombat_dev_body=true", out)
+        self.assertIn("head did not run bcombat_dev_body as the run set it in bench_probe/lane", out)
+        self.assertNotIn("identical mounted mod bytes", out)
+        self.assertIn("with compatible A/A evidence", out)
+        self.assertIn("each side's own setup", self.md.read_text(encoding="utf-8"))
+        # The same setup on the other side is the same candidate, turned round.
+        self.assertIn("ab1-swapped reversed", self.cli(first, swapped))
+        # It is not a control, no other switch pools with it, and no label can hide the difference.
+        self.assertIn("must be A/A", self.cli(control, "--noise", first, expected=2))
+        self.assertIn("different setups", self.cli(first, "--identify", "ab1-first:base=X", "--identify", "ab1-first:head=X", expected=2))
+        other = seal("ab1-other", ((off, None), ({"bcombat_dev_other": "true"}, None)))
+        self.assertIn("aaaaaaa → aaaaaaa+bcombat_dev_other=true", self.cli(first, other))
+        records = seal("ab1-records", ((off, "on"), (off, "off")))
+        self.assertIn("aaaaaaa+records=on → aaaaaaa+records=off", self.cli(records))
+        self.assertIn("incompatible inputs", self.cli(first, records, expected=2))
+        # A reader or writer that lost the second version refuses the bundle.
+        data = json.loads((first / "manifest.json").read_text())
+        data["version"] = 1
+        (first / "manifest.json").write_text(json.dumps(data))
+        self.assertIn("unsupported version", self.cli(first, expected=2))
+        for name, sides in (("none", ((off, None), (off, None))), ("bad", ((off, "maybe"), (on, None))), ("value", ((off, None), ({"bcombat_x": "1;"}, None)))):
+            with self.assertRaises(ValueError):
+                seal("ab1-" + name, sides)
+
     def test_settings_summary_groups_scenarios_and_shows_one_sided_changes(self):
         off = ["bcombat_x=-1(1250)"]
         lines = manifest.settings_lines({
@@ -402,7 +447,7 @@ class Benchmarks(unittest.TestCase):
         with (patch.object(runner, "HEMTT_BUILD_DIR", local), patch.object(runner, "TEST_OUT_DIR", self.root),
               patch.object(runner, "_git", return_value=commit), patch.object(shutil, "which", return_value=tool),
               patch.object(runner.subprocess, "run", side_effect=AssertionError("unexpected external command")),
-              patch("builtins.print")):
+              ):
             reused = runner._prepare_ab_build("head", ".", self.root, checkout, no_build=True)
             cached = runner._prepare_ab_build("base", "branch", self.root, checkout, no_build=True)
         for folder in (local, cache):
@@ -1051,6 +1096,69 @@ class RunnerInputs(unittest.TestCase):
                 runner.freeze_ab_fixtures(self.root / "second", self.checkout, *hashes)
             config.write_text("original")
             self.assertEqual(manifest.file_digest(frozen), hashes[1])
+
+    def ab(self, *options):
+        """One `ab` run of one scene without servers: each mission logs what its own PBO would make a server log."""
+        runner = self.runner
+        mission = self.root / "fixture"
+        if not mission.exists():
+            (mission / "bench").mkdir(parents=True)
+            (mission / "initServer.sqf").write_text('private _bench = [\n\t["bench_probe", "bench\\bench_probe.sqf"]\n];\n')
+            (mission / "bench/bench_probe.sqf").write_text('private _scenarios = [\n\t["lane", 10, 1, 0]\n];\n')
+            (mission / runner.SETTINGS_FILE).write_text("force bcombat_suite = 1;")
+            (self.root / "source.cfg").write_text("original")
+            (self.root / "mod/addons").mkdir(parents=True)
+            (self.root / "mod/addons/bcombat_main.pbo").write_bytes(b"mod")
+
+        def dispatch(args, run_id, tasks, **_):
+            results = []
+            for spec, pbo, label, _mod in tasks:
+                data = pbo.read_bytes()
+                self.assertNotIn(b"bcombat_suite", data)
+                logged = " ".join(f"{name}={value}(false)" for name, value in
+                                  re.findall(r"force (\w+) = ([^;]+);", data.decode("latin-1"))) or "none"
+                lines = ["[BCOMBAT_TEST] SUITE_START", "[BCOMBAT_TEST] DEFAULTS boot bcombat_dev_body=false bcombat_other=false",
+                         f"[BCOMBAT_TEST] SETTINGS boot {logged}", f"[BCOMBAT_TEST] SETTINGS bench_probe/lane {logged}",
+                         *(['[BC_ACT] ["DEF",1]'] if b"BCT_actionRecordsAsked = 1;" in data else []),
+                         "[BCOMBAT_BENCH] bench=bench_probe scenario=lane trial=0 x=1", "[BCOMBAT_TEST] PASS bench_probe",
+                         "[BCOMBAT_TEST] SUITE_DONE total=1 passed=1 failed=0 skipped=0"]
+                results.append(runner.ShardResult(spec, label, 1.0, runner.parse_rpt_log(lines), [s + "\n" for s in lines], {}))
+            return results
+
+        build = lambda label, ref, *_, **__: runner.AbBuild(label, ref, f"`Git build` ({'a' * 40})", self.root / "mod", "git", "a" * 40)
+        args = runner.build_parser().parse_args(["ab", *options])
+        with (patch.multiple(runner, MISSION_SRC_DIR=mission, INIT_SERVER_PATH=mission / "initServer.sqf",
+                             SERVER_CFG_PATH=self.root / "source.cfg", TEST_OUT_DIR=self.root / "out", dispatch=dispatch,
+                             _prepare_ab_build=build, ab_checkout=lambda: self.checkout, check_docker_available=lambda: None,
+                             docker_volume_exists=lambda _: True),
+              redirect_stdout(io.StringIO())):
+            before = set((self.root / "out/ab").glob("*"))
+            self.assertEqual(runner.cmd_ab(args), 0)
+            run, = set((self.root / "out/ab").glob("*")) - before
+        return run, manifest.read_manifest(run)["metadata"]
+
+    def test_one_side_alone(self):
+        plain, meta = self.ab()
+        self.assertNotIn("sides", meta)
+        self.assertNotIn("settings_overridden", meta)
+        self.assertEqual(len(list(plain.glob("*.pbo"))), 1)
+        run, own = self.ab("--head-setting", "bcombat_dev_body=true", "--action-records", "head")
+        self.assertEqual((own["mission_sha256"], own["server_cfg_sha256"]), (meta["mission_sha256"], meta["server_cfg_sha256"]))
+        self.assertEqual(own["sides"]["base"]["mission_sha256"], meta["mission_sha256"])
+        self.assertNotEqual(own["sides"]["head"]["mission_sha256"], meta["mission_sha256"])
+        self.assertEqual(len(list(run.glob("*.pbo"))), 2)
+        self.assertIn(b"force bcombat_dev_body = true;", (run / "bench-2.VR.pbo").read_bytes())
+        self.assertNotIn(b"force", (run / "bench-1.VR.pbo").read_bytes())
+        report = (run / "report.md").read_text()
+        self.assertIn("base: records=off · head: bcombat_dev_body=true, records=on", report)
+        self.assertIn("Off the default in head only: bench_probe/lane · bcombat_dev_body=true(false)", report)
+        # Two sides that differ in the switch alone share the mission a plain run packs.
+        run, own = self.ab("--head-setting", "bcombat_dev_body=true")
+        self.assertEqual(own["sides"]["base"]["worker_pbos"], meta["worker_pbos"])
+        # Both forced: one mission for both sides, as ever.
+        run, own = self.ab("--force-setting", "bcombat_dev_body=true")
+        self.assertNotIn("sides", own)
+        self.assertEqual(len(list(run.glob("*.pbo"))), 1)
 
 
 if __name__ == "__main__":

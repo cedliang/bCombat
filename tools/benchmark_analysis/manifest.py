@@ -129,10 +129,39 @@ def describe_forced(forced: dict) -> str:
         "shipped defaults except " + ", ".join(f"{name}={value}" for name, value in sorted(forced.items())))
 
 
+# What one side of a run had to itself (run_tests.py ab --base-setting, --head-setting, --action-records): settings on top
+# of the common ones, and whether the mod's action records were switched on or off. Two sides with different setups are two
+# different things to compare even when both mounted the same bytes. Only a run that used one of the options has "sides",
+# and its manifest is version 2, so that a reader from before them refuses it instead of taking it for a same-build run.
+SIDES = ("base", "head")
+
+
+def side_setup(meta: dict, side: str) -> str:
+    """What this side had to itself: "bcombat_x=true+records=off", or "" for nothing."""
+    own = meta.get("sides", {}).get(side, {})
+    parts = [f"{name}={value}" for name, value in sorted(own.get("settings", {}).items())]
+    return "+".join(parts + ([f"records={own['records']}"] if own.get("records") else []))
+
+
+def side_lines(meta: dict) -> list[str]:
+    """What each side ran, and the scenes that did not run it because they write the variable themselves."""
+    lines = []
+    if "sides" in meta:
+        lines.append("each side's own setup · " + " · ".join(
+            f"{side}: {side_setup(meta, side).replace('+', ', ') or 'nothing of its own'}" for side in SIDES))
+    for side in SIDES:
+        groups: dict = {}
+        for scenario, names in meta.get("settings_overridden", {}).get(side, {}).items():
+            groups.setdefault(tuple(names), []).append(scenario)
+        lines.extend(f"{side} did not run {', '.join(names)} as the run set it in {', '.join(sorted(scenarios))}: "
+                     "the scene writes the variable itself" for names, scenarios in groups.items())
+    return lines
+
+
 def settings_lines(meta: dict) -> list[str]:
     """What a run's settings were: forced for the whole mission, then changed by each scenario, as its servers logged."""
     lines = ["settings · " + describe_forced(forced_settings(meta))
-             + ("" if "forced_settings" in meta else " (not recorded, inferred from the run's age)")]
+             + ("" if "forced_settings" in meta else " (not recorded, inferred from the run's age)"), *side_lines(meta)]
     if meta.get("defaults_differ"):
         lines.append("shipped defaults that differ, base → head · " + ", ".join(
             f"{name} {base or 'absent'} → {head or 'absent'}" for name, (base, head) in sorted(meta["defaults_differ"].items())))
@@ -178,8 +207,12 @@ def tree_digest(root: Path) -> str:
 
 def marker(data: dict) -> str:
     # Bind metadata and the other inputs into the report before hashing the report itself.
-    return (f"{MARKER} v1 · {data['run_id']} · "
+    return (f"{MARKER} v{data['version']} · {data['run_id']} · "
             f"{digest([data['metadata'], data['files']['rows.csv'], data['files']['plan.json']])}")
+
+
+def manifest_version(meta: dict) -> int:
+    return 2 if "sides" in meta else 1
 
 
 def publish(path: Path, report: str, metadata: dict) -> str:
@@ -187,7 +220,7 @@ def publish(path: Path, report: str, metadata: dict) -> str:
     validate_clock(path, metadata)
     if accelerated(metadata):
         report = ACCELERATED_WARNING + "\n\n" + report
-    data = {"version": 1, "run_id": path.name, "metadata": metadata,
+    data = {"version": manifest_version(metadata), "run_id": path.name, "metadata": metadata,
             "files": {name: file_digest(path / name) for name in INPUTS if name != "report.md"}}
     report = report.replace("# bCombat A/B benchmark\n\n", "# bCombat A/B benchmark\n\n" + marker(data) + "\n", 1)
     (path / "report.md").write_text(report, encoding="utf-8")
@@ -242,7 +275,21 @@ def validate_metadata(meta: dict) -> None:
         require(isinstance(forced, dict) and all(re.fullmatch(SETTING_NAME, name) and isinstance(value, str)
                                                  and re.fullmatch(SETTING_VALUE, value) for name, value in forced.items()),
                 "forced_settings")
-    for key in ("settings_observed", "defaults_differ"):
+    if "sides" in meta:
+        sides = meta["sides"]
+        require(isinstance(sides, dict) and set(sides) == set(SIDES), "sides")
+        for side, own in sides.items():
+            require(set(own) == {"settings", "records", "mission_sha256", "worker_pbos"}, f"{side} setup")
+            require(isinstance(own["settings"], dict) and not set(own["settings"]) & set(meta["forced_settings"])
+                    and all(re.fullmatch(SETTING_NAME, name) and isinstance(value, str)
+                            and re.fullmatch(SETTING_VALUE, value) for name, value in own["settings"].items()),
+                    f"{side} settings")
+            require(own["records"] in (None, "on", "off"), f"{side} records")
+            require(re.fullmatch(SHA256, own["mission_sha256"]), f"{side} mission_sha256")
+            require(isinstance(own["worker_pbos"], list) and len(own["worker_pbos"]) == len(meta["worker_pbos"])
+                    and all(re.fullmatch(SHA256, p) for p in own["worker_pbos"]), f"{side} worker_pbos")
+        require(any(side_setup(meta, side) for side in SIDES), "sides without a setup")
+    for key in ("settings_observed", "settings_overridden", "defaults_differ"):
         require(isinstance(meta.get(key, {}), dict), key)
     require(meta["scenarios"], "empty scenarios")
     for key, case in meta["scenarios"].items():
@@ -318,7 +365,8 @@ def read_manifest(path: Path) -> dict | None:
     try:
         data = json.loads(manifest.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
         require(set(data) == {"version", "run_id", "metadata", "files"}, "manifest fields")
-        require(type(data["version"]) is int and data["version"] == 1, "or unsupported version")
+        require(type(data["version"]) is int and data["version"] == manifest_version(data["metadata"]),
+                "or unsupported version")
         require(data["run_id"] == path.name, "run_id (preserve the original directory name)")
         require(set(data["files"]) == set(INPUTS), "file list")
         for name in INPUTS:

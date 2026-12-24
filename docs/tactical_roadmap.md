@@ -300,7 +300,7 @@ flowchart TD
   - Unified pause-to-fire / overwatch into `task_fire` with a named HashMap `bcombat_fire_state`, in-place same-target refresh and higher-priority target switching without `forceSpeed` unpinning, immediate exit on mid-engagement hold-fire, and removal of premature `doFollow` / overwatch `doStop`.
   - Replaced `task_move_to_cover` stranding with `bcombat_cover_handoff` + `bcombat_fnc_task_rejoin`: cancels cleanly on mission `doStop`, orients toward perceived threat on arrival, holds cover briefly (`3–6s`, max `12s` while heavily suppressed `> 25` within `<= 25m` of anchor or before resuming a leader's `_priorMove`) without starving CQB radar or grenades, and restores formation cleanly afterward.
   - Reordered `bullet_incoming` so suppression accumulates first, `react_smoke` / `react_cover` run before `suppression_react` prone dives, and `task_move_to_cover` clears stance locks immediately.
-  - Added owner-reported MP/HC-safe developer overhead state overlay (`bcombat_dev_mode`) displaying command + `STOP` attribution, active task, danger FSM state, suppression level, cover/pause state, and recent scripted move breadcrumbs.
+  - Added owner-reported MP/HC-safe developer overhead state overlay (`bcombat_diagnostic_overlays`) displaying command + `STOP` attribution, active task, danger FSM state, suppression level, cover/pause state, and recent scripted move breadcrumbs.
 
 ---
 

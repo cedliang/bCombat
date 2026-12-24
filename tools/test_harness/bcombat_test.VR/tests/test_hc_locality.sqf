@@ -13,13 +13,13 @@ private _hcOwner = owner HC1;
 // and headless bcombat_stats HashMap telemetry.
 BCT_hcProbeResult = nil;
 [{
-	private _origDev = bcombat_dev_mode;
-	bcombat_dev_mode = true;
+	private _origDev = bcombat_diagnostic_overlays;
+	bcombat_diagnostic_overlays = true;
 	bcombat_stats deleteAt "bcombat_stats_hc_probe";
 	"bcombat_stats_hc_probe" call bcombat_fnc_increment_player_stat;
 	private _hcStatVal = bcombat_stats getOrDefault ["bcombat_stats_hc_probe", 0];
 	bcombat_stats deleteAt "bcombat_stats_hc_probe";
-	bcombat_dev_mode = _origDev;
+	bcombat_diagnostic_overlays = _origDev;
 
 	BCT_hcProbeResult = [
 		!isNil "bcombat_init_done" && { bcombat_init_done },
@@ -175,8 +175,8 @@ private _oldOwnerCleaned = [{
 [(_grp getVariable ["bcombat_cover_blacklist", []]), [], "server should release local unit cover reservations upon losing locality"] call BCT_assertEqual;
 
 // Exercise the overlay's real request/reply path without a graphical client.
-private _savedDevMode = bcombat_dev_mode;
-bcombat_dev_mode = true;
+private _savedDevMode = bcombat_diagnostic_overlays;
+bcombat_diagnostic_overlays = true;
 _unit setVariable ["bcombat_debug_sample", nil];
 ["bcombat_debug_sample_request", [_watchTarget, [_unit]], _unit] call CBA_fnc_targetEvent;
 private _sampleReceived = [{ !isNil { _unit getVariable "bcombat_debug_sample" } }, 3, 0.05] call BCT_waitUntil;
@@ -185,7 +185,7 @@ if (_sampleReceived) then {
 	private _sample = (_unit getVariable "bcombat_debug_sample") select 1;
 	[(_sample select 1) find "task idle | FSM " >= 0, "overhead sample should report the cleared task and danger FSM"] call BCT_assertTrue;
 };
-bcombat_dev_mode = _savedDevMode;
+bcombat_diagnostic_overlays = _savedDevMode;
 
 // Probe HC1 (new owner) to verify locality-gain contract.
 BCT_hcUnitProbe = nil;

@@ -9,6 +9,8 @@ Unreleased
 
 * **Developer Visual Overlays** now shows the path a soldier is on instead of a straight line to where he is going. A run that bCombat steers is a solid line with every bend, and a long one round obstacles is marked `direct route`. The path Arma planned for a soldier is dashed. Where no path is known the old straight line stays, but faint. The marker shows the metres left along the path.
 
+* The variable behind **Developer Visual Overlays** is now `bcombat_diagnostic_overlays`. It was `bcombat_dev_mode`, which read like one of the switches of the new section. The setting itself is unchanged: same place, off by default, for your own machine only. If you had it on, or force it in `cba_settings.sqf` or a config, set it again under the new name.
+
 v1.29.1
 -------
 

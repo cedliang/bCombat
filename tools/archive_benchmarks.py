@@ -90,7 +90,7 @@ def export(args: argparse.Namespace) -> Path:
             "id": r.name, "role": "A/A" if r.ids[1] == baseline else "A/B",
             "baseline_side": r.sides[0], "candidate": r.ids[1],
             "health": r.health, "excluded": bool(r.problems),
-            "provenance": "manifest v1" if r.manifest else "legacy, rounded cross-check only",
+            "provenance": f"manifest v{r.manifest['version']}" if r.manifest else "legacy, rounded cross-check only",
             "sha256": originals[r.name],
         } for r in runs],
     }
