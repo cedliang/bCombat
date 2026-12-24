@@ -1,0 +1,117 @@
+part	action	arm	stance	method	server fps	machine	valid	attempted	median s	min s	max s	build	replay command
+E	Wounded 0.5 m	arma	STAND	leg 0deg doMove	60	server	20	20	0.814	0.662	1.998	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	arma	STAND	leg 0deg doMove	60	server	20	20	2.0075	1.875	3.193	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	arma	CROUCH	leg 0deg doMove	60	server	20	20	0.6355	0.45	1.677	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	arma	CROUCH	leg 0deg doMove	60	server	20	20	1.8375	1.643	2.871	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	arma	PRONE	leg 0deg doMove	60	server	20	20	1.205	1.095	1.627	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	arma	PRONE	leg 0deg doMove	60	server	20	20	3.605	3.505	4.03	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	arma	STAND	both 0deg doMove	60	server	20	20	0.814	0.708	2.012	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	arma	STAND	both 0deg doMove	60	server	20	20	2.2	2.106	3.404	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	arma	STAND	body 0deg doMove	60	server	20	20	0.628	0.515	1.681	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	arma	STAND	body 0deg doMove	60	server	20	20	1.029	0.919	2.083	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	arma	STAND	cut 0deg doMove	60	server	20	20	0.819	0.693	1.934	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	arma	STAND	cut 0deg doMove	60	server	20	20	2.0185	1.885	3.142	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	arma	STAND	well 0deg doMove	60	server	20	20	0.4185	0.289	1.5	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	arma	STAND	well 0deg doMove	60	server	20	20	0.821	0.69	1.901	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	arma	STAND	below 0deg doMove	60	server	20	20	0.435	0.306	1.559	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	arma	STAND	below 0deg doMove	60	server	20	20	0.84	0.709	1.96	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	STAND	leg 0deg amovpercmlmpsraswrfldf	60	server	20	20	0.836	0.644	0.919	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	STAND	leg 0deg amovpercmlmpsraswrfldf	60	server	20	20	2.0265	1.853	2.106	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	STAND	leg 0deg amovpercmlmpsraswrfldf	60	server	20	20	0.4025	0.386	0.403	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	STAND	leg 0deg amovpercmlmpsraswrfldf repeat	60	server	20	20	0.809	0.627	0.934	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	STAND	leg 0deg amovpercmlmpsraswrfldf repeat	60	server	20	20	2.017	1.838	2.144	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	STAND	leg 0deg amovpercmlmpsraswrfldf repeat	60	server	20	20	0.402	0.387	0.403	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	STAND	leg 0deg amovpercmlmpslowwrfldf	60	server	20	20	1.3345	1.223	1.403	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	STAND	leg 0deg amovpercmlmpslowwrfldf	60	server	20	20	2.5415	2.417	2.61	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	STAND	leg 0deg amovpercmlmpslowwrfldf	60	server	20	20	0.804	0.787	0.996	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	CROUCH	leg 0deg amovpknlmlmpsraswrfldf	60	server	20	20	0.562	0.434	0.754	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	CROUCH	leg 0deg amovpknlmlmpsraswrfldf	60	server	20	20	1.7575	1.627	1.947	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	CROUCH	leg 0deg amovpknlmlmpsraswrfldf	60	server	20	20	0.5965	0.594	0.613	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	CROUCH	leg 0deg amovpknlmlmpslowwrfldf	60	server	20	20	1.276	1.207	1.403	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	CROUCH	leg 0deg amovpknlmlmpslowwrfldf	60	server	20	20	2.486	2.41	2.61	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	CROUCH	leg 0deg amovpknlmlmpslowwrfldf	60	server	20	20	0.9985	0.99	1.015	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	PRONE	leg 0deg amovppnemrunslowwrfldf	60	server	20	20	1.2225	1.047	1.372	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	PRONE	leg 0deg amovppnemrunslowwrfldf	60	server	20	20	3.626	3.455	3.772	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	PRONE	leg 0deg amovppnemrunslowwrfldf	60	server	20	20	0.5955	0.594	0.612	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	PRONE	leg 0deg amovppnemsprslowwrfldf_injured	60	server	20	20	1.887	1.821	2.012	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	PRONE	leg 0deg amovppnemsprslowwrfldf_injured	60	server	20	20	5.482	5.413	5.607	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	PRONE	leg 0deg amovppnemsprslowwrfldf_injured	60	server	20	20	0.5995	0.594	0.614	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	STAND	cut 0deg amovpercmlmpsraswrfldf	60	server	20	20	0.854	0.643	0.953	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	STAND	cut 0deg amovpercmlmpsraswrfldf	60	server	20	20	2.051	1.838	2.163	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	STAND	cut 0deg amovpercmlmpsraswrfldf	60	server	20	20	0.402	0.386	0.403	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	STAND	both 0deg amovpercmlmpsraswrfldf	60	server	20	20	0.8055	0.628	0.966	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	STAND	both 0deg amovpercmlmpsraswrfldf	60	server	20	20	2.21	2.032	2.369	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	STAND	both 0deg amovpercmlmpsraswrfldf	60	server	20	20	0.402	0.385	0.405	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	STAND	body 0deg amovpercmrunsraswrfldf	60	server	20	20	0.595	0.434	0.76	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	STAND	body 0deg amovpercmrunsraswrfldf	60	server	20	20	0.999	0.837	1.163	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	STAND	body 0deg amovpercmrunsraswrfldf	60	server	20	20	0.5975	0.592	0.613	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	arma	STAND	leg 0deg doMove	30	server	20	20	0.799	0.663	1.963	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	arma	STAND	leg 0deg doMove	30	server	20	20	1.998	1.858	3.187	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	arma	CROUCH	leg 0deg doMove	30	server	20	20	0.5995	0.501	1.791	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	arma	CROUCH	leg 0deg doMove	30	server	20	20	1.7945	1.697	2.988	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	arma	PRONE	leg 0deg doMove	30	server	20	20	1.2285	1.093	1.492	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	arma	PRONE	leg 0deg doMove	30	server	20	20	3.645	3.486	3.885	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	arma	STAND	both 0deg doMove	30	server	20	20	0.7995	0.663	1.963	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	arma	STAND	both 0deg doMove	30	server	20	20	2.2095	2.057	3.387	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	arma	STAND	body 0deg doMove	30	server	20	20	0.597	0.497	1.624	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	arma	STAND	body 0deg doMove	30	server	20	20	0.994	0.895	2.024	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	arma	STAND	cut 0deg doMove	30	server	20	20	0.7995	0.665	1.891	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	arma	STAND	cut 0deg doMove	30	server	20	20	2.0235	1.858	3.082	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	arma	STAND	well 0deg doMove	30	server	20	20	0.4325	0.267	1.557	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	arma	STAND	well 0deg doMove	30	server	20	20	0.832	0.663	1.957	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	arma	STAND	below 0deg doMove	30	server	20	20	0.4145	0.267	1.491	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	arma	STAND	below 0deg doMove	30	server	20	20	0.8135	0.663	1.891	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	STAND	leg 0deg amovpercmlmpsraswrfldf	30	server	20	20	0.7985	0.663	0.967	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	STAND	leg 0deg amovpercmlmpsraswrfldf	30	server	20	20	1.9945	1.858	2.165	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	STAND	leg 0deg amovpercmlmpsraswrfldf	30	server	20	20	0.3975	0.396	0.597	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	STAND	leg 0deg amovpercmlmpsraswrfldf repeat	30	server	20	20	0.832	0.696	0.963	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	STAND	leg 0deg amovpercmlmpsraswrfldf repeat	30	server	20	20	2.0265	1.891	2.155	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	STAND	leg 0deg amovpercmlmpsraswrfldf repeat	30	server	20	20	0.3975	0.396	0.598	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	STAND	leg 0deg amovpercmlmpslowwrfldf	30	server	20	20	1.345	1.225	1.399	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	STAND	leg 0deg amovpercmlmpslowwrfldf	30	server	20	20	2.5555	2.422	2.62	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	STAND	leg 0deg amovpercmlmpslowwrfldf	30	server	20	20	0.796	0.793	0.829	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	CROUCH	leg 0deg amovpknlmlmpsraswrfldf	30	server	20	20	0.5665	0.433	0.73	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	CROUCH	leg 0deg amovpknlmlmpsraswrfldf	30	server	20	20	1.764	1.631	1.924	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	CROUCH	leg 0deg amovpknlmlmpsraswrfldf	30	server	20	20	0.597	0.595	0.629	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	CROUCH	leg 0deg amovpknlmlmpslowwrfldf	30	server	20	20	1.299	1.225	1.399	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	CROUCH	leg 0deg amovpknlmlmpslowwrfldf	30	server	20	20	2.508	2.454	2.62	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	CROUCH	leg 0deg amovpknlmlmpslowwrfldf	30	server	20	20	0.996	0.993	1.032	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	PRONE	leg 0deg amovppnemrunslowwrfldf	30	server	20	20	1.1975	1.032	1.394	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	PRONE	leg 0deg amovppnemrunslowwrfldf	30	server	20	20	3.595	3.428	3.778	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	PRONE	leg 0deg amovppnemrunslowwrfldf	30	server	20	20	0.598	0.594	0.628	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	PRONE	leg 0deg amovppnemsprslowwrfldf_injured	30	server	20	20	1.894	1.824	2.024	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	PRONE	leg 0deg amovppnemsprslowwrfldf_injured	30	server	20	20	5.4925	5.437	5.607	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	PRONE	leg 0deg amovppnemsprslowwrfldf_injured	30	server	20	20	0.5985	0.596	0.798	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	STAND	cut 0deg amovpercmlmpsraswrfldf	30	server	20	20	0.796	0.663	0.899	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	STAND	cut 0deg amovpercmlmpsraswrfldf	30	server	20	20	1.9905	1.858	2.097	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	STAND	cut 0deg amovpercmlmpsraswrfldf	30	server	20	20	0.398	0.396	0.432	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	STAND	both 0deg amovpercmlmpsraswrfldf	30	server	20	20	0.8135	0.663	1	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	STAND	both 0deg amovpercmlmpsraswrfldf	30	server	20	20	2.2215	2.089	2.396	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	STAND	both 0deg amovpercmlmpsraswrfldf	30	server	20	20	0.3985	0.396	0.601	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	floor	STAND	body 0deg amovpercmrunsraswrfldf	30	server	20	20	0.599	0.498	0.763	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	floor	STAND	body 0deg amovpercmrunsraswrfldf	30	server	20	20	0.9975	0.897	1.162	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded stop after 2 m	floor	STAND	body 0deg amovpercmrunsraswrfldf	30	server	20	20	0.597	0.595	0.629	Arma 2.22.154089 plain	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	bcombat	STAND	leg 0deg cover doMove	60	server	19	20	0.836	0.722	1.962	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	bcombat	STAND	leg 0deg cover doMove	60	server	19	20	2.028	1.914	3.157	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	bcombat	CROUCH	leg 0deg cover doMove	60	server	20	20	0.5795	0.482	1.816	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	bcombat	CROUCH	leg 0deg cover doMove	60	server	20	20	1.7785	1.678	3.01	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	bcombat	PRONE	leg 0deg cover doMove	60	server	20	20	1.2235	1.048	1.513	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	bcombat	PRONE	leg 0deg cover doMove	60	server	20	20	3.625	3.437	3.913	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	bcombat	STAND	both 0deg cover doMove	60	server	20	20	0.843	0.691	1.963	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	bcombat	STAND	both 0deg cover doMove	60	server	20	20	2.245	2.092	3.368	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	bcombat	STAND	body 0deg cover doMove	60	server	19	20	0.677	0.5	1.801	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	bcombat	STAND	body 0deg cover doMove	60	server	19	20	1.079	0.901	2.204	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	bcombat	STAND	cut 0deg cover doMove	60	server	20	20	0.8205	0.706	1.93	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	bcombat	STAND	cut 0deg cover doMove	60	server	20	20	2.0215	1.913	3.12	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	bcombat	STAND	leg 0deg cover doMove	30	server	20	20	0.796	0.697	1.991	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	bcombat	STAND	leg 0deg cover doMove	30	server	20	20	1.9935	1.893	3.19	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	bcombat	CROUCH	leg 0deg cover doMove	30	server	18	20	0.68	0.429	1.786	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	bcombat	CROUCH	leg 0deg cover doMove	30	server	18	20	1.8765	1.62	2.978	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	bcombat	PRONE	leg 0deg cover doMove	30	server	20	20	1.163	1.026	1.528	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	bcombat	PRONE	leg 0deg cover doMove	30	server	20	20	3.5865	3.425	3.95	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	bcombat	STAND	both 0deg cover doMove	30	server	16	20	1.3425	0.695	1.957	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	bcombat	STAND	both 0deg cover doMove	30	server	16	20	2.77	2.094	3.358	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	bcombat	STAND	body 0deg cover doMove	30	server	20	20	0.5975	0.496	1.722	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	bcombat	STAND	body 0deg cover doMove	30	server	20	20	0.996	0.893	2.124	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 0.5 m	bcombat	STAND	cut 0deg cover doMove	30	server	17	20	0.828	0.66	1.929	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
+E	Wounded 2 m	bcombat	STAND	cut 0deg cover doMove	30	server	17	20	2.056	1.887	3.123	Arma 2.22.154089 + CBA + 58724f7	python3 docs/research/probes/body_floor/e/run.py
