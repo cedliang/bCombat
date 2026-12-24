@@ -49,7 +49,7 @@ Two CLI checks on `22c96bc` used `ab --base ee20d0a --head ee20d0a --time-scale 
 | Work | State | Next check |
 | --- | --- | --- |
 | Mode | Verified on branch. Normal suite 99/99, no skips or script errors, HC locality passed | Keep the release and regression path at 1× |
-| Route answers | Collecting A–E with repeats via the shared queue | Use `tmp/step1` and corresponding raw runs for the independent recount |
-| Ambush | Criteria fixed | After routes, collect A–E with controls |
+| Route answers | 10/10 complete, recount in progress | Check raw courses and costs against the independent totals |
+| Ambush | Queued for ten simultaneous blocks including controls | Use `tmp/step2`, verify all starts overlap before reading effects |
 | 24v24 | Criteria fixed | Last, collect B, D, E with controls |
 | Delivery | Pending | Recounts, evidence, verification, push |
