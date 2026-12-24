@@ -161,6 +161,8 @@ def _harness_workers(root: Path | None) -> int | None:
         return None
     live = 0
     for path in root.glob("slot-*"):
+        if path.name.startswith("slot-cpu-"):  # A shared ceiling for older schedulers.
+            continue
         try:
             live += int(json.loads(path.read_text() or "[0]")[0])
         except (OSError, ValueError, IndexError, TypeError):
