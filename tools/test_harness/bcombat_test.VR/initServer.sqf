@@ -64,6 +64,7 @@ private _tests = [
 	["test_hc_cover_convention", "tests\test_hc_cover_convention.sqf"],
 	["test_hc_attack_codex", "tests\test_hc_attack_codex.sqf"],
 	["test_hc_steady_travel", "tests\test_hc_steady_travel.sqf"],
+	["test_hc_action_records", "tests\test_hc_action_records.sqf"],
 	["test_hc_skill_baseline", "tests\test_hc_skill_baseline.sqf"],
 	["test_mp_hearing", "tests\test_mp_hearing.sqf"],
 	["test_mission_compat", "tests\test_mission_compat.sqf"],
@@ -113,7 +114,8 @@ private _tests = [
 	["test_cover_path", "tests\test_cover_path.sqf"],
 	["test_steady_travel", "tests\test_steady_travel.sqf"],
 	["test_long_frame_retry", "tests\test_long_frame_retry.sqf"],
-	["test_long_frame_landing", "tests\test_long_frame_landing.sqf"]
+	["test_long_frame_landing", "tests\test_long_frame_landing.sqf"],
+	["test_action_records", "tests\test_action_records.sqf"]
 ];
 
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the
@@ -308,7 +310,10 @@ if (!_bootReady) then {
 	BCT_stateSkip = ["bcombat_cache_", "bcombat_stats", "bcombat_debug_", "bcombat_owner_", "bcombat_danger_queue", "bcombat_maintenance_",
 		"bcombat_reservation", "bcombat_last_", "bcombat_pfh", "bcombat_suppression_pfh", "bcombat_lof_pfh", "bcombat_frame", "bcombat_hearing_",
 		"bcombat_player_positions", "bcombat_ammo_loudness", "bcombat_search_generation", "bcombat_suppression_units", "bcombat_hop_anim_cache",
-		"bcombat_suppress_burst_", "bcombat_position_frame", "bcombat_position_scans"];
+		"bcombat_suppress_burst_", "bcombat_position_frame", "bcombat_position_scans",
+		// The action records' counters and lists. Their level, bcombat_action_record, is a test's to give back.
+		"bcombat_action_seq", "bcombat_action_opened", "bcombat_action_closed", "bcombat_action_moves", "bcombat_action_effects",
+		"bcombat_action_pfh", "bcombat_action_counts"];
 	BCT_stateSnapshot = {
 		private _out = createHashMap;
 		{
