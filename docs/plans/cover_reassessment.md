@@ -190,7 +190,7 @@ The coordinator cleared both roles on `codex/cover_reassessment` for **diagnosti
 
 ## The sweep's own length
 
-24 December 2026 · `claude/sweep_and_routes` · waits for the maintainer
+24 December 2026 · `claude/sweep_and_routes` · merged in `9ce69fa`
 
 **Problem, measured.** A soldier is visited every 3 s *plus the time the sweep takes*. The rule refused a first check more than 3 s after the cap, so the length of the sweep alone refused some. In 24 against 24, 6 of 59 first checks at 30 frames a second and 4 of 77 at 60 were refused that way ([the sweep's length](../research/maintenance_sweep.md)). Such a soldier gives up his cover without the comparison this plan is about.
 
