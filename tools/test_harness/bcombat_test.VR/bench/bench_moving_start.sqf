@@ -10,7 +10,7 @@
 // is the least certain. Its two scenes show the walk he gets instead.
 //   _wounded  overall damage 0.7 with the legs sound
 //   stand, idle, kneel  he stands upright and ready, stands in one of Arma's idle animations, or is going down on a knee
-//   idle_shut  the cover is a low barrier straight ahead of his run, from 0.6 m past the spot on
+//   idle_shut  the cover is a low barrier straight ahead of his run, 0.4 m past the spot
 // A build from before the takeover gives today's behaviour in every scene, which makes it the control. Read it by cell: a
 // mean over a scenario mixes them.
 // Metrics: steady is 1 when he reached his gait and was asked. taken says that a hop took him over in his run and first
@@ -68,7 +68,7 @@ BCB_msAsk = {
 	private _goal = (getPosATL _u) vectorAdd [(_s get "length") * sin _dir, (_s get "length") * cos _dir, 0];
 	_goal set [2, 0];
 	private _east = [_course + 90 * _side, _dir] select BCB_msShut;
-	private _beyond = [2.4, 0.85] select BCB_msShut;
+	private _beyond = [2.4, 0.95] select BCB_msShut;
 	private _at = _goal vectorAdd [_beyond * sin _east, _beyond * cos _east, 0];
 	private _wall = createVehicle [["Land_CncWall4_F", "Land_CncBarrier_F"] select BCB_msShut, _at, [], 0, "CAN_COLLIDE"];
 	_wall setDir _east;

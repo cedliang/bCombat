@@ -611,10 +611,10 @@ bcombat_fnc_hop_probe = {
 			};
 		};
 		if (_geo != "") exitWith { _geo };
-		// Where something stands behind the spot, as it does behind most cover, he aims half a metre short of it. That and
-		// the half metre behind it hold the longest upright stop out of a run from rest (0.82 m in 720 lanes).
+		// Where something stands close behind the spot, as it does at most cover, he aims half a metre short of it. That and
+		// 0.4 m behind it hold the longest upright stop out of a run from rest (0.82 m past the spot in 720 lanes).
 		if (_upright && { ([_unit, _fromASL, _toASL, 1.3, _heights, _boxes] call bcombat_fnc_hop_past_spot) isEqualTo [] }) then {
-			if (_straight < 2.5 || { ([_unit, _fromASL, _toASL, 0.5, _heights, _boxes] call bcombat_fnc_hop_past_spot) isEqualTo [] }) exitWith { _geo = "not clear past the spot"; };
+			if (_straight < 2.5 || { ([_unit, _fromASL, _toASL, 0.4, _heights, _boxes] call bcombat_fnc_hop_past_spot) isEqualTo [] }) exitWith { _geo = "not clear past the spot"; };
 			_plan set ["short", 0.5];
 		};
 		if (_geo != "") exitWith { _geo };
