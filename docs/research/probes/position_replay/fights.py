@@ -274,4 +274,3 @@ def resample(items, fn, n=400, seed=1, by=lambda m: m["panel"]):
         mu = sum(xs) / max(1, len(xs))
         out.append((sum((x - mu) ** 2 for x in xs) / max(1, len(xs) - 1)) ** 0.5 if len(xs) > n / 2 else float("nan"))
     return (value, out) if many else (value, out[0])
-
