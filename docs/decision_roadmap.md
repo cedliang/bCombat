@@ -367,6 +367,7 @@ Each row states what would make the question worth reopening. The older proposal
 | Continuous friendly line checks and sidesteps | Compare positioning and dispatch checks with the opt-in watcher on crossing scenes. Include false blocks, stuck states and release. | E2 |
 | Additional voluntary actions, coordination and ammo awareness | Contact or maintenance observations expose a concrete missed opportunity that can be resolved from one soldier's perceived situation. Preserve player control. | E3, E4, F3, W2, W3, W5 |
 | Remembered danger, armour, buildings and range cues | Reproduce a specific failure of the existing evidence or geometry. Avoid blanket indoor rules and unearned knowledge. | W1, W4, W6, W7 |
+| Keeping ground-sensitive tests apart by mission | To be done at some point, on the maintainer's word of 24 December, and not now. Sooner if suites on master keep failing at a pair the plan names, or when a new test needs ground the map cannot give. Order it with any other change to the shard planner | [Plan](plans/test_ground.md), the [ground map](workpad/body_round.md#the-test-ground-is-nearly-full) |
 | Presets and new public controls | Playtests show a stable choice between styles that missions actually need. Recheck dependencies before retiring a setting. | G2, H3 |
 
 ## 6. Decisions reserved for the maintainer

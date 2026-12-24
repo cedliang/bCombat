@@ -318,6 +318,7 @@ A Sonnet contributor built a ground map on `claude/ground_map` at `ac6e2d8`: for
 - **It expects a small effect.** Of 12 failed tests in 21 full runs only two show the refused attack order that marks spoiled ground. Its own criterion for a claim is 60 full runs a plan, about six hours.
 - **Not checked by me:** its figures come from scripts outside the repository. The rule itself will be checked by the planner's own test when it is built.
 - **Order:** after the ground map's two suites and its merge, which brings the tool.
+- **Deferred by the maintainer on 24 December:** the rule is to be built at some point, not now. Until then a failure of `test_c3_hop_guards` or `test_attack_codex` at its own precondition, in a full suite, is read as this known cause and repeated alone before anything else is concluded.
 
 ## A design for funnel records
 
@@ -403,7 +404,7 @@ The maintainer asked on 24 December for a reassessment of the [recommendation ag
 - **Formation renewal while the alarm is up:** the maintainer has the prompt for a session on the second host.
 - **The combat hand-back:** the repair of [the quiet clock](#two-branches-made-ready-for-play-and-what-a-second-reader-found) is commissioned. No playtest of it before the repair is reviewed.
 - **`claude/handback_keeps_order`** can be played. Its lanes need one more run beside the attack test on a quiet host before a merge.
-- **The [ground map](#the-test-ground-is-nearly-full)** is merged. Open: the rule of missions that the plan proposes, which can now be built on it. The first suite on merged master failed at one of the pairs the plan names, so the coordinator recommends building it.
+- **The [ground map](#the-test-ground-is-nearly-full)** is merged. Open: the rule of missions that the plan proposes, which can now be built on it. The first suite on merged master failed at one of the pairs the plan names. **Decided 24 December: to be built at some point, not now.** It stands under the roadmap's deferred opportunities, with what would bring it forward.
 - **[Funnel records](#a-design-for-funnel-records):** agreed that they ship switched off. Open: when to commission stage 1.
 - **A playtest of v1.29.1,** which nobody has played: as Zeus, take over and release a soldier in contact; watch an armed captive and a hostile civilian-side fighter meet an enemy. They should keep moving. From the [review of the shipped code](../plans/release_1_29_1.md#a-review-of-the-shipped-code): machine gunners fire when they stop for overwatch, a player's soldier goes when ordered to Engage during a run to cover, and nothing stays behind after a Headless Client restarts.
 - **The playtests of the [morning's list](evening_round.md#playtests)** stand, except that Answer Close Fire is no longer first. The maintainer expects the body work to put the six branches in a new light, so none of them is urgent before it.
