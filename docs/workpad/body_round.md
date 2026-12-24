@@ -9,6 +9,7 @@
 - **Every waiting branch held master as of the early afternoon** and passed the full suite on it, apart from one test that fails by turns. Two of them are since merged in whole or in part: see below.
 - **Answer Close Fire is no longer a playtest candidate by itself.** See [below](#the-maintainers-two-objections-to-the-close-contact-result).
 - **Later the same evening:** two branches were made ready for play and [read by a second reviewer](#two-branches-made-ready-for-play-and-what-a-second-reader-found), who found that the combat hand-back relaxes a squad under distant fire; [the record was audited](#the-record-audited); [the test ground turned out nearly full](#the-test-ground-is-nearly-full); and a [design for funnel records](#a-design-for-funnel-records) is merged as a proposal. The [check before 1.29.1](#the-check-before-1291-and-the-release) found no difference in play, and the maintainer released v1.29.1 that evening.
+- **Late on 24 December, after the release:** the [replay stopped the position comparison as designed](#the-replay-the-sum-fails-its-own-stop-rule); a [study of distant and silenced fire](#fire-from-far-away-and-from-a-silenced-weapon), a [plan for keeping tests apart](#the-test-ground-is-nearly-full) and a second pass of the audit are merged; and the [run queue is to be formalised](#the-host-runs-at-a-fifth-what-binds-and-the-queue-to-be-formalised) on `claude/run_queue`.
 - **Two documentation studies came back the same evening and are merged:** a [design for one comparison of positions](#the-position-comparison-a-design-reviewed), a proposal with nothing built, and a [re-read of the closed prototypes](#the-closed-prototypes-read-again-with-the-funnel), which found that the body did not sink them.
 
 ## The maintainer's direction
@@ -180,6 +181,27 @@ Then 2.9 m/s crouched and 3.9 m/s upright, and a slide of 0.6 to 0.9 m at the st
 
 **The replay is commissioned,** on the maintainer's word of 24 December about 17:30: one contributor on `claude/position_replay`, no change to the mod, no Arma runs. It writes its criteria down and commits them before it compares outcomes. It is asked for seven things: what the logs let it join to each run; predicted against actual time; whether slow runs end worse; the four weights estimated again as hazards; the explanation of the fights against ambushers who cannot be killed; the price and the interval, fitted on half the missions and tested on the other; and a verdict against the design's stop rule. Its hand-back will be `docs/research/position_replay.md`.
 
+### The replay: the sum fails its own stop rule
+
+`claude/position_replay` at `fb4ffb7`, handed back 24 December about 18:00, merged as documentation in `3e8b3d2`. [The report](../research/position_replay.md), [its readers](../research/probes/position_replay/README.md). No change to the mod and no new fight: 1,060 logged missions of the close-contact study. Its criteria were committed 40 minutes before its results.
+
+**What it found.**
+
+- **The second half of the stop rule fails.** Against ambushers who cannot be killed, staying saves 0.21 ±0.06 deaths a soldier at 80 m and costs 0.15 ±0.03 at 200 m. Nothing in the sum differs between the two but a run priced a few tenths of a second longer, so it gives both the same advice.
+- **The first half cannot be told, and leans toward the design.** Runs priced slow do end worse: +0.18 ±0.06 hits and +0.06 ±0.02 deaths for each predicted second, between arms.
+- **The times are right, the weights are not.** A still start's arrival is predicted to 0.3 s. A run weighs 1.7 times a second on one knee and not 2.3, lying in view 1.1, and a place behind a low barrier 0.56 for the whole stay and not 0.23, because he is seen for much of his time there. At 200 m a run weighs 3.0 to 3.5.
+- **What the sum lacks: his fire lowers theirs.** Men seen in the open were hit a quarter as often while the ambushers' suppression stood above 0.5 as while it stood under 0.05, all else equal (0.24 [0.21, 0.27] at 80 m). Staying gets the ambushers to 0.57 at 80 m and to 0.15 at 200 m.
+- **The simple rule that did best is the one the prototype has:** stay within 100 m and run beyond, 0.021 ±0.009 fewer deaths a soldier than always staying. The sum, with its price and interval chosen on half the missions, chose never to run.
+
+**Checked.** I ran every reader again on the panels: they give the report's tables, among them the 6,879 requests of which 6,666 join, the two figures for the ambushers who cannot be killed, the slope between arms and the table of rules. That checks the report against its readers, not the readers against a second count. **The suppression it uses is the engine's own value** (`getSuppression` of each ambusher), so the effect does not rest on bCombat's suppression of soldiers it runs. It says nothing about a human enemy.
+
+**What follows.**
+
+- **The design is stopped as written.** Its status and next action say so.
+- **The maintainer's objection stands sharper than before.** Nothing in these logs speaks for or against the flip with the odds: the one scene with six ambushers has no survivors in any arm. A panel that somebody survives is the first thing a second version needs.
+- **A second version would differ in three ways:** fire has two parts, the kill and the suppression; the range limit stays; a place is weighed by what he will see from it. The report lists what the next panel must log. Not commissioned.
+- **For the body work:** the moving start under `doMove` takes half a second longer than the design's high guess, which is the study that already runs.
+
 ## The closed prototypes, read again with the funnel
 
 `claude/funnel_reread` at `9c97245`, handed back 24 December about 17:05 and merged as documentation in `238eb41`. [The page](../research/closed_prototypes_funnel.md). Reading and recounting, no runs.
@@ -252,6 +274,8 @@ A Sonnet contributor checked the roadmap's work programme, this page, the resear
 - **Five it left to me,** settled in `139b7cc`. The largest: the roadmap put v1.25's shorter holds mostly down to followers who resume their order, where the successor's count gives the 25 m limit about 2.5 s and the resumed order about 1.8 s, by arithmetic and not by experiment.
 - **Not covered:** every figure of the research index against its full report, three of the known traps, and most of the evening round.
 
+**A second pass, the same evening** (`claude/record_audit_2`, merged in `786975d`): the status lines of plans and reports and the rest of the evening round, 31 lines in 24 pages, each checked against its source. Of the cases it left to me, three are settled in `f267921`: the 80 m gap in the evening round now carries the later study's 1.02 ±0.07 kills and 0.27 ±0.02 of a life beside the evening's figures, "the whole gap" is marked as that panel's, and the `PATH` lock is 3 of 3 as the study's table has it, not 9 of 9. Two stand: "about 2,200 covering rounds" covers both counts, and the trap "a tenth over a minute" rests on 13 of 90 squads beyond 32 s with times around 62 s, which the study states though its table has no such column.
+
 ## The test ground is nearly full
 
 A Sonnet contributor built a ground map on `claude/ground_map` at `ac6e2d8`: for each test its ground, its nearest neighbour and the breaches of both rules, a search for free places, and a check to run before committing a test. **Not merged: it is tooling, and its small change to the test mission has not run in Arma.**
@@ -269,6 +293,14 @@ A Sonnet contributor built a ground map on `claude/ground_map` at `ac6e2d8`: for
 
 **Owed before a merge, and agreed with the maintainer on 24 December about 17:50:** the coordinator runs one full suite on the branch with the default grid, which must pass and log as before, and one with `--ground-cell 25`, which must pass and log the finer cells whole. Both are queued behind the release check (`tmp/ov/gm_suites.sh`, results in `tmp/ov/branch_logs/notes`). Then the merge goes to the maintainer, with the finer map and the choice of how to keep tests apart.
 
+**A plan for keeping tests apart** (`claude/test_ground_plan`, merged as a proposal in `9101af5`): [the plan](../plans/test_ground.md). It recommends a rule of missions in the shard planner: a test on the 750 m list never runs after a test whose ground may lie within 750 m. Then a probe of a cleanup that releases Arma's memory, adopted only if it passes. The ground map stays a report, not a gate.
+
+- **The twelve missions can keep the rule:** 47 pairs to separate, none left, the longest mission 156 s as today.
+- **Today's plan breaks the rule in 11 pairs, not 4,** and in all of them the listed test runs second.
+- **It expects a small effect.** Of 12 failed tests in 21 full runs only two show the refused attack order that marks spoiled ground. Its own criterion for a claim is 60 full runs a plan, about six hours.
+- **Not checked by me:** its figures come from scripts outside the repository. The rule itself will be checked by the planner's own test when it is built.
+- **Order:** after the ground map's two suites and its merge, which brings the tool.
+
 ## A design for funnel records
 
 `claude/funnel_logging` at `4ad793b`, merged as documentation in `6b5f71c`. [The design](../plans/funnel_logging.md). Nothing is built.
@@ -282,6 +314,19 @@ A Sonnet contributor built a ground map on `claude/ground_map` at `ac6e2d8`: for
 **Faults it found in today's records,** read in code and not yet checked by me: the benchmark's `covMov` counts log lines and not runs; an arrival whose hold a newer order refuses gets no ending; a dead soldier's last entries are dropped; the owner log is wiped when a soldier changes machine. *The first matters for reading any cover funnel: both builds of a comparison are counted alike, so differences stand, and the absolute numbers do not mean runs.*
 
 **Its questions,** and what I would answer: the records ship switched off, so that a comparison tests the build players get; only the fight benchmark and the arms probe switch them on; and stage 1 comes before a prototype of the moving start, so that the prototype is measured with it. The first was the maintainer's, since it puts code into the mod. **He agreed on 24 December about 17:50:** the records may ship, switched off. Stage 1 is not commissioned yet.
+
+## Fire from far away and from a silenced weapon
+
+`claude/distant_fire_audit`, merged as research in `65da393`. [The study](../research/distant_and_silenced_fire.md), by reading alone, asked after the [fault in the combat hand-back](#two-branches-made-ready-for-play-and-what-a-second-reader-found) whether master has the same blind spot.
+
+- **The soldier who is shot at reacts at any range, silenced or not.** His squad mostly does not.
+- **An AWARE squad is seldom raised to COMBAT by near misses.** Beyond 250 m the code refuses. Within, a second gate scaled by skill stops most: at skill 0.5 in the open a round must pass within 0.3 m from the front, and at 0.7 none passes.
+- **A SAFE squad reacts less to the louder shot.** A shot heard from 250 to about 450 m turns it AWARE, and the near miss that follows finds no SAFE squad to startle. A silenced shot, or one from 600 m, raises COMBAT.
+- **A silencer forbids return fire to a near miss and support fire even when the shooter stands in plain view.** A rule of 2014.
+- **Nobody turns toward a shooter he has not placed,** and a covered man's hold ends after 4 to 6 quiet seconds, so a slow sniper finds him leaving cover.
+- **Checked:** its table of how close a round must pass, recomputed from the penalty formula and the shipped defaults, agrees to a tenth of a metre. The 250 m gate I had read for the hand-back review. The rest is its reading.
+- **What it cannot say** is how often a player sees any of it: Arma has reactions of its own. It lists the probes, first a patrol under a live rifle at 300, 400 and 600 m with and without bCombat.
+- **For the hand-back repair:** raising squads at any distance should wait for it, since a COMBAT order on master is never given back.
 
 ## The evening's commissions
 
@@ -333,12 +378,15 @@ The maintainer asked on 24 December for a reassessment of the [recommendation ag
 
 ## What waits for the maintainer
 
-- **The [position comparison](#the-position-comparison-a-design-reviewed):** its questions 1 to 3. The replay that comes before anything is built is commissioned.
+- **The [position comparison](#the-replay-the-sum-fails-its-own-stop-rule)** is stopped as designed. Open: whether to commission a second version, with fire in two parts, and the panel it needs.
+- **[Distant and silenced fire](#fire-from-far-away-and-from-a-silenced-weapon):** whether to run its first probe, a patrol under a live rifle at 300 to 600 m with and without bCombat.
+- **[Keeping tests apart](#the-test-ground-is-nearly-full):** whether the six-hour comparison is worth the machine. The rule can go in without it, but then nobody should claim fewer failures.
+- **The [run queue](#the-host-runs-at-a-fifth-what-binds-and-the-queue-to-be-formalised):** the switch-over on this host, when its branch is handed back.
 - **Formation renewal while the alarm is up:** the maintainer has the prompt for a session on the second host.
 - **The combat hand-back:** the repair of [the quiet clock](#two-branches-made-ready-for-play-and-what-a-second-reader-found) is commissioned. No playtest of it before the repair is reviewed.
 - **`claude/handback_keeps_order`** can be played. Its lanes need one more run beside the attack test on a quiet host before a merge.
 - **The [ground map](#the-test-ground-is-nearly-full):** a suite in Arma, then the decision to merge the tool, and which way to keep tests apart now that the map is full.
 - **[Funnel records](#a-design-for-funnel-records):** agreed that they ship switched off. Open: when to commission stage 1.
-- **A playtest of v1.29.1,** which nobody has played: as Zeus, take over and release a soldier in contact; watch an armed captive and a hostile civilian-side fighter meet an enemy. They should keep moving.
+- **A playtest of v1.29.1,** which nobody has played: as Zeus, take over and release a soldier in contact; watch an armed captive and a hostile civilian-side fighter meet an enemy. They should keep moving. From the [review of the shipped code](../plans/release_1_29_1.md#a-review-of-the-shipped-code): machine gunners fire when they stop for overwatch, a player's soldier goes when ordered to Engage during a run to cover, and nothing stays behind after a Headless Client restarts.
 - **The playtests of the [morning's list](evening_round.md#playtests)** stand, except that Answer Close Fire is no longer first. The maintainer expects the body work to put the six branches in a new light, so none of them is urgent before it.
 - **Choices still open** are [those of the morning](evening_round.md#choices-still-open).

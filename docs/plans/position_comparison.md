@@ -1,6 +1,6 @@
 # One comparison of positions under fire
 
-[Roadmap: one decision model](../decision_roadmap.md#1-decision-model) and [what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · Design, 24 December 2026, nothing built or run · Base `cd01b80c` · Work `claude/position_comparison`
+[Roadmap: one decision model](../decision_roadmap.md#1-decision-model) and [what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · Design, 24 December 2026, nothing built · [Replayed the same day](../research/position_replay.md): **it fails its own stop rule, and stage 1 is not to be built as designed** · Base `cd01b80c` · Work `claude/position_comparison`
 
 ## In short
 
@@ -303,4 +303,6 @@ Nothing was changed outside this file and nothing was run. The code facts were r
 
 **Coordinator's review, 24 December.** Merged as a proposal. The code readings spot-checked and the table of run lengths recomputed: both hold. Two reservations. The ten-second interval is a second place where the odds enter: against a larger force the fight is not over in ten seconds, and at twenty seconds with a worthless shot the longest run that pays is 7.4 s, not 3.7 s. The replay must vary the interval with the price. And question 1 should wait: the maintainer deferred Answer Close Fire on the day of this design, the replay needs no change to the mod, and stage 1 can be cut from that branch when it starts. [The review](../workpad/body_round.md#the-position-comparison-a-design-reviewed).
 
-**Next action** — The maintainer answers questions 1 to 3. The record's "three against three" is corrected. Then one contributor writes the replay, which needs no change to the mod, and fixes the price of fire. Stage 1 begins only if the replay passes. When the moving-start study reports, its times go into the empty table above.
+**The replay, 24 December.** [It fails the stop rule on its second half](../research/position_replay.md): no price of fire and no interval put the ambushers who cannot be killed at 80 m and at 200 m on the right sides, and inside 100 m the best sum never sends anyone to run. The times are right and the weights are not: a run weighs 1.7 and not 2.3, a low barrier 0.56 for the whole stay and not 0.23. What the sum lacks is what his fire does to theirs. The coordinator ran its readers again and they give its tables. [The review](../workpad/body_round.md#the-replay-the-sum-fails-its-own-stop-rule).
+
+**Next action** — None on this design as written. A second version would give fire two parts, the kill and the suppression, keep the range limit, and be set on a panel that logs what the replay lists. Whether to commission that is the maintainer's decision. When the moving-start study reports, its times go into the empty table above.
