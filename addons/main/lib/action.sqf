@@ -13,7 +13,8 @@
 //
 // One line per record in the RPT of the machine that owns the soldier, "[BC_ACT] " and a JSON array whose first
 // element names the line. Every line is also raised as the local CBA event "bcombat_actionLine". The first lines
-// after a level is set name the format (DEF), the actions (ACT) and the fields of every line (FLD):
+// after a level is set name the format (DEF), the actions (ACT) and the fields of every line (FLD, with the fields of
+// a nested array as a second list):
 //   DEF    once for each time the level is set: what follows until END was recorded at this level
 //   WIN    for each squad and window: how often a comparison was not looked at, found nothing, lost or won
 //   OPEN   an action was chosen (or requested, where no comparison ran): the id, and the body at that moment
@@ -42,7 +43,7 @@ bcombat_action_margin_edges = [5, 20, 50];
 bcombat_action_window = 10;
 bcombat_action_fields = [
 	["DEF", ["version", "machine", "level", "label", "time", "marginEdges", "window"]],
-	["ACT", ["action", "part", "triggers", "arrived", "effectAfter"]],
+	["ACT", ["machine", "action", "part", "triggers", "arrived", "effectAfter"]],
 	["WIN", ["machine", "from", "to", "squad", "entries"], ["action", "trigger", "answer", "winner", "count", "marginSum", "marginBuckets"]],
 	["OPEN", ["id", "time", "soldier", "action", "trigger", "score", "runner", "runnerScore", "state"],
 		["stance", "speed", "bearingMotion", "bearingFacing", "distance", "animation", "damage", "legDamage"]],
@@ -89,8 +90,9 @@ bcombat_fnc_action_set = {
 	bcombat_action_closed = 0;
 	bcombat_action_counts_from = time;
 	["DEF", bcombat_action_version, clientOwner, _level, _label, time, bcombat_action_margin_edges, bcombat_action_window] call bcombat_fnc_action_write;
-	{ (["ACT"] + _x) call bcombat_fnc_action_write; } forEach bcombat_action_table;
-	{ (["FLD"] + _x) call bcombat_fnc_action_write; } forEach bcombat_action_fields;
+	// With the machine's number: the lines of a server and a Headless Client share one captured stream.
+	{ (["ACT", clientOwner] + _x) call bcombat_fnc_action_write; } forEach bcombat_action_table;
+	{ (["FLD", clientOwner] + _x) call bcombat_fnc_action_write; } forEach bcombat_action_fields;
 };
 
 // Closes what is open as "open at end" and writes what is pending, so that opened equals closed in every log.
