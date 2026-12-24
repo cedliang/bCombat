@@ -586,15 +586,11 @@ A mission of the ambush took 57.5 s against 96.3 s and three quarters of the CPU
 
 - **Master's files are clean** since `22722a2`. A search of the tree for home-directory paths, session scratch paths and the hosts' network names finds nothing. Nine older records had named a home directory or the second host's network name.
 - **Master's history is not.** Those nine records keep their old text in every commit before `22722a2`.
-- **Two branches are deleted from origin,** on the maintainer's word: `claude/route_planner_agent` (`b78c2b4`) and `claude/combat_handback_playtest` (`9bbffae`). Both carried commit `d2be75c5` with a contributor's absolute paths, and both are on master as squashes without it. Their tips are kept on dev2 under `refs/archive/`, which no push sends. A hosting service can go on serving a deleted commit by its id for a while.
-- **Ten more branches carry such lines,** found by a search of every other branch on origin, 216 of them, over the patches that are not on master. They are still there and wait for the maintainer's word:
+- **Six branches are deleted from origin,** on the maintainer's word. `claude/route_planner_agent` (`b78c2b4`) and `claude/combat_handback_playtest` (`9bbffae`) carried commit `d2be75c5` with a contributor's absolute paths, and both are on master as squashes without it. `claude/harness_speed` (`9bb6e35`), `claude/late_stall_origin` (`827c118`), `claude/first_contact_review` (`44f46e4`) and `claude/first_contact` (`50794ac`) followed after the search below: master holds all they delivered. The tips are kept on dev2 under `refs/archive/`, which no push sends. A hosting service can go on serving a deleted commit by its id for a while.
+- **Six more branches carry such lines and hold unmerged work.** A search of every other branch on origin, 216 of them, over the patches that are not on master found ten. Four are deleted, above. These six are still there and wait for the maintainer's word:
 
   | Branch | Lines | What it holds that master does not |
   | --- | ---: | --- |
-  | `claude/harness_speed` | 86 | Nothing. Squash on master |
-  | `claude/late_stall_origin` | 30 | Nothing. Its research is on master |
-  | `claude/first_contact_review` | 1 | Nothing. Its tools are on master |
-  | `claude/first_contact` | 1 | Nothing. Its study is on master |
   | `claude/frame_rate_audit` | 7 | A page of notes and a handoff file |
   | `claude/alarm_strides` | 7 | A closed prototype with its record and probes. The [page of closed prototypes](../research/closed_contact_prototypes.md) sends readers to this branch |
   | `claude/fire_effect` | 4 | A study that was never merged, 25 files |
@@ -602,7 +598,7 @@ A mission of the ambush took 57.5 s against 96.3 s and three quarters of the CPU
   | `claude/contact_posture` | 1 | A deferred prototype, its plan and two tests |
   | `claude/close_contact` | 1 | A deferred prototype, two plans and three tests |
 
-  The first four lose nothing by deletion. The other six would take unmerged work off origin. That work can stay public if the branch is published again as one commit without the lines, under the same name, which is a forced push and changes the commit ids that records quote.
+  Deleting them would take unmerged work off origin. That work can stay public if the branch is published again as one commit without the lines, under the same name, which is a forced push and changes the commit ids that records quote.
 - **Not audited:** tags, commit messages and author fields, and anything that names the maintainer's server or community.
 
 **The cleanup of history, when it is due.**
@@ -622,7 +618,7 @@ A mission of the ambush took 57.5 s against 96.3 s and three quarters of the CPU
 - **[Distant and silenced fire](#fire-from-far-away-and-from-a-silenced-weapon):** whether to run its first probe, a patrol under a live rifle at 300 to 600 m with and without bCombat.
 - **[Keeping tests apart](#the-test-ground-is-nearly-full):** whether the six-hour comparison is worth the machine. The rule can go in without it, but then nobody should claim fewer failures.
 - **The [run queue](#the-queue-built-review)** is merged in `8c218f9` on the maintainer's word. A fresh clone queued and passed one test with no setup. The temporary script on this host was [replaced by the shim in place](#the-queue-built-review) the same evening. Open: removing its folder once nothing calls it, and the usage figure a day later.
-- **[Hosts and paths in what is published](#hosts-and-paths-in-what-is-published):** the two merged branches with a contributor's paths are deleted from origin, and the cleanup of commit history is deferred until before the mod goes on the Steam Workshop, both on the maintainer's word of 24 December. Open: ten more branches found with such lines, four of which hold nothing that master lacks.
+- **[Hosts and paths in what is published](#hosts-and-paths-in-what-is-published):** six branches with such lines, whose work master holds, are deleted from origin, and the cleanup of commit history is deferred until before the mod goes on the Steam Workshop, both on the maintainer's word of 24 December. Open: six more branches with such lines that hold unmerged work.
 - **[The moving start](#the-moving-start-measured-review)** is measured and merged as research. Open, in this order: whether to commission the prototype in fights (one research session, no change to the mod); whether an upright man keeps his upright run in the takeover, which I recommend; and a small branch that lets a wounded man with sound legs hop.
 - **[Formation renewal under the alarm](#formation-renewal-under-the-alarm-review-and-closing)** is closed, negative in whole fights. Open only if the stalled advance is pursued: one reading of its logs on men who follow a team-mate. The worktree on the second host can go.
 - **The combat hand-back** is [merged](#the-combat-hand-back-repaired-review) in `aa1a1ba` on the maintainer's decision of 24 December, without a dedicated playtest. Open from it: nobody has played it, so watch a squad that is caught again within a minute of standing up, and whether `bcombat_fnc_react_safe_ambush` ever runs in play.
