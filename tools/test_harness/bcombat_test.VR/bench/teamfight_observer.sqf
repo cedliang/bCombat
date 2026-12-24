@@ -5,8 +5,8 @@
 // for the one write into the mod: a pass-through timer around bcombat_fnc_cover_evaluate for
 // the length of the fight (search counts in BTF_PERF), restored afterwards. Off by default.
 // In full mode it also raises the mod's own event that switches the action records on for the
-// fight and off after it (lib/action.sqf), unless the scenario sets "records" to false. The
-// records are the mod's and tell what a soldier knew. What the observer sees of an arrival
+// fight and off after it (lib/action.sqf), unless `ab --action-records` left them off for its
+// side. The records are the mod's and tell what a soldier knew. What the observer sees of an arrival
 // goes into BTF_ACTEFF under the same id, and the mod never reads it.
 // Compatible with current master, v1.25 (527e4d9) and later prototypes through guarded
 // variable and function lookups.
@@ -489,7 +489,7 @@ BTF_runObservedFight = {
 		if (isNil "bcombat_version") then { "unknown" } else { bcombat_version call BTF_cleanStr }
 	];
 	// A build without the records runs as before, and its log says so here.
-	private _records = parseNumber (_isFull && { _cfg getOrDefault ["records", true] } && { !isNil "bcombat_fnc_action_set" });
+	private _records = parseNumber (_isFull && { !isNil "bcombat_fnc_action_set" });
 	["BTF_META", str [_scenario, _world, _orient, _mode, _window, [(_origin select 0) call BTF_round1, (_origin select 1) call BTF_round1], _obsFlags, BTF_observerVersion, _records]] call BTF_emitTag;
 	{
 		["BTF_SQMETA", str [_forEachIndex, _x]] call BTF_emitTag;
