@@ -55,22 +55,26 @@ BCT_msSteady = {
 	time - _since >= 1 && { _u distance2D (_u getVariable "BCT_msFrom") > 6 }
 };
 
-// The same for one who stands. The posture asked for shows a moment later.
+// The same for one who stands. A soldier who is aware, but not in combat, goes into an idle animation as soon as he
+// stands with his rifle up, so the other two are put out of it by hand.
 BCT_msStands = {
 	params ["_u"];
 	private _anim = toLowerANSI animationState _u;
-	private _ready = _anim == "amovpercmstpsraswrfldnon" && { vectorMagnitude velocity _u < 0.1 };
-	switch (_u getVariable "BCT_msGait") do {
-		case "stand": { _ready };
-		case "idle": {
-			if (_ready) then { _u switchMove "AidlPercMstpSrasWrflDnon_G01"; _u setVariable ["BCT_msIdleAt", time]; };
-			_anim find "aidlperc" == 0 && { time - (_u getVariable ["BCT_msIdleAt", time]) > 0.3 }
-		};
-		default {
-			if (_ready) then { _u setUnitPosWeak "MIDDLE"; };
-			_anim find "amovpercmstpsraswrfldnon_amovpknl" == 0
-		};
-	}
+	private _gait = _u getVariable "BCT_msGait";
+	private _idle = _anim find "aidlperc" == 0;
+	(_u getVariable "BCT_msSteady") params ["_since"];
+	if (_gait == "idle") exitWith {
+		if (!_idle) then { _u setVariable ["BCT_msSteady", [time, 0]]; };
+		_idle && { time - _since > 1 }
+	};
+	if (_gait == "kneel" && { _anim find "amovpercmstpsraswrfldnon_amovpknl" == 0 }) exitWith { true };
+	if (_idle && { time - _since > 1 }) then {
+		_u switchMove "AmovPercMstpSrasWrflDnon";
+		_u setVariable ["BCT_msSteady", [time, 0]];
+	};
+	if (_anim != "amovpercmstpsraswrfldnon" || { time - _since <= 0.1 }) exitWith { false };
+	if (_gait == "kneel") then { _u setUnitPosWeak "MIDDLE"; _u playMoveNow "AmovPknlMstpSrasWrflDnon"; };
+	_gait == "stand"
 };
 
 // Takes the mission's hand off his pace and stance, as a cover request in a fight finds a soldier.
