@@ -146,7 +146,7 @@ The maintainer played `7198291` on 22 December in a hosted game with Zeus. Movem
 
 ### After the merge: a bound on shortening a route
 
-*23 December 2026 · `claude/route_shorten_cap` from master `39c1998` · reviewed by the coordinator on 23 December and merged on 24 December in `10a1af5`, unreleased.*
+*23 December 2026 · `claude/route_shorten_cap` from master `39c1998` · reviewed by the coordinator on 23 December and merged on 24 December in `10a1af5`, released in v1.29.1.*
 
 **What it is for.** The engine's route comes back with many corners. `bcombat_fnc_route_shorten` drops those a soldier can cut across, trying the farthest point first from every point it keeps. That is up to n²/2 lane checks in one unscheduled call. For a long route through a town it stalled the machine that runs the AI for 20–88 ms, in 8 of 170 runs in Kavala and 2 of 171 in Pyrgos. It did not happen in 157 runs in Athira and Sofia. The worst was a route of 36 points.
 
