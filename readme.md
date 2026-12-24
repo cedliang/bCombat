@@ -1,4 +1,4 @@
-# bCombat v1.29
+# bCombat v1.29.1
 
 bCombat gives individual AI soldiers in Arma 3 more say in how they carry out their orders. A rifleman under fire can duck behind a low wall, rise to fire over it and catch up when the squad moves on. Another soldier crossing the same ground may see a better chance of reaching safety by pressing on.
 
@@ -12,14 +12,14 @@ You'll need **Arma 3 2.22 or later** and **CBA_A3**. bCombat works in single-pla
 
 1. Extract the release ZIP. Keep the `@bcombat` folder intact. If you're upgrading, replace the previous folder so that an old `bcombat.pbo` can't load alongside `addons/bcombat_main.pbo`.
 2. Add `@bcombat` as a local mod in the Arma 3 Launcher. Enable both CBA_A3 and bCombat.
-3. Start a mission. Look for the **bcombat v1.29 started** hint or open **Addon Options** and look for **bCombat** and **bCombat Advanced**. No editor module or mission script is required.
+3. Start a mission. Look for the **bcombat v1.29.1 started** hint or open **Addon Options** and look for **bCombat** and **bCombat Advanced**. No editor module or mission script is required.
 
 **Multiplayer.** Load the same versions on the server, headless clients and players' machines. Include both mods in your server and headless client startup parameters. For example, use `"-mod=@CBA_A3;@bcombat"` if those are your folder names. Restart each instance after updating.
 
 Search the Arma log (RPT) on each machine for `[bcombat] role=`. On a dedicated server with the defaults, look for this entry.
 
 ```text
-[bcombat] role=DEDICATED version=1.29 config=CBA enable=true detector=native
+[bcombat] role=DEDICATED version=1.29.1 config=CBA enable=true detector=native
 ```
 
 A headless client reports `role=HC`. The same line lists the local logging and chat settings.
@@ -27,6 +27,8 @@ A headless client reports `role=HC`. The same line lists the local logging and c
 ## What to try first
 
 Play a familiar mission with the defaults. Watch a squad come under fire near a wall. Soldiers weigh smoke alongside nearby cover. You may see a short dash to shelter, a pause until the threat eases, then a return to the squad's route. If a patrol investigates a shot, watch where it searches after the shooter moves away.
+
+**v1.29.1 repairs faults and adds no behaviour of its own.** A soldier gets his full aim and spotting distance back after suppression, which soldiers on a Headless Client almost never did. A soldier bCombat told to shoot obeys a later hold fire. Soldiers bCombat leaves alone, such as those you exclude or switch it off for, now act as plain Arma's. Planning a run to cover no longer stalls the game in a town or sets off **Civilian present** triggers. The [changelog](changelog.txt) lists the rest.
 
 **New in v1.29:**
 

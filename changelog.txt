@@ -1,5 +1,5 @@
-Unreleased
-----------
+v1.29.1
+-------
 
 * A soldier whom bCombat told to shoot now stops when he is ordered to hold fire. He used to keep firing at that enemy until the enemy died, even when hold fire came well after the engagement. A script's own doFire still stands under hold fire, as in plain Arma.
 
