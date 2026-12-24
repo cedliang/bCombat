@@ -96,6 +96,9 @@ def missions(folder, scenes):
             hits = events[r["field"], r["who"], "taken"]
             r["hits"] = sum(r["t"] <= h <= r["t"] + r["endT"] for h in hits)
             out.append(r)
+        # A fault of the test host puts every soldier of a mission into the drag pose from the start, and he cannot walk
+        # (docs/research/suite_reliability.md, "soldiers stuck in the drag pose").
+        meta["stuck"] = sum(r["anim"].startswith("acin") for r in out) > len(out) / 2
         yield meta, float(perf["fps"]), out
 
 
@@ -106,16 +109,16 @@ def group(r):
     if r["order"] == "":
         return "no order"
     why = r["orderWhy"].partition("no hop (")[2].partition(")")[0]
-    return "walk: " + (why or "in cover, indoors or too far")
+    return "walk: " + (why or ("too short" if r["dryWhy"] == "too short" else "too far, in cover or indoors"))
 
 
 def phase(sample, nxt, r):
-    """What he does between two samples."""
-    t, x, y, v, _, _, anim = sample
+    """What he does between two samples. A standing man turns when his body's heading changes by 5 degrees or more."""
+    t, x, y, v, _, facing, anim = sample
     if CHANGE.search(anim) and len(set(CHANGE.search(anim).groups())) == 2:
         return "changing posture"
     if v < 0.5:
-        return "standing, turning" if "_turn" in anim else "standing"
+        return "standing, turning" if angle(facing, nxt[5]) >= 5 else "standing"
     away = hypot(r["cx"] - nxt[1], r["cy"] - nxt[2]) - hypot(r["cx"] - x, r["cy"] - y)
     dt = max(nxt[0] - t, 0.01)
     return "closing" if -away / dt >= 0.5 else "moving, not closing"
@@ -176,8 +179,8 @@ def main():
     args = parser.parse_args()
     rs, count, slow = [], Counter(), []
     for meta, fps, requests in missions(args.dir, args.scene):
-        if not meta["ok"] or fps < (55 if meta["fps"] == 60 else 27):
-            slow.append((meta["mission"], meta["ok"], fps))
+        if not meta["ok"] or fps < (55 if meta["fps"] == 60 else 27) or meta["stuck"]:
+            slow.append((meta["kind"], meta["range"], meta["fps"], meta["mission"], "stuck in the drag pose" if meta["stuck"] else "failed" if not meta["ok"] else f"{fps} frames a second"))
             continue
         count[f"{meta['kind']} {meta['range']} m", meta["fps"]] += 1
         rs += requests
@@ -213,8 +216,8 @@ def main():
     move = [r for r in rs if r["moving"]]
     no = [r for r in move if r["dryWhy"] == REFUSED]
     gaits = sorted({r["gait"] for r in move}, key=lambda g: -sum(r["gait"] == g for r in move))
-    table("Gaits of the moving", ["Gait", "Moving", "Refused", "Hop first", "Speed, median", "Leaders among the refused"],
-          [[g, share(len(a), len(move)), share(len(b), len(no)), sum(r["order"] == "direct hop" for r in a), f"{median(r['speed'] for r in a):.2f}", sum(r["leads"] == "true" for r in b)]
+    table("Gaits of the moving", ["Gait", "Moving", "Refused", "Hop first", "Speed of the refused, median", "Leaders among the refused"],
+          [[g, share(len(a), len(move)), share(len(b), len(no)), sum(r["order"] == "direct hop" for r in a), f"{median(r['speed'] for r in b or a):.2f}", sum(r["leads"] == "true" for r in b)]
            for g in gaits for a in [[r for r in move if r["gait"] == g]] for b in [[r for r in a if r["dryWhy"] == REFUSED]]])
 
     for title, some in (("Refused moving requests by bearing from the motion and distance", no),
@@ -248,6 +251,9 @@ def main():
             share(sum(r["end"][:9] in ("abandoned", "released:") for r in p), len(p)), share(sum(r["end"] in ("asked again", "window over") for r in p), len(p))]
            for name, p in groups if p])
 
+    late = lambda values: sorted(v if v >= 0 else 99 for v in values)[len(values) // 2] if values else -1
+    print("\n2 m nearer with those who never got there counted as late, median: " + ", ".join(f"{name} {late(two(p)):.2f}" for name, p in groups if p))
+    print(f"cover at 90° or more: {share(sum(r['off'] >= 90 for r in no), len(no))} of the refused; within 4 m: {share(sum(r['d0'] <= 4 for r in no), len(no))}")
     table("Seconds a run by what he does, whole run", ["Group"] + PHASES + ["All"],
           [[name] + [f"{mean(phases(r)[k] for r in p):.2f}" for k in PHASES] + [f"{mean(sum(phases(r).values()) for r in p):.2f}"] for name, p in groups if p])
     walk = groups[2][1]
@@ -264,7 +270,7 @@ def main():
                              if a and abs(a[0] - k * 0.25) <= 0.08)]])
 
     # The close-contact study's line: a walk is ordered and the body does not move yet, below 1 m/s and not changing posture.
-    waits, runs = defaultdict(float), len(rs)
+    waits, held_up, runs = defaultdict(float), Counter(), len(rs)
     for r in rs:
         if r["order"] in ("", "direct hop"):
             continue
@@ -273,11 +279,13 @@ def main():
             if r["orderT"] <= a[0] < hop and a[3] < 1 and not (CHANGE.search(a[6]) and len(set(CHANGE.search(a[6]).groups())) == 2):
                 who = "moving, refused" if r["moving"] and r["dryWhy"] == REFUSED else "moving, other" if r["moving"] else "still"
                 waits[who, "turning" if "_turn" in a[6] else "not turning"] += b[0] - a[0]
+                if who == "still":
+                    held_up[group(r)] += b[0] - a[0]
     total = sum(waits.values())
     table("Walk ordered, body not yet moving: seconds a run over all requests", ["Soldier at the request", "Turning", "Not turning", "Share"],
           [[w, f"{waits[w, 'turning'] / runs:.3f}", f"{waits[w, 'not turning'] / runs:.3f}", f"{(waits[w, 'turning'] + waits[w, 'not turning']) / total:.0%}"]
            for w in ("moving, refused", "moving, other", "still")])
-    print(f"\nall together {total / runs:.3f} s a run")
+    print(f"\nall together {total / runs:.3f} s a run; of the still: " + ", ".join(f"{k} {v / held_up.total():.0%}" for k, v in held_up.most_common()))
 
     print("\n## Side counts")
     hurt = [r for r in rs if r["dryWhy"] == "wounded"]
@@ -293,8 +301,8 @@ def main():
           [[name, len(p), share(sum(r["moving"] for r in p), len(p)), mid([r["half"] for r in p]), mid(two(p)), mid([r["endT"] if r["end"] == "holding" else -1 for r in p]),
             share(sum(r["end"] == "holding" for r in p), len(p)), share(sum(r["end"] == "dead" for r in p), len(p)), share(sum(r["end"] == "abandoned: order replaced" for r in p), len(p)),
             sum(r["end"][:9] == "abandoned" and r["end"] != "abandoned: order replaced" for r in p)]
-           for name, p in (("refused for the leader", led), ("followers who hopped", others)) if p])
-    print("  of the refused, the leader is dead at the request:", sum(r["alive"] == "false" for r in led))
+           for name, p in [(f"{name}, group leader {'alive' if a == 'true' else 'dead'}", [r for r in part if r["alive"] == a]) for a in ("true", "false")
+                             for name, part in (("refused for the leader", led), ("followers who hopped", others))] if p])
     hops = [r for r in rs if r["order"] == "direct hop"]
     table("Stance at the start of a first hop", ["Stance", "Still", "Moving", "All"],
           [[s] + [share(sum(r["stance"] == s for r in part), len(part)) for part in ([r for r in hops if not r["moving"]], [r for r in hops if r["moving"]], hops)] for s in ("STAND", "CROUCH", "PRONE", "UNDEFINED") if any(r["stance"] == s for r in hops)])
@@ -308,6 +316,9 @@ def main():
         for k, name in ((1, "the stop"), (2, "the stride")):
             print(f"why not {name}:", dict(Counter(a[k] or "clear" for a in answers.values()).most_common()))
         print("milliseconds a check:", mid([float(a[3]) for a in answers.values()]), "refused but never asked:", len(no) - len(asked))
+        taken = [a for a in answers.values() if a[0] and len(a) > 5]
+        if taken:
+            print("metres free past the spot, of those it takes over:", {f"{k} m": share(sum(float(a[5]) == k for a in taken), len(taken)) for k in (1, 0.6, 0)})
     if args.weights:
         weights = Counter((lane(r), bucket(r["off"], BEARINGS).strip("°"), bucket(r["d0"], DISTANCES).split()[0], (r["what"].split("#")[1] or "left") if "#" in r["what"] else "") for r in no)
         with args.weights.open("w") as f:

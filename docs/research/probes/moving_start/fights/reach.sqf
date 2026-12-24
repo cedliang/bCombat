@@ -1,6 +1,7 @@
 // Goes in front of fight.sqf together with ../start/arc.sqf (run.py --extra). Wherever the shipped rule refuses a moving
 // soldier his hop, the prototype's check is asked as well and its answer noted with the request:
 //   mode # why not the stop # why not the stride # milliseconds # "corner" when the way to the cover has two legs
+//   # metres free past the spot, straight on from the last leg: 1 (the longest overrun of an upright stop), 0.6 or 0
 // Nobody acts on it.
 MS_join = bcombat_fnc_hop_can_join;
 bcombat_fnc_hop_can_join = {
@@ -14,7 +15,17 @@ bcombat_fnc_hop_can_join = {
 				private _t = diag_tickTime;
 				private _corner = (_r get "cover") distance2D _to > 0.5;
 				private _answer = [_unit, _to, (toLowerANSI animationState _unit) find "amovpknl" != 0, [["carry", "turn"], ["turn"]] select _corner, _offset] call MS_takeover;
-				_r set ["what", [_r get "what", _answer select 0, _answer select 4, _answer select 5, ((diag_tickTime - _t) * 1000) toFixed 2, ["", "corner"] select _corner] joinString "#"];
+				private _ms = (diag_tickTime - _t) * 1000;
+				private _cover = _r get "cover";
+				_cover = [_cover select 0, _cover select 1, getTerrainHeightASL _cover];
+				private _before = if (_corner) then { _to } else { private _ways = _answer select 2; if (_ways isEqualTo []) then { getPosASL _unit } else { private _way = _ways select 0; _way select (count _way - 2) } };
+				private _dir = _before getDir _cover;
+				private _free = [1, 0.6] select {
+					private _past = _cover vectorAdd [_x * sin _dir, _x * cos _dir, 0];
+					_past set [2, getTerrainHeightASL _past];
+					[_unit, _cover, _past, [0.3, 0.8, 1.3, 1.7], [], false, false] call bcombat_fnc_hop_capsule_clear
+				};
+				_r set ["what", [_r get "what", _answer select 0, _answer select 4, _answer select 5, _ms toFixed 2, ["", "corner"] select _corner, _free param [0, 0]] joinString "#"];
 			};
 		};
 	};
