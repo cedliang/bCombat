@@ -1,10 +1,12 @@
-// Where an upright run to cover stops (dev feature Body; bcombat_fnc_hop_run_on in lib/hop.sqf). Arma moves a distant
-// soldier in strides of 0.76 m, so his run can end up to half a metre short of the spot and leave him beside his cover.
+// Where a run to cover stops (dev feature Body; bcombat_fnc_hop_run_on in lib/hop.sqf). Arma moves a distant soldier in
+// strides of 0.76 m upright and 0.57 m crouched, so his run can end up to half a metre short of the spot and leave him beside his cover.
 //   S1: The comparison itself, with a soldier put 1.3 m before the spot: he takes one more stride where the stop now is open
 //       and the next one screened. Not where both are screened or both open, where the stop is no more than 0.15 m short, where something
 //       stands in the way, where nobody named a threat, or with the part switched off.
 //   S2: Runs of six lengths along a low barrier whose near end is at the spot, the threat beside it. With the part off at
 //       least one of them ends in the open, with it on none does, and none runs far past the spot.
+//   S3: The same for the ordinary crouched hop, whose part has a switch of its own. With the dev feature off nobody hands
+//       him a threat to choose against.
 
 call compile preprocessFileLineNumbers "tests\moving_start_helpers.sqf";
 private _savedDetail = bcombat_degradation_distance;
@@ -103,15 +105,18 @@ for "_i" from 0 to 5 do {
 };
 { [[_x select 0, 8] call BCT_waitUnitInit, "unit init"] call BCT_assertTrue; } forEach _runs;
 {
-	private _on = _x;
-	bcombat_hop_stop_screened = _on;
+	_x params ["_case", "_on"];
+	private _upright = _case == "S2";
+	bcombat_hop_upright_start = _upright;
+	bcombat_hop_stop_screened = _on || { !_upright };
+	bcombat_hop_stop_screened_any = _on;
 	private _recs = _runs apply {
 		_x params ["_u", "_from", "_dist", "_point"];
 		_u setPosATL _from;
 		_u setDir 0;
 		_u setUnitPosWeak "AUTO";
 		_u setVariable ["bcombat_stance", nil];
-		createHashMapFromArray [["label", format ["S2 %1 m, %2", _dist toFixed 2, ["off", "on"] select _on]], ["unit", _u], ["bearing", 0], ["dist", _dist], ["meta", createHashMapFromArray [["threatASL", _point]]]]
+		createHashMapFromArray [["label", format ["%3 %1 m, %2", _dist toFixed 2, ["off", "on"] select _on, _case]], ["unit", _u], ["bearing", 0], ["dist", _dist], ["meta", createHashMapFromArray [["threatASL", _point]]]]
 	};
 	sleep 1;
 	[_recs, 7] call BCT_msRunBatch;
@@ -125,24 +130,29 @@ for "_i" from 0 to 5 do {
 		private _isOpen = [_u, _point] call _open;
 		if (_isOpen) then { _bare = _bare + 1; };
 		diag_log text format ["[BCOMBAT_TEST] INFO test_screened_stop %1: result=%2 past the spot %3 m, open=%4", _rec get "label", _hop getOrDefault ["result", "none"], _past toFixed 2, _isOpen];
-		[["kneel" in _hop, _hop getOrDefault ["result", ""]], [true, "arrived"], format ["%1: the upright run ends at the spot", _rec get "label"]] call BCT_assertEqual;
+		[["kneel" in _hop, _hop getOrDefault ["result", ""], "screen" in _hop], [_upright, "arrived", _on || { _upright }], format ["%1: the run ends at the spot", _rec get "label"]] call BCT_assertEqual;
 		// The extra stride is up to 0.61 m past the spot, and one stop in seventy takes hold a stride of 0.79 m late.
 		if (_on) then { [abs _past <= 1.5, format ["%1: near the spot (%2 m)", _rec get "label", _past toFixed 2]] call BCT_assertTrue; };
 		[_u] call bcombat_fnc_task_clear;
 		[_u, "move"] call bcombat_fnc_owner_release;
 	} forEach _recs;
 	if (_on) then {
-		[_bare, 0, "S2: nobody ends beside his barrier"] call BCT_assertEqual;
+		[_bare, 0, format ["%1: nobody ends beside his barrier", _case]] call BCT_assertEqual;
 	} else {
-		[_bare > 0, "S2 fixture: without the part some of these runs end beside the barrier"] call BCT_assertTrue;
+		[_bare > 0, format ["%1 fixture: without the part some of these runs end beside the barrier", _case]] call BCT_assertTrue;
 	};
 	[{ (_runs findIf { [_x select 0] call bcombat_fnc_has_task }) < 0 }, 4, 0.05] call BCT_waitUntil;
 	sleep 0.5;
-} forEach [false, true];
+} forEach [["S2", false], ["S2", true], ["S3", false], ["S3", true]];
+
+bcombat_dev_body = false;
+[[_man] call bcombat_fnc_hop_screen_wanted, "S3 the dev feature off"] call BCT_assertFalse;
 
 [_cleanup] call BCT_cleanup;
 BCT_msBatch = nil;
 bcombat_hop_stop_screened = true;
+bcombat_hop_stop_screened_any = true;
+bcombat_hop_upright_start = true;
 bcombat_dev_body = _savedDev;
 bcombat_allowed_sides = _savedSides;
 bcombat_allow_direct_hop = _savedAllowHop;

@@ -2389,8 +2389,11 @@ bcombat_fnc_task_move_to_cover = {
 				}, [_unit, _threat, _pos, _claim select 5]]
 			} else { [] }
 		};
-		// What his last stride is chosen against, where the stop is the upright runner's.
-		if (_threatASL isNotEqualTo [] && { "kneel" in _plan || { "takeover" in _plan } }) then { _plan set ["screen", [_threatASL, _threat]]; };
+		// What his last stride is chosen against. A launch does not end at the cover, and a voluntary position has its own arrival.
+		if (_threatASL isNotEqualTo [] && {
+			"kneel" in _plan || { "takeover" in _plan }
+				|| { !_position && { !(_plan getOrDefault ["launch", false]) } && { [_unit] call bcombat_fnc_hop_screen_wanted } }
+		}) then { _plan set ["screen", [_threatASL, _threat]]; };
 		private _hop = [_unit, _plan, _arrive, _ownMoveDest, _onEnd, _onStart] call bcombat_fnc_hop_start;
 		if ((_hop get "result") == "launch veto") exitWith { ["launch veto", ""] };
 		// A first hop can end before its caller resumes. It still owned the first step.

@@ -44,6 +44,8 @@ bcombat_hop_takeover_frame = -1;
 bcombat_hop_upright_start = true;
 // The same for the last stride: false lets a run end wherever its strides bring it nearest the spot, screened or not.
 bcombat_hop_stop_screened = true;
+// And for every other hop that ends at the cover (bcombat_fnc_hop_screen_wanted).
+bcombat_hop_stop_screened_any = true;
 // The run must begin within this many seconds of the start. Leaving an AI idle animation takes ~1.8-2.3 s (probe),
 // stretching past 3 s under heavy server load.
 bcombat_hop_start_time = 3.5;
@@ -454,8 +456,14 @@ bcombat_fnc_hop_past_spot = {
 	_past
 };
 
+// Dev feature Body: may an ordinary hop of _unit, neither an upright start nor a takeover, choose its last stride too?
+bcombat_fnc_hop_screen_wanted = {
+	params ["_unit"];
+	bcombat_dev_body && { bcombat_hop_stop_screened_any }
+};
+
 // Whether _unit should take one more stride before he stops. A soldier whom Arma moves five times a second covers 0.76 m
-// upright in one stride and can stop only between two. Where the nearest stop lies short of the spot and leaves him outside
+// upright in one stride, 0.57 m crouched, and can stop only between two. Where the nearest stop lies short of the spot and leaves him outside
 // the end of his cover, the next one may lie behind it. Compared are the two places he would come to stand on, both
 // shoulders low against the threat his cover was chosen for. The ground to the farther one must be free.
 bcombat_fnc_hop_run_on = {
