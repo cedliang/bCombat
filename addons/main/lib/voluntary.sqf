@@ -216,6 +216,7 @@ bcombat_fnc_initiative_try = {
 		[_unit,_target,_point,_seen,_level,_bold,_options,_s get "episode"] call bcombat_fnc_position_compare;
 	};
 	if (count _blind > 0) then { [_s,_blind] call bcombat_fnc_blind_offer; };
+	if (_sweep && { bcombat_dev_cover }) then { [_s] call bcombat_fnc_place_offer; };
 	private _choice = [_options] call bcombat_fnc_utility_best;
 	private _actual = [_s,_choice] call bcombat_fnc_voluntary_commit;
 	if (bcombat_action_record > 1 && { _holdingCover }) then {

@@ -981,7 +981,7 @@ private _catDev = ["bCombat Dev", "Dev Features"];
 [
 	"bcombat_dev_cover",
 	"CHECKBOX",
-	["Dev: Cover", "Work in progress on what a soldier decides while he holds cover. Off by default, and nothing changes while it is off. On, a soldier in cover who sees no enemy uses what his own squad has seen: he rises for a look where his spot shows the place, and otherwise goes back to his squad once waiting no longer pays. Not for missions: its behaviour changes from one build to the next, and the switch is gone before the next release."],
+	["Dev: Cover", "Work in progress on what a soldier decides while he holds cover. Off by default, and nothing changes while it is off. On, a soldier in cover who sees no enemy uses what his own squad has seen: he rises for a look where his spot shows the place, and otherwise goes back to his squad once waiting no longer pays. In RED, with no waypoint and no order, he also goes from cover to cover toward the enemy while a squadmate covers him. Not for missions: its behaviour changes from one build to the next, and the switch is gone before the next release."],
 	_catDev,
 	false,
 	1

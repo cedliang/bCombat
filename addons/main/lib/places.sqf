@@ -10,6 +10,9 @@
 // believes them to be, and whoever last shot at him if his squad has a place for that one. Nothing here reads where an
 // enemy is.
 //
+// A trip is offered in RED alone, behind the dev feature Cover: to a cover nearer the enemy, while a squadmate has an enemy in
+// view or fires. The offer joins the options of bcombat_fnc_initiative_try. Nobody is told to go or to cover.
+//
 // The trace: at level 2 of the action records (lib/action.sqf) each sweep of such a soldier writes one PLACE line, and SPOT
 // lines with the places near him about every six seconds. It gives no command and rolls no die.
 
@@ -66,7 +69,7 @@ bcombat_fnc_place_known = {
 	_order sort true;
 	_known = [];
 	{
-		if (count _known >= 8) then { break };
+		if (count _known > bcombat_place_enemies) then { break };
 		private _enemy = _x select 2;
 		private _age = [_unit, _enemy] call bcombat_fnc_squad_view_age;
 		if (_age < 0 || { _age >= bcombat_place_seen }) then { continue };
@@ -139,23 +142,28 @@ bcombat_fnc_place_ask_sides = {
 
 // For the trace: the shortest step to either side of a place (m, up to 3) from which a kneeling man would see one of the first
 // three enemies weighed, 0 for none. The step is where a wall ends, so he stands beside his cover there and not behind it.
+// Returns [metres, which of those enemies, how many of the others weighed have a kneeling man in view there].
 bcombat_fnc_place_ask_step = {
 	params ["_unit", "_pos", "_against"];
-	private _found = 0;
+	private _found = [0, -1, 0];
 	{
 		private _metres = _x;
 		{
 			_x params ["_enemy", "", "_low"];
 			private _dir = _pos getDir _low;
+			private _which = _forEachIndex;
 			{
 				private _to = _pos getPos [_metres, _dir + _x];
 				_to set [2, _pos select 2];
 				if (!lineIntersects [_pos vectorAdd [0, 0, 0.85], _to vectorAdd [0, 0, 0.85], _unit]
-					&& { ([_unit, "VIEW", _enemy] checkVisibility [_to vectorAdd [0, 0, 1.05], _low]) > bcombat_visibility_threshold }) exitWith { _found = _metres; };
+					&& { ([_unit, "VIEW", _enemy] checkVisibility [_to vectorAdd [0, 0, 1.05], _low]) > bcombat_visibility_threshold }) exitWith {
+					private _others = _against select { _x select 0 != _enemy };
+					_found = [_metres, _which, { !([_x select 1, _to vectorAdd [0, 0, 1.05], _unit, _x select 0] call bcombat_fnc_is_hard_occluded) } count _others];
+				};
 			} forEach [90, -90];
-			if (_found > 0) then { break };
+			if (_found select 0 > 0) then { break };
 		} forEach (_against select [0, 3]);
-		if (_found > 0) then { break };
+		if (_found select 0 > 0) then { break };
 	} forEach [1, 2, 3];
 	_found
 };
@@ -208,15 +216,17 @@ bcombat_fnc_place_covered = {
 	(units _unit) findIf { _x != _unit && { alive _x } && { time - (_x getVariable ["bcombat_fire_time", -1e6]) < 3 } } >= 0
 };
 
-// The slots worth judging within _reach of where he stands: [distance from _from, slot]. Everything that is settled without a
+// The slots worth judging within _reach of where he stands, at least _least metres nearer to the nearest enemy known:
+// [distance from _from, number, slot, metres nearer]. Everything that is settled without a
 // line test is settled here. _red and _leader pick the limits.
 bcombat_fnc_place_slots = {
-	params ["_unit", "_from", "_against", "_reach", "_red", "_left"];
+	params ["_unit", "_from", "_against", "_reach", "_red", "_left", ["_indoors", true], ["_least", -1e3]];
 	private _point = (_against select 0) select 1;
 	private _anchor = [true, _point];
 	private _slots = [];
 	private _here = getPosASL _unit;
 	(bcombat_cover_radius apply { _x min _reach }) params ["_objects", "_houses"];
+	if (!_indoors) then { _houses = 0; };
 	private _pool = [_unit, (_against select 0) select 0, _objects, _houses, [getPosATL _unit, _reach, _reach, 0, false],
 		[_anchor, _reach, [], _slots], [_here, _anchor], true] call bcombat_fnc_cover_collect;
 	private _reservations = _pool param [3, []];
@@ -224,12 +234,15 @@ bcombat_fnc_place_slots = {
 	private _leader = getPosASL leader _unit;
 	private _isLeader = _unit == leader _unit;
 	private _group = group _unit;
+	private _places = _against apply { _x select 1 };
+	private _now = selectMin (_places apply { _x distance2D _from });
 	private _found = [];
 	{
 		_x params ["_to"];
 		private _metres = _from distance2D _to;
 		if (_metres < bcombat_halt_min_travel || { _metres > _reach }) then { continue };
-		if (_against findIf { (_x select 1) distance2D _to < bcombat_place_near } >= 0) then { continue };
+		private _then = selectMin (_places apply { _x distance2D _to });
+		if (_then < bcombat_place_near || { _now - _then < _least }) then { continue };
 		if (!_isLeader) then {
 			private _gap = if (_red && { _mates isNotEqualTo [] }) then { selectMin (_mates apply { _x distance2D _to }) } else { _leader distance2D _to };
 			if (_gap > (bcombat_place_spread select _red)) then { continue };
@@ -237,7 +250,7 @@ bcombat_fnc_place_slots = {
 		if (_mates findIf { _x distance2D _to < 3 && { abs ((_x select 2) - (_to select 2)) < 2 } } >= 0) then { continue };
 		if (_left findIf { (_x select 0) distance2D _to < 2.5 && { time - (_x select 1) < 45 } } >= 0) then { continue };
 		if ([_group, _to, _reservations] call bcombat_fnc_cover_is_reserved) then { continue };
-		_found pushBack [_metres, _forEachIndex, _x];
+		_found pushBack [_metres, _forEachIndex, _x, _now - _then];
 	} forEach _slots;
 	_found sort true;
 	[_found, _reservations]
@@ -273,14 +286,14 @@ bcombat_fnc_place_judge = {
 
 // Why the question does not arise for him now, "" when it does.
 bcombat_fnc_place_block = {
-	params ["_unit"];
+	params ["_unit", ["_travelling", false]];
 	switch (true) do {
 		case (!bcombat_allow_initiative || { !bcombat_allow_cover } || { !bcombat_allow_halt_cover }): { "switched off" };
 		case !([_unit] call bcombat_fnc_is_ai_unit): { "ineligible" };
 		case (!local group _unit || { [_unit] call bcombat_fnc_is_player_led }): { "not AI led" };
 		case (behaviour _unit != "COMBAT"): { "not in combat" };
 		case !(((group _unit) call bcombat_fnc_group_get_waypoint) select 3): { "on a route" };
-		case ([_unit] call bcombat_fnc_has_task): { "task running" };
+		case (!_travelling && { [_unit] call bcombat_fnc_has_task }): { "task running" };
 		case ([_unit] call bcombat_fnc_in_engine_attack): { "attack order" };
 		case (currentCommand _unit == "STOP" && { !([_unit] call bcombat_fnc_cover_owns_stop) }): { "ordered to stop" };
 		case !(currentCommand _unit in ["", "STOP"]): { "other command" };
@@ -297,6 +310,262 @@ bcombat_fnc_place_block = {
 		case !(([group _unit] call bcombat_fnc_group_halt_state) select 0): { "squad moving" };
 		default { "" };
 	}
+};
+
+// --- RED: from cover to cover ---
+
+// Only a clear gain is worth a trip. In the common comparison such a trip starts from what waiting behind cover is worth at
+// most (bcombat_blind_wait_worth), since his own place is already in its gain. A look, which costs no trip, usually beats it.
+bcombat_place_margin = 2.5;
+// The least a trip must bring him nearer (m), and the places judged for it out of those that promise most.
+bcombat_place_closer = 5;
+bcombat_place_shortlist = [3, 8];
+bcombat_place_weighed = 4;
+// Seconds between his searches, and after a trip. A trip that came to nothing makes the pause longer.
+bcombat_place_search = 6;
+bcombat_place_pause = 12;
+// He waits while more than this share of his squadmates within 25 m is on the move.
+bcombat_place_moving = 0.34;
+// A squad keeps its answers about a spot this long (s).
+bcombat_place_keep = 6;
+// A search asks one place a frame, and a machine makes one search at a time. Its answer serves his next sweeps for this long (s).
+bcombat_place_fresh = 5;
+bcombat_place_running = [];
+
+// Whether a squadmate covers him now: 0 nobody, 1 one has an enemy in view, 2 one has fired in the last 3 s.
+bcombat_fnc_place_cover_given = {
+	params ["_unit", "_against"];
+	if ([_unit] call bcombat_fnc_place_covered) exitWith { 2 };
+	private _mates = (units _unit) select { _x != _unit && { alive _x } && { local _x } };
+	parseNumber ((_against findIf {
+		private _enemy = _x select 0;
+		_x select 3 <= 3 && { _mates findIf {
+			private _age = [_x, _enemy] call bcombat_fnc_blind_sight_age;
+			_age >= 0 && { _age <= 2 }
+				&& { ([_x, "VIEW", _enemy] checkVisibility [eyePos _x, (_x targetKnowledge _enemy) select 6]) > bcombat_visibility_threshold }
+		} >= 0 }
+	}) >= 0)
+};
+
+// What keeps him from thinking of a trip now, "" for nothing.
+bcombat_fnc_place_wait = {
+	params ["_unit", "_state"];
+	if (unitCombatMode _unit != "RED") exitWith { "not RED" };
+	private _block = [_unit] call bcombat_fnc_place_block;
+	if (_block != "") exitWith { _block };
+	if (!alive leader _unit) exitWith { "no leader" };
+	if (currentCommand _unit == "STOP" && { !([_unit] call bcombat_fnc_cover_at_hold) }) exitWith { "left his place" };
+	private _trip = _state getOrDefault ["trip", []];
+	if (_trip isNotEqualTo []) then {
+		// The end of a trip is read once, when no task runs any more.
+		_state deleteAt "trip";
+		private _fails = [1 + (_state getOrDefault ["fails", 0]), 0] select (_unit distance2D (_trip select 0) < 3);
+		_state set ["fails", _fails];
+		_state set ["next", time + bcombat_place_pause * (1 + (_fails min 3))];
+	};
+	if ((_unit getVariable ["bcombat_suppression_level", 0]) > 25 || { time - (_unit getVariable ["bcombat_suppression_time", -1e6]) < 3 }
+		|| { time - (_unit getVariable ["bcombat_last_hit", -1e6]) < 3 }) exitWith { "under fire" };
+	if (time - (_unit getVariable ["bcombat_fire_time", -1e6]) < 2) exitWith { "firing" };
+	private _near = (units _unit) select { _x != _unit && { alive _x } && { _x distance2D _unit <= 25 } };
+	if ({ vectorMagnitude velocity _x > 1 || { [_x] call bcombat_fnc_cover_moving } } count _near > bcombat_place_moving * count _near) exitWith { "others moving" };
+	["", "pause"] select (time < (_state getOrDefault ["next", -1]))
+};
+
+// What a spot is against these enemies, kept for the squad. [answers, sides].
+bcombat_fnc_place_recall = {
+	params ["_unit", "_pos", "_against", "_stances", "_range"];
+	private _group = group _unit;
+	private _book = _group getVariable ["bcombat_place_book", []];
+	private _whom = _against apply { [_x select 0, (_x select 1) apply { round (_x / 2) }] };
+	if (_book isEqualTo [] || { time - (_book select 0) >= bcombat_place_keep } || { (_book select 1) isNotEqualTo _whom }) then {
+		_book = [time, _whom, createHashMap];
+		_group setVariable ["bcombat_place_book", _book];
+	};
+	private _key = str (_pos apply { round (2 * _x) });
+	private _said = (_book select 2) get _key;
+	if (isNil "_said") then {
+		_said = [[_unit, _pos, _against, _stances, [], _range] call bcombat_fnc_place_ask, [_unit, _pos, _against] call bcombat_fnc_place_ask_sides];
+		(_book select 2) set [_key, _said];
+	};
+	_said
+};
+
+// A search for the best trip to a cover nearer to the enemy. This first step finds the places and asks nothing of them.
+bcombat_fnc_place_search = {
+	params ["_unit", "_against", "_state", "_given"];
+	private _from = getPosASL _unit;
+	private _reach = [bcombat_place_trip select 1, bcombat_place_trip_leader] select (_unit == leader _unit);
+	private _left = (_state getOrDefault ["left", []]) select { time - (_x select 1) < 45 };
+	_state set ["left", _left];
+	_state deleteAt "answer";
+	([_unit, _from, _against, _reach, true, _left, false, bcombat_place_closer min (_reach / 2)] call bcombat_fnc_place_slots) params ["_found"];
+	private _ranked = _found apply {
+		_x params ["_metres", "_number", "_slot", "_nearer"];
+		[bcombat_place_second * _metres / bcombat_place_pace - bcombat_place_nearer * _nearer, _number, _nearer, _slot]
+	};
+	_ranked sort true;
+	bcombat_place_running = [_unit, _state, _against, _from, _given, _ranked select [0, bcombat_place_shortlist select 1], [], 0, [], time, [0, 0]];
+	[bcombat_fnc_place_run] call CBA_fnc_execNextFrame;
+};
+
+// The next frame of the search that runs, and the one after it until there is an answer.
+bcombat_fnc_place_run = {
+	if (bcombat_place_running isEqualTo []) exitWith {};
+	private _clock = diag_tickTime;
+	private _done = [bcombat_place_running] call bcombat_fnc_place_step;
+	private _spent = bcombat_place_running select 10;
+	_clock = 1000 * (diag_tickTime - _clock);
+	_spent set [0, (_spent select 0) + _clock];
+	_spent set [1, (_spent select 1) max _clock];
+	if (!_done) exitWith { [bcombat_fnc_place_run] call CBA_fnc_execNextFrame; };
+	bcombat_place_running params ["_unit", "_state", "_against", "_from", "_given", "", "", "", "_best"];
+	bcombat_place_running = [];
+	if (!alive _unit || { !local _unit }) exitWith {};
+	if (bcombat_action_record > 0) then {
+		[_unit, "closer cover", if (_best isEqualTo []) then { "nothing eligible" } else { ["lost", "won"] select (_best select 0 > bcombat_place_margin) },
+			"", if (_best isEqualTo []) then { -1 } else { abs ((_best select 0) - bcombat_place_margin) }] call bcombat_fnc_action_count;
+		["TRIP", clientOwner, time, netId _unit, _spent, _given, count _against, if (_best isEqualTo []) then { [] } else {
+			[_best select 0, _from distance2D ((_best select 1) select 0), _best select 2, _best select 3, _best select 4]
+		}] call bcombat_fnc_action_write;
+	};
+	if (_best isEqualTo [] || { _best select 0 <= bcombat_place_margin }) exitWith {};
+	_state set ["answer", [time, _from, _best, _against]];
+	[_unit] call bcombat_fnc_place_answered;
+};
+
+// Three seconds later the moment has passed for most, so he compares again at once, with every rule asked anew.
+bcombat_fnc_place_answered = {
+	params ["_unit"];
+	if ([_unit] call bcombat_fnc_has_task) exitWith { "" };
+	[_unit, _unit findNearestEnemy _unit, [_unit, "move"] call bcombat_fnc_owner_holds, false, true] call bcombat_fnc_initiative_try
+};
+
+// One frame's work of a search: first his own place, then one place after another. True when there is no more to ask. The best is
+// [gain, slot, seconds, metres in view, metres nearer].
+bcombat_fnc_place_step = {
+	params ["_run"];
+	_run params ["_unit", "_state", "_against", "_from", "_given", "_left", "_worth", "_judged", "_best", "_since"];
+	if (!alive _unit || { !local _unit } || { _left isEqualTo [] } || { _judged >= (bcombat_place_shortlist select 0) } || { time - _since > 2 }) exitWith { true };
+	private _ages = _against apply { _x select 3 };
+	private _stances = [_unit] call bcombat_fnc_cover_peek_stances;
+	private _range = [_unit] call bcombat_fnc_weapon_max_range;
+	if (_worth isEqualTo []) exitWith {
+		private _views = _against apply { [_unit, _x select 0] call bcombat_fnc_blind_view_age };
+		private _blind = _views call bcombat_fnc_blind_youngest;
+		if (_blind < 0) then { _blind = 1e3; };
+		private _landed = _unit getVariable ["bcombat_cover_meta", []];
+		if (_landed isNotEqualTo [] && { (_landed select 0) distance2D _from < 3 }) then { _blind = _blind min (time - (_landed param [5, -1e6])); };
+		private _here = [[_unit, _from, _against, _stances, [], _range] call bcombat_fnc_place_ask, _ages, [_unit, _from, _against] call bcombat_fnc_place_ask_sides, _views, _blind];
+		_run set [6, _here call bcombat_fnc_place_points];
+		false
+	};
+	(_left deleteAt 0) params ["", "", "_nearer", "_slot"];
+	_slot params ["_to", "", "_type"];
+	(_against select 0) params ["_enemy", "_at"];
+	// The task asks the same when he arrives: something close by hides him from the enemy he knows best.
+	if !(([_to, 0.6, _at, _unit, _enemy] call bcombat_fnc_close_cover_probe) select 0) exitWith { false };
+	if ([_to, _unit] call bcombat_fnc_cover_is_occupied || { !([_to, _unit] call bcombat_fnc_cover_pos_clear) }) exitWith { false };
+	_run set [7, _judged + 1];
+	([_unit, _to, _against, _stances, _range] call bcombat_fnc_place_recall) params ["_answers", "_sides"];
+	private _there = [_answers, _ages, _sides] call bcombat_fnc_place_points;
+	([_unit, _from, _to, _type, _against, _given == 2] call bcombat_fnc_place_way) params ["_price", "_seconds", "_seen"];
+	private _gain = (_there select 0) - (_there select 1) - (_worth select 0) + (_worth select 1) + bcombat_place_nearer * _nearer - _price;
+	if (_best isEqualTo [] || { _gain > (_best select 0) }) then { _run set [8, [_gain, _slot, _seconds, _seen, _nearer]]; };
+	false
+};
+
+// Adds a trip to the options of a comparison (bcombat_fnc_initiative_try) if a search has found one since his last sweep, or
+// begins a search.
+bcombat_fnc_place_offer = {
+	params ["_s"];
+	if (!bcombat_dev_cover || { "placed" in _s }) exitWith {};
+	_s set ["placed", true];
+	private _unit = _s get "unit";
+	private _state = _unit getVariable "bcombat_place";
+	if (isNil "_state") then { _state = createHashMap; _unit setVariable ["bcombat_place", _state]; };
+	private _why = [_unit, _state] call bcombat_fnc_place_wait;
+	if (_why == "not RED") exitWith {};
+	(_state getOrDefault ["answer", [-1e6, [0, 0, 0]]]) params ["_at", "_from", "_best", "_whom"];
+	private _answered = time - _at <= bcombat_place_fresh && { _from distance2D getPosASL _unit < 1 };
+	if (_answered && { _why == "pause" }) then { _why = ""; };
+	private _against = [];
+	private _given = 0;
+	if (_why == "") then {
+		_against = ([_unit] call bcombat_fnc_place_against) select [0, bcombat_place_weighed];
+		_given = if (_against isEqualTo []) then { 0 } else { [_unit, _against] call bcombat_fnc_place_cover_given };
+		_why = switch (true) do {
+			case (_against isEqualTo []): { "no enemy known" };
+			// A working shot is not left.
+			case (_s getOrDefault ["working", false] && { (_s getOrDefault ["distance", 0]) <= 100 }): { "a working shot" };
+			case (_given == 0): { "nobody covers" };
+			case (!_answered && { bcombat_place_running isNotEqualTo [] }): { "another search" };
+			default { "" };
+		};
+	};
+	if (_why != "") exitWith { if (bcombat_action_record > 0) then { [_unit, "closer cover", "not looked", _why] call bcombat_fnc_action_count; }; };
+	if (_answered) exitWith {
+		_state deleteAt "answer";
+		(_s get "options") pushBack ["closer", bcombat_blind_wait_worth + (_best select 0), [_best, _whom select 0], bcombat_fnc_place_go];
+	};
+	_state set ["next", time + bcombat_place_search];
+	private _clock = diag_tickTime;
+	[_unit, _against, _state, _given] call bcombat_fnc_place_search;
+	_clock = 1000 * (diag_tickTime - _clock);
+	bcombat_place_running set [10, [_clock, _clock]];
+};
+bcombat_blind_offers pushBack { params ["_s"]; [_s] call bcombat_fnc_place_offer; };
+
+// He goes. The move belongs to the cover activity in the halt's keeping, like the better position of a halted soldier.
+bcombat_fnc_place_go = {
+	params ["_s", "_chosen"];
+	(_chosen select 2) params ["_best", "_known"];
+	_best params ["_gain", "_slot", "_seconds", "_seen"];
+	_slot params ["_to", "_object", "_type"];
+	_known params ["_enemy", "_at", "", "_age"];
+	private _unit = _s get "unit";
+	private _pos = ASLToAGL _to;
+	([group _unit] call bcombat_fnc_group_halt_state) params ["_halted", "_epoch"];
+	if (!_halted || { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
+		|| { !([_unit, "move"] call bcombat_fnc_owner_holds) && { !([_unit, bcombat_task_prio_initiative, "move"] call bcombat_fnc_owner_may_act) } }) exitWith { "" };
+	private _meta = createHashMapFromArray [
+		["class", "hard"], ["height", "full"], ["threatASL", _at], ["intent", "closer"], ["engage", ""], ["score", _gain],
+		["projection", [_seconds, _seen, 0, []]], ["origin", getPosATL _unit], ["sighting", time - _age], ["epoch", _epoch],
+		["closer", true], ["trigger", "closer cover"]
+	];
+	private _left = getPosASL _unit;
+	// The walk takes over the hold's anchor, and a dead one ends it at the first step.
+	private _hold = [_unit] call bcombat_fnc_cover_hold;
+	if (_hold isNotEqualTo [] && { !isNull (_hold select 0) } && { !alive (_hold select 0) || { group (_hold select 0) != group _unit } }) then {
+		_hold set [0, leader _unit];
+	};
+	if !([_unit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_initiative, [[_pos, _object, _type, _meta], _enemy, "halt", _epoch]] call bcombat_fnc_task_set) exitWith { "" };
+	[_unit, _pos, 25] call bcombat_fnc_cover_blacklist_add;
+	private _state = _unit getVariable ["bcombat_place", createHashMap];
+	(_state getOrDefault ["left", [], true]) pushBack [_left, time];
+	_state set ["trip", [_pos, time]];
+	"closer"
+};
+
+// Asked again when the trip starts, a frame or more after the choice.
+bcombat_fnc_place_launch = {
+	params ["_unit", "_cover"];
+	private _meta = _cover select 3;
+	private _to = AGLToASL (_cover select 0);
+	bcombat_dev_cover && { unitCombatMode _unit == "RED" } && { ([_unit, true] call bcombat_fnc_place_block) == "" }
+		&& { [_unit] call bcombat_fnc_is_in_detail_range }
+		&& { ([group _unit] call bcombat_fnc_group_halt_state) isEqualTo [true, _meta get "epoch"] }
+		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
+		&& { time - (_unit getVariable ["bcombat_suppression_time", -1e6]) >= 2 && { time - (_unit getVariable ["bcombat_last_hit", -1e6]) >= 2 } }
+		&& { (([_unit] call bcombat_fnc_place_against) findIf { (_x select 1) distance2D _to < bcombat_place_near }) < 0 }
+};
+
+// Whether the place he has come to covers him: from the enemy he went by, or the latest one his squad knows of now. The trip was for
+// the ground, so it does not end because that enemy has died on the way.
+bcombat_fnc_place_landed = {
+	params ["_unit", "_enemy", "_point"];
+	private _known = [_unit] call bcombat_fnc_place_against;
+	if (!alive _enemy && { _known isNotEqualTo [] }) then { _enemy = _known select 0 select 0; _point = _known select 0 select 1; };
+	([getPosASL _unit, 0.6, _point, _unit, _enemy] call bcombat_fnc_close_cover_probe) select 0
 };
 
 // --- The trace ---

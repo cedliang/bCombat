@@ -2,6 +2,7 @@
 // the axis of the fight as well as across it. For what a soldier does between one cover and the next, and at corners in a fight.
 //   close_free_24v24    the focal side has no waypoint and no command and begins in COMBAT, 75 m from the enemy. Each squad
 //                       knows of the one it faces. The enemy's squads move at 45 and 95 s
+//   close_red_24v24     the same with all three focal squads in RED
 //   close_attack_24v24  the focal side has MOVE waypoints through the ground, the enemy defends it and nobody knows of anybody
 // _w: the focal side is west. _e: it is east, on the same ground. Squads, observer and readers are those of bench_teamfight. Spacing
 // and the share of tall things follow a survey of real ground (docs/research/probes/real_ground). Each scene measures its own ground
@@ -19,6 +20,8 @@ bcombat_allowed_sides = [west, east];
 private _scenarios = [
 	["close_free_24v24_w", 150, 1, "free", "w"],
 	["close_free_24v24_e", 150, 1, "free", "e"],
+	["close_red_24v24_w", 150, 1, "red", "w"],
+	["close_red_24v24_e", 150, 1, "red", "e"],
 	["close_attack_24v24_w", 150, 1, "attack", "w"],
 	["close_attack_24v24_e", 150, 1, "attack", "e"]
 ];
@@ -87,10 +90,12 @@ private _build = {
 		if (_goal isNotEqualTo []) then { [_sq, _goal, false] call BTF_setSquadGoal };
 	};
 	private _events = [];
-	if (_layout == "free") then {
-		["A1_FreeL", "waypointless_yellow", true, -48, 88, "YELLOW", "LINE", "COMBAT"] call _squad;
+	private _free = _layout in ["free", "red"];
+	(["waypointless_yellow", "YELLOW"] apply { [_x, ["waypointless_red", "RED"] select (_x == "YELLOW")] select (_layout == "red") }) params ["_role", "_mode"];
+	if (_free) then {
+		["A1_FreeL", _role, true, -48, 88, _mode, "LINE", "COMBAT"] call _squad;
 		["A2_FreeR", "waypointless_red", true, 48, 88, "RED", "LINE", "COMBAT"] call _squad;
-		["A3_FreeC", "waypointless_yellow", true, 0, 88, "YELLOW", "LINE", "COMBAT"] call _squad;
+		["A3_FreeC", _role, true, 0, 88, _mode, "LINE", "COMBAT"] call _squad;
 		["D1_ShiftE", "opp_shift1", false, -48, 163, "YELLOW", "LINE", "COMBAT"] call _squad;
 		["D2_ShiftN", "opp_shift2", false, 0, 163, "YELLOW", "LINE", "COMBAT"] call _squad;
 		["D3_ShiftW", "opp_shift3", false, 48, 163, "RED", "WEDGE", "COMBAT"] call _squad;
@@ -129,7 +134,7 @@ private _build = {
 	} forEach _focal;
 	diag_log text format ["[BCOMBAT_TEST] INFO %1 at the start %2 of %3 pairs have a line, %4 of %5 soldiers stand under a roof", _name, _lines, count _focal * count _other,
 		{ (lineIntersectsSurfaces [eyePos _x, eyePos _x vectorAdd [0, 0, 8], _x, objNull, true, 1, "GEOM"]) isNotEqualTo [] } count _all, count _all];
-	if (_layout == "free") then {
+	if (_free) then {
 		{
 			private _pair = _x apply { _squads select _x };
 			{

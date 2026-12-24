@@ -691,7 +691,9 @@ bcombat_fnc_position_travel_intact = {
 		&& { _from distance2D _pos <= (bcombat_cover_radius select _building) }
 		&& { _unit distance2D ((_episode get "area") select 0) <= ((selectMax bcombat_cover_radius) min 80) + 1 }
 		&& { _unit distance2D _pos < (_from distance2D _pos) + 8 }
-		&& { [_unit, _target] call bcombat_fnc_search_source_allowed }
+		// A trip to a closer cover was for the ground. It goes on when the enemy he went by has died.
+		&& { [_unit, _target] call bcombat_fnc_search_source_allowed
+			|| { !alive _target && { ([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "closer cover" } } }
 };
 
 // Only long outdoor trips were priced along a straight line. A building

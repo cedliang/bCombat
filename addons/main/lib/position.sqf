@@ -271,6 +271,7 @@ bcombat_fnc_position_compare = {
 // a changed bearing leaves the earlier STOP with its original owner.
 bcombat_fnc_position_launch = {
 	params ["_unit", "_target", "_cover"];
+	if ("closer" in (_cover select 3)) exitWith { [_unit, _cover] call bcombat_fnc_place_launch };
 	private _episode = [_unit, "episode", createHashMap] call bcombat_fnc_cover_field;
 	private _meta = _cover select 3;
 	private _epoch = _meta getOrDefault ["epoch",-1];

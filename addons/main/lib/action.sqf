@@ -26,6 +26,7 @@
 //   HOLD   level 2: a look at a begun hold, with the rules that refuse a rise or a step to the edge (lib/blind_hold.sqf)
 //   HTRY   level 2: what a comparison for a holder offered, chose and did
 //   PLACE  level 2: what the place of a soldier without orders is to him (lib/places.sqf)
+//   TRIP   each search for a cover nearer to the enemy (lib/places.sqf)
 //   SPOT   level 2: the same of the places near him, up to six a line
 //   END    the flush: every open action was closed as "open at end", so opened equals closed
 // "na" means not measured or never reached, never zero.
@@ -41,7 +42,8 @@ bcombat_action_table = [
 	["cover run", "move", ["incoming fire", "hit", "request", "reconsider"], "arrived", 3],
 	["contact cover", "move", ["contact"], "arrived", 3],
 	["halt cover", "move", ["halt"], "arrived", 3],
-	["voluntary move", "move", ["position"], "arrived", 3]
+	["voluntary move", "move", ["position"], "arrived", 3],
+	["closer cover", "move", ["closer cover"], "arrived", 3]
 ];
 // Edges of the four margin buckets of a WIN entry, in points of the comparison.
 bcombat_action_margin_edges = [5, 20, 50];
@@ -65,6 +67,7 @@ bcombat_action_fields = [
 	["PLACE", ["machine", "time", "soldier", "body", "block", "at", "against", "views", "here", "places", "clock"],
 		["red", "leader", "command", "stance", "level", "sinceShotAt", "sinceFired", "here", "toLeader", "toMate", "covered"], [], [], [], ["answers", "sides", "step"], ["ask", "collect", "judge"]],
 	["SPOT", ["machine", "time", "soldier", "places"], ["metres", "at", "type", "answers", "sides", "way", "nearer", "step"]],
+	["TRIP", ["machine", "time", "soldier", "ms", "covered", "enemies", "best"], ["all", "longest"], ["gain", "metres", "seconds", "seen", "nearer"]],
 	["END", ["machine", "time", "opened", "closed"]]
 ];
 

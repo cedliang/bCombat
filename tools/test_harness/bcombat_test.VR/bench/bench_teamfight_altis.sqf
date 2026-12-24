@@ -18,7 +18,11 @@ bcombat_allowed_sides = [west, east];
 
 private _scenarios = [
 	["altis_village_24v24_w", 150, 1, "w"],
-	["altis_village_24v24_e", 150, 1, "e"]
+	["altis_village_24v24_e", 150, 1, "e"],
+	// The same village with attackers who have no waypoint and no command, two of the three squads in RED. Each squad knows of
+	// the one it faces.
+	["altis_free_24v24_w", 150, 1, "w"],
+	["altis_free_24v24_e", 150, 1, "e"]
 ];
 
 {
@@ -47,9 +51,11 @@ private _scenarios = [
 		[!(surfaceIsWater _x), format ["Altis anchor in water: %1", _x]] call BCT_assertTrue;
 	} forEach [_a1p, _a2p, _a3p, _d1p, _d2p, _d3p, _a1g, _a2g, _a3g];
 
-	private _s1 = [_atkSide, _a1p, 45, "YELLOW", "COLUMN", 8, "AWARE", true] call BTF_spawnSquad;
-	private _s2 = [_atkSide, _a2p, 45, "RED", "COLUMN", 8, "AWARE", true] call BTF_spawnSquad;
-	private _s3 = [_atkSide, _a3p, 45, "YELLOW", "WEDGE", 8, "AWARE", true] call BTF_spawnSquad;
+	private _free = "altis_free" in _name;
+	private _alarm = ["AWARE", "COMBAT"] select _free;
+	private _s1 = [_atkSide, _a1p, 45, "YELLOW", "COLUMN", 8, _alarm, true] call BTF_spawnSquad;
+	private _s2 = [_atkSide, _a2p, 45, "RED", "COLUMN", 8, _alarm, true] call BTF_spawnSquad;
+	private _s3 = [_atkSide, _a3p, 45, ["YELLOW", "RED"] select _free, "WEDGE", 8, _alarm, true] call BTF_spawnSquad;
 	private _s4 = [_defSide, _d1p, 225, "YELLOW", "LINE", 8, "COMBAT", true] call BTF_spawnSquad;
 	private _s5 = [_defSide, _d2p, 225, "YELLOW", "LINE", 8, "COMBAT", true] call BTF_spawnSquad;
 	private _s6 = [_defSide, _d3p, 225, "RED", "COLUMN", 8, "AWARE", true] call BTF_spawnSquad;
@@ -63,9 +69,14 @@ private _scenarios = [
 		createHashMapFromArray [["name","D3_SofiaRes"],["role","reserve_shift"],["isAtk",false],["side",_defSide],["group",_s6 select 0],["units",_s6 select 1],["initPos",_d3p],["goalPos",[]],["axisDir",225],["combatMode","RED"],["formation","COLUMN"]]
 	];
 
-	[_squads select 0, _a1g, false] call BTF_setSquadGoal;
-	[_squads select 1, _a2g, false] call BTF_setSquadGoal;
-	[_squads select 2, _a3g, false] call BTF_setSquadGoal;
+	if (_free) then {
+		{ _x set ["goalPos", []]; } forEach (_squads select [0, 3]);
+		(_squads select 2) set ["combatMode", "RED"];
+	} else {
+		[_squads select 0, _a1g, false] call BTF_setSquadGoal;
+		[_squads select 1, _a2g, false] call BTF_setSquadGoal;
+		[_squads select 2, _a3g, false] call BTF_setSquadGoal;
+	};
 
 	private _events = [
 		[50, {
@@ -98,6 +109,15 @@ private _scenarios = [
 	private _allUnits = [];
 	{ _allUnits append (_x get "units"); } forEach _squads;
 	[_allUnits, _name] call BTF_waitAllInit;
+	if (_free) then {
+		{
+			private _pair = _x apply { _squads select _x };
+			{
+				_x params ["_who", "_whom"];
+				{ (_who get "group") reveal [_x, 1.5] } forEach (_whom get "units");
+			} forEach [_pair, [_pair select 1, _pair select 0]];
+		} forEach [[0, 4], [1, 3], [2, 3]];
+	};
 
 	[createHashMapFromArray [
 		["scenario", _name],

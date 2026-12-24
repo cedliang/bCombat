@@ -349,8 +349,10 @@ bcombat_fnc_task_set = {
 		} else { [] };
 		_args pushBack _duty;
 		private _coverPos = _cover select 0;
-		[_unit, _coverPos, _args select 2, _args select 3, _fromStop] call bcombat_fnc_cover_begin;
 		private _meta = _cover param [3, createHashMap];
+		// A place in the halt's keeping can go by a name of its own in the records (bcombat_fnc_place_go).
+		private _name = if (_meta isEqualType createHashMap) then { _meta getOrDefault ["trigger", _args select 2] } else { _args select 2 };
+		[_unit, _coverPos, _name, _args select 3, _fromStop] call bcombat_fnc_cover_begin;
 		private _kind = if (_meta isEqualType createHashMap) then {
 			trim format [
 				"%1 %2 %3 %4",
@@ -2477,7 +2479,7 @@ bcombat_fnc_task_move_to_cover = {
 	// between the two, and the engine may then take the long way round (VR probe).
 	if !(call _isCurrentTask) exitWith {};
 	if (
-		_hopResult == "" && { _trigger == "incoming fire" } && { bcombat_allow_steady_travel }
+		_hopResult == "" && { _trigger == "incoming fire" || { _position && { "closer" in _coverMeta } } } && { bcombat_allow_steady_travel }
 		&& { _hopWhy in ["too far", "obstacle", "low obstacle"] }
 	) then {
 		private _request = createHashMap;
@@ -2878,7 +2880,10 @@ bcombat_fnc_task_move_to_cover = {
 			&& { [_unit, _pos, true] call bcombat_fnc_owner_move_intact };
 		_canFinish = _canFinish && { call _carryOn };
 	};
-	if (_position && { _canFinish } && { _reached }) then {
+	if (_canFinish && { _reached } && { _position && { "closer" in _coverMeta } }) then {
+		_canFinish = [_unit, _threat, _threatASL] call bcombat_fnc_place_landed;
+	};
+	if (_position && { _canFinish } && { _reached } && { !("closer" in _coverMeta) }) then {
 		// The planner may have stopped at a different spot. No credit
 		// for the intended opening. Check the landing and the new fix.
 		([_unit, _threat] call bcombat_fnc_perceived_contact) params ["_valid", "", "_point"];

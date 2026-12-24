@@ -44,8 +44,8 @@ RE_META = re.compile(r'\[BTF_META\]\s+(\[.*\])(?:"\s*$|\s*$)')
 # Results in the order a table prints them.
 RESULTS = ("arrived", "called off", "refused", "replaced", "dead", "changed machine", "open at end")
 NOT_ADMITTING = {"taken over"}
-# Lines of level 2 that are no part of an action. The last two have a reader of their own (docs/research/probes/cover_to_cover).
-LOOKS = ("HOLD", "HTRY", "PLACE", "SPOT")
+# Lines of level 2 that are no part of an action. The last three have a reader of their own (docs/research/probes/cover_to_cover).
+LOOKS = ("HOLD", "HTRY", "PLACE", "SPOT", "TRIP")
 
 
 class RecordError(ValueError):

@@ -72,7 +72,7 @@ isNil {
 	[_end select 1 < 2, format ["P1 and not from one a little to the side: %1", _end]] call BCT_assertTrue;
 
 	private _step = [_u, ATLToASL ((getPosATL _tall) vectorAdd [(_mx select 0) - 0.4, -1.2, 0]), _against] call bcombat_fnc_place_ask_step;
-	[_step in [1, 2], format ["P1 a step past its end shows him: %1", _step]] call BCT_assertTrue;
+	[(_step select [0, 2]) in [[1, 0], [2, 0]], format ["P1 a step past its end shows him: %1", _step]] call BCT_assertTrue;
 	([_u, getPosASL _u, _against, 25, true, []] call bcombat_fnc_place_slots) params ["_found", "_reserved"];
 	private _judged = [_u, getPosASL _u, _against, _found, _reserved, 8, 24] call bcombat_fnc_place_judge;
 	diag_log format ["[places] P3 %1", _judged apply { [_x select 0, _x select 2, _x select 3, _x select 4, _x select 5] }];
