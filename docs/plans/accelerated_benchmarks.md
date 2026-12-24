@@ -50,6 +50,6 @@ Two CLI checks on `22c96bc` used `ab --base ee20d0a --head ee20d0a --time-scale 
 | --- | --- | --- |
 | Mode | Verified on branch. Normal suite 99/99, no skips or script errors, HC locality passed | Keep the release and regression path at 1× |
 | Route answers | Recount confirmed E only. A/B/C/D/E unanswered 11/1/1/10/1 in each copy of 120. No exclusions | [Report](../research/benchmark_acceleration.md#route-answers) and [replay](../research/probes/benchmark_acceleration/README.md) |
-| Ambush | Collecting ten synchronized blocks at `223e0b0f`. First block launched with all 28 slots reserved | Extract `tmp/step1 tmp/step2` when all ten manifests are present, then recount. Two earlier reservation attempts launched nothing |
-| 24v24 | Criteria fixed | Last, collect B, D, E with controls |
+| Ambush | 200/200 complete. Recount in progress. Two D workers hit the ceiling | Check independent denominators, drift and control spread |
+| 24v24 | Collecting ten synchronized blocks at the same settings, B/D/E | Use `tmp/step3`, check both stop definitions, then independent recount |
 | Delivery | Pending | Recounts, evidence, verification, push |
