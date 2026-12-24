@@ -1,6 +1,6 @@
 # The soldier who is already moving when he needs cover
 
-[Research queue](README.md) · Brief written 24 December 2026 by the coordinator · Tested ref: *not started* · Branch for the work: `claude/moving_start` from `origin/master`
+[Research queue](README.md) · Brief written 24 December 2026 by the coordinator · Tested ref: `cd01b80` · Branch for the work: `claude/moving_start` from `origin/master`
 
 ## Answer
 
@@ -84,6 +84,40 @@ In this page, in place of the brief's "Answer":
 
 Separate what was run from what was read. Commit to `claude/moving_start` and push that branch. No merge into `master` and no pull request: the coordinator reviews and recounts the hand-back.
 
+## Criteria, written before the runs
+
+*24 December 2026. One pilot mission (number 900, not counted) had shown that the records are complete. Nothing else had run.*
+
+### Part 1, the fights
+
+**Panel.** Shipped bCombat (`cd01b80`, no setting changed) in all nine squads of a mission, one wave a mission, 60 s, YELLOW, half the missions at 30 and half at 60 server frames a second. [fights/run.py](probes/moving_start/fights/run.py).
+
+| Scene | 80 m | 200 m |
+| --- | ---: | ---: |
+| Low barriers | 32 | 24 |
+| Walls that hide a standing man | 16 | 16 |
+| No cover | 8 | 8 |
+
+These 104 are the panel. Two smaller ones ask how far its answer depends on the scene, and are reported apart: an ambush from the side (100° off the course, low barriers, 80 m, 16 missions) and a squad on patrol in SAFE (8 missions).
+
+**Words.** *Moving* is 0.5 m/s or more at the request, as in the coordinator's count. *Refused* is a dry run that says "no room to blend". A bearing is that of the cover from the direction of motion, 0 to 180°, sides together. Distance is horizontal. A crossing that never came is missing and is counted, never a zero.
+
+**A mission counts** if it passed without a script error and held 27 or 55 frames a second. **The observer is right** if at least 95% of the soldiers bCombat notes as holding stand within 2.8 m of the cover by its own measure, the limit of the mod's own test of arrival. **The scene is the one of the close-contact study** if, at 80 m with low barriers, a hop is the first order for 52 to 72% of the still and 7 to 27% of the moving. If not, the difference is reported and explained before anything is built on it.
+
+**What it decides for Part 2.** A gait that holds 5% of the moving requests or more is tested there, whether the brief names it or not. The cells of Part 2 are weighted by the refused requests of the panel.
+
+### When a method is worth building
+
+All of these, at 30 and at 60 frames a second:
+
+1. **Reach.** It admits at least half of the refused moving requests, and these are at least 10% of all requests.
+2. **Gain.** Weighted by those requests, it is at least 0.5 s sooner 2 m nearer than bCombat today and at least 0.3 s sooner at the cover (medians of the cells). No cell with 5% of the weight is more than 0.2 s later at the cover.
+3. **Ground.** He never leaves the ground the method checked by more than 0.3 m. With a wall end or a squadmate inside that ground it refuses or brakes in every trial, and no trial runs through either.
+4. **Hand-back.** In at least 99% of the trials he has MOVE, TARGET, AUTOTARGET and his speed back, and no trial has a change of position of more than 1 m in one frame. He takes a fresh order as often as after bCombat today, within 5 percentage points. On a `MOVE` waypoint he follows it again as often as after bCombat today, within the same margin.
+5. **Turning.** No change of heading in one frame of more than 35°, which is one of his own steps at the hop's turn rate.
+
+A method that passes 3 to 5 and misses 1 or 2 is reported as clean and not worth it. One that fails 3 or 4 is not recommended, whatever it gains.
+
 ## Resume
 
-Not started.
+Part 1 is running. Next: its tables, then the design of Part 2.
