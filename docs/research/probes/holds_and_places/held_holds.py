@@ -142,6 +142,7 @@ def holds_of(m):
                 h['hit_after'] = any(t1 < t <= t1 + 10 for t in m['taken'].get(uid, ()))
                 h['dead_after'] = any(k == 'kill' and t1 < t <= t1 + 10 for t, k, d in evs)
                 h['saw_after'] = any(f[1][14] for f in after if f[1][11])
+                h['line_after'] = any(f[1][13] for f in after if f[1][11])
                 h['fired_after'] = any(k == 'shot' and t1 < t <= t1 + 10 for t, k, d in evs)
                 nxt = next(((t, k, d) for t, k, d in evs if t > t1 and k == 'own' and d[0] == 'cover' and d[1] == 'holding'), None)
                 if nxt:

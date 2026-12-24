@@ -118,7 +118,7 @@ One record per line, on the machine that owns the soldier, with the tag `[BC_ACT
 | `EFF` | 3 s after an arrival | Id, seconds after the arrival, protected at landing, protected now, seconds since his last round |
 | `OPT` | Level 2 only | Id or 0, time, soldier, action, option, score, named terms |
 | `HOLD` | Level 2 only, each look at a begun hold | Machine, time, soldier, how the hold ends or nothing, what the hold is, the body, what he and his squad know of the threat, counts over the eight enemies seen last, the view, and for a rise and a step to the edge the rules that refuse it and what it would show ([blind holds](blind_hold_return.md#the-trace)) |
-| `HTRY` | Level 2 only, each comparison made for a holder | Machine, time, soldier, target, release, sight time, source, options with scores, winner, what was done |
+| `HTRY` | Level 2 only, each comparison made for a holder | Machine, time, soldier, target, release, sight time, source, options with scores, winner, what was done, seconds without a view if he is a blind holder, and why no look was on offer or what became of it for each enemy |
 | `END` | The flush | Machine, time, opened, closed |
 
 **State at the choice, for a move:** stance, speed (m/s), bearing of the goal from his motion and from his facing (degrees, −180 to 180), distance (m), animation, overall damage, leg damage. These are the fields the [moving-start brief](../research/moving_start.md) asks for. The bearing from his motion is `"na"` below 0.2 m/s.

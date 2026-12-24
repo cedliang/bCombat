@@ -19,3 +19,23 @@ Engine 2.22.154089, one mission, one field a case, 25 December 2026. Ages are se
 The list is the squad's youngest sight time less 1 s, a dead member's included. A spotter who leaves passes his sight time on to the soldier who stays. `targetsQuery` cost 1.0 µs, `targetKnowledge` 7.5 µs.
 
 The soldiers have damage switched off: without it all three were found knowing nothing, most likely killed by the walls set down beside them.
+
+# A man who stands up does not see an enemy who stands still
+
+`still_enemy.sqf`: a soldier kneels behind a barrier with his squadmate in the open beside him, stands up with a clear line to an enemy 75 m away and may fire. Same command with `--timeout 180`. Plain Arma, engine 2.22.154089, one mission, nine soldiers a case, 25 December 2026. Seconds from standing to his first round, and rounds in 20 s:
+
+| Case | First round | Rounds |
+| --- | --- | --- |
+| The enemy walks | 0.6 to 2.4 | 30 to 33 |
+| The enemy stands still | 9.3 to 10.3 | 19 to 22 |
+| Still, and `reveal` at 4 | 9.6 to 10.6 | 18 to 21 |
+| Still, and `doFire` | 9.3 to 10.3 | 20 to 23 |
+| Still, and the soldier is set 0.5 m aside | 4.3 to 5.1 | 29 to 30 |
+
+Arma looks again at once when the enemy moves, and otherwise only every ten seconds or so. Rising is no movement to it. `checkVisibility` shows the line at once, so a look can count as "saw" without a round. With bCombat the same holds: in six looks at a walking enemy the soldier's own sight came after 0.1 to 0.5 s and his first round after 0.9 to 1.7 s, in six at a still one neither came in the 5 to 6 s of the look, and leaving `AUTOTARGET` on, `reveal` and `doFire` changed nothing.
+
+# Reading a comparison
+
+`compare_holds.py` sets one side of a one-build comparison against the other, fight by fight, by the measures in the plan. It takes the folders of the runs.
+
+`who_died.py` pools paired fights of one build and says where their soldiers died: in a hold, just after one, after a look, or without ever having held. `standing.py` says how soldiers of a squad without orders spend a fight, by command, screen and view.
