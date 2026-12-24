@@ -1,6 +1,6 @@
 # Work plan: from research to features
 
-[Coordinator index](README.md) · [Roadmap](../decision_roadmap.md) · Kept by the coordinator since 24 December 2026, at the maintainer's request · **Agreed in outline with the maintainer on 24 December. Nothing is commissioned until the maintainer gives the word for [the first three assignments](#ready-to-start).** The coordinator answers "where are we?" from this page. Changes are noted [at the end](#changes). Items keep their letters when the order changes.
+[Coordinator index](README.md) · [Roadmap](../decision_roadmap.md) · Kept by the coordinator since 24 December 2026, at the maintainer's request · **Agreed in outline with the maintainer on 24 December. Nothing is commissioned until the maintainer gives the word for [the first four assignments](#ready-to-start).** The coordinator answers "where are we?" from this page. Changes are noted [at the end](#changes). Items keep their letters when the order changes.
 
 ## Where we are
 
@@ -27,9 +27,9 @@
 
 ## The streams
 
-### A. The body: to cover faster
+### A. The body: to cover faster, and fighting from it
 
-One writer, in this order, all behind the dev feature **Body** (`bcombat_dev_body`). All of it is in the hop and the cover move.
+All behind the dev feature **Body** (`bcombat_dev_body`). **Two lines:** the run to cover, A1 to A4, one writer in that order, in the hop and the cover move. And the body at his cover, A5, which begins with a measurement.
 
 | | Feature | Evidence in hand | Next step |
 | --- | --- | --- | --- |
@@ -37,8 +37,18 @@ One writer, in this order, all behind the dev feature **Body** (`bcombat_dev_bod
 | A2 | **The moving start:** the hop stops a moving soldier and turns him meanwhile; upright run, kneel on arrival; cover at 90° or more; 1.3 m and 0.8 m of free ground past the spot, or an earlier brake | 0.7 to 0.8 s in lanes, 18% of all requests, hand-back clean | **Build.** Its benchmark is the study's fight run: time to 2 m and to the hold, hits between request and hold. Taken out again if the gain does not appear in fights |
 | A3 | **Upright first hop from standing** | 0.4 to 0.6 s at the start, and a faster run. Whether he is hit more is not known | After A2, with the same fight run |
 | A4 | The wait before a walk; finishing a leg when an order replaces the run | Not examined. 23% of runs are called off | A reader over the fight logs already held, then decide |
+| A5 | **Fighting from cover: the lean, the stance and the sidestep.** A soldier at his cover gets a shot out and himself back by what his body can do there: lean round an end, the stance that just clears the top, a driven step sideways to the place where either works, and back | **Asked for by the maintainer on 24 December.** v1.28 ships a rise, one walk to the right-hand edge and a kneeling lean, the lean experimental and off. See [below](#a5-what-is-known) | **A measurement first, as for the run to cover:** what the body can do at a wall, how long each way out and back takes, how exactly a driven step places him and how much of him shows. Then the build |
 
 `claude/leaderless_cover` also brakes a running man and hops him. Whatever is decided about it, the writer of A2 takes its hop code over.
+
+#### A5: what is known
+
+- **The lean works and almost never happens.** From the right spot a kneeling soldier fires round the end of a wall within half a second with his torso screened: 43 of 44 who leaned hit their man ([study](../research/native_lateral_adjustment.md)). The spot is a band 0.1 to 0.2 m wide. A soldier who stops at cover lands half a metre to a metre deeper, and in the natural encounter nobody reached the band.
+- **The walk to the edge cannot place him that exactly.** It recovered a firing angle for 14 of 45, with less of the shoulder covered and more hits taken ([record](../plans/cover_edge_response.md)).
+- **So the missing piece is placement, which is what driving the body is for.** A driven step sideways that ends in the band, then the lean, and the same step back. A player does all three with his own keys, so it is within the charter's line. Aiming stays the soldier's.
+- **Not known:** which sideways steps and stances the engine offers a rifleman and what each takes; whether a driven step can end within 0.1 m; the same for the top of a low wall, where the question is the stance and not the side; other weapons; how it looks.
+- **It serves B2.** B2 decides that he fights from here or steps to the edge. A5 is how his body does it. The measurement runs beside B2's groundwork and feeds B2's plan.
+- **At its end the lean stops being a setting of its own.** One option fewer.
 
 ### B. Decisions: fight from cover, and cover to cover
 
@@ -84,16 +94,17 @@ A first statement for the maintainer to correct, not a design.
 
 ## Ready to start
 
-Three assignments, each a Claude session, on the maintainer's word. They touch different things and can run together.
+Four assignments, each a Claude session, on the maintainer's word. They touch different things and can run together.
 
 | | Assignment | Scope | Stops at |
 | --- | --- | --- | --- |
 | 1 | **Body.** A1, then A2, behind `bcombat_dev_body` | The hop and the cover move. Starts with A1 while assignment 2 builds the records, takes A2 up when they are in | A handoff for each: tests, the fight run with the switch on against off, the funnel |
 | 2 | **Records.** C2, then C1 | Logging in the mod, `tools/` | Stage 1 merged, then the one-command comparison and the release guard |
 | 3 | **Blind holds.** B2's groundwork: the count and the engine probe | `docs/research/` only | A report that says where the chances are, and a draft plan for B2 |
+| 4 | **The body at his cover.** A5's measurement | `docs/research/` only | A report with the times, the placement a driven step reaches and what shows in each pose, and a method to build |
 
 - **Assignments 1 and 2 meet in the run to cover.** The records land first. A1 is small enough not to wait.
-- **The second implementer, for B2,** starts when assignment 3 has reported. B4's design follows.
+- **The second implementer, for B2,** starts when assignments 3 and 4 have reported. B4's design follows. Who builds A5 is settled then: it sits in the hold, which is that implementer's module.
 - **The coordinator** reviews and merges, runs the larger trial for the wounded walk, and reads the queue's usage when panels begin to fill it.
 
 ## The machine
@@ -116,7 +127,7 @@ Three assignments, each a Claude session, on the maintainer's word. They touch d
 
 **Open, for the maintainer.**
 
-- The word to start the three assignments.
+- The word to start the four assignments.
 - Whether [B4 in a few lines](#b4-in-a-few-lines) says what is wanted, above all the part on YELLOW and RED.
 - The name and place of dev features in the menu. Taken here as a section of its own, `bCombat Dev`, with every entry labelled `Dev:`.
 
@@ -130,3 +141,4 @@ Each with where it stands: the [second version of the position comparison](body_
 
 - **24 December 2026.** Written as a proposal.
 - **24 December 2026, after the maintainer's answers.** Master played and accepted. Dev features replace "an experimental setting a feature". B1 set aside, B2 first, B4 added as the goal of the stream, B3 lowered. The waiting branches and the real-server checks deferred until after this round. The grid of odds is dropped with B1. Sessions are Claude's.
+- **24 December 2026, later.** A5 added at the maintainer's request: fighting from cover by lean, stance and a driven sidestep, with a measurement as its first step and a fourth assignment for it.
