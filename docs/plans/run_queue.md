@@ -1,6 +1,6 @@
 # One queue for every Arma run on a host
 
-Tooling · 24 December 2026 · Base `992cbd17` · Work `claude/run_queue` · Status: **built and tested on its branch, the switch-over is open**
+Tooling · 24 December 2026 · Base `992cbd17` · Work `claude/run_queue` · Status: **merged in `8c218f96`; dev2 switched over on 24 December**
 
 ## Decision and scope
 
@@ -173,7 +173,7 @@ Two probes (`cover_under_attack`, `first_contact/arms`) set their ceiling by rep
 
 ## What remains
 
-- **The merge and the switch-over**, which are the coordinator's and the maintainer's.
+- **Removing the old script's folder on dev2.** The queue was merged on 24 December and the script replaced by the shim the same evening at 19:35, with two of its runs still going: they ran on, and calls through the shim from a current checkout, an older checkout and a plain folder each ran and returned their exit codes (0, 1, 7). The folder goes when those two runs have ended and no session calls the shim any more.
 - **How much more dev2 will carry is not measured.** The gain should come from dropping the lanes and the paper reservations, not from the rule itself, which is as fast as the old one on this host. `arma_queue.py usage --hours 24` a day after the switch answers it.
 - **No real small host was tried**, only simulated ones.
 - **`--alone` was not used on the real queue**, because it would have held up everyone. It is covered by unit tests.
