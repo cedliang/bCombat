@@ -321,13 +321,20 @@ bcombat_fnc_corner_aim = {
 	_args params ["_cover", ["_enemy", objNull], ["_trigger", "direct"]];
 	private _meta = _cover param [3, createHashMap];
 	if (_trigger in ["contact", "position"] || { (_cover param [2, 0]) == 1 } || { _meta isEqualType createHashMap && { "sighting" in _meta } }) exitWith { _args };
+	private _offer = createHashMap;
+	private _why = "no threat placed";
 	private _threat = [_unit, [_enemy]] call bcombat_fnc_corner_threat;
-	if (_threat isEqualTo [] || { bcombat_corner_frame == diag_frameNo }) exitWith { _args };
-	bcombat_corner_frame = diag_frameNo;
-	private _offer = ([_unit, AGLToASL (_cover select 0), _threat select 1] call bcombat_fnc_corner_offer) select 0;
-	if (count _offer == 0) exitWith { _args };
-	private _spot = ASLToAGL (_offer get "anchor");
-	if !([_unit, _spot] call bcombat_fnc_can_move_to_cover) exitWith { _args };
+	if (_threat isNotEqualTo []) then {
+		if (bcombat_corner_frame == diag_frameNo) exitWith { _why = "one a frame"; };
+		bcombat_corner_frame = diag_frameNo;
+		([_unit, AGLToASL (_cover select 0), _threat select 1] call bcombat_fnc_corner_offer) params ["_found", "_is"];
+		_offer = _found;
+		_why = _is;
+	};
+	private _spot = if (_why == "") then { ASLToAGL (_offer get "anchor") } else { [] };
+	if (_why == "" && { !([_unit, _spot] call bcombat_fnc_can_move_to_cover) }) then { _why = "not permitted"; };
+	if (bcombat_action_record > 0) then { [_unit, "corner aim", ["nothing eligible", "won"] select (_why == ""), _why] call bcombat_fnc_action_count; };
+	if (_why != "") exitWith { _args };
 	_cover = [] + _cover;
 	_cover set [0, _spot];
 	_args = [] + _args;
