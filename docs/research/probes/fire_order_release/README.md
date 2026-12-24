@@ -5,6 +5,7 @@ Report: [bCombat's fire order ends with hold fire](../../../plans/fire_order_rel
     probe() { python3 $P/run.py "$1" lanes.sqf --case "$2" --params "$(python3 -I $P/cases.py "$2")" --timeout 900 --log "$3" $4; }
     probe native native1 native1.rpt                   # plain Arma: hold fire of every kind, ways to end the order
     probe native native5 native5.rpt                   # doTarget against doFire, 250 m, 400 m and harder cases
+    probe native overwatch overwatch.rpt               # doTarget against doFire with TARGET off, as in an overwatch pause
     probe bcombat mod1 base.rpt "--ref 8900e69"        # the real fire task on master
     probe bcombat mod1 head.rpt "--ref ."              # and on the working tree
     probe bcombat first_task head_first.rpt "--ref ."  # the mission's own doFire before the task

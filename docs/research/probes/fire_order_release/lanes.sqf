@@ -20,6 +20,7 @@
 //   kill                    the enemy dies                   second  a second enemy stands up 25 m to the east of the first
 //   away back               the enemy is 1500 m up, and back
 //   doTarget                the engine's order to aim at the enemy          autoOff   AUTOTARGET off, as in bCombat's fire task
+//   targetOff hold          TARGET off and forceSpeed 0, as in the fire task's overwatch pause
 //   targetSecond            the mission's own doTarget at the second enemy
 //   fireSecond              the mission's own doFire at the second enemy
 //   friend friendGone       a soldier of his side stands in the lane 12 m in front of him, and leaves
@@ -101,6 +102,8 @@ FO_step = {
 		case (_act == "doTarget"): { _u doTarget _e };
 		case (_act == "targetSecond"): { _u doTarget (_lane get "e2") };
 		case (_act == "autoOff"): { _u disableAI "AUTOTARGET" };
+		case (_act == "targetOff"): { _u disableAI "TARGET" };
+		case (_act == "hold"): { _u forceSpeed 0 };
 		case (_act == "doFire"): { _u doFire _e };
 		case (_act == "commandFire"): { _u commandFire _e };
 		case (_act == "fireSecond"): { _u doFire (_lane get "e2") };

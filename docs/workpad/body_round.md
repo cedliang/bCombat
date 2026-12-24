@@ -8,7 +8,7 @@
 - **The next work is the body, not another decision.** The maintainer made it first priority on 24 December. Stage 1, a measurement by a Codex session, is [done and reviewed](#the-body-study-reviewed): the gap is not where the coordinator expected it. It is the soldier who is already moving when he needs cover. Stage 2, the [study of that moving start](../research/moving_start.md), runs in a session of its own on `claude/moving_start` since the afternoon of 24 December.
 - **Every waiting branch held master as of the early afternoon** and passed the full suite on it, apart from one test that fails by turns. Two of them are since merged in whole or in part: see below.
 - **Answer Close Fire is no longer a playtest candidate by itself.** See [below](#the-maintainers-two-objections-to-the-close-contact-result).
-- **Later the same evening:** two branches were made ready for play and [read by a second reviewer](#two-branches-made-ready-for-play-and-what-a-second-reader-found), who found that the combat hand-back relaxes a squad under distant fire; [the record was audited](#the-record-audited); [the test ground turned out nearly full](#the-test-ground-is-nearly-full); and a [design for funnel records](#a-design-for-funnel-records) is merged as a proposal. The [check before a 1.29.1](#the-check-before-a-1291-so-far) has found no difference in play so far.
+- **Later the same evening:** two branches were made ready for play and [read by a second reviewer](#two-branches-made-ready-for-play-and-what-a-second-reader-found), who found that the combat hand-back relaxes a squad under distant fire; [the record was audited](#the-record-audited); [the test ground turned out nearly full](#the-test-ground-is-nearly-full); and a [design for funnel records](#a-design-for-funnel-records) is merged as a proposal. The [check before 1.29.1](#the-check-before-1291-and-the-release) found no difference in play, and the maintainer released v1.29.1 that evening.
 - **Two documentation studies came back the same evening and are merged:** a [design for one comparison of positions](#the-position-comparison-a-design-reviewed), a proposal with nothing built, and a [re-read of the closed prototypes](#the-closed-prototypes-read-again-with-the-funnel), which found that the body did not sink them.
 
 ## The maintainer's direction
@@ -289,15 +289,35 @@ A Sonnet contributor built a ground map on `claude/ground_map` at `ac6e2d8`: for
 - **A second host is free,** without this one's queue. The maintainer has a prompt for one session there: formation renewal while Arma's alarm is up, on `claude/alarm_renewal`, behind an experimental setting, with a second arm that leaves a walking man alone, criteria committed before the first panel, ten pairs of 24 against 24 a scene at both frame rates beside same-build controls, and its own funnel.
 - **Not chosen for that host, and why:** a panel of uneven fights (three against 3, 6 and 10) should wait for the replay, which is to say what such a panel must log.
 
-## The check before a 1.29.1, so far
+## The check before 1.29.1, and the release
 
-On `750c760`; master has since gained documentation only. Logs in `tmp/ov/release_logs/`.
+**Released on 24 December about 18:00 on the maintainer's word,** who chose to stop the check's last comparison and release. [The release record](../plans/release_1_29_1.md) has what ships, the known issues, the package and the open checks. What the check had found by then, on `750c760`, with master since gaining documentation only (logs in `tmp/ov/release_logs/`):
 
 - **Full suite with a Headless Client:** 99 of 99, no script error, `test_hc_locality` passed.
 - **24 against 24, v1.29 against master,** ten matched pairs each on broken ground and in the village (`ab1-3f5c0f7d8f4d`): none of 90 measures has an interval that excludes zero.
 - **The same build against itself** (`ab1-d4a8516c26a9`): three of the same 90 exclude zero by chance. So master's fights lie inside the same-build spread.
 - **The changelog's Unreleased section is complete:** every behaviour-changing merge since v1.29 has its entry, and the readme and the settings text agree.
-- **Still running:** every other benchmark against v1.29, two repeats.
+- **Stopped:** every other benchmark against v1.29, two repeats. It had started 23 of 496 missions in 43 minutes: with one fresh mission a scene the whole panel needs several hours. *A release check needs a shorter panel than "everything".*
+- **On the release commit `ab86d28`:** the static checks and the self-test pass, and the full suite with a Headless Client passed 99 of 99 with no script error.
+- **A second reader went through the shipped code while the suite ran,** and the release waited for the one point that could have held it. He suspected that machine gunners in an overwatch pause no longer fire, since the pause switches `TARGET` off and the order is now `doTarget`. A probe in plain Arma cleared it: 10 of 10 fired under either order, with as many rounds over 20 s (64 and 64 at 120 m). The first round is later when his leader walks on, 2.0 s against 0.4 s. [The lanes are in the fire-order probe](../research/probes/fire_order_release/README.md), the figures in [its plan](../plans/fire_order_release.md#dotarget-fires-as-soon-and-as-often).
+- **One changelog sentence was corrected for it** (`2e4290e`): far from players a hit still suppresses a soldier and can start return fire. The package was built again at that commit, and its PBO is the same file the suite ran on.
+- **The review's other points are in the release record** as known issues and open checks: a route helper that could outlive a dropped Headless Client, the repeated `moveTo` in a player's squad, a lock on `ANIM` alone during a cover walk. None was confirmed in Arma.
+- **The suite took 25 minutes for 12 missions** because another session's experiment held the harness's admission. See [the next section](#the-host-runs-at-a-fifth-what-binds-and-the-queue-to-be-formalised).
+
+## The host runs at a fifth: what binds, and the queue to be formalised
+
+The maintainer observed on 24 December that the allocation is very conservative: high peaks and a low average. Measured at 18:08 on dev2 (32 CPUs, 62 GiB) with three sessions running Arma: 22% of the CPU busy over 20 s, load average 9 to 11, 1 to 2% CPU pressure, 39 GiB available, nine test containers using 2.7 cores and 7.6 GiB between them. A two-hour series of the same figures is in the coordinator's scratch (`util_1810.txt`), not in the repository.
+
+**What bound, in the order it was met that evening:**
+
+- **The queue wrapper's classes.** `tmp/overnight/arma_run.sh` is an untracked script with counts set by hand (6 small, 2 big, 2 heavy). One session's runs filled the small class and six more of its runs waited ahead of everyone else, while the big class stood empty. Committed pages tell contributors to use this script, which is not in the repository.
+- **Memory reserved on paper.** The harness counts every server still marked as booting as 1.35 GiB not yet in use. An experiment held 21 to 24 such tickets for its whole run, so 28 to 32 GiB were reserved while 39 GiB were free, and other runs were admitted one server at a time. Containers held 0.85 GiB each on average.
+- **The boot peak.** A new server is admitted only when the last half second was under 70% busy. A boot is a burst and a mission then needs well under a core.
+- **Each run's own width.** The release suite ran four missions at a time.
+
+**What is real about the limit:** timing-sensitive tests do get worse under load. `test_attack_codex` failed its own precondition at host load 23 to 31 and not below. The guard that matters is the servers' frame rate, not the CPU share.
+
+**Decided with the maintainer, 24 December:** the queue has become infrastructure and is to be formalised in the repository as part of the harness toolkit: scripts, instructions in `tools/AGENTS.md`, and possibly a skill kept in the repository. The tuning is to be host agnostic, measured from the machine and adjusted by the tool, not set by hand for dev2. Whether it joins the pool that test runs use is to be examined, with different binaries and mods per item as the likely obstacle. It is built on a branch. The running sessions stay on the temporary queue until it drains, and the switch-over is a merge decision. Commissioned as `claude/run_queue`.
 
 ## Benchmarks at twice the speed: a second look
 
@@ -319,6 +339,6 @@ The maintainer asked on 24 December for a reassessment of the [recommendation ag
 - **`claude/handback_keeps_order`** can be played. Its lanes need one more run beside the attack test on a quiet host before a merge.
 - **The [ground map](#the-test-ground-is-nearly-full):** a suite in Arma, then the decision to merge the tool, and which way to keep tests apart now that the map is full.
 - **[Funnel records](#a-design-for-funnel-records):** agreed that they ship switched off. Open: when to commission stage 1.
-- **A playtest of master:** as Zeus, take over and release a soldier in contact; watch an armed captive and a hostile civilian-side fighter meet an enemy. They should keep moving.
+- **A playtest of v1.29.1,** which nobody has played: as Zeus, take over and release a soldier in contact; watch an armed captive and a hostile civilian-side fighter meet an enemy. They should keep moving.
 - **The playtests of the [morning's list](evening_round.md#playtests)** stand, except that Answer Close Fire is no longer first. The maintainer expects the body work to put the six branches in a new light, so none of them is urgent before it.
 - **Choices still open** are [those of the morning](evening_round.md#choices-still-open).

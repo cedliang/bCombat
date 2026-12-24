@@ -117,6 +117,20 @@ def compare(n, half):
     return lanes
 
 
+def overwatch(n):
+    """doTarget against doFire with TARGET off and the soldier held, as in the fire task's overwatch pause."""
+    scenes = [("mg 250 m", [["rng", 250], ["cls", "B_soldier_AR_F"]], []), ("mg 120 m", [["cls", "B_soldier_AR_F"]], []),
+              ("mg member walking", [["squad", True], ["cls", "B_soldier_AR_F"]], ["bossgo"]), ("rifle member walking", [["squad", True]], ["bossgo"])]
+    lanes = []
+    for scene, options, before in scenes:
+        for order in ("keep", "doTarget", "doFire"):
+            lanes.append([f"{scene}, TARGET off, held: {order}", n, [[0, "autoOff", "targetOff", "hold", *before, order]], options])
+    # The earlier measurement again, with only AUTOTARGET off.
+    for order in ("doTarget", "doFire"):
+        lanes.append([f"mg 250 m, AUTOTARGET off only: {order}", n, [[0, "autoOff", order]], [["rng", 250], ["cls", "B_soldier_AR_F"]]])
+    return lanes
+
+
 def mission(n):
     """The mission's own order to fire while bCombat's fire task runs: at another enemy, and together with hold fire."""
     return [["second enemy, YELLOW", n, [[0.1, "task"], [2.5, "second", "fireSecond"], [8, "BLUE"]]],
@@ -144,6 +158,9 @@ def main():
         waves = [[25, orders2(10)], [22, near("doFire", 8)]]
     elif name == "native4":
         waves = [[28, helpers(6)], [16, opening(10)]]
+    elif name == "overwatch":
+        lanes = overwatch(10)
+        waves = [[20, lanes[:7]], [20, lanes[7:]]]
     elif name == "native5":
         waves = [[16, compare(10, 0)], [20, compare(10, 1)], [28, width("doTarget", 6)[:7]]]
     elif name == "safety":
