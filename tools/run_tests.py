@@ -47,12 +47,14 @@ from statistics import median
 from typing import Iterable, Sequence
 
 if __package__:
+    from . import benchmark_clock
     from . import run_conditions as conditions
     from . import warm_pool
     from .benchmark_analysis import manifest as artifacts
     from .benchmark_analysis.tables import comparison_cells, format_summary, summarize_values
     from .harness_scheduler import Admission, Capacity, exclusive, host_capacity, resources
 else:
+    import benchmark_clock
     import run_conditions as conditions
     import warm_pool
     from benchmark_analysis import manifest as artifacts
@@ -310,6 +312,8 @@ class ShardResult:
     peak_gib: float | None = None
     peak_cores: float | None = None
     cpu_seconds: float | None = None
+    # The kernel's own memory peak for the container, cached files included. Read for runs with a benchmark clock.
+    peak_bytes: int | None = None
 
 
 def _utc_now() -> str:
@@ -1340,8 +1344,37 @@ STEP_FIELDS = ("n", "p50", "p95", "p99", "max", "ge50", "ge100")
 AB_IDLE_FPS = 60
 
 
+def benchmark_clock_request(args) -> dict | None:
+    """Resolve an explicit benchmark clock before filling in the legacy idle cap.
+
+    Only --server-fps can request an idle client. A legacy limit on its own
+    never does so, even when it is higher than the engine's idle ceiling.
+    """
+    scale = getattr(args, "time_scale", 1)
+    fps = getattr(args, "server_fps", None)
+    if type(scale) is not int or scale not in (1, 2):
+        raise RuntimeError("--time-scale must be 1 or 2 for benchmarks")
+    if scale == 1 and fps is None:
+        return None
+    frame = frame_settings(args)
+    idle, limit = frame["idle_fps"], frame["limit_fps"]
+    if fps is None:
+        fps = min(idle or AB_IDLE_FPS, limit or 1000)
+    if type(fps) is not int or not LIMIT_FPS_RANGE[0] <= fps <= LIMIT_FPS_RANGE[1]:
+        raise RuntimeError("--server-fps must be a whole number from 5 to 1000")
+    client = fps > IDLE_FPS_RANGE[1]
+    if idle is not None and (client or fps != idle):
+        raise RuntimeError("--idle-fps contradicts the benchmark server frame target")
+    if limit is not None and (limit < fps or (client and limit != fps)):
+        raise RuntimeError("--limit-fps contradicts the benchmark server frame target")
+    if not client:
+        args.idle_fps = fps
+    return {"time_scale": scale, "server_fps": fps, "idle_client": client}
+
+
 def ab_defaults(args) -> bool:
     """Fill in what an `ab` run leaves open. Returns whether every scene runs in a fresh mission."""
+    args.clock = benchmark_clock_request(args)
     if getattr(args, "idle_fps", None) is None:
         args.idle_fps = AB_IDLE_FPS
     chained = bool(getattr(args, "chained", False))
@@ -1410,6 +1443,25 @@ def launch_env(hc_count: str, limit_fps: int | None) -> list[str]:
     return env
 
 
+def clock_width(clock: dict, host: Capacity) -> int:
+    """Most missions at once in a run with a benchmark clock. A client is a second process, and at twice the speed there
+    are never more processes than logical CPUs. The queue decides how many of them start."""
+    cost = 1 + int(clock["idle_client"])
+    if clock["time_scale"] == 2 and host.cpus < cost:
+        raise RuntimeError("Accelerated benchmark needs one logical CPU per server and client")
+    return max(1, (min(host.live, host.cpus) if clock["time_scale"] == 2 else host.live) // cost)
+
+
+def launch_script(clock: dict | None) -> str:
+    """Cap only the connected server. --limit-fps still applies to both processes."""
+    if not clock or not clock["idle_client"]:
+        return CONTAINER_LAUNCH_SCRIPT
+    flag = "-limitFPS=${LIMIT_FPS:-1000}"
+    if CONTAINER_LAUNCH_SCRIPT.count(flag) != 2:
+        raise RuntimeError("Check the connected server's -limitFPS argument")
+    return CONTAINER_LAUNCH_SCRIPT.replace(flag, f"-limitFPS={clock['server_fps']}", 1)
+
+
 def parse_steps_line(line: str) -> tuple[str, dict] | None:
     match = RE_STEPS.search(line.rstrip("\r\n"))
     if not match:
@@ -1474,6 +1526,7 @@ def _run_single_shard(
     world: str = "VR",
     launch_index: int | None = None,
     limit_fps: int | None = None,
+    clock: dict | None = None,
 ) -> ShardResult:
     """Execute one test shard in an isolated Docker container and parse its RPT output."""
     if label:
@@ -1513,7 +1566,7 @@ def _run_single_shard(
         f"{pbo_path}:/arma3/server/mpmissions/{mission_mount}:ro",
         image,
         "-c",
-        CONTAINER_LAUNCH_SCRIPT,
+        launch_script(clock),
     ]
 
     with print_lock:
@@ -1694,6 +1747,13 @@ def _run_single_shard(
                 suite_done_at = time.monotonic()
     finally:
         meter.add(watch.snapshot())
+        peak_bytes = None
+        if clock and watch.directory:
+            # Read before Docker removes the cgroup. The counter includes boot and any client.
+            try:
+                peak_bytes = int((watch.directory / "memory.peak").read_text())
+            except (OSError, ValueError):
+                pass
         _stop_container(container_name)
         try:
             proc.wait(timeout=10)
@@ -1724,6 +1784,7 @@ def _run_single_shard(
         peak_gib=round(meter.held_bytes / 2**30, 3) if meter.held_bytes is not None else None,
         peak_cores=round(meter.cores, 2) if meter.cores is not None else None,
         cpu_seconds=round(meter.cpu_seconds, 1) if meter.cpu_seconds is not None else None,
+        peak_bytes=peak_bytes,
     )
 
 
@@ -1759,6 +1820,10 @@ def dispatch(
     """Run (spec, pbo, label, mod_dir) tasks. Return in original order for reporting."""
     host = host_capacity()
     limit = min(len(tasks), host.live)
+    clock = getattr(args, "clock", None)
+    accelerated = bool(clock and clock["time_scale"] == 2)
+    if clock:
+        limit = min(limit, clock_width(clock, host))
     if max_live:
         limit = min(limit, max_live)
     if paired and not wide_open(args.jobs):
@@ -1773,19 +1838,22 @@ def dispatch(
         groups = [list(range(i, i + width)) for i in range(0, len(tasks), width)]
         groups.sort(key=lambda g: -tasks[g[0]][0].est_weight)
     gate = Admission()
+    # At twice the speed a real frame over 50 ms loses mission time, so everyone starts less while such a run is up.
+    gate.quiet = gate.quiet or accelerated
     cancel = threading.Event()
     launch_lock = threading.Lock()
     launch_counter = [0]
     shared = dict(run_id=run_id, image=args.image, volume=args.volume, verbose=args.verbose, server_cfg=server_cfg,
                   multi_shard=len(tasks) > 1, print_lock=threading.Lock(), cancel_event=cancel, world=world,
-                  limit_fps=getattr(args, "limit_fps", None))
+                  limit_fps=getattr(args, "limit_fps", None), clock=clock)
     print(f"[run_tests] Up to {limit} missions at once, as the shared queue lets them start "
           "(python3 tools/arma_queue.py status)", flush=True)
     results = {}
     pending = set()
 
     def kind(spec):
-        return spec.tests[0] if len(spec.tests) == 1 else "suite"
+        name = spec.tests[0] if len(spec.tests) == 1 else "suite"
+        return f"{name} at speed" if accelerated else name  # What a mission takes at speed is learned apart.
 
     def execute(index, ticket, launch_idx):
         # A server that never says it is up must not reserve memory for the rest of its life.
@@ -1801,6 +1869,13 @@ def dispatch(
             result = results[index] = _run_single_shard(
                 spec, pbo_path=pbo, label=label, mod_dir=mod_dir, timeout=timeout,
                 on_ready=lambda: gate.ready(ticket), launch_index=launch_idx, **shared)
+            if clock and paired:
+                lines = results[index].captured_lines
+                refusal = next((s for s in lines if "[BC_CLOCK] refused " in s), None)
+                if refusal:
+                    cancel.set()
+                    (TEST_OUT_DIR / "ab" / run_id / f"{label}.log").write_text("".join(lines))
+                    raise RuntimeError(f"{run_id}/{label}: {refusal.strip()}")
         finally:
             overdue.cancel()
             gate.release(ticket, **server_costs(result, args))
@@ -1808,6 +1883,8 @@ def dispatch(
     with conditions.HostSampler(gate.root) as host_samples, ThreadPoolExecutor(max_workers=limit) as pool:
         try:
             for group in groups:
+                if cancel.is_set():
+                    break
                 while len(pending) + len(group) > limit:
                     done, pending = wait(pending, return_when=FIRST_COMPLETED)
                     for future in done:
@@ -1829,7 +1906,7 @@ def dispatch(
             record["admitted"] = order
             record.update(host_samples.window(record["start_mono"], record["end_mono"]))
     boots = [r.boot_seconds for r in results.values() if r.boot_seconds and r.report.is_success()]
-    if boots:
+    if boots and not accelerated:
         save_test_weights({"server_boot": median(boots)})
     return [results[i] for i in range(len(tasks))]
 
@@ -2421,6 +2498,39 @@ def ab_environment(results) -> dict:
             "cba": versions(r"(?:VERSIONING:cba=|cba_main\.pbo - )(\d+(?:\.\d+)+)")}
 
 
+def observe_clock(clock: dict, side: str, result: ShardResult, shard: list[BenchScenario]) -> list[str]:
+    """Preserve raw observations. Faulty instrumentation fails the run, bad cadence excludes a pair."""
+    census, observations, errors = benchmark_clock.parse(result.captured_lines)
+    if sorted(s.key for s in shard) != sorted(f"{s['benchmark']}/{s['scenario']}" for s in observations):
+        errors.append("missing or unexpected scenario clock")
+    if clock["time_scale"] == 2:
+        if not census:
+            errors.append("missing compensation census")
+        elif clock["census"][side] and clock["census"][side] != census:
+            errors.append("compensation census changed between missions")
+        else:
+            clock["census"][side] = census
+    reasons = list(errors)
+    for s in observations:
+        if s["mission_s"] > 0 and s["real_s"] > 0:
+            s["speed"] = s["mission_s"] / s["real_s"]
+            s["fps_mission"] = s["frames"] / s["mission_s"]
+        reasons.extend(f"{s['scenario']} {reason}" for reason in artifacts.clock_reasons(clock, s))
+    clock["missions"].append({"side": side, "pair": result.spec.index, "scenarios": observations,
+                              "reasons": reasons})
+    return errors
+
+
+def retained_rows(metadata: dict, plan, rows_by_label: dict) -> dict:
+    """Drop both sides of an affected mission pair, including its other scenes if chained."""
+    rejected = artifacts.excluded_pairs(metadata)
+    if not rejected:
+        return rows_by_label
+    omitted = {(s.bench, s.name, str(rep)) for pair in rejected for s, rep in plan[pair - 1].items()}
+    return {label: [r for r in rows if (r["bench"], r["scenario"], r["rep"]) not in omitted]
+            for label, rows in rows_by_label.items()}
+
+
 def cmd_ab(args: argparse.Namespace) -> int:
     """Run the opt-in benchmark scenarios against two builds and compare their metrics."""
     try:
@@ -2439,11 +2549,13 @@ def cmd_ab(args: argparse.Namespace) -> int:
                 f"No benchmarks registered for world `{world}` in {INIT_SERVER_PATH}."
             )
         selected = filter_tests(benches, args.filter)
-        scenarios = filter_scenarios(load_bench_scenarios(selected), args.scenario)
+        scenarios = filter_scenarios(load_bench_scenarios(selected, MISSION_SRC_DIR), args.scenario)
         selected = list(dict.fromkeys(s.bench for s in scenarios))
         repeat = max(1, int(args.repeat))
         # Fresh missions are planned one by one, so without a number the queue alone sets how many run at once.
         jobs = host_capacity().live if fresh_missions and wide_open(args.jobs) else resolve_jobs(args.jobs, bench=True)
+        if args.clock:
+            jobs = min(jobs, clock_width(args.clock, host_capacity()))
         plan = plan_bench_repeats(
             scenarios, repeat, jobs, max(1, min(jobs, resources()[0]) // 2),
             load_test_weights().get("server_boot", 0), fresh_missions=fresh_missions,
@@ -2461,7 +2573,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
         print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
         return 2
 
-    run_id = "ab1-" + uuid.uuid4().hex[:12]
+    run_id = (artifacts.ACCELERATED_PREFIX if args.clock and args.time_scale == 2 else "ab1-") + uuid.uuid4().hex[:12]
     out_dir = TEST_OUT_DIR / "ab" / run_id
     out_dir.mkdir(parents=True)
     tmp_root = Path(tempfile.mkdtemp(prefix=f"bcombat_ab_{run_id}_"))
@@ -2475,12 +2587,18 @@ def cmd_ab(args: argparse.Namespace) -> int:
             # Benchmarks run what players get. The checked-in file forces a value that only test_settings_init needs. The
             # frozen copy is changed before its digest is taken, so the digest tells runs of different settings apart.
             (mission / SETTINGS_FILE).write_bytes(render_settings_file(forced))
+            if args.clock:
+                files = {}
+                benchmark_clock.overlay(args.time_scale, args.clock["idle_client"], files, source=mission)
+                for name, data in files.items():
+                    (mission / name).parent.mkdir(exist_ok=True, parents=True)
+                    (mission / name).write_bytes(data)
             mission_digest, config_digest = apply_world_fixtures(mission, server_cfg, checkout, world)
             if frame["idle_fps"] is not None:
                 # The cap is part of the frozen configuration, so its digest tells runs of different caps apart.
                 server_cfg = frame_server_config(server_cfg, frame["idle_fps"], tmp_root / "frame")
                 config_digest = artifacts.file_digest(server_cfg)
-        except (OSError, RuntimeError) as exc:
+        except (OSError, RuntimeError, ValueError) as exc:
             print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
             return 2
 
@@ -2489,7 +2607,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
         runs = []
         for index, copies in enumerate(plan, 1):
             shard = list(copies)
-            spec = ShardSpec(index, list(dict.fromkeys(s.bench for s in shard)), False,
+            spec = ShardSpec(index, list(dict.fromkeys(s.bench for s in shard)), bool(args.clock and args.clock["idle_client"]),
                              sum(s.seconds for s in shard))
             assignment = tuple(shard)
             if assignment not in missions:
@@ -2516,6 +2634,8 @@ def cmd_ab(args: argparse.Namespace) -> int:
             "frame": frame,
             "forced_settings": forced,
         }
+        if args.clock:
+            metadata["clock"] = {**args.clock, "census": {"base": {}, "head": {}}, "missions": []}
         print(
             f"[run_tests] A/B run {run_id} (world={world}, fresh_missions={fresh_missions}, "
             f"randomize_order={randomize_order}): {', '.join(selected)} × {repeat} repeat(s) per build, "
@@ -2549,6 +2669,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
                 "finished_utc": res.finished_utc,
                 "boot_seconds": round(res.boot_seconds, 3) if res.boot_seconds is not None else None,
                 "boot_cpu_s": res.boot_cpu_seconds,
+                **({"cpu_s": res.cpu_seconds, "peak_bytes": res.peak_bytes} if args.clock else {}),
                 "wall_elapsed_s": round(res.elapsed, 3),
                 "timed_out": res.report.timed_out,
                 "suite_done": res.report.suite_done,
@@ -2592,6 +2713,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
             for row in rows:
                 row["rep"] = str(repetitions.get((row["bench"], row["scenario"]), 0))
             rows_by_label[build.label].extend(rows)
+            previous = len(problems)
             report = res.report
             if report.timed_out or not report.suite_done:
                 problems.append(f"{tag}: did not finish (timed_out={report.timed_out})")
@@ -2602,6 +2724,11 @@ def cmd_ab(args: argparse.Namespace) -> int:
             problems.extend(f"{tag}: {item}" for item in bench_row_problems(rows, shard))
             if report.suite_done:
                 problems.extend(f"{tag}: {item}" for item in settings_problems(settings, forced, [s.key for s in shard]))
+            if args.clock:
+                errors = observe_clock(metadata["clock"], build.label, res, shard)
+                if len(problems) > previous:
+                    metadata["clock"]["missions"][-1]["reasons"].append("fixture failed")
+                problems.extend(f"{tag}: {item}" for item in errors)
 
         scenario_order = {(s.bench, s.name): index for index, s in enumerate(scenarios)}
         for rows in rows_by_label.values():
@@ -2623,10 +2750,13 @@ def cmd_ab(args: argparse.Namespace) -> int:
             f"container(s) per build, {elapsed:.0f} s wall clock.",
             "- Cells are means over all trials. `(n/N)` means only n of N trials produced a value "
             "(for example, the rest were never protected). Δ is head minus base.",
-            "- Live scenarios vary from run to run. Use `--repeat`, or an A/A run (same ref twice), to judge noise.",
-            f"- Frame: {describe_frame(frame)}. "
+            ("- Screening only. Repeat at normal speed before drawing conclusions." if artifacts.accelerated(metadata)
+             else "- Live scenarios vary from run to run. Use `--repeat`, or an A/A run (same ref twice), to judge noise."),
+            f"- Frame: {artifacts.describe_frame(metadata) if args.clock else describe_frame(frame)}. "
             + "; ".join(f"{b.label}: {describe_observed(metadata['frame_observed'][b.label])}" for b in builds) + ".",
         ]
+        if args.clock:
+            header += [f"- {line}" for line in artifacts.clock_lines(metadata)]
         header += [f"- {line[0].upper()}{line[1:]}" for line in artifacts.settings_lines(metadata)]
         if problems:
             header.append(f"- **Run problems ({len(problems)})**, so read the numbers with care:")
@@ -2634,7 +2764,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
         else:
             header.append("- Run health: every container finished with no fixture failures and no script errors.")
 
-        markdown = build_ab_report(("base", "head"), rows_by_label, header_lines=header)
+        markdown = build_ab_report(("base", "head"), retained_rows(metadata, plan, rows_by_label), header_lines=header)
         report_path = out_dir / "report.md"
         csv_path = out_dir / "rows.csv"
         write_ab_csv(csv_path, rows_by_label)
@@ -3036,6 +3166,50 @@ def _run_parser_unit_tests() -> None:
         except RuntimeError:
             pass
     assert frame_settings(ns()) == FRAME_DEFAULTS == frame_settings(ns(idle_fps=None, limit_fps=None, step_trace=False))
+    parser = build_parser()
+    normal = parser.parse_args(["ab"])
+    assert ab_defaults(normal) and normal.clock is None and normal.time_scale == 1
+    assert benchmark_clock_request(ns(limit_fps=1000)) is None
+    for fps in (5, 30, 60, 61, 120, 1000):
+        for scale in (1, 2):
+            opts = parser.parse_args(["ab", "--time-scale", str(scale), "--server-fps", str(fps)])
+            assert ab_defaults(opts) and opts.clock == dict(time_scale=scale, server_fps=fps, idle_client=fps > 60)
+            assert opts.idle_fps == min(fps, 60)
+            script = launch_script(opts.clock)
+            if fps <= 60:
+                assert script == CONTAINER_LAUNCH_SCRIPT
+            else:
+                assert script.count(f'"-limitFPS={fps}"') == 1
+                assert script.count('${LIMIT_FPS:+"-limitFPS=${LIMIT_FPS}"}') == 1
+    assert benchmark_clock_request(ns(time_scale=2)) == dict(time_scale=2, server_fps=60, idle_client=False)
+    assert benchmark_clock_request(ns(time_scale=2, limit_fps=1000))["idle_client"] is False
+    assert benchmark_clock_request(ns(time_scale=2, idle_fps=30))["server_fps"] == 30
+    assert benchmark_clock_request(ns(server_fps=60, idle_fps=60, limit_fps=1000))["server_fps"] == 60
+    assert benchmark_clock_request(ns(server_fps=120, limit_fps=120))["idle_client"]
+    assert parser.parse_args(["run", "--time-scale", "1", "--hc"]).hc
+    from contextlib import redirect_stderr
+    import io
+    for argv in (["run", "--time-scale", "2"], ["run", "--server-fps", "60"],
+                 ["ab", "--time-scale", "3"], ["ab", "--time-scale", "1.5"], ["ab", "--hc"]):
+        try:
+            with redirect_stderr(io.StringIO()):
+                parser.parse_args(argv)
+            raise AssertionError(f"accepted {argv}")
+        except SystemExit as exc:
+            assert exc.code == 2
+    for bad in (ns(server_fps=1001), ns(server_fps=4), ns(server_fps=60, idle_fps=30),
+                ns(server_fps=120, idle_fps=60), ns(server_fps=60, limit_fps=45),
+                ns(server_fps=120, limit_fps=1000)):
+        try:
+            ab_defaults(bad)
+            raise AssertionError(f"accepted {bad}")
+        except RuntimeError:
+            pass
+    synthetic = BenchScenario("bench_a", "scene", 10, 1)
+    rows = [{"bench": "bench_a", "scenario": "scene", "rep": str(i)} for i in (1, 2)]
+    meta = {"clock": {"missions": [{"pair": 1, "reasons": ["lost step"]}]}}
+    assert retained_rows(meta, [{synthetic: 1}, {synthetic: 2}], {"base": rows, "head": rows}) == {
+        "base": rows[1:], "head": rows[1:]}
     for bad in (ns(idle_fps=61), ns(idle_fps=4), ns(limit_fps=1001), ns(idle_fps="60")):
         try:
             frame_settings(bad)
@@ -3285,6 +3459,9 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
     except AssertionError as exc:
         print(f"[self-test] FAIL: unit test assertion failed: {exc}", file=sys.stderr)
         return 1
+    if subprocess.run([sys.executable, str(REPO_ROOT / "tools/test_benchmark_clock.py")], check=False).returncode:
+        print("[self-test] FAIL: tools/test_benchmark_clock.py", file=sys.stderr)
+        return 1
     print("[self-test]     OK: All sharding, filtering, merge, and RPT parser cases passed.")
 
     print("[self-test] 4/4 Running the run queue's tests on simulated machines...", flush=True)
@@ -3368,6 +3545,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--pool", action="store_true",
                        help="Reuse warm servers for focused -k tests, reloading working-tree SQF each time.")
     p_run.add_argument("--hc", action="store_true", help="Launch 1 Headless Client (HC1) on the HC shard.")
+    p_run.add_argument("--time-scale", type=int, choices=(1,), default=1, help=argparse.SUPPRESS)
     p_run.add_argument(
         "-j",
         "--jobs",
@@ -3539,6 +3717,11 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Named Docker volume mounted at /arma3/server (default: {default_volume} or $BCOMBAT_ARMA3_VOLUME).",
     )
     add_frame_arguments(p_ab)
+    p_ab.add_argument("--time-scale", type=int, choices=(1, 2), default=1,
+                      help="Mission speed (default 1). 2 is experimental screening only, never merge or release evidence.")
+    p_ab.add_argument("--server-fps", type=int, metavar="N",
+                      help="Target real server frames/s. 5–60 sets the idle cap. 61–1000 starts an idle client "
+                           "and caps the connected server. Incompatible frame caps are refused.")
     p_ab.set_defaults(func=cmd_ab)
 
     # seed
