@@ -942,7 +942,7 @@ private _catDiagAdv = ["bCombat Advanced", "Diagnostics"];
 [
 	"bcombat_diagnostic_overlays",
 	"CHECKBOX",
-	["Developer Visual Overlays", "Enable local Draw3D/map developer overlays (showing behaviour, combat mode, command, task, suppression, and move/attack lines) and bcombat_stats telemetry counters."],
+	["Developer Visual Overlays", "Enable local Draw3D/map developer overlays (showing behaviour, combat mode, command, task, suppression, and the path of each move: solid where bCombat steers, dashed where Arma planned it, faint and straight where no path is known) and bcombat_stats telemetry counters."],
 	_catDiagAdv,
 	false,
 	0,

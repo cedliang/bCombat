@@ -208,7 +208,7 @@ BCT_attackLane = {
 		// The dev overlay must mark the cover spot for the whole move (seen in a playtest, December 2026).
 		if ([_k1] call bcombat_fnc_cover_moving) then {
 			private _mi = ([_k1] call bcombat_fnc_debug_unit_sample) param [2, []];
-			if !(_mi isEqualType [] && { (_mi param [1, ""]) in ["cover", "cover moveTo", "hop"] }) then { _gaps pushBack [time toFixed 1, _mi]; };
+			if !(_mi isEqualType [] && { (_mi param [1, ""]) in ["cover", "cover moveTo", "hop", "direct route"] }) then { _gaps pushBack [time toFixed 1, _mi]; };
 		};
 		(expectedDestination _k1) params [["_ep", []], ["_em", ""]];
 		if (count _trace < 60) then { _trace pushBack format ["%1:%2/%3/%4/v%5/c%6f%7/%8", time toFixed 1, currentCommand _k1, _em, (if (_ep isEqualType [] && { count _ep >= 2 }) then { _ep distance2D _dest } else { -1 }) toFixed 1, (vectorMagnitude velocity _k1) toFixed 1, moveToCompleted _k1, moveToFailed _k1, (_k1 distance2D _dest) toFixed 1]; };
