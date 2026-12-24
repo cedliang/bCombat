@@ -443,8 +443,9 @@ bcombat_fnc_in_engine_attack = {
 
 // Only an AI-led reactive trip can interrupt engagement. TARGET and
 // AUTOTARGET must have been free when this task borrowed them.
+// _ownCap: also under the speed cap this task set itself, while it is still set.
 bcombat_fnc_can_interrupt_attack = {
-	params ["_unit", "_pos"];
+	params ["_unit", "_pos", ["_ownCap", false]];
 	private _saved = (_unit getVariable ["bcombat_task_ai_state", [[]]]) select 0;
 	private _waypoint = group _unit call bcombat_fnc_group_get_waypoint;
 	private _leader = leader _unit;
@@ -458,7 +459,8 @@ bcombat_fnc_can_interrupt_attack = {
 		&& { "TARGET" in _saved && { "AUTOTARGET" in _saved } }
 		&& { ["AUTOCOMBAT", "SUPPRESSION", "FIREWEAPON"] findIf { !(_unit checkAIFeature _x) } < 0 }
 		&& { getForcedSpeed _unit < 0 || { getForcedSpeed _unit == 20 && { [_unit] call bcombat_fnc_hop_active }
-			&& { ((_unit getVariable ["bcombat_hop_ai_state", []]) param [2, -1]) == 20 } } }
+			&& { ((_unit getVariable ["bcombat_hop_ai_state", []]) param [2, -1]) == 20 } }
+			|| { _ownCap && { getForcedSpeed _unit == ((_unit getVariable ["bcombat_task_ai_state", []]) param [2, -1]) } } }
 };
 
 bcombat_fnc_is_command_busy = {

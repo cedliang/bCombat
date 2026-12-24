@@ -36,7 +36,9 @@ bcombat_allow_initiative = false;
 bcombat_allow_halt_cover = false;
 bcombat_allow_lean = true;
 private _held = [2.35, -1.9];
-private _cases = [["right", _held], ["left", [-2.40, -1.9]], ["view", [2.72, -1.9]], ["deep", [1.39, -2.45]], ["exposed", [2.55, -1.9]]];
+// "view" stands 0.3 m past the place his eye needs. The wall hides the enemy from an eye up to 2.72 m along it, and a
+// kneeling soldier's eye settles 0.01 m short of to 0.12 m past the spot he was put on. At 2.72 it missed 9 times in 78.
+private _cases = [["right", _held], ["left", [-2.40, -1.9]], ["view", [3.02, -1.9]], ["deep", [1.39, -2.45]], ["exposed", [2.55, -1.9]]];
 { _cases pushBack [_x, _held]; } forEach ["order", "orderFire", "early", "pressure", "grenade", "stance", "takeover", "preempt", "orphan", "reactive",
 	"animLock", "animLate", "animReactive", "animMid", "death", "down", "mission", "attack", "struck"];
 _cases pushBack ["through", [0, -1.9]];
@@ -55,6 +57,12 @@ private _goal = { _this vectorAdd [0, -20, 0] };
 	private _pos = _base vectorAdd [_rel select 0, _rel select 1, 0];
 	private _u = [west, _pos] call BCT_spawnUnit;
 	private _e = [east, _base vectorAdd [0, 75, 0]] call BCT_spawnUnit;
+	// Under fire the enemy throws smoke, by bCombat's decision or, with its setting off, now and then by the engine's.
+	// It would hide the one from the other.
+	{
+		private _man = _x;
+		{ _man removeMagazines _x; } forEach (magazines _man select { _x isKindOf ["SmokeShell", configFile >> "CfgMagazines"] });
+	} forEach [_u, _e];
 	private _team = [_u, _e];
 	if (_case == "attack") then {
 		// A leader well behind the wall, so the engine can give the soldier an ATTACK over his STOP.

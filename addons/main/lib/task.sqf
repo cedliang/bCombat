@@ -1589,6 +1589,7 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 	// Stop an active cover doMove BEFORE hop_stop restores MOVE, so preempting a snap mid-run never
 	// exposes the stale doMove spline to Arma's path-follower (VR probe, December 2026).
 	private _stopped = false;
+	private _yield = false;
 	if (
 		!_stoppedAlready
 		&& { _issuedMove isNotEqualTo [] }
@@ -1608,9 +1609,15 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 	) then {
 		// Atomic, as on arrival: an order given between the doStop and its note would be taken for bCombat's STOP.
 		isNil {
+			if (_preempted && { [_unit, _issuedMove] call bcombat_fnc_cover_end_leg }) exitWith { _yield = true; };
 			[_unit, _issuedMove, "STOP"] call bcombat_fnc_owner_move_order;
+			_stopped = true;
 		};
-		_stopped = true;
+	};
+	// Whoever gave the order the ATTACK covered has the soldier now.
+	if (_yield) then {
+		[_unit, "move"] call bcombat_fnc_owner_release;
+		_reason = "order under attack";
 	};
 	_unit setVariable ["bcombat_route", nil];
 	[_unit, "cover ended"] call bcombat_fnc_hop_stop;
@@ -1945,6 +1952,43 @@ bcombat_fnc_cover_retry_check = {
 	[_unit, _enemy, true, true, [], "reconsider", -1, _oldPos] call bcombat_fnc_evasive_cover;
 };
 
+// Interrupts the engine's ATTACK: his combat mode to BLUE and back within this unscheduled call. Returns the command
+// the ATTACK covered. The caller asks bcombat_fnc_can_interrupt_attack first.
+bcombat_fnc_attack_pulse = {
+	params ["_unit"];
+	private _mode = unitCombatMode _unit;
+	_unit setUnitCombatMode "BLUE";
+	private _below = currentCommand _unit;
+	if (local _unit && { alive _unit && { unitCombatMode _unit == "BLUE" } }) then {
+		_unit setUnitCombatMode _mode;
+	};
+	_below
+};
+
+// A doStop alone does not end a moveTo given under the ATTACK. The soldier stands, but the plan stays on the spot, and
+// 3 to 7 s later the ATTACK walks him there after all (VR probe, December 2026: 40 of 42 reached it within 20 s, none of 48
+// after the pulse). Called before that doStop, so that the ATTACK plans afresh from where he stands. Returns true
+// when the ATTACK had covered an order that is not bCombat's: the caller then gives no command.
+bcombat_cover_end_leg = true;
+bcombat_fnc_cover_end_leg = {
+	params ["_unit", "_spot"];
+	if (
+		!bcombat_cover_end_leg
+		|| { ([_unit, "via", ""] call bcombat_fnc_cover_field) != "moveTo" }
+		|| { !([_unit] call bcombat_fnc_in_engine_attack) }
+		|| { !(((expectedDestination _unit) param [0, []]) isEqualTypeParams [0, 0]) }
+		|| { ((expectedDestination _unit) select 0) distance2D _spot > 2.5 }
+		|| { !([_unit, _spot, true] call bcombat_fnc_can_interrupt_attack) }
+	) exitWith { false };
+	private _below = [_unit] call bcombat_fnc_attack_pulse;
+	// The doStop that follows clears what may be bCombat's own: the STOP of the hold he was leaving, and the first
+	// doMove of this same move. The plan does not tell whose MOVE it is, it reports where he stands.
+	private _foreign = !(_below in (["", "STOP"] + bcombat_engine_attack_commands))
+		&& { _below != "MOVE" || { !([_unit, "ownMove", false] call bcombat_fnc_cover_field) } };
+	[_unit, "attack", ["interrupted", "yielded"] select _foreign, _below, "cover leg ended"] call bcombat_fnc_owner_log;
+	_foreign
+};
+
 // Only the first planner leg of a fresh reaction can cancel ATTACK.
 // After our doMove an uncovered MOVE may be ours or a new order.
 // Keep the bounded moveTo fallback then, and for player Engage.
@@ -1968,11 +2012,7 @@ bcombat_fnc_cover_travel = {
 		// pending write can follow the soldier across locality or a task.
 		[_unit] call bcombat_fnc_cover_spend_review;
 		private _mode = unitCombatMode _unit;
-		_unit setUnitCombatMode "BLUE";
-		private _below = currentCommand _unit;
-		if (local _unit && { alive _unit && { unitCombatMode _unit == "BLUE" } }) then {
-			_unit setUnitCombatMode _mode;
-		};
+		private _below = [_unit] call bcombat_fnc_attack_pulse;
 		_attack = [_unit] call bcombat_fnc_in_engine_attack;
 		// A buried personal MOVE can still report DoNotPlan at the old
 		// point. Only an empty command permits a new doMove.
