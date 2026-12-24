@@ -63,9 +63,8 @@ class GuardTest(unittest.TestCase):
     def test_this_repository(self) -> None:
         self.assertEqual(guard.problems(), [])
         # The section is read from the settings file: every switch of the name is found in it, and nothing else is.
-        # bcombat_dev_mode is the overlay for developers and only has the prefix.
         config = (guard.REPO_ROOT / "addons/main/config.sqf").read_text(encoding="utf-8")
-        self.assertEqual(guard.registered_dev_features(), sorted(set(re.findall(r'^\t"(bcombat_dev_\w+)",$', config, re.M)) - {"bcombat_dev_mode"}))
+        self.assertEqual(guard.registered_dev_features(), sorted(re.findall(r'^\t"(bcombat_dev_\w+)",$', config, re.M)))
 
     def test_release_without_dev_features_passes(self) -> None:
         self.assertEqual(guard.release_state(self.root), ["the newest heading of changelog.txt is v9.8"])

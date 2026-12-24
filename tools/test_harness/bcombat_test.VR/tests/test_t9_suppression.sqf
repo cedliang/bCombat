@@ -26,7 +26,7 @@ private _savedAllowSuppress = bcombat_allow_suppressive_fire;
 private _savedAllowLof = bcombat_allow_lof_safety;
 private _savedSupDur = +bcombat_suppressive_fire_duration;
 private _savedSupDist = +bcombat_suppressive_fire_distance;
-private _savedDevMode = bcombat_dev_mode;
+private _savedDevMode = bcombat_diagnostic_overlays;
 
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
@@ -63,7 +63,7 @@ _v1Unit doWatch (ASLToAGL (eyePos _v1Enemy1));
 bcombat_allow_cover = false;
 bcombat_allow_smoke_grenades = false;
 bcombat_allow_fire_back = false;
-bcombat_dev_mode = true;
+bcombat_diagnostic_overlays = true;
 
 // One sensor: a Suppressed pass opens one window and reacts once; a farther pass inside the same
 // window and a call without a pass distance change nothing.
@@ -1008,6 +1008,6 @@ bcombat_allow_suppressive_fire = _savedAllowSuppress;
 bcombat_allow_lof_safety = _savedAllowLof;
 bcombat_suppressive_fire_duration = _savedSupDur;
 bcombat_suppressive_fire_distance = _savedSupDist;
-bcombat_dev_mode = _savedDevMode;
+bcombat_diagnostic_overlays = _savedDevMode;
 
 [_cleanupItems] call BCT_cleanup;

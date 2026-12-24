@@ -56,9 +56,9 @@ bcombat_fnc_debug = {
 };
 
 // Headless-safe telemetry counter backed by missionNamespace HashMap `bcombat_stats`.
-// Guarded by bcombat_dev_mode so production runs incur zero allocation overhead.
+// Guarded by bcombat_diagnostic_overlays so production runs incur zero allocation overhead.
 bcombat_fnc_increment_player_stat = {
-	if (!bcombat_dev_mode) exitWith {};
+	if (!bcombat_diagnostic_overlays) exitWith {};
 
 	private _key = if (_this isEqualType []) then { _this param [0, "", [""]] } else { _this };
 	if !(_key isEqualType "" && { _key != "" }) exitWith {};
@@ -73,7 +73,7 @@ bcombat_fnc_stats = {
 	if (!scriptDone bcombat_stats_handle) exitWith {};
 
 	bcombat_stats_handle = [] spawn {
-		while { bcombat_dev_mode } do {
+		while { bcombat_diagnostic_overlays } do {
 			private _smoke = format ["%1/%2", bcombat_stats getOrDefault ["bcombat_stats_throw_smoke", 0],
 				bcombat_stats getOrDefault ["bcombat_stats_smoke_released", 0]];
 			private _cover = bcombat_stats getOrDefault ["bcombat_stats_move_cover", 0];
@@ -253,7 +253,7 @@ bcombat_fnc_debug_unit_sample = {
 }] call CBA_fnc_addEventHandler;
 
 ["bcombat_debug_sample_reply", {
-	if (!bcombat_dev_mode) exitWith {};
+	if (!bcombat_diagnostic_overlays) exitWith {};
 	{
 		_x params ["_unit", "_sample"];
 		_unit setVariable ["bcombat_debug_sample", [diag_tickTime, _sample]];
@@ -290,7 +290,7 @@ bcombat_fnc_debug_balloons = {
 
 	if (isNil "bcombat_debug_draw3d_eh") then {
 		bcombat_debug_draw3d_eh = addMissionEventHandler ["Draw3D", {
-			if (!bcombat_enable || { !bcombat_dev_mode } || { visibleMap }) exitWith {};
+			if (!bcombat_enable || { !bcombat_diagnostic_overlays } || { visibleMap }) exitWith {};
 
 			private _camPos = positionCameraToWorld [0, 0, 0];
 			private _maxDistSqr = 150 * 150;
@@ -365,7 +365,7 @@ bcombat_fnc_debug_balloons = {
 
 	if (scriptDone bcombat_debug_marker_handle) then {
 		bcombat_debug_marker_handle = [] spawn {
-			while { bcombat_dev_mode } do {
+			while { bcombat_diagnostic_overlays } do {
 				if (bcombat_enable && { !visibleMap } && { !isNull player }) then {
 					bcombat_debug_nearby = ((positionCameraToWorld [0, 0, 0]) nearEntities ["CAManBase", 150]) select {
 						alive _x && { !isPlayer _x } && { _x getVariable ["bcombat_initialized", false] }
@@ -446,7 +446,7 @@ bcombat_fnc_fps = {
 		private _sum = 0;
 		private _dt = 0;
 
-		while { bcombat_dev_mode } do {
+		while { bcombat_diagnostic_overlays } do {
 			private _t0 = diag_tickTime;
 			sleep 0.1;
 			private _t1 = diag_tickTime;
