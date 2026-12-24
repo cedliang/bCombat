@@ -5,7 +5,7 @@
 ## Where things stand
 
 - **Master holds, since the [integration of the morning](evening_round.md#integrated-on-24-december):** the removal of the danger fallback (`cdf7d47`) and the route planner on a helper of bCombat's own (`ab5f758`), both merges the maintainer decided; the maintainer's line on driving the body (`30ca605`); the brief for the study that follows from it (`58724f7`); and the first-contact benchmark and close-contact probe as tools (`8e5a5d7`).
-- **The next work is the body, not another decision.** The maintainer made it first priority on 24 December. Stage 1, a measurement, is written as [a research brief](../research/body_floor.md) and goes to a Codex session the maintainer starts. Stage 2, building the two largest gaps, waits for it.
+- **The next work is the body, not another decision.** The maintainer made it first priority on 24 December. Stage 1, a measurement by a Codex session, is [done and reviewed](#the-body-study-reviewed): the gap is not where the coordinator expected it. It is the soldier who is already moving when he needs cover. Stage 2 is now a study of that moving start, not yet commissioned.
 - **Every waiting branch held master as of the early afternoon** and passed the full suite on it, apart from one test that fails by turns. Two of them are since merged in whole or in part: see below.
 - **Answer Close Fire is no longer a playtest candidate by itself.** See [below](#the-maintainers-two-objections-to-the-close-contact-result).
 
@@ -94,6 +94,54 @@ No run had a script error, and `test_hc_locality` passed in each.
 - **The coordinator's reading of the code.** The FSM that remains hands bCombat's own soldiers to the queue handler and empties the queue for everyone else. Nothing else refers to what was removed. The `forceSpeed 20` of a hop stays, with a comment that no longer names the stop.
 - **The coordinator's replay.** `test_fallback_scope` and `test_danger_queue` 6 of 6 each, every logged case with nobody held and nobody signalling. Full suite with a Headless Client 99 of 99, no script errors. The contributor reported the same, and 2 of 2 failures of the rewritten test on master.
 - **Not measured.** No benchmark has such soldiers, so there is no comparison of fights. The merged tree itself was built and self-tested, not run through the suite again: it differs from the tested one by documents only.
+
+## The body study, reviewed
+
+`codex/body_floor` at `6d27c26`, handed back by the maintainer on 24 December: [report](../research/body_floor.md), eight parts, 44 measured missions and 44 replays by reviewers who had not seen the authors' reasoning, 2,046 of 2,140 timing cells reproduced within each reviewer's tolerance and every miss listed. Research and probes only. **Merged into master in `21ec3f5`** as documentation, under the coordinator's own authority: history clean of private data, nothing under `addons/` or `tools/`. Measured on `58724f7`; master has moved since.
+
+**What the coordinator checked.** The cells quoted below read straight from the committed table. The historical counts aggregated with a reader of his own: 4,481 requests, 1,748 refused for no room, 1,558 first hops, 495 wounded, 304 with a leader moving to cover, 159 obstacles, the same totals as his recount of the close-contact study that morning. *The raw archive of those fights was not read again, and no probe was rerun.*
+
+**The coordinator's two first candidates are gone.** He had recommended leaving the idle animation at once and getting up from prone into the run. No soldier was idle at any of 4,194 requests with a recent sample, because knowing of an enemy already ends the idle animation. And the hop already uses the rising transitions: asking for the rise explicitly gains 0.08 s. The 0.37 s a run "changing posture" in the close-contact study was all posture changes together and cannot be had back.
+
+**What the coordinator draws from the counts, beyond the report.** The report says most soldiers with no room to blend were moving. Counted over every request:
+
+| Soldier at the request | Requests | First order a hop |
+| --- | ---: | ---: |
+| Still | 1,711 | 1,060, 62% |
+| Moving | 2,483 | 431, 17% |
+| No recent sample | 287 | 67 |
+
+Of the 1,748 refused for no room, 1,620 were moving and 1,443 of those upright: the squad walking when the ambush opens. The rule that refuses them (`bcombat_fnc_hop_can_join`) is a safety rule: a moving man carries his stride into the new animation and can leave the cleared lane. It refuses any sideways or backward gait, any goal nearer than one second of travel, and any goal more than about 43° off his heading at a run. So a walking soldier whose cover is beside or behind him, or close in front, gets `doMove`. From rest `doMove` gains 2 m toward a goal ahead in 0.9 s, beside in 1.7 to 2.5 s, behind in 3.1 to 3.4 s. **Nobody has measured it from a moving start**, and that is where a third of all requests are.
+
+**Accepted**
+
+- The gap is the moving start, and it is the next assignment. The contributor recommends the same.
+- A hop from standing pays for its crouch: 0.98 s to the first half metre against 0.40 s upright, 1.34 s to 2 m against 0.90 s, and then 2.9 against 3.9 m/s. Whether a soldier under fire should run upright and crouch on arrival is a question of exposure against time, to be measured with the moving start.
+- The hop's refusal of the wounded is wider than the body's limit. Overall damage of 0.7 with sound legs still runs at full speed; the hop refuses at overall damage 0.5. Leg damage of 0.5 makes him limp, 2 m in 2.0 s, and driving the limp gains nothing. *How many of the 495 wounded requests had sound legs is not known.*
+- Closed: idle exit, explicit rise, a driven limp, crawling to near cover (1.33 m/s at best), firing during a driven run (no shot by the soldier's own decision in any driven stride), driven turning for the sake of the shot (he fires before he is square, and the wait is in finding the target).
+- Low: a sprint (5.05 against 3.93 m/s, a slide of 1.1 m upright and up to 2.9 m crouched, 5% of hops are 7 m or more) and stepping over (feet clear 0.80 m, the look of the body unconfirmed).
+
+**Costs for the decision model.** These can price an option now, in place of distance over speed:
+
+| From rest, to gain 2 m toward the goal | Hop | `doMove` |
+| --- | --- | --- |
+| Crouched | 1.05 to 1.24 s, any direction | 1.07 s ahead, 2.0 s beside, 3.1 s behind |
+| Upright | 1.34 to 1.60 s, any direction | 0.94 s ahead, 1.7 s beside, 3.2 s behind |
+| Prone | 1.85 s, any direction | 2.3 s ahead, 2.5 s beside, 3.4 s behind |
+
+Then 2.9 m/s crouched and 3.9 m/s upright, and a slide of 0.6 to 0.9 m at the stop. Lying down costs 0.8 s at the next start whatever carries him, which belongs in the decision to lie down. Whether a hop is admitted is known before the choice, from the dry run. *From a moving start none of these is known.*
+
+**Unresolved**
+
+- Time from a moving start, by speed, by the bearing and distance of the cover, for `doMove`, for a brake followed by a hop, and for a stride carried into the hop.
+- Whether an upright run to cover costs more in hits than it saves in time.
+- The damage of each wounded request.
+- A player's own turn rate. Arma turns a standing soldier at about 70° a second; the hop steers at 300 and 170. Nobody has timed a player.
+- The 304 requests refused because the leader was moving to cover: why that rule exists and what it costs.
+
+**The maintainer on turning, 24 December.** A body that is drawn is turned with `setVectorDir`, not `setDir`, which stutters. The record agrees: hops were changed for exactly that ([Keep Moving Under Fire](../plans/steady_travel.md)). The study's probes used `setDir` only to place soldiers before the clock started, and measured no driven turn at all. The rule is now in the [code guide](../../addons/main/AGENTS.md#driving-the-body) and goes into the next brief. One `setDir` remains in the mod, a single snap before a throw.
+
+**Next assignment, recommended to the maintainer:** the moving start. First measure on live fights what a moving soldier's cover request looks like and how long he then takes to gain ground toward the cover. Then, in probes only, compare today's `doMove` with a brake and a hop (which `claude/leaderless_cover` already does for a squad without a leader) and with a stride carried into the hop on a wider cleared lane.
 
 ## Benchmarks at twice the speed: a second look
 

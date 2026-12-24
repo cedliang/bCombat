@@ -122,7 +122,7 @@ Check the current checkout before scoping work. Function names in this document 
 13. **What a soldier keeps when he changes machine.** An audit of every state bCombat puts on a soldier, probed between a server and a Headless Client, found one fault: a watch bCombat meant to end came back with the soldier, and he faced the old point for good. **Fixed and merged on 24 December** (`f2b122f`) with a test that fails without it ([review](workpad/evening_round.md#the-locality-audit-under-review)). Everything else is given back, harmless or the engine's own. The audit also found the fault of the next item.
 14. **A soldier bCombat told to shoot ignored hold fire.** The fire task gave `doFire`, which the engine lets outrank hold fire until the target dies: 18 of 18 soldiers fired on after their group was told to hold fire, on v1.29 too. **Fixed and merged on 24 December** (`9268903`) by one line, an assigned target in place of the order to fire, with a test that fails on master. [Reviewed](workpad/evening_round.md#the-fire-order-that-outlived-hold-fire-under-review): fights at 24 against 24 lose no fire. The coordinator's check under RED found no fire lost over 28 s and as many soldiers firing. The first round comes a third of a second to a second later under RED, indicated and not shown.
 15. **Benchmarks that play several scenes in one mission.** Arma routes a side round places where it believes enemies are, and an enemy deleted alive is believed in for the rest of the mission: squads then detour up to 600 m round ground an earlier scene used, with or without the mod ([study](research/used_ground.md), [review](workpad/evening_round.md#ground-that-has-seen-a-fight-the-cause-and-what-it-touches)). On master's benchmarks one later scene of 25 was bent by it, and no merged decision needs reopening by a reading of the records. **Decided on 24 December**: `ab` runs one fresh mission a scene, and `--chained` gives the old behaviour. The analysers refuse to pool the two kinds (`bdc2640`).
-16. **[What the body can deliver](#what-the-body-can-deliver).** Direction set by the maintainer on 24 December: decisions and their execution are judged together, and bCombat may drive a soldier's body wherever a player's soldier could do the same at normal speed. Nothing is commissioned yet.
+16. **[What the body can deliver](#what-the-body-can-deliver).** Direction set by the maintainer on 24 December: decisions and their execution are judged together, and bCombat may drive a soldier's body wherever a player's soldier could do the same at normal speed. The [measurement of the body](research/body_floor.md) is in: the gap is the soldier who is already moving when he needs cover. Next is that moving start.
 
 One owner handles free formation travel: long strides while the setting is on, the formation refresh while it is off. The cover owner handles the choice and execution while a hold exists.
 
@@ -146,26 +146,34 @@ A run of 6 m was chosen as if it took 1.4 s and took 2.5 s. 23% of runs were cal
 **How to judge a behaviour from now on.**
 
 - **Report the funnel.** Chosen, admitted, started, arrived, effective (he has a shot or is protected), with the time between each. The [decision model](#from-evidence-to-action) already names these steps; benchmarks rarely print them. A negative result must say at which step the idea failed before the idea is closed.
-- **Measure against the player's floor.** For each action, compare what bCombat's soldier takes with what the animation itself takes. The difference is waste that may be removed; what is left is a cost the decision must price. *Whether the animation lengths can be read from Arma's configuration is not yet confirmed.*
+- **Measure against the player's floor.** For each action, compare what bCombat's soldier takes with what the animation itself takes. The difference is waste that may be removed; what is left is a cost the decision must price. The [body study](research/body_floor.md) did this for starts from rest. The lengths Arma reports for a transition are an upper bound: playback can leave a state earlier.
 - **Close the gap first, then adapt the decision** to what remains.
 - **Read the [closed prototypes](research/closed_contact_prototypes.md) again with the funnel** before repeating any of them.
 
-**What the line reopens.** None of this is commissioned. Each row needs the guards hops already have: one owner at a time, mission locks (`ANIM`, `PATH`, `MOVE`), a soldier who changes machine in mid-action, and a look that is right for other players.
+**What the body study found** ([report](research/body_floor.md), 24 December, measured on `58724f7` and plain Arma, every figure replayed by a second contributor; [the coordinator's reading](workpad/body_round.md#the-body-study-reviewed)).
 
-| Candidate | What happens today | Evidence | State |
-| --- | --- | --- | --- |
-| Leave the idle animation at once | From an AI idle animation every start took 1.8 to 2.3 s to the first half metre, from a ready stance 0.6 s. A soldier in contact could be kept ready, as a player is | [Hop probes](checkpoint_roadmap_2026_12.md), December 2026 | Taken as an engine fact, never challenged |
-| Get up from prone into the run | The hop waits until Arma has stood him up: 0.37 s a run, 22% of the deaths on a run | Close-contact study | Not tried. *Whether a direct transition exists must be probed* |
-| Start without the planner where a hop refuses | 1,748 of 4,481 runs fell back to `doMove` for "no room to blend": 0.45 s still against a hop's 0.27 s | Close-contact study | Hop coverage, not tried |
-| A gait for the wounded | Hops refuse a wounded man. He walks by `doMove`, and 53% of those runs end in his death | Close-contact study, `claude/wounded_cover_time` | Only his time limit was studied |
-| Crawling to cover that is very near | No prone gait exists. He gets up to run 3 m | None yet | Not tried |
-| Sprint on long open legs | The upright run is 3.9 m/s; a sprint was never used | [Movement study](research/movement_execution.md#not-tried) | Listed as not tried |
-| Skip the 0.6 to 1 s wait on walks not launched by fire | The wait remains | [Movement study](research/movement_execution.md#not-tried) | Listed as not tried |
-| Step over a low obstacle | A hop ends at one and hands back to the planner | `hop.sqf` | Not tried |
-| Turn the body to a perceived threat | Arma turns him. Immediate Return Fire is refused for a moving soldier whose shooter is more than 104° off | `suppression.sqf` | Not tried. Facing only, never aim |
-| Step out from cover that hides him, and back | Behind a wall that hides a standing man he sees nothing for 15 s of the minute | Close-contact study | Peeks exist; their reach here is not measured |
-| Fire during a driven run | Target handling is off while a hop runs | `hop.sqf` | Not tried. *Feasibility unknown* |
-| Finish the leg when an order replaces the run | 23% of runs are called off in the open | Close-contact study | A question of commitment, not of animation |
+- **The hop serves a soldier who stands and fails one who moves.** Of 4,481 cover requests in the close-contact fights, 2,483 came from a soldier already moving and 1,711 from one standing still. A hop was the first order for 62% of the still and 17% of the moving. 1,748 requests were refused a hop for "no room to blend", and 1,620 of those soldiers were moving, 1,443 of them upright: the squad on the march. They get `doMove`.
+- **What `doMove` costs depends on where the cover lies.** From rest it gains 2 m toward a goal ahead in 0.9 s, to the side in 1.7 to 2.5 s and behind in 3.1 to 3.4 s. A hop from rest takes 1.0 to 1.6 s from a crouch or upright in any direction, and 1.85 s from prone. *What either takes from a moving start was not measured.* That is the next question.
+- **Two candidates of the first list are closed.** No soldier was in an idle animation at any of 4,194 requests with a recent sample: knowing of an enemy ends it. And the hop already uses the rising transitions: starting the rise explicitly gains 0.08 s.
+- **An upright soldier pays for the crouch.** A hop puts a standing man into the crouched run: 0.98 s to his first half metre against 0.40 s upright, and 1.34 s to 2 m against 0.90 s. The crouched run is also slower, 2.9 against 3.9 m/s.
+- **The hop refuses more wounded than it must.** A soldier with overall damage of 0.7 and sound legs runs as fast as a healthy one; the hop refuses him at overall damage 0.5. With leg damage of 0.5 he limps, 2 m in 2.0 s, and driving the limp gains nothing.
+
+| Candidate | After the body study | State |
+| --- | --- | --- |
+| A moving start: brake and hop, or carry the stride into the hop | 36% of requests. Not measured from motion. `claude/leaderless_cover` already brakes a running man and hops him | **Next assignment** |
+| Start upright and crouch on the way or on arrival | 0.4 to 0.6 s at the start of a hop from standing, and a faster run. More of him shows while he runs | Open, measure with the above |
+| Hop a wounded man whose legs are sound | 495 requests were refused as wounded, 53% of those runs ended in death. *How many had sound legs is not known* | Open, needs the damage of each case |
+| Leave the idle animation at once | 0 of 4,194 requests found him idle | Closed for cover runs |
+| Get up from prone into the run | The hop already does. 0.08 s to gain. Prone costs 0.8 s at any start, whatever the method | Closed. Price it in the decision to lie down |
+| A gait for the wounded | Driving the limp gains nothing | Closed |
+| Sprint on long open legs | 5.05 against 3.93 m/s, slides 1.1 m on the stop, up to 2.9 m crouched. 5% of hops are 7 m or longer | Low |
+| Crawling to cover that is very near | 1.33 m/s at best: 2 m in 2.0 s, as long as rising and running | Closed |
+| Step over a low obstacle | Feet clear 0.80 m and fail at 0.95 m. Whether the body looks right is not confirmed | Low, needs a human eye |
+| Turn the body to a perceived threat | Arma turns a standing man at about 70° a second and he fires before he is square. The wait is in finding the target, not in the turn | Closed for firing. The turn before a walk is part of the moving start |
+| Fire during a driven run | No shot by the soldier's own decision in any driven stride. The run animation forbids it | Closed |
+| Skip the 0.6 to 1 s wait on walks not launched by fire | Not examined | Open |
+| Step out from cover that hides him, and back | Not examined | Open |
+| Finish the leg when an order replaces the run | Not examined: 23% of runs are called off | Open, a question of commitment |
 
 Routes indoors, on bridges and piers remain limited by what the path checks can prove, not by the charter.
 

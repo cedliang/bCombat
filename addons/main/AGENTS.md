@@ -68,6 +68,14 @@ Keep candidate evaluation free of commands, new claims, reservations and action 
 5. **Perceived knowledge only.** Threat positions come from `bcombat_fnc_get_threat_anchor`, `bcombat_fnc_get_target_knowledge` or `getHideFrom`; for a shooter the soldier cannot place, a direction and a rough range come from `bcombat_fnc_get_fire_bearing` (the reversed velocity of its rounds and a noisy crack-thump range), for cover tests only. `getPos` of an enemy is allowed only after a visibility or knowledge check justifies it.
 6. **Mission settings are read-only.** Never write group speed mode, attack enabled state, formation, skills (other than bCombat's own suppression skill composition from the snapshot baseline), loadouts or fatigue.
 
+## Driving the body
+
+bCombat may start, steer, turn and change the posture of a soldier itself where a player's soldier could do the same at normal speed ([charter](../../AGENTS.md#1-charter-what-bcombat-is-and-is-not)). `lib/hop.sqf` is the pattern: one owner, a cleared lane, mission locks respected, a brake and a clean hand-back.
+
+- **Turn a body that is drawn with `setVectorDir`, never with `setDir`.** Arma moves a soldier on only 5 to 10 times a second and draws him in between. `setDir` drops the drawn frames in between, so he stutters on every machine. `setVectorDir`, given once right after each of his own steps, keeps them ([study](../../docs/research/movement_execution.md#turning-on-the-run), `bcombat_fnc_hop_steer`). `setDir` is for placing a soldier nobody is watching, as tests do.
+- **Playing a turn animation turns nobody.** The body study played them 64 times with no change of heading ([part G](../../docs/research/body_floor.md)).
+- **Keep to normal speed.** A turn rate, a gait and a transition are those of the animation. `setAnimSpeedCoef` stays out.
+
 ## Concurrency patterns
 
 - Synchronous entry points that may be called from scheduled code begin with `if (canSuspend) exitWith { [fnc, _this] call CBA_fnc_directCall };`.
