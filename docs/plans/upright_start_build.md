@@ -1,6 +1,14 @@
 # The upright first hop from standing
 
-[What the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · **Planned** · 25 December 2026 · Base `5d9d15ae` · Work `claude/body_upright_start`
+[What the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · **Built, not played** · 25 December 2026 · Base `5d9d15ae` · Work `claude/body_upright_start`
+
+## In short
+
+- With the dev feature `bcombat_dev_body` on, a soldier who stands upright when he needs cover runs there upright and kneels at the spot. With it off nothing changes.
+- **Lanes: the gain is there.** He is at the cover 0.9 s sooner from an idle animation and 1.1 to 1.2 s from a ready stance.
+- **Ambush of a halted squad: he is not hit more on the way, but the second he gains saves nobody.** 96 missions, 983 runs: 1.97 hits until he holds against 2.29, dead 10 s after asking 57% in both arms. By the rule written beforehand the part stays. Afterwards he is hit more at the cover, so that after 20 s the hits are equal, and at 80 m he fires less. The squads lose as many men either way.
+- **24 against 24: hardly anybody is reached,** about one run in 150. No panel can judge it there.
+- **Recommendation:** keep it in the dev feature, and look at the arrival before anyone counts it as a gain in fights.
 
 ## Decision and scope
 
@@ -50,7 +58,7 @@ The known risk is that more of him shows while he runs, so that he is hit more o
 
 - **Where:** `bcombat_fnc_hop_upright_wanted` in `predicates.sqf` says whether he may. `bcombat_fnc_hop_probe` asks it for a first hop only, takes the upright gait, checks the ground past the spot with the takeover's check, and answers as for anyone else where that fails. `bcombat_fnc_hop_start` probes a plan again that has grown old, and one whose soldier has begun to kneel meanwhile.
 - **Stop, look-ahead and kneel** are the takeover's: the stop follows the stride he is in, he looks 2.4 m ahead, and "Middle" is asked for as he arrives.
-- **The ground past the spot, in three versions.** With 1.3 m free of everything, as the takeover asks, a pilot of six ambush missions refused more soldiers (33) than it let in (18): most cover is a barrier half a metre behind the spot. The second version braked half a metre earlier there. It [failed the first block](#the-first-version-failed-its-panel). The third aims at the spot and asks for 0.4 m free of solid things. One stop in 70 then ends 0.2 to 0.4 m inside the barrier, against one in 360 with the crouched hop, which looks for nothing past the spot.
+- **The ground past the spot, in three versions.** With 1.3 m free of everything, as the takeover asks, a pilot of four ambush missions refused more soldiers (33) than it let in (18): most cover is a barrier half a metre behind the spot. The second version braked half a metre earlier there. It [failed the first block](#the-first-version-failed-its-panel). The third aims at the spot and asks for 0.4 m free of solid things. One stop in 70 then ends 0.2 to 0.4 m inside the barrier, against one in 360 with the crouched hop, which looks for nothing past the spot.
 - **Ownership:** no new issuer and no new state. The hop owns `MOVE`, speed and stance as today and gives them back on the same path. Locality transfer ends a hop as today.
 - **Rejected:** the upright run for every first hop (a crouched man takes longer to rise than he gains on a short way), and an upright start that goes on crouched (the crouched run asked of an upright runner costs him the second it was to save).
 
@@ -101,4 +109,77 @@ Block 1, 24 missions, build `c5f921f7`, 129 control runs and 117 with the uprigh
 
 Looked at afterwards, the hits came after he held: 0.20 a second against 0.06. And they came where he stood short of his spot because of the earlier brake: 0.27 a second and 39% dead within 10 s for the 54 who held more than 0.3 m from it, 0.07 and 5% for the 21 who held closer, as in the control. So the earlier brake was taken out. That reading was made after the fact, so the new version gets a panel of its own, with fresh missions, the same measures and the same rule.
 
-**Next action** — Build, then lanes.
+### Lanes
+
+`ab --base master --head HEAD -k bench_moving_start --repeat 4`, 12 soldiers a cell, a build a cell, five bearings and three lengths: `ab1-e6e68336e8fb` (60 frames) and `ab1-09438a79d0e5` (30). Seconds sooner than `master`, every cell counted the same:
+
+| He | 2 m nearer, 60 / 30 | At the cover, 60 / 30 | Past the spot by more than 0.5 m, of 360 | `master`, of 360 |
+| --- | ---: | ---: | ---: | ---: |
+| stands ready | +0.87 / +0.92 | +1.14 / +1.20 | 5, at most 0.82 m | 2, at most 0.57 m |
+| is in an idle animation | +0.64 / +0.63 | +0.92 / +0.90 | 4, at most 0.64 m | 1, at most 0.60 m |
+| is going down on a knee, left crouched | 0.00 | 0.00 | – | – |
+
+- **By bearing** the gain at the cover is 0.8 to 1.0 s from idle and 0.9 to 1.4 s from ready. No bearing loses. All 720 arrived, knelt and were released.
+- **The idle animation does not drown the gain.** An aware squad that stands is in one nearly always. The gain from it is smaller than from a ready stance, and still 0.9 s at the cover.
+- **Going down on a knee he stays with the crouched run.** Sent upright he was 0.18 s later at 2 m, and 0.11 s later at the hold (`ab1-498f97a1a929`).
+- **A barrier 0.4 m past the spot**, final code, 360 soldiers a build (`ab1-d9506880c342`): +0.64 s at 2 m, +0.91 s at the cover. Five ended 0.2 to 0.4 m inside it, one with `master`.
+- **Tried and dropped: the crouched stop, asked 2.1 m before the spot,** so that he would kneel as he arrives. He held 0.2 s sooner in the median, but ended anywhere from 1.6 m short to 0.8 m past.
+- The takeover's lanes on its final code are in [its record](moving_start_build.md#lanes). The changes since those runs touch the upright start alone.
+
+### The panel
+
+Build `1021816b`, missions 5000 to 5095, four blocks, 48 missions each at 80 and at 40 m, no failure. Hits until he holds, dies or gives up. Intervals 98.75%.
+
+| | Control, 491 runs | Upright start, 492 | Difference |
+| --- | ---: | ---: | ---: |
+| **Hits until he holds** | 2.29 | 1.97 | −0.32 [−0.62, −0.02] |
+| **Dead 10 s after asking** | 0.57 | 0.57 | −0.01 [−0.08, +0.07] |
+| **Hits in 20 s after asking** | 3.14 | 3.18 | +0.04 [−0.34, +0.41] |
+| 2 m nearer, median | 2.13 s | 1.56 s | −0.58 [−0.64, −0.52] |
+| Holds within 4 s | 33% | 54% | +21 points [+14, +28] |
+| Holds at all | 47% | 56% | +9 points [+1, +16] |
+| Men lost of six, whole squad | 5.79 | 5.82 | +0.03 [−0.06, +0.11] |
+
+| | 80 m, control | 80 m, upright | 40 m, control | 40 m, upright |
+| --- | ---: | ---: | ---: | ---: |
+| Hits until he holds | 1.93 | 1.46 | 2.65 | 2.53 |
+| Dead 10 s after asking | 0.44 | 0.43 | 0.69 | 0.71 |
+| Hits in 20 s after asking | 2.60 | 2.84 | 3.67 | 3.57 |
+
+**By the rule:** the hits' interval ends below a fifth of the control's mean (+0.46) and that of the deaths below +0.08. No harm that matters, after the fourth block. The first three were open.
+
+**What the rule did not ask, looked at afterwards, 95%:**
+
+- **Hits at the cover, in the first 10 s of holding, are nearly twice as frequent:** 0.16 a second against 0.09. The share dead by then is 30% against 18% of those who held. Part of that is that he holds earlier in the ambush, when it is hottest.
+- **At 80 m he ends no better off:** dead 20 s after asking 55% against 48%, +7 points [−1, +16], and 3.4 shots in those 20 s against 6.0, −2.6 [−3.8, −1.3]. At 40 m neither differs clearly.
+- **What a watch of eight more missions shows, 34 and 37 men who held:** at the moment he holds he is still standing in half the cases, and kneels 0.3 to 0.5 s later. Four to eight seconds in he lies prone 74% of the time against 50%, from where he cannot shoot over a low barrier. He also stands 0.3 m from his spot in the median, against 0.1 m.
+- **Distance from the spot goes with the hits:** 0.23 a second beyond 0.3 m, 0.11 within. It was the same in the version with the earlier brake. *Why a third of a metre should matter is not explained,* and it may be the kind of cover and not the distance.
+
+**What the scene is:** a halted squad in the open under three aimed rifles. It loses nearly all its men in both arms, so it can show what happens to a run, and hardly what the squad gains.
+
+**Sight tests and exposure.** At 80 m, where Arma looks again only after 2 m or 20 s, the hits do move from the way to the cover: 0.47 fewer before the hold and 0.23 *more* over 20 s. At 40 m, where it looks at once, both differences are near nought. That is what the rule predicts for a man who is seen on the way and then sits still. The panel does not prove it: at 80 m he also lives to the hold more often.
+
+### 24 against 24
+
+`ab1-60b07acb58ec`, one block, ten missions with the upright start for the attackers and ten for the defenders, the rest of the switch on for all. No fault, no script error.
+
+| | Attackers have it | Defenders have it |
+| --- | ---: | ---: |
+| First hops from upright and still, one straight leg, their own side, ten missions | 5 | 1 |
+| Attackers lost, of 24 | 2.7 | 5.0 |
+| Defenders lost | 20.8 | 20.2 |
+| Dead in all | 23.5 | 25.2 |
+
+**The difference in attackers alive, +9 points ± 6, is luck.** It is three standard errors, and five runs in ten missions cannot have saved 23 men. It is worth remembering when another panel of this size shows three.
+
+### Tests
+
+`test_upright_start` 10 of 10 and the full suite passes with a Headless Client, without a script error, at the first attempt. `test_moving_start` shares its helpers now: 9 of 10 beside the new test, then 20 of 20 alone. The one failure ("no room to blend" where the ground past the spot should have refused him) fits the tactical pace, which a run passes through, and was not seen as it happened. The fixture now waits until he is past that pace. 10 of 10 since.
+
+### Handoff
+
+- **Branch** `claude/body_upright_start`, from `5d9d15ae`, with master merged. The addon was last changed at `3a752056`, which is what the panel, the barrier lanes and all three tiers ran on.
+- **Script variable** `bcombat_hop_upright_start` (false leaves the takeover and the wounded hop).
+- **Cost:** 43 queued runs, 619 server processes, 10.7 process hours in under two hours. Not in the panel: 14 pilot missions, the 24 of the first version, and eight that watched what happens at the cover.
+- **Next, in this order:** (1) The arrival: why he is hit more there and lies down more, and whether he can kneel sooner. The takeover ends the same way. (2) The upright runner whose cover lies *ahead*: he is put into the crouched run as well, about 3 a mission in the walking ambush. (3) Corners. (4) The takeover's ground past the spot could be asked as here, 0.4 m free of solid things instead of 1.3 m. In the ambush the wide rule refused two of three who stood upright.
+- **Open:** human play. Whether kneeling at a low barrier a moment later looks wrong. High walls, uneven ground and a Headless Client were not measured for the upright start alone.

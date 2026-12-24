@@ -307,6 +307,7 @@ The hop record keeps the meaning of `path`, `leg`, `dest` and `start`, which the
 | 135° | +0.82 / +0.81 | +0.95 / +0.99 | +0.95 / +0.98 | +0.95 / +0.60 |
 | 180° | +0.85 / +0.91 | +1.10 / +1.06 | +0.99 / +1.07 | +0.87 / +0.57 |
 
+- **Once more on the final code**, with the tactical pace refused: `ab1-e6e68336e8fb` (60) and `ab1-09438a79d0e5` (30), 12 to 16 soldiers a cell and build. At 90, 135 and 180° the sprint gains +0.50 / +0.79, +0.89 / +0.87 and +0.88 / +1.00 s, the run +0.51 / +0.74, +0.92 / +0.95 and +1.07 / +1.01, the crouched run +0.50 / +0.31, +0.90 / +0.51 and +0.86 / +0.51. The slow run gains nothing and loses nothing (0.07 s at most). Pooled as below, with the slow run in it, that is +0.71 / +0.70 s at 60 frames and +0.71 / +0.67 s at 30. 1,426 takeovers at 90° and more: at most 0.26 m outside the checked ground and 0.95 m past the spot, all arrived, knelt and released.
 - **Pooled at 90° and more by the study's refused requests:** +0.82 / +0.81 s at 60 frames, +0.85 / +0.84 s at 30. `master` is 2 m nearer after 2.30 and 2.34 s, inside the 2.2 to 2.5 s asked for.
 - **The gain begins at 60°** for an upright man and is 0.3 to 0.4 s at 2 m and 0.65 s at the cover at 75°. A crouched man gains at 2 m from 60° on and at the cover only from 90°. The limit stays at 90° as decided.
 - **Below the 0.5 s asked for:** the crouched run at 90°, 0.35 s at the cover. Over 10 m he gains 0.1 to 0.3 s there.
@@ -524,4 +525,4 @@ None before the next step. For the maintainer, in their own time:
 - **Script variables:** `bcombat_hop_takeover` (false leaves only the wounded hop), `bcombat_hop_takeover_bearing`, `bcombat_hop_takeover_upright` (false sends everybody in the crouched run).
 - **Cost:** 63 queued runs, 1,271 server processes, 25 process hours for the build. 11 runs, 194 processes, 8.5 process hours for the question of the fights, the gait probe and the tests after it. Set aside: the 48 ambush missions above, two pilots of the arms script, and the lanes of two earlier versions of the ground check.
 - **Open:** human play. Whether the defender's gain is the switch's doing or chance. Corners, a dead leader once `claude/leaderless_cover` is merged, uneven ground.
-- **Next:** the upright first hop from standing, on a branch of its own from here.
+- **Next:** the [upright first hop from standing](upright_start_build.md), built on `claude/body_upright_start`.

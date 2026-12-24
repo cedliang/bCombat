@@ -57,6 +57,17 @@ python3 -I $P/arms.py F60 F30
 
 The dry run must not be made inside the cover task's thread. Done there, it held the thread up and the first order came 0.1 s later in both arms, in a quarter of the requests 0.2 to 0.45 s later.
 
+### The upright start, in two arms
+
+[upright_arms.sqf](fights/upright_arms.sqf) does the same for the [upright start](../../../plans/upright_start_build.md) of a soldier who stands, with `--halt` so that the squads stand when the ambush opens. [upright_arms.py](fights/upright_arms.py) compares the runs and counts hits for 20 s and deaths for 10 s after the request besides those on the way. The panel is 96 missions, `--first 5000` to `5072` in blocks of 24, the first 12 of each at 80 m and the others at 40 m.
+
+```sh
+P=docs/research/probes/moving_start/fights
+python3 $P/run.py 12 --kind cover --range 80 --halt --fps 60 --first 5000 --jobs 12 --ref HEAD --extra $P/upright_arms.sqf --out UP
+python3 $P/run.py 12 --kind cover --range 40 --halt --fps 60 --first 5012 --jobs 12 --ref HEAD --extra $P/upright_arms.sqf --out UP
+python3 -I $P/upright_arms.py UP
+```
+
 ## Lanes
 
 [start/run.py](start/run.py) runs [start.sqf](start/start.sqf), 96 lanes a wave. [plans.sqf](start/plans.sqf) lists the panels, [prototype.sqf](start/prototype.sqf) holds the methods and [arc.sqf](start/arc.sqf) the check of the ground they need. A panel is spread over the missions of one call.
@@ -87,7 +98,7 @@ python3 $P/run.py $P/gaits.sqf 1 --fps 60 --out OUT
 
 ### The build, in lanes
 
-`bench_moving_start` asks soldiers in four gaits for cover at 45 to 180° and 3, 6 and 10 m, in the harness. [lanes.py](lanes.py) reads the rows of such a run. `WEIGHTS` is what `fights/read.py --weights` writes.
+`bench_moving_start` asks soldiers in four gaits for cover at 45 to 180° and 3, 6 and 10 m, in the harness, and soldiers who stand, idle or are going down on a knee at 0 to 180°. [lanes.py](lanes.py) reads the rows of such a run. `WEIGHTS` is what `fights/read.py --weights` writes.
 
 ```sh
 python3 tools/run_tests.py ab --base master --head . -k bench_moving_start --repeat 4 -j auto --idle-fps 60
