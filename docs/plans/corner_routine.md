@@ -35,11 +35,13 @@ The six choices of the research are answered for now by the coordinator on the m
 
 ## Proposed change
 
-**Trigger.** Whenever a hold begins, he asks once whether a corner lies within 1.5 m of him for the threat as he knows it. He asks again at most every 5 s and four times a hold, and only while he has nothing to shoot at.
+**Trigger.** Whenever a hold begins, he asks once whether a corner lies within 1.5 m of him for the threat as he knows it. He asks again at most every 5 s and four times a hold, and only while he has nothing to shoot at. A run to cover asks when it begins, up to 3 m along the face, because cover is chosen at the middle of a face as a rule. Its end is then moved to the corner.
 
 **The offer** needs a hostile he knows, placed to within 2 m or a fifth of the range, 10 m or more away and in range of his rifle, ground on which he can stand, and a spot and a way out that nobody has reserved or stands on.
 
-**The turn** is compared with staying down, on the scale the voluntary look already uses: the engagement bonus times the share of turns that bring a round, less how old the sighting is, what he shows and turns that found nobody, against his suppression. Lean and step are two options of the same comparison. A turn that found nobody makes him wait longer. Three in a row end the routine.
+**The turn** is compared with staying down, on the scale the voluntary look already uses: the engagement bonus times the share of turns that bring a round, less how old the sighting is, what he shows and turns that found nobody, against his suppression. Lean and step are two options of the same comparison. A turn that found nobody makes him wait longer. Three in a row end the routine. If the corner gives no line to the man he fights, the next enemy he can place is asked for.
+
+**When Arma looks.** Beyond 50 m Arma tests a soldier's sight again only after 20 s, less 10 s for every metre moved ([measured](../research/sight_retest.md)). A man who came out a second too early was blind for his whole turn, and that was most turns at the ranges of the fights. So the routine keeps that clock from his own sightings and his own movement, prices a turn by the seconds he would be out before the test, and comes out when it is due. Nothing brings the test about, and nothing of the enemy's movement is used.
 
 | Situation | Expected result | Reason |
 | --- | --- | --- |
@@ -51,6 +53,8 @@ The six choices of the research are answered for now by the coordinator on the m
 | Less than 3 s of the hold left | No turn | A turn may not lengthen a hold |
 | A new order, a lock, captive, a grenade, another machine | Given over where he is, everything returned | Orders before initiative |
 | A better cover, a throw, an enemy he sees from his spot | That task takes him. After fire or a throw he is seated again if the hold still stands | One owner at a time |
+| Fire while he is out that would have him run for cover | Back to his corner, if it covers him from that fire. Else he runs | His cover is a step away |
+| The hold is up for review while he is out | The review waits for the turn to end, 8 s at most | |
 
 **Ownership.** The cover hold stays the owner with its `STOP` and its `"move"` claim. Seating and each turn run as a registry task, `bcombat_fnc_task_corner`, at the priority of return fire after a hit: cover, throws and grenades take him out of it, the danger queue does not. Between turns no task runs. The seated state belongs to the hold and ends with it: releasing the `"move"` claim ends the routine.
 
@@ -73,8 +77,8 @@ The six choices of the research are answered for now by the coordinator on the m
 | --- | --- | --- |
 | The step | `lib/step.sqf`; `can_reposition`, `settle_ai_state`, `on_unit_local` | VR: arrives, refused under each lock, through a wall, through a man; `MOVE` back at each end |
 | The recogniser | `lib/corner.sqf` | VR: the maintainer's three cases |
-| The routine | `lib/corner.sqf`; one line each in `task_set`, `owner_release`, `cover_hold_begin`, the maintenance sweep, the `ATTACK` pause, three guards | VR: seat, turn, back; gives way; the pulse bounded; off equals master; hand-over between machines |
-| Records | `lib/action.sqf` table | One act for each turn and one for each seat, one count for each refused offer |
+| The routine | `lib/corner.sqf`; one line each in `task_set`, `owner_release`, `cover_hold_begin`, `cover_dispatch`, the maintenance sweep, the `ATTACK` pause, three guards | VR: seat, turn, back; gives way; the pulse bounded; off equals master; hand-over between machines |
+| Records | `lib/action.sqf` table | One act for each turn ("corner turn") and one for each seat ("corner seat"), one count for each refused offer, for each run that asked ("corner aim") and for each hold's end with the reason it brought no turn ("corner end") |
 | Fights | `ab --base . --head . --head-setting bcombat_dev_body=true`, `bench_corner` from `claude/cover_scenes`, `tools/panel.py` | See below |
 
 **It should come in if** hits a hold rise, hits taken a hold rise by less, and no hold lasts longer than its rules say. Read first how many holds were offered a corner, seated and turned. A nought in the fights with few seats says nothing about the routine. A nought with many seats says the routine is not worth its turns, and it is then revised at the step that fails.
