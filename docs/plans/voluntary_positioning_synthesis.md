@@ -1,6 +1,6 @@
 # Unified voluntary positioning
 
-[Moving between positions](../decision_roadmap.md#moving-between-positions) · [Merged, unreleased](#integration-on-master), 22 December 2026 · `codex/voluntary_positioning_synthesis` at `9c64f6f`, gameplay `a08a80d`
+[Moving between positions](../decision_roadmap.md#moving-between-positions) · [Merged, released in v1.29](#integration-on-master), 22 December 2026 · `codex/voluntary_positioning_synthesis` at `9c64f6f`, gameplay `a08a80d`
 
 ## Design before integration
 
