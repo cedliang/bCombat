@@ -47,6 +47,12 @@ def lane(r):
             "to or from prone": "dive"}.get(r["gait"], "walk" if r["speed"] < 2.2 else "tactical")
 
 
+def reached(r):
+    """Would the recommended method take him over: the ground of the stop is free, and past the spot as far as he can run on?"""
+    answer = r["what"].split("#")[1:]
+    return len(answer) > 5 and answer[1] == "" and float(answer[5]) >= (0.6 if "crouched" in r["gait"] else 1) and answer[6:] != ["man"]
+
+
 def missions(folder, scenes):
     for path in sorted(Path(folder).glob("*.rpt")):
         lines = path.read_text(errors="replace").splitlines()
@@ -311,8 +317,8 @@ def main():
     if asked:
         answers = {id(r): r["what"].split("#")[1:] for r in asked}
         slices = [(g, [r for r in asked if g in ("all", r["gait"])]) for g in gaits + ["all"]] + [(s, [r for r in asked if r["scene"] == s]) for s in sorted({r["scene"] for r in asked})]
-        table("What the prototype's check says to the refused moving soldiers", ["Soldiers", "Asked", "His stride carried", "Stopped and turned", "of them round a corner", "Left to Arma"],
-              [[g, len(p)] + [share(sum(answers[id(r)][0] == m or m == "turn corner" and answers[id(r)][0] == "turn" and answers[id(r)][4] == "corner" for r in p), len(p)) for m in ("carry", "turn", "turn corner", "")] for g, p in slices if p])
+        table("What the prototype's check says to the refused moving soldiers", ["Soldiers", "Asked", "His stride carried", "Stopped and turned", "of them round a corner", "Left to Arma", "Reached by the recommended method"],
+              [[g, len(p)] + [share(sum(answers[id(r)][0] == m or m == "turn corner" and answers[id(r)][0] == "turn" and answers[id(r)][4] == "corner" for r in p), len(p)) for m in ("carry", "turn", "turn corner", "")] + [share(sum(map(reached, p)), len(p))] for g, p in slices if p])
         for k, name in ((1, "the stop"), (2, "the stride")):
             print(f"why not {name}:", dict(Counter(a[k] or "clear" for a in answers.values()).most_common()))
         print("milliseconds a check:", mid([float(a[3]) for a in answers.values()]), "refused but never asked:", len(no) - len(asked))
@@ -323,10 +329,10 @@ def main():
             if known:
                 print("a man in the ground a late stop can carry him over, of those it takes over:", share(sum(a[6] == "man" for a in known), len(known)))
     if args.weights:
-        weights = Counter((lane(r), bucket(r["off"], BEARINGS).strip("°"), bucket(r["d0"], DISTANCES).split()[0], (r["what"].split("#")[1] or "left") if "#" in r["what"] else "") for r in no)
+        weights = Counter((lane(r), bucket(r["off"], BEARINGS).strip("°"), bucket(r["d0"], DISTANCES).split()[0], (r["what"].split("#")[1] or "left") if "#" in r["what"] else "", "yes" if reached(r) else "") for r in no)
         with args.weights.open("w") as f:
             w = csv.writer(f, delimiter="\t", lineterminator="\n")
-            w.writerow("gait bearing distance check refused".split())
+            w.writerow("gait bearing distance check reached refused".split())
             w.writerows([*k, n] for k, n in sorted(weights.items()))
     if args.cells:
         cells = Counter((r["scene"], r["fps"], "moving" if r["moving"] else "still", r["gait"], bucket(r["off"], BEARINGS) if r["moving"] else "", bucket(r["d0"], DISTANCES),

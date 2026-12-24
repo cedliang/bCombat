@@ -212,7 +212,7 @@ def middle(cells, key, name):
 
 def load(path):
     with path.open() as f:
-        return [(r["gait"], int(r["bearing"]), int(r["distance"]), r["check"], int(r["refused"])) for r in csv.DictReader(f, delimiter="\t")]
+        return [(r["gait"], int(r["bearing"]), int(r["distance"]), r["check"], int(r["refused"]), r["reached"] == "yes") for r in csv.DictReader(f, delimiter="\t")]
 
 
 def gains(cells, weights, reach):
@@ -222,7 +222,7 @@ def gains(cells, weights, reach):
     print("|" + " --- |" * 8)
     names = ("half", "two", "stand")
     all_weights = Counter()
-    for g, b, d, _, n in load(weights):
+    for g, b, d, _, n, _ in load(weights):
         all_weights[g, b, d] += n
     for fps, on in sorted({k[:2] for k in cells}):
         def gain(g, b, d, method, name):
@@ -251,11 +251,12 @@ def gains(cells, weights, reach):
             print(f"| {fps} | {on} | {method} | {weight:.0%} | " + " | ".join("-" if v is None else f"{v:+.2f}" for v in line) + f" | {', '.join(late) or 'none'} |")
         if reach:
             asked = load(reach)
-            total = sum(n for *_, n in asked)
-            for choice, use in (("carried where the check allows it, else turn", {"carry": "upright", "turn": "turn"}), ("turn alone", {"carry": "turn", "turn": "turn"}), ("clear alone", {"carry": "clear", "turn": "clear"})):
+            total = sum(a[4] for a in asked)
+            for choice, use in (("carried where the check allows it, else turn", {"carry": "upright", "turn": "turn"}), ("turn alone", {"carry": "turn", "turn": "turn"}), ("clear alone, where the ground past the spot is free too", {"carry": "clear", "turn": "clear"})):
                 line = []
                 for name in names:
-                    got = [(0 if c == "left" else gain(g, b, d, use[c], name), n, c) for g, b, d, c, n in asked]
+                    cells_ = [(g, b, d, "left" if choice.startswith("clear") and not free else c, n) for g, b, d, c, n, free in asked]
+                    got = [(0 if c == "left" else gain(g, b, d, use[c], name), n, c) for g, b, d, c, n in cells_]
                     got = [(v, n, c) for v, n, c in got if v is not None]
                     in_reach = [(v, n) for v, n, c in got if c != "left"]
                     line.append(f"{sum(v * n for v, n in in_reach) / max(1, sum(n for _, n in in_reach)):+.2f} / {sum(v * n for v, n, _ in got) / max(1, sum(n for _, n, _ in got)):+.2f}")
@@ -341,7 +342,7 @@ def by_bearing(cells, weights):
     """The refused requests of the fights as they are spread, by bearing: the times of each method."""
     print("\n### By bearing, weighted by the refused requests of the fights: 2 m nearer / stands, s\n")
     all_weights = Counter()
-    for g, b, d, _, n in load(weights):
+    for g, b, d, _, n, _ in load(weights):
         all_weights[g, b, d] += n
     print("| fps | bearing | share of the refused | " + " | ".join(METHODS) + " |\n|" + " --- |" * (3 + len(METHODS)))
     for fps in sorted({k[0] for k in cells if k[1] == "server"}):
