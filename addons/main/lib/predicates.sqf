@@ -615,6 +615,9 @@ bcombat_fnc_hop_takeover_wanted = {
 	if (currentWeapon _unit != primaryWeapon _unit) exitWith { false };
 	private _anim = toLowerANSI (animationState _unit);
 	if (_anim select [0, 5] != "amovp" || { _anim find "sraswrfl" < 0 } || { _anim find "ppne" >= 0 } || { _anim find "mwlk" >= 0 }) exitWith { false };
+	// Upright at the tactical pace: Arma passes through it in the first moments of a run, and there one stop in thirteen
+	// carried him out of the checked ground, by up to 1.25 m. Whoever keeps to that pace mostly has a speed cap.
+	if (_anim find "percmtac" >= 0) exitWith { false };
 	// "amovperc..._amovpknl...": on his way from one posture into another.
 	private _into = _anim find "_amovp";
 	if (_into >= 0 && { _anim select [4, 4] != _anim select [_into + 5, 4] }) exitWith { false };

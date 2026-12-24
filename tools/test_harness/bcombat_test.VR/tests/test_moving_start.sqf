@@ -302,6 +302,20 @@ isNil { _near = [_u6, AGLToASL ((getPosATL _u6) vectorAdd ((call _fwd) vectorMul
 	["the dev feature off", { bcombat_dev_body = false; }, { bcombat_dev_body = true; }, "no room to blend"]
 ];
 
+// Upright at the tactical pace, which every run passes through in its first moments. The cap that holds him there is
+// taken off for the question, since it would refuse him by itself.
+call _settled;
+_u6 forceSpeed 3;
+private _slow = "never at that pace";
+[{ (toLowerANSI animationState _u6) find "percmtac" >= 0 && { vectorMagnitude velocity _u6 >= bcombat_hop_moving_speed } }, 10, 0.02] call BCT_waitUntil;
+isNil {
+	private _behind = (getPosATL _u6) vectorAdd ((call _fwd) vectorMultiply -6);
+	_behind set [2, 0];
+	_u6 forceSpeed -1;
+	if ((toLowerANSI animationState _u6) find "percmtac" >= 0) then { _slow = [_behind] call _answerAt; };
+};
+[_slow, "no room to blend", "M6 the tactical pace"] call BCT_assertEqual;
+
 // Without a leader. The leader of the group dies and Arma has not named the next one.
 call _settled;
 private _chief = [west, (_base vectorAdd [-20, 30, 0])] call BCT_spawnUnit;
