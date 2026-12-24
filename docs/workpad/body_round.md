@@ -265,6 +265,34 @@ On the maintainer's word of 24 December about 16:50 a Sonnet contributor brought
 - **A second reader before a playtest paid for itself.** Both branches had passed the suite and my own review.
 - **The repair is commissioned,** on the maintainer's word of 24 December about 17:50: one Opus contributor on `claude/combat_handback_playtest`. The main fault in a commit of its own, with cases that fail on `86282c5`; the eight smaller points each repaired, written down as a limit or refuted; the texts made to say what the code does; and the benchmark once more, so that the gain after a contact that has ended is seen to stand.
 
+### The combat hand-back, repaired: review
+
+The Opus contributor handed back on 24 December about 19:50: `claude/combat_handback_playtest` from `86282c5` to `9bbffae`, three commits (the main fault with its tests, the smaller gaps with theirs, the texts and the record), pushed. The record is the section "Repair of 24 December" of `docs/plans/combat_handback.md` on the branch.
+
+**The repair.** While a squad carries bCombat's COMBAT order and Arma's own alarm is down, the maintenance pass now also reads two times every soldier already keeps: his last near miss from an enemy and his last hit. They hold at any range and whether or not the shot was heard, so nothing was added to what each round costs. A round that kills needed a line of its own, because the man is dead when his `Hit` event arrives.
+
+**The fault was narrower than the reviewer and I had written.** Arma raises an alarm of its own at a near miss: in 81 of 81 probe squads it was up at the first one, from created rounds and from a real suppressed machine gun at 200 to 390 m, and it lapsed 15 s after the last round where the leader had not learned the shooter. So a squad under steady fire was never relaxed. The hole was a shooter who pauses for longer than that alarm and the settle together, 30 to 45 s. With rounds 35 s apart the old build gave the order back before the third round; the repair holds it until 46 s after the last.
+
+**The eight smaller points:** five repaired with a test each (an AWARE record that never expired, a soldier who joins between two raises, AWARE borrowed by a long stride, a squad that goes to a Headless Client and back, an unconscious member with a hold), one repaired though never seen (the settle now counts passes, not seconds), one covered by tests (the two untested calls), and one written down as a limit: a COMBAT order from Zeus or a script on top of bCombat's own cannot be told from it and goes back with it. The setting, the changelog and the readme now say so and name the way round, a waypoint that sets COMBAT.
+
+**Read and checked by the coordinator.**
+
+- **The code,** line by line with its callers: the pass visits each leader once a round of the maintenance loop, so counting passes is sound; a near miss is stamped only for an enemy's round on an AI soldier within the detail distance; a member on another machine keeps his times there and does not count, which the record states as a limit.
+- **One engine fact the new line for a killing round rests on, probed on 2.22:** `side grpNull` is `UNKNOWN`, `west getFriend` it is 0 and raises no error. A dead man hit by an empty vehicle or by nothing stirs his squad, a squadmate's round does not, and his group is still his 8 s after death.
+- **Merged with today's master in a disposable checkout** (one conflict, in the research index): `hemtt check`, build and self-test pass; **the full suite with a Headless Client passes 102 of 102 in 213 s** with no script errors; the three hand-back tests pass 4 of 4 repeats. The contributor's own run on the branch was 102 of 102.
+- **The benchmark recounted** from the two saved runs with the analyzer and a reader of my own: every figure of its table comes back. After a contact that has ended the pace is unchanged (481.3 to 477.4 m in 150 s, the same build twice 480.7 to 477.6) and the order goes back after 47 to 48 s as before. In the arm left out of bCombat, where the builds cannot differ, three measures moved the same way in 4 of 4 repeats: that is this benchmark's noise.
+- **The benchmark does not exercise the fault,** and says so: its contact ends for good. What the repair does under fire that goes on rests on the new tests, one of them with real rounds every 17 s, and on a probe table of nine identical squads a cell.
+- **The new test's ground** overlaps only `test_combat_order`, which runs in another mission.
+
+**For the merge, later:** the branch's changelog entry stands under `Unreleased`, which master has since released as v1.29.1, so after a merge it sits in the released section and must move under a new heading. The same holds for `claude/handback_keeps_order`. The mod on master differs from the branch's base in the version number alone, so the branch can be played as it is.
+
+**Two findings beyond the task.**
+
+- **`bcombat_fnc_react_safe_ambush` probably never runs in play.** It needs a leader who does not read COMBAT, and a live near miss raises Arma's alarm first: none of 27 probe squads got bCombat's order from near misses. Not changed. It deserves a look of its own.
+- **The alarm study said near misses seldom raise Arma's alarm (2 of 9).** The contributor corrected it on the branch with a dated note. It also bears on the [study of distant fire](#fire-from-far-away-and-from-a-silenced-weapon), which read from the code that the rest of an AWARE squad walks on under near misses: by bCombat's order it does, by Arma's alarm it is in COMBAT until 15 s after the last round. That study's first probe should read both.
+
+**Recommended:** the branch is ready for the maintainer's playtest. Put a marksman or machine gun 300 to 400 m from a squad on a Move waypoint, pausing 20 to 40 s between bursts, and a suppressed rifle at 150 m: the squad should keep COMBAT until about 45 s after the last close round. After a fight that is over it should walk on after about a minute, as before. No merge before that.
+
 ## The record, audited
 
 A Sonnet contributor checked the roadmap's work programme, this page, the research index, the known traps and three sections of the evening round against their sources: about 460 links, all sound, and about 230 figures and states.
@@ -485,7 +513,7 @@ A mission of the ambush took 57.5 s against 96.3 s and three quarters of the CPU
 - **[Keeping tests apart](#the-test-ground-is-nearly-full):** whether the six-hour comparison is worth the machine. The rule can go in without it, but then nobody should claim fewer failures.
 - **The [run queue](#the-queue-built-review)** is merged in `8c218f9` on the maintainer's word. A fresh clone queued and passed one test with no setup. The temporary script on this host was [replaced by the shim in place](#the-queue-built-review) the same evening. Open: removing its folder once nothing calls it, and the usage figure a day later.
 - **Formation renewal while the alarm is up:** the maintainer has the prompt for a session on the second host.
-- **The combat hand-back:** the repair of [the quiet clock](#two-branches-made-ready-for-play-and-what-a-second-reader-found) is commissioned. No playtest of it before the repair is reviewed.
+- **The combat hand-back:** [repaired and reviewed](#the-combat-hand-back-repaired-review) at `9bbffae`. The suite passes on it merged with master. **Open: the maintainer's playtest**, then the merge. Also open from it: whether `bcombat_fnc_react_safe_ambush` ever runs in play.
 - **`claude/handback_keeps_order`** can be played. Its lanes need one more run beside the attack test on a quiet host before a merge.
 - **The [ground map](#the-test-ground-is-nearly-full)** is merged. Open: the rule of missions that the plan proposes, which can now be built on it. The first suite on merged master failed at one of the pairs the plan names. **Decided 24 December: to be built at some point, not now.** It stands under the roadmap's deferred opportunities, with what would bring it forward.
 - **[Funnel records](#a-design-for-funnel-records):** agreed that they ship switched off. Open: when to commission stage 1.
