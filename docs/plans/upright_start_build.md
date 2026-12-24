@@ -181,5 +181,13 @@ Build `1021816b`, missions 5000 to 5095, four blocks, 48 missions each at 80 and
 - **Branch** `claude/body_upright_start`, from `5d9d15ae`, with master merged. The addon was last changed at `3a752056`, which is what the panel, the barrier lanes and all three tiers ran on.
 - **Script variable** `bcombat_hop_upright_start` (false leaves the takeover and the wounded hop).
 - **Cost:** 43 queued runs, 619 server processes, 10.7 process hours in under two hours. Not in the panel: 14 pilot missions, the 24 of the first version, and eight that watched what happens at the cover.
-- **Next, in this order:** (1) The arrival: why he is hit more there and lies down more, and whether he can kneel sooner. The takeover ends the same way. (2) The upright runner whose cover lies *ahead*: he is put into the crouched run as well, about 3 a mission in the walking ambush. (3) Corners. (4) The takeover's ground past the spot could be asked as here, 0.4 m free of solid things instead of 1.3 m. In the ambush the wide rule refused two of three who stood upright.
+- **The arrival** was looked into next: [the arrival at the cover](arrival_at_cover.md).
+- **Waiting for the maintainer,** with what each reaches and costs. All three belong to the switch of the body and need lanes and one panel, about the cost of this part or less:
+
+| What | Reach | Cost and risk |
+| --- | --- | --- |
+| **The upright runner whose cover lies ahead.** Today his first hop puts him into the crouched run | About 3 a mission in the walking ambush, against 2.3 for the start from standing. Hardly any in 24 against 24 | Small: no new animation, he stays in his run. The same rule for the ground past the spot. Saves less a man, since he skips one change of posture and not the start as well |
+| **Corners.** The first leg round an obstacle is always crouched | 0.9 a mission in the ambush, 0.23 on broken ground | The largest: the upright diagonal strides and the arc he cuts at the bend have to be measured first, and he is wider there. Least for the money |
+| **The takeover's ground past the spot,** 0.4 m free of solid things as here, in place of 1.3 m | The largest: in the ambush the wide rule turned 33 away and let 18 in, so up to three times as many takeovers | One number and the barrier lanes again. About one stop in 70 ends 0.2 to 0.4 m inside a barrier that stands right behind the spot |
+
 - **Open:** human play. Whether kneeling at a low barrier a moment later looks wrong. High walls, uneven ground and a Headless Client were not measured for the upright start alone.
