@@ -42,6 +42,8 @@ bcombat_hop_takeover_frame = -1;
 // Dev feature Body: the first hop of a run to cover starts in the upright run if he stands upright
 // (bcombat_fnc_hop_upright_wanted). Also a part of its own.
 bcombat_hop_upright_start = true;
+// The same for the last stride: false lets a run end wherever its strides bring it nearest the spot, screened or not.
+bcombat_hop_stop_screened = true;
 // The run must begin within this many seconds of the start. Leaving an AI idle animation takes ~1.8-2.3 s (probe),
 // stretching past 3 s under heavy server load.
 bcombat_hop_start_time = 3.5;
@@ -450,6 +452,30 @@ bcombat_fnc_hop_past_spot = {
 		}
 	) exitWith { [] };
 	_past
+};
+
+// Whether _unit should take one more stride before he stops. A soldier whom Arma moves five times a second covers 0.76 m
+// upright in one stride and can stop only between two. Where the nearest stop lies short of the spot and leaves him outside
+// the end of his cover, the next one may lie behind it. Compared are the two places he would come to stand on, both
+// shoulders low against the threat his cover was chosen for. The ground to the farther one must be free.
+bcombat_fnc_hop_run_on = {
+	params ["_unit", "_hop", "_dist", "_stride"];
+
+	private _short = _dist - (_hop get "slide");
+	if (!bcombat_hop_stop_screened || { !("screen" in _hop) } || { _short <= 0.15 } || { _stride <= _short }) exitWith { false };
+	(_hop get "screen") params ["_threatASL", "_threat"];
+	private _from = getPosASL _unit;
+	private _spot = _hop get "dest";
+	private _dir = _from getDir _spot;
+	private _way = [sin _dir, cos _dir, 0];
+	private _across = [cos (_spot getDir _threatASL), -(sin (_spot getDir _threatASL)), 0];
+	private _screened = {
+		private _at = _spot vectorAdd (_way vectorMultiply _this);
+		([0.2, -0.2] findIf { !(([_at vectorAdd (_across vectorMultiply _x), 0.6, _threatASL, _unit, _threat] call bcombat_fnc_close_cover_probe) select 0) }) < 0
+	};
+	!((-_short) call _screened)
+		&& { (_stride - _short) call _screened }
+		&& { ([_unit, _from, _spot, _stride - _short, [0.3, 0.8, 1.3], _hop get "boxes"] call bcombat_fnc_hop_past_spot) isNotEqualTo [] }
 };
 
 // May a hop run _unit from _fromASL straight to _spotASL, and on past it? Returns why not, or "", and adds what it found
@@ -1007,6 +1033,7 @@ bcombat_fnc_hop_start = {
 		{ _hop set _x; } forEach [["takeover", "stop"], ["haltAt", -1], ["turned", false], ["ground", _ground]];
 	};
 	if ("kneel" in _plan) then { _hop set ["kneel", true]; };
+	if ("screen" in _plan) then { _hop set ["screen", _plan get "screen"]; };
 	if (_taken || { "kneel" in _plan }) then { _hop set ["gaitStop", [_plan get "stop", _plan get "slide"]]; };
 	_unit setVariable ["bcombat_hop", _hop];
 	// Chain the run cycle only when the run animation itself completes (not intermediate idle/stance transitions,
@@ -1023,7 +1050,8 @@ bcombat_fnc_hop_start = {
 			&& { toLowerANSI _anim == (_h get "moveL") }
 		) then {
 			private _p = _h get "path";
-			if ((_h get "leg") == (count _p) - 1 && { (_u distance2D (_p select -1)) <= (_h get "slide") + 0.45 }) then {
+			private _d = _u distance2D (_p select -1);
+			if ((_h get "leg") == (count _p) - 1 && { _d <= (_h get "slide") + 0.45 } && { !([_u, _h, _d, _h getOrDefault ["stride", 0]] call bcombat_fnc_hop_run_on) }) then {
 				[_u, _h, "arrived"] call bcombat_fnc_hop_end;
 			} else {
 				_h set ["lastPlay", time];
@@ -1142,8 +1170,9 @@ bcombat_fnc_hop_tick = {
 	// Aim the stop animation at the spot. Distant AI can advance a whole simulation step (~0.2 s)
 	// between samples even at high frame rates. Start braking about two thirds of that step earlier.
 	if (_last && { (_hop getOrDefault ["takeover", "run"]) != "slide" } && {
-		private _step = (_minDist - _dist) min ((_hop get "speed") * 0.2);
-		_dist <= (_hop get "slide") + 0.65 * (_step max 0) || { _dist < 1.2 && { _dist > _minDist + 0.1 } }
+		private _step = ((_minDist - _dist) min ((_hop get "speed") * 0.2)) max 0;
+		if (_step > 0) then { _hop set ["stride", _step]; };
+		(_dist <= (_hop get "slide") + 0.65 * _step && { !([_unit, _hop, _dist, _step] call bcombat_fnc_hop_run_on) }) || { _dist < 1.2 && { _dist > _minDist + 0.1 } }
 	}) exitWith {
 		[_unit, _hop, "arrived"] call bcombat_fnc_hop_end;
 	};
