@@ -20,6 +20,8 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import median
 
+from run_conditions import coarse_cells
+
 DEFAULT = Path(__file__).resolve().parent.parent / ".hemttout" / "test" / "history.jsonl"
 
 # (label, getter) for the comparison of failing and passing runs of one test.
@@ -128,17 +130,24 @@ def runs(rows: list[dict]) -> None:
               f"min fps={min(fps) if fps else -1:.0f} {' '.join(failed)}")
 
 
+def ground_run(rows: list[dict], any_filter: bool = False) -> tuple[str | None, list[dict]]:
+    """The newest full run that logged ground, and its records with ground."""
+    full = [r for r in rows if (any_filter or not r.get("filter")) and r.get("ground")]
+    if not full:
+        return None, []
+    newest = max(full, key=lambda r: r.get("time", 0))["run"]
+    return newest, [r for r in full if r["run"] == newest]
+
+
 def ground(rows: list[dict], tokens: list[str]) -> None:
     """The 250 m cells each test's soldiers used in the newest full run, as a map, and the tests sharing ground."""
-    full = [r for r in rows if not r.get("filter") and r.get("ground")]
-    if not full:
+    newest, recs = ground_run(rows)
+    if not recs:
         print("no full run with ground cells in the history")
         return
-    newest = max(full, key=lambda r: r.get("time", 0))["run"]
     cells = defaultdict(set)
-    for r in full:
-        if r["run"] == newest:
-            cells[r["test"]].update(tuple(map(int, c.split(":"))) for c in r["ground"])
+    for r in recs:
+        cells[r["test"]].update(coarse_cells(r))
     print(f"ground in run {newest}, {len(cells)} tests, one character per 250 m cell (digit: tests there)")
     used = defaultdict(int)
     for found in cells.values():

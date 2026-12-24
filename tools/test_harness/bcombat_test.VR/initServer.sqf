@@ -224,8 +224,8 @@ if (!_bootReady) then {
 	}];
 	// The ground each test's soldiers stood on, in 250 m cells. The engine can keep state tied to a place after
 	// the units that made it are gone, so a later test on the same ground does not start clean. The mission's
-	// own units stand on one spot throughout and are left out.
-	BCT_groundCell = 250;
+	// own units stand on one spot throughout and are left out. `run_tests.py --ground-cell` asks for a finer grid.
+	BCT_groundCell = missionNamespace getVariable ["BCT_groundCellAsked", 250];
 	BCT_groundStanding = +allUnits;
 	BCT_groundCells = createHashMap;
 	// Soldiers seen in the pose for dragging a wounded man. No test drags anyone, and a soldier held there cannot
@@ -359,7 +359,15 @@ if (!_bootReady) then {
 				_lagMax toFixed 2, _census0, call BCT_perfCensus,
 				(BCT_frameLongest select 0) toFixed 1, (BCT_frameLongest select 1) toFixed 1];
 			if (count BCT_groundCells > 0) then {
-				diag_log text format ["[BCOMBAT_TEST] GROUND %1 %2", _testName, ((keys BCT_groundCells) joinString " ") select [0, 900]];
+				if (BCT_groundCell == 250) then {
+					diag_log text format ["[BCOMBAT_TEST] GROUND %1 %2", _testName, ((keys BCT_groundCells) joinString " ") select [0, 900]];
+				} else {
+					// A finer grid has too many cells for one line, which the RPT would cut: several lines, each naming the size.
+					private _cells = keys BCT_groundCells;
+					for "_i" from 0 to (count _cells - 1) step 80 do {
+						diag_log text format ["[BCOMBAT_TEST] GROUND %1 cell=%2 %3", _testName, BCT_groundCell, (_cells select [_i, 80]) joinString " "];
+					};
+				};
 			};
 			// A smoke grenade burns on for about a minute after its test, and AI on that ground cannot see through the
 			// cloud: a later test's soldiers never find their enemy. Delete what still burns (the cloud goes within
@@ -367,7 +375,7 @@ if (!_bootReady) then {
 			private _smoke = [];
 			{
 				private _p = getPosATL _x;
-				_smoke pushBackUnique format ["%1:%2", floor ((_p select 0) / BCT_groundCell), floor ((_p select 1) / BCT_groundCell)];
+				_smoke pushBackUnique format ["%1:%2", floor ((_p select 0) / 250), floor ((_p select 1) / 250)];
 				deleteVehicle _x;
 			} forEach ([4096, 4096, 0] nearObjects ["SmokeShell", 7000]);
 			if (_smoke isNotEqualTo []) then {

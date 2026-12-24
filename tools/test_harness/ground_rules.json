@@ -1,0 +1,16 @@
+{
+  "about": "Tests that need more room than the others: no other test's soldiers within 750 m of them, because they wait for Arma's own attack order or measure a walked route, and the engine keeps state tied to a place after a fight there (docs/research/used_ground.md). Read by tools/ground_map.py.",
+  "wide_ground": {
+    "test_attack_codex": "Fails unless the engine gives each stopped or moving lane its own ATTACK.",
+    "test_hc_attack_codex": "Runs test_attack_codex's lanes on the Headless Client, so it needs the same engine ATTACK.",
+    "test_attack_cover": "Needs RED subordinates to take an engine ATTACK before it can judge cover moves under one.",
+    "test_c3_hop_guards": "Its hop-under-attack case asserts that the squad leader assigns an engine ATTACK.",
+    "test_cover_launch": "Looks for a follower in a real engine ATTACK to check the moveTo launch, and fails without one.",
+    "test_initiative": "Its stalled-attack cases wait for a soldier to stand in the engine's own ATTACK.",
+    "test_cover_route": "Asserts that a squad walks on along the intended waypoint route after cover.",
+    "test_long_strides": "Squads walk a 600 m waypoint and the test reads the route their leader plans.",
+    "test_hc_long_strides": "Squads walking a 600 m waypoint are handed to the Headless Client while planning.",
+    "test_steady_travel": "Soldiers run planned routes, and the test judges the way they take.",
+    "test_hc_steady_travel": "A soldier is handed to the Headless Client in the middle of a hop along a planned route."
+  }
+}

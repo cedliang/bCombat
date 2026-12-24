@@ -604,11 +604,15 @@ def fixed_shards(plan: dict, selected: Sequence[str], *, enable_hc: bool) -> lis
     return specs
 
 
-def render_test_manifest(test_names: Sequence[str], *, step_trace: bool = False) -> bytes:
+def render_test_manifest(test_names: Sequence[str], *, step_trace: bool = False,
+                         ground_cell: int = conditions.GROUND_CELL) -> bytes:
     """Render SQF manifest array consumed by initServer.sqf. With `step_trace` it first installs the injected
-    step observer (STEP_TRACE_SQF), which initServer reads before any test runs."""
+    step observer (STEP_TRACE_SQF), which initServer reads before any test runs. A `ground_cell` other than 250 asks
+    the mission to log each test's ground in cells of that size."""
     escaped = ", ".join(f'"{name}"' for name in test_names)
     install = 'call compile preprocessFileLineNumbers "frame_trace.sqf";\n' if step_trace else ""
+    if ground_cell != conditions.GROUND_CELL:
+        install += f"BCT_groundCellAsked = {ground_cell};\n"
     return f"{install}[{escaped}]\n".encode("utf-8")
 
 
@@ -1378,9 +1382,11 @@ def frame_server_config(source: Path, idle_fps: int | None, out_dir: Path) -> Pa
     return target
 
 
-def frame_overrides(settings: dict, manifest_tests: Sequence[str]) -> dict[str, bytes]:
+def frame_overrides(settings: dict, manifest_tests: Sequence[str],
+                    ground_cell: int = conditions.GROUND_CELL) -> dict[str, bytes]:
     """PBO overrides for one shard: its test manifest and, with --step-trace, the step observer."""
-    overrides = {"test_manifest.sqf": render_test_manifest(manifest_tests, step_trace=settings["step_trace"])}
+    overrides = {"test_manifest.sqf": render_test_manifest(manifest_tests, step_trace=settings["step_trace"],
+                                                          ground_cell=ground_cell)}
     if settings["step_trace"]:
         overrides[STEP_TRACE_FILE] = STEP_TRACE_SQF.encode("utf-8")
     return overrides
@@ -1528,6 +1534,7 @@ def _run_single_shard(
     details: list[str] = []
     state_by_test: dict[str, list[str]] = {}
     ground_by_test: dict[str, list[str]] = {}
+    ground_cell_by_test: dict[str, int] = {}
     pose_by_test: dict[str, tuple[int, float]] = {}
     steps_by_test: dict[str, dict] = {}
 
@@ -1609,7 +1616,9 @@ def _run_single_shard(
                     state_by_test[state[0]] = state[1]
                 ground = conditions.parse_ground_line(stripped)
                 if ground:
-                    ground_by_test[ground[0]] = ground[1]
+                    # A finer grid takes several lines a test.
+                    ground_by_test.setdefault(ground[0], []).extend(ground[1])
+                    ground_cell_by_test[ground[0]] = conditions.ground_cell_of(stripped)
                 pose = conditions.parse_pose_line(stripped)
                 if pose:
                     pose_by_test[pose[0]] = pose[1:]
@@ -1638,6 +1647,8 @@ def _run_single_shard(
                         record["state_changed"] = state_by_test.pop(tname)
                     if tname in ground_by_test:
                         record["ground"] = ground_by_test.pop(tname)
+                        if ground_cell_by_test.get(tname, conditions.GROUND_CELL) != conditions.GROUND_CELL:
+                            record["ground_cell"] = ground_cell_by_test[tname]
                     if tname in pose_by_test:
                         record["drag_pose"], record["drag_pose_first"] = pose_by_test.pop(tname)
                     if tname in steps_by_test:
@@ -1939,7 +1950,7 @@ def _run_repeats(
             digest = pack_pbo(
                 MISSION_SRC_DIR,
                 tmp_pbo,
-                overrides=frame_overrides(frame, shard.tests),
+                overrides=frame_overrides(frame, shard.tests, args.ground_cell),
             )
             hashed_pbo = run_dir / f"shard_{shard.index}_{digest[:8]}.VR.pbo"
             tmp_pbo.rename(hashed_pbo)
@@ -2042,6 +2053,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             if frame != FRAME_DEFAULTS or getattr(args, "fixed_shards", False):
                 raise RuntimeError("--idle-fps, --limit-fps, --step-trace and --fixed-shards need fresh servers. "
                                    "Omit --pool.")
+            if args.ground_cell != conditions.GROUND_CELL:
+                raise RuntimeError("--ground-cell needs fresh servers. Omit --pool.")
         else:
             args.mod_dir = snapshot_build(args.snapshot, args.no_build)
         check_docker_available()
@@ -2061,7 +2074,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     run_dir = TEST_OUT_DIR / "runs" / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
     multi_shard = len(shards) > 1
-    need_manifest = multi_shard or bool(args.filter) or frame["step_trace"]
+    need_manifest = (multi_shard or bool(args.filter) or frame["step_trace"]
+                     or args.ground_cell != conditions.GROUND_CELL)
 
     shard_pbos: list[tuple[ShardSpec, Path]] = []
     try:
@@ -2089,7 +2103,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                 digest = pack_pbo(
                     MISSION_SRC_DIR,
                     tmp_pbo,
-                    overrides=frame_overrides(frame, shard.tests),
+                    overrides=frame_overrides(frame, shard.tests, args.ground_cell),
                 )
                 hashed_pbo = run_dir / f"shard_{shard.index}_{digest[:8]}.VR.pbo"
                 tmp_pbo.rename(hashed_pbo)
@@ -3358,6 +3372,12 @@ def build_parser() -> argparse.ArgumentParser:
              "the default. A -k selection is always shared out this way unless --fixed-shards is given.",
     )
     add_frame_arguments(p_run)
+    p_run.add_argument(
+        "--ground-cell", type=int, default=conditions.GROUND_CELL, metavar="M",
+        choices=[1, 2, 5, 10, 25, 50, 125, 250],
+        help="Log each test's ground in cells of M metres (a divisor of 250) instead of 250, for "
+             "tools/ground_map.py.",
+    )
     p_run.set_defaults(func=cmd_run)
 
     # ab
