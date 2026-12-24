@@ -181,6 +181,20 @@ class ReaderTests(unittest.TestCase):
             self.assertIn("different record formats", str(caught.exception))
             self.assertEqual(ar.main([str(run_dir)]), 2)
 
+    def test_records_switched_on_around_a_benchmark_on_one_side(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            on, off = (make_synthetic_ab_run(Path(tmp), name, scenarios=("broken_ground_24v24_w",), repeats=1, head_setting=own)
+                       for name, own in (("run_on", {"bcombat_dev_body": "true"}), ("run_off", None)))
+            log = on / "head-s1.log"
+            # The harness raised them for the whole benchmark, so the stretch carries its name and not the scene's.
+            log.write_text(log.read_text(encoding="utf-8") + "\n".join(stretch("bench_teamfight", run("2:1", 41.0, "arrived", "holding"))) + "\n",
+                           encoding="utf-8")
+            text = ar.report([on])
+            self.assertIn("run_on · each side's own setup · base: nothing of its own · head: bcombat_dev_body=true", text)
+            self.assertRegex(text, r"missions recorded\s+not recorded\s+1 of 1")
+            with self.assertRaisesRegex(ar.RecordError, "different setups"):
+                ar.report([on, off])
+
 
 if __name__ == "__main__":
     unittest.main()
