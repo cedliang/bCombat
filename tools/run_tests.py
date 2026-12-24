@@ -2420,7 +2420,17 @@ def plan_bench_repeats(scenarios: Sequence[BenchScenario], repeat: int, jobs: in
 def filter_scenarios(scenarios, expr):
     if not expr:
         return scenarios
-    keys = set(filter_tests([s.key for s in scenarios], expr))
+    # `=name` picks the scene of exactly that name: `cover_80_lethal` alone also matches `cover_80_lethal_bare`.
+    parts = [part.strip() for part in expr.split(",") if part.strip()]
+    keys = set()
+    for part in (part[1:] for part in parts if part.startswith("=")):
+        exact = {s.key for s in scenarios if part in (s.name, s.key)}
+        if not exact:
+            raise RuntimeError(f"No scenario is named `{part}`. Available: {', '.join(s.key for s in scenarios)}")
+        keys |= exact
+    loose = [part for part in parts if not part.startswith("=")]
+    if loose or not keys:
+        keys |= set(filter_tests([s.key for s in scenarios], ",".join(loose)))
     return [s for s in scenarios if s.key in keys]
 
 
@@ -3122,6 +3132,7 @@ def _run_parser_unit_tests() -> None:
     assert [sum(s.seconds for s in b) for b in plan_bench_repeats(weighted, 1, 4)] == [11, 9]
     assert len(plan_bench_repeats(weighted[:2], 1, 4, boot_width=1, boot_seconds=10)) == 1
     assert filter_scenarios(weighted, "x/s2,s4") == [weighted[2], weighted[4]]
+    assert filter_scenarios(weighted, "=s2, s4") == filter_scenarios(weighted, "=x/s2,=s4") == [weighted[2], weighted[4]]
     assert len(plan_bench_repeats(weighted[:1], 2, 20)) == 2
     assert max(sum(s.seconds for s in b) for b in plan_bench_repeats(scenarios, 4, 12)) < sum(s.seconds for s in scenarios)
     # 9b. Fresh-mission planning, randomized balanced build order and world selection.
@@ -3784,7 +3795,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="EXPR",
         help="Run only benchmarks matching comma-separated case-insensitive substrings.",
     )
-    p_ab.add_argument("--scenario", help="Comma-separated substrings of benchmark/scenario IDs.")
+    p_ab.add_argument("--scenario", help="Comma-separated substrings of benchmark/scenario IDs, or `=name` for exactly that scene.")
     p_ab.add_argument("--repeat", type=int, default=1, help="Full sets of benchmark scenarios per build (default: 1).")
     p_ab.add_argument(
         "--world",
