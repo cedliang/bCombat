@@ -32,6 +32,7 @@ def routes(groups):
     counts = {}
     for mode, rows in groups.items():
         assert len(rows) == 2 and {r["side"] for r in rows} == {"base", "head"}
+        print(mode, "routes/reasons", [(int(r["routes"]), int(r["explicit_reasons"])) for r in rows])
         if not any(r["reason"] for r in rows):
             counts[mode] = [int(r["value"]) for r in sorted(rows, key=lambda r: r["side"])]
     print("Course checksum", groups["A"][0]["checksum"])

@@ -3,6 +3,7 @@ import argparse
 import csv
 from datetime import datetime
 import json
+import re
 from pathlib import Path
 from statistics import mean
 import subprocess
@@ -73,11 +74,14 @@ def extract(step, index, runs):
             assert launch["scenarios"] == [scene]
             rows = run_tests.parse_bench_rows(lines)
             assert len(rows) == meta["scenarios"][scene]["trials"]
-            historical = checksum = ""
+            historical = checksum = routes = reasons = ""
             if step == 1:
                 assert rows[0]["walks"] == "120"
                 checksum = rows[0]["checksum"]
                 value = int(rows[0]["unanswered"])
+                course, = re.findall(r"dense walks=120 route=(\d+) reason=(\d+) no answer=(\d+)", "\n".join(lines))
+                routes, reasons, missing = map(int, course)
+                assert value == missing and routes + reasons + value == 120
             elif step == 2:
                 assert len(rows) == 2 and all(r["made"] != "na" for r in rows)
                 value = mean(float(r["made"]) for r in rows)
@@ -96,6 +100,7 @@ def extract(step, index, runs):
                        revision=meta["builds"][side]["revision"][:12],
                        pbo=meta["builds"][side]["pbo_sha256"][:12],
                        census=manifest.digest(census)[:12], scenario=obs["scenario"], checksum=checksum,
+                       routes=routes, explicit_reasons=reasons,
                        value=value, after20=historical, reason=" / ".join(item["reasons"]),
                        **{k: obs[k] for k in benchmark_clock.FIELDS[2:]},
                        start_utc=launch["started_utc"], boot_s=launch["boot_seconds"],

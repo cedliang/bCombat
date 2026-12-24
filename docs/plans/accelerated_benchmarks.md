@@ -49,7 +49,7 @@ Two CLI checks on `22c96bc` used `ab --base ee20d0a --head ee20d0a --time-scale 
 | Work | State | Next check |
 | --- | --- | --- |
 | Mode | Verified on branch. Normal suite 99/99, no skips or script errors, HC locality passed | Keep the release and regression path at 1× |
-| Route answers | 10/10 complete, recount in progress | Check raw courses and costs against the independent totals |
+| Route answers | Recount confirmed E only. A/B/C/D/E unanswered 11/1/1/10/1 in each copy of 120. No exclusions | [Report](../research/benchmark_acceleration.md#route-answers) and [replay](../research/probes/benchmark_acceleration/README.md) |
 | Ambush | Queued for ten simultaneous blocks including controls | Use `tmp/step2`, verify all starts overlap before reading effects |
 | 24v24 | Criteria fixed | Last, collect B, D, E with controls |
 | Delivery | Pending | Recounts, evidence, verification, push |
