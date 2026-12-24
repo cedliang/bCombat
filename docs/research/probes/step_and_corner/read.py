@@ -208,6 +208,7 @@ def fire_trials(dirs):
         nm = names(rows)
         shots = paths(rows, "R")
         trace = paths(rows)
+        barrel = paths(rows, "B")
         for kind, rest in rows:
             if kind == "NOT":
                 yield dict(meta=meta, clock=ck, ok=False, why=rest)
@@ -228,7 +229,7 @@ def fire_trials(dirs):
             yield dict(meta=meta, clock=ck, ok=True, stance=stance, anim=anim, arm=arm, brake=brake,
                        before=sum(1 for s in mine if -3 <= s[0] < 0) / 3,
                        during=sum(1 for s in mine if 0.6 <= s[0] < brake),
-                       in_stride=len(stride), hits_in_stride=sum(1 for s in stride if s[2] > 0),
+                       barrel=[b[1] for b in barrel.get(n, []) if 0.3 <= b[0] < brake], in_stride=len(stride), hits_in_stride=sum(1 for s in stride if s[2] > 0),
                        after=sum(1 for s in mine if brake <= s[0] < brake + 3.5),
                        next_shot=min((s[0] for s in mine if s[0] >= 0), default=None),
                        after_brake=min((s[0] - brake for s in mine if s[0] >= brake), default=None),
@@ -244,7 +245,7 @@ def fire(args):
     for t in good:
         cells[(t["stance"], t["anim"], t["arm"])].append(t)
     head = ["stance", "stride", "arm", "n", "rounds/s before", "rounds 0.6 s to stop", "of them in the stride", "lanes that fired in the stride",
-            "first round after the order, s", "first round after the stop, s", "rounds in 3.5 s after", "turned by, deg", "moved, m"]
+            "first round after the order, s", "first round after the stop, s", "rounds in 3.5 s after", "turned by, deg", "moved, m", "barrel off the enemy in the stride, deg"]
     print("\t".join(head))
     out = open(args.tsv, "w", encoding="utf-8") if args.tsv else None
     if out:
@@ -252,7 +253,7 @@ def fire(args):
     for (stance, anim, arm), ts in cells.items():
         row = [stance, anim, arm, str(len(ts)), med([t["before"] for t in ts]), str(sum(t["during"] for t in ts)), str(sum(t["in_stride"] for t in ts)),
                f"{sum(1 for t in ts if t['in_stride'])}/{len(ts)}", span([t["next_shot"] for t in ts]), span([t["after_brake"] for t in ts]),
-               med([t["after"] for t in ts], 1), span([t["turned"] for t in ts], 1), med([t["dist"] for t in ts])]
+               med([t["after"] for t in ts], 1), span([t["turned"] for t in ts], 1), med([t["dist"] for t in ts]), span([b for t in ts for b in t["barrel"]], 1)]
         print("\t".join(row))
         if out:
             print("\t".join(row), file=out)
@@ -581,12 +582,18 @@ def bodies(args):
                 none[head[1]] += 1
                 continue
             p = [x.strip() for x in rest.split("|")]
-            things[head[1]].append(dict(side=head[3], hidden=int(p[1]), moved=[int(v) for v in p[2].split()], shown=int(p[3]), sees=[float(v) for v in p[4].split()]))
+            things[head[1]].append(dict(side=head[3], hidden=int(p[1]), moved=[int(v) for v in p[2].split()], shown=int(p[3]), sees=[float(v) for v in p[4].split()],
+                                      leaned=[float(v) for v in p[6].split()[:5]] if len(p) > 6 else None))
     every = [t for ts in things.values() for t in ts]
     print("\t".join(["thing", "threat bearings without a corner", "corners", "cells the threat sees at the anchor: none", "1 or 2", "more", "cells at the place out: median", "out and he does not see the threat"]))
     for name, ts in list(things.items()) + [("all", every)]:
         print("\t".join([name, str(none[name] if name != "all" else sum(none.values())), str(len(ts)), str(sum(1 for t in ts if t["hidden"] == 0)), str(sum(1 for t in ts if 1 <= t["hidden"] <= 2)),
                          str(sum(1 for t in ts if t["hidden"] > 2)), med([t["shown"] for t in ts], 0), str(sum(1 for t in ts if min(t["sees"]) < 0.5))]))
+    leaned = [t for t in every if t["leaned"]]
+    if leaned:
+        for says, words in ((1, "a lean sees the threat"), (0, "a lean does not")):
+            ts = [t for t in leaned if t["leaned"][0] == says]
+            print(f"the recogniser says {words}: {len(ts)} corners, his eye did in {sum(1 for t in ts if t['leaned'][1] >= 0.5)}, cells shown while leaned {med([t['leaned'][2] for t in ts], 0)}")
     print("\nthe threat is not where he believes it: corners still hidden (at most 2 cells), of those hidden before\n" + "\t".join(["across m, along m", "towards his open side", "away from it"]))
     base = [t for t in every if t["hidden"] <= 2]
     for i, (across, along) in enumerate(moved):
@@ -661,9 +668,13 @@ def leanwall(args):
 # --- what a driven step must read for itself ---------------------------------------------------------------------------------
 
 def guards(args):
-    cells = {}
+    cells, squad = {}, defaultdict(list)
     for meta, rows in missions(args.dirs):
         for kind, rest in rows:
+            if kind == "F":
+                head, orders, places = [x.strip() for x in rest.split("|")]
+                _, case, stance = head.split()
+                squad[case, stance].append((orders, [float(v) for v in places.split()]))
             if kind != "G":
                 continue
             p = [x.strip() for x in rest.split("|")]
@@ -687,6 +698,11 @@ def guards(args):
     for (what, case, stance), a in cells.items():
         print("\t".join([what, case, stance, str(len(a["moved"])), ",".join(sorted(a["cmd"])), "; ".join(f"{k} {v}" for k, v in a["res"].items()), med(a["moved"]),
                          med(a["after"]), fmt(max(a["after"]), 2), med(a["first"]), med(a["err"]), med(a["rest"]), ",".join(sorted(a["weapon"]))]))
+    if squad:
+        print("\na man of a squad\n" + "\t".join(["case", "stance", "lanes", "orders he was seen under", "m from his place in the formation: before the step", "at the end"]))
+        for (case, stance), ts in squad.items():
+            orders = sorted({o.split(":")[1] for text, _ in ts for o in text.split(",")})
+            print("\t".join([case, stance, str(len(ts)), ",".join(orders), span([v[0] for _, v in ts]), span([v[1] for _, v in ts])]))
 
 
 # --- recognising a corner by rays ------------------------------------------------------------------------------------------

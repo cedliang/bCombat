@@ -1,4 +1,5 @@
 // A side question the arms scene raised: with bCombat loaded, a soldier behind the end of a wall throws a grenade that bursts by him.
+// The throw is bCombat's own task (the K rows of arms.sqf). The wall there is 2.4 m high and 1.3 m in front of him.
 // bCombat asks two lines before a throw, from the thrower's eye and from the enemy's up to a point half way at half the distance
 // above them (bcombat_fnc_throw_envelope). Does such a line see the wall in front of him? One soldier SC_standoff metres behind each
 // of SC_walls, once behind its middle and once 0.35 m inside its end, the enemy 40 m beyond; both ways along the line, and by the two

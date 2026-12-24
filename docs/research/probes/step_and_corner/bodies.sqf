@@ -5,6 +5,8 @@
 // was told it is, across the line and along it, to see how much of an error in the believed place a corner forgives.
 //   O <n> class bearing side kind | cells at the anchor | cells there with the threat at each of SC_moved (across, along) | cells at the
 //     place out | how freely his eye there, and a point at his muzzle's height, see the threat's middle | degrees off his facing then
+//     | leaned out from the anchor: does the recogniser say that he sees the threat (1 or 0), how freely his eye does, cells he shows,
+//     how far his place and his eye went towards the open side, m, metres to the nearest solid thing ahead of him, the standoff
 // At the end T: what a call of SCC_find costs in milliseconds, by diag_codePerformance, in front of a wall and in the open.
 call compile preprocessFileLineNumbers "sc_tool.sqf";
 call compile preprocessFileLineNumbers "sc_corner.sqf";
@@ -69,9 +71,31 @@ private _tick = {
 				private _u = _men select _forEachIndex;
 				_x set ["hidden", [_u, _threat] call SC_bodyCells];
 				_x set ["moved", SC_moved apply { [_u, _threat vectorAdd (_right vectorMultiply (_x select 0)) vectorAdd (_fwd vectorMultiply (_x select 1))] call SC_bodyCells }];
-				_u setPosASL (_x get "out");
 				_u setDir (_x get "facing");
+				private _side = _right vectorMultiply (_x get "side");
+				_x set ["rest", [(getPosASL _u) vectorDotProduct _side, (eyePos _u) vectorDotProduct _side, _side]];
+				_u playMoveNow (((SCT_leans get SC_stance) get (["L", "R"] select ((_x get "side") > 0))) select 0);
 			} forEach (_rec get "found");
+			_rec set ["phase", 3];
+			_rec set ["at", time];
+		};
+		// Leaned out from the anchor, then stood at the place out.
+		case 3: {
+			if (time - (_rec get "at") < 1.5) exitWith {};
+			{
+				private _u = _men select _forEachIndex;
+				_x set ["leaned", [[0, 1] select (_x get "lean"), ([_u, "VIEW"] checkVisibility [eyePos _u, _threat vectorAdd [0, 0, 1.2]]) toFixed 2, [_u, _threat] call SC_bodyCells,
+					(((getPosASL _u) vectorDotProduct ((_x get "rest") select 2)) - ((_x get "rest") select 0)) toFixed 2, (((eyePos _u) vectorDotProduct ((_x get "rest") select 2)) - ((_x get "rest") select 1)) toFixed 2,
+					(_x get "ahead") toFixed 2, _x get "face"]];
+				_u playMoveNow (SCT_stops get SC_stance);
+			} forEach (_rec get "found");
+			_rec set ["phase", 4];
+			_rec set ["at", time];
+		};
+		// The way back from a lean carries him along, so he is moved when it is over.
+		case 4: {
+			if (time - (_rec get "at") < 2.5) exitWith {};
+			{ private _u = _men select _forEachIndex; _u setPosASL (_x get "out"); _u setDir (_x get "facing"); } forEach (_rec get "found");
 			_rec set ["phase", 2];
 			_rec set ["at", time];
 		};
@@ -95,12 +119,12 @@ private _tick = {
 private _report = {
 	params ["_rec"];
 	(_rec get "cell") params ["_class", "_bearing"];
-	if ((_rec get "found") isEqualTo [] || { (_rec get "phase") < 2 }) exitWith { ["O %1 %2 %3 none", _rec get "n", _class, _bearing] call SC_log; };
+	if ((_rec get "found") isEqualTo [] || { (_rec get "phase") != 2 }) exitWith { ["O %1 %2 %3 none", _rec get "n", _class, _bearing] call SC_log; };
 	{
-		["O %1 %2 %3 %4 %5 | %6 | %7 | %8 | %9 | %10", _rec get "n", _class, _bearing, _x get "side", _x get "kind", _x get "hidden", (_x get "moved") joinString " ", _x get "shown", ((_x get "sees") apply { _x toFixed 2 }) joinString " ", (_x get "off") toFixed 1] call SC_log;
+		["O %1 %2 %3 %4 %5 | %6 | %7 | %8 | %9 | %10 | %11", _rec get "n", _class, _bearing, _x get "side", _x get "kind", _x get "hidden", (_x get "moved") joinString " ", _x get "shown", ((_x get "sees") apply { _x toFixed 2 }) joinString " ", (_x get "off") toFixed 1, (_x get "leaned") joinString " "] call SC_log;
 	} forEach (_rec get "found");
 };
-[_cells, 56, 170, 14, _make, _tick, _report, 40, [600, 600, 0]] call SC_waves;
+[_cells, 56, 170, 16, _make, _tick, _report, 40, [600, 600, 0]] call SC_waves;
 
 // What a call costs.
 private _lane = ["corner", [1000, 1000, 0], 1] call SCL_build;

@@ -7,7 +7,7 @@
 //   "corner"  the outer corner of a house: a block 5 m by 10 m and 4 m high fills x < 0, y > 0
 //   "crate"   the same corner with a container, 3 m long and 2.6 m high, standing where he would come out
 //   "jog"     two such blocks in a row, the second set back by 0.3 m: a step in a wall, narrower than a man
-//   "wall"    the end of a free-standing wall, 6 m long, 0.26 m thick, 3.4 m high
+//   "wall"    the end of a free-standing wall, 6 m long, 0.26 m thick, 2.4 m high
 //   "open"    nothing
 // Where the enemy stands, by name, _range metres off: "N" along the far face, "E" on the open side, "W" along the wall.
 SCL_build = {
@@ -110,14 +110,18 @@ SCO_cells = {
 // round an edge: room to be hidden, an edge, room to come out past it?
 // By stance: the heights a body is tried at, the eye, the muzzle (bCombat's own figures for the last two).
 SCC_body = createHashMapFromArray [["kneel", [[0.35, 0.75, 1.1], 1.05, 0.82]], ["stand", [[0.4, 0.9, 1.35, 1.7], 1.53, 1.30]]];
-// How near cover must be to be his: metres from the body to the face. Where he is to stand from the face: nearer than 1.2 m
-// a wall ahead keeps the lean from moving his body (a thick one up to 1.3 m).
+// How near cover must be to be his: metres from the body to the face. Where he is to stand from the face: anything solid
+// nearer than 1.2 m, ahead of him or up to 60 degrees to a side, keeps the lean from moving his body. A face that lies slantwise
+// is nearer than the line to the threat says, so the first standoff that leaves him that room is taken.
 SCC_reach = 3;
-SCC_standoff = 1.3;
+if (isNil "SCC_standoffs") then { SCC_standoffs = [1.3, 1.6, 1.9]; };
+if (isNil "SCC_lean_free") then { SCC_lean_free = 1.2; };
 // By stance and open side: how far inside the edge the middle of his body hides, and how far past it a step out ends. He holds the
 // rifle on his right, and on his left his eye stands further behind the edge than his body.
 if (isNil "SCC_spots") then { SCC_spots = createHashMapFromArray [["kneel R", [0.35, 0.3]], ["kneel L", [0.3, 0.45]], ["stand R", [0.42, 0.3]], ["stand L", [0.35, 0.45]]]; };
 SCC_spot = { params ["_stance", "_side"]; SCC_spots get (_stance + ([" L", " R"] select (_side > 0))) };
+// How far a lean carries his eye to its side from where it is at rest (leanwall.sqf, in the open and 1.2 m or more from a face).
+SCC_lean_eye = createHashMapFromArray [["kneel R", 0.42], ["kneel L", 0.5], ["stand R", 0.61], ["stand L", 0.67]];
 // How wide the hidden room must be.
 SCC_room = 0.6;
 SCC_rays = 0;
@@ -143,6 +147,20 @@ SCC_covered = {
 };
 // A man who faces the threat has his eye 0.13 to 0.16 m to the right of the middle of his body. Both lines are asked for: with the
 // open side on his left the eye is the last to come out, on his right the middle of the body.
+// Metres to the nearest solid thing ahead of a man at _foot, in a fan of 60 degrees to either side, 1.3 if there is none nearer.
+SCC_ahead = {
+	params ["_foot", "_fwd", "_right", "_unit"];
+	private _near = 1.3;
+	{
+		private _dir = (_fwd vectorMultiply (cos _x)) vectorAdd (_right vectorMultiply (sin _x));
+		{
+			private _a = _foot vectorAdd [0, 0, _x];
+			private _hit = [_a, _a vectorAdd (_dir vectorMultiply 1.3), _unit, "GEOM", "FIRE"] call SCC_hit;
+			if (_hit isNotEqualTo []) then { _near = _near min (_hit select 3); };
+		} forEach [0.35, 1.0];
+	} forEach [0, -30, 30, -60, 60];
+	_near
+};
 SCC_eye_right = 0.15;
 SCC_clear = {
 	params ["_foot", "_threat", "_eye", "_muzzle", "_unit"];
@@ -193,9 +211,11 @@ SCC_profile = {
 
 // Every corner he could fight this threat from near _place: an array of HashMaps, nearest first.
 //   "side" 1 the open side is on his right, -1 on his left    "anchor" where he hides (ASL)    "facing" towards the threat
-//   "out" where a step out ends    "edge" the foot of the edge    "face" metres from the anchor to the face
+//   "out" where a step out ends    "lean" whether a lean has the room and its eye reaches the threat
+//   "edge" the foot of the edge    "face" metres from the anchor to the face
 //   "room" metres of covered ground inside the edge    "angle" between the face he hides behind and the one round the
 //   edge, in degrees, -1 if none was found    "kind" "corner", "end" (a wall's end, thinner than 0.6 m) or "edge"
+//   "ahead" metres to the nearest solid thing ahead of him there (SCC_ahead)
 //   "why" "" if all is there, else what is missing    "rays" what it cost
 SCC_find = {
 	params ["_unit", "_place", "_threat", "_stance"];
@@ -234,9 +254,15 @@ SCC_find = {
 		private _faceHit = [_chest, _chest vectorAdd ((vectorNormalized ((_threat vectorAdd [0, 0, 1]) vectorDiff _chest)) vectorMultiply SCC_reach), _unit] call SCC_hit;
 		if (_faceHit isEqualTo []) then { _cand set ["why", "no face"]; _found pushBack _cand; continue; };
 		private _face = _faceHit select 3;
+		private _standoff = SCC_standoffs select 0;
+		{
+			private _q = _mine vectorAdd (_fwd vectorMultiply (_face - _x));
+			_q set [2, getTerrainHeightASL _q];
+			if (([_q, _fwd, _right, _unit] call SCC_ahead) >= SCC_lean_free) exitWith { _standoff = _x; };
+		} forEach SCC_standoffs;
 		// The anchor: inside the edge, and at the standoff from the face. The line to the threat need not meet the face at a
 		// right angle, so the edge is found again at that depth.
-		private _foot2 = _foot vectorAdd (_fwd vectorMultiply (_face - SCC_standoff));
+		private _foot2 = _foot vectorAdd (_fwd vectorMultiply (_face - _standoff));
 		_foot2 set [2, getTerrainHeightASL _foot2];
 		private _lo = _edgeS - _side * 0.5;
 		private _hi = _edgeS + _side * 0.5;
@@ -250,11 +276,11 @@ SCC_find = {
 		private _edge2 = (_lo + _hi) / 2;
 		private _anchor = _foot2 vectorAdd (_right vectorMultiply (_edge2 - _side * _inside));
 		_anchor set [2, getTerrainHeightASL _anchor];
-		private _edge = _foot2 vectorAdd (_right vectorMultiply _edge2) vectorAdd (_fwd vectorMultiply SCC_standoff);
+		private _edge = _foot2 vectorAdd (_right vectorMultiply _edge2) vectorAdd (_fwd vectorMultiply _standoff);
 		_edge set [2, getTerrainHeightASL _edge];
 		_cand set ["anchor", _anchor];
 		_cand set ["edge", _edge];
-		_cand set ["face", SCC_standoff];
+		_cand set ["face", _standoff];
 		_cand set ["facing", _anchor getDir _threat];
 		_cand set ["reach", _foot distance2D _anchor];
 		// Room to be hidden: covered ground, where a body can be, from the edge inwards.
@@ -274,7 +300,16 @@ SCC_find = {
 			private _q = _foot2 vectorAdd (_right vectorMultiply (_edge2 + _side * _x));
 			_q set [2, getTerrainHeightASL _q];
 			if ([_q, _threat, _eye, _muzzle, _unit] call SCC_clear) exitWith { _out = _q; };
-		} forEach [_past, _past + 0.15, _past + 0.3];
+		} forEach [_past, _past + 0.15, _past + 0.3, _past + 0.45, _past + 0.6];
+		// His eye rests to the right of his middle and goes from there; his muzzle is taken to go with it.
+		private _leanEye = _foot2 vectorAdd (_right vectorMultiply (_edge2 - _side * _inside + _side * (SCC_lean_eye get (_stance + ([" L", " R"] select (_side > 0)))) + SCC_eye_right));
+		_leanEye set [2, getTerrainHeightASL _leanEye];
+		_cand set ["ahead", [_anchor, _fwd, _right, _unit] call SCC_ahead];
+		_cand set ["lean", (_cand get "ahead") >= SCC_lean_free && { ([_eye - 0.05, _muzzle] findIf {
+			private _a = _leanEye vectorAdd [0, 0, _x];
+			private _b = _threat vectorAdd [0, 0, 1.2];
+			([_a, _a vectorAdd ((vectorNormalized (_b vectorDiff _a)) vectorMultiply (((_a distance _b) - 1) min 250)), _unit] call SCC_hit) isNotEqualTo []
+		}) < 0 }];
 		if (_out isEqualTo []) then { if ((_cand get "why") == "") then { _cand set ["why", "no line from past the edge"]; }; } else {
 			_cand set ["out", _out];
 			private _lane = [_unit, _anchor, _out vectorAdd (_right vectorMultiply (_side * 0.25)), SCT_heights get _stance, 0.25, false] call SCT_lane;
@@ -336,7 +371,8 @@ SCC_check = {
 //   SCR_offer [unit, threat ASL, stance, place ASL or []]   does it apply here? The corner to use (SCC_find's record), or an
 //                                                           empty HashMap
 //   SCR_worth [offer, "lean" or "step"]                     what one turn would give, from the lanes: [s to the first round,
-//                                                           cells of 63 shown, s from the word to go back to being hidden]
+//                                                           cells of 63 shown, s from the word to go back to being hidden,
+//                                                           share of the turns that bring a round]
 //   SCR_method [offer]                                      which of the two serves better there
 //   SCR_begin [unit, offer, options]                        takes him to the anchor and holds the routine's record
 //   SCR_turn  [unit, "lean", "step" or "auto", window s, threat]   one turn: out, fire, back. "" if it was begun, else why not
@@ -352,10 +388,12 @@ if (isNil "SCR_lean_back") then { SCR_lean_back = "step"; };
 if (isNil "SCR_back_gait") then { SCR_back_gait = "walk"; };
 SCR_all = [];
 SCR_eh = -1;
-// From the lanes at 40 m, by stance, side and method: s to the first round, cells shown, s to be hidden again.
+// From the lanes at 40 m (arms.sqf, resight.sqf, seat.sqf), by stance, side and method: s from the word to the first round, cells of 63
+// shown while he is out, s from the word back until nothing of him shows, share of the turns that brought a round. The step's times are
+// those of a stride stopped by playMoveNow; stopped by switchMove its first round comes 0.3 to 0.4 s sooner.
 SCR_figures = createHashMapFromArray [
-	["kneel R lean", [1.2, 5, 0.9]], ["kneel L lean", [1.0, 5, 0.9]], ["kneel R step", [1.5, 12, 1.3]], ["kneel L step", [1.5, 12, 1.3]],
-	["stand R lean", [0.6, 11, 0.9]], ["stand L lean", [4.6, 11, 0.9]], ["stand R step", [1.4, 14, 1.2]], ["stand L step", [1.4, 14, 1.2]]
+	["kneel R lean", [0.75, 5, 0.8, 0.93]], ["kneel L lean", [0.73, 7, 0.8, 0.96]], ["kneel R step", [1.52, 10, 1.1, 0.99]], ["kneel L step", [1.75, 10, 1.1, 0.99]],
+	["stand R lean", [0.69, 11, 1.1, 0.99]], ["stand L lean", [0.73, 10, 1.1, 0.53]], ["stand R step", [1.49, 13, 1.0, 0.98]], ["stand L step", [1.66, 13, 1.0, 0.99]]
 ];
 
 // In RED Arma puts an order of its own, ATTACK, over the STOP that holds him, and he walks off. How the routine keeps him,
@@ -431,15 +469,15 @@ SCR_offer = {
 
 SCR_worth = {
 	params ["_offer", "_method"];
-	if (count _offer == 0) exitWith { [] };
+	if (count _offer == 0 || { _method == "lean" && { !(_offer getOrDefault ["lean", true]) } }) exitWith { [] };
 	+(SCR_figures getOrDefault [format ["%1 %2 %3", _offer get "stance", ["L", "R"] select ((_offer get "side") > 0), _method], []])
 };
-// The lean shows less of him and brings him back sooner; the step is taken where it gets the first round a second sooner.
+// The lean shows less of him and gets him firing sooner; the step is taken where a lean often brings no round.
 SCR_method = {
 	params ["_offer"];
 	private _lean = [_offer, "lean"] call SCR_worth;
 	private _step = [_offer, "step"] call SCR_worth;
-	["lean", "step"] select (_lean isEqualTo [] || { _step isNotEqualTo [] && { (_lean select 0) > (_step select 0) + 1 } })
+	["lean", "step"] select (_lean isEqualTo [] || { _step isNotEqualTo [] && { (_lean select 3) < (_step select 3) - 0.2 } })
 };
 
 // Out, a stop by switchMove lets him fire about 0.4 s sooner. Back, it would let him go on firing at the wall in front of him:
@@ -488,6 +526,7 @@ SCR_turn = {
 		case (!(_unit checkAIFeature "FIREWEAPON") && { !(_r get "hushed") }): { "FIREWEAPON locked" };
 		case !(unitCombatMode _unit in ["YELLOW", "RED"]): { "hold fire" };
 		case (_method == "lean" && { !((_r get "stance") in SCT_leans) }): { "stance" };
+		case (_method == "lean" && { !(_offer getOrDefault ["lean", true]) }): { "no line leaned" };
 		case (([_unit, _r get "command"] call SCT_locked) != ""): { [_unit, _r get "command"] call SCT_locked };
 		case ((getSuppression _unit) > (SCR_suppressed select 1)): { "suppressed" };
 		case (([_unit] call SCT_stance) != (_r get "stance")): { "pose" };
@@ -504,6 +543,7 @@ SCR_turn = {
 		_r set ["outAt", time];
 		_r set ["fireAt", -1];
 		if (_method == "lean") then {
+			_r set ["outFrom", getPosASL _unit];
 			if !([_unit, _r get "side", _r get "command"] call SCT_lean_in) then { _why = "lean refused"; };
 		} else {
 			private _step = [_r, _unit, _offer get "out", true] call SCR_step;
@@ -546,7 +586,8 @@ SCR_back = {
 	_r set ["state", "back"];
 	[_r, _unit, true] call SCR_hush;
 	if ((_r get "method") == "step") exitWith { [_unit, "back"] call SCT_step_stop; };
-	if ((_r get "leanBack") == "step") exitWith { _unit setVariable ["SCT_lean", nil]; };
+	// Where the lean left him at the anchor there is no step to take, and he would stay leaned.
+	if ((_r get "leanBack") == "step" && { (_unit distance2D ((_r get "offer") get "anchor")) > 0.16 }) exitWith { _unit setVariable ["SCT_lean", nil]; };
 	[_unit, "action"] call SCT_lean_out;
 };
 
@@ -592,6 +633,8 @@ SCR_tick = {
 				if (_why != "") exitWith { [_r, _unit, _why] call SCR_back; };
 				if (_fire) exitWith {};
 				private _is = if ((_r get "method") == "lean") then { toLowerANSI (animationState _unit) == (((SCT_leans get (_r get "stance")) get (_r get "side")) select 1) } else { ((_r get "step") get "result") != "" };
+				// Something in front kept his body where it was and only his head came over: he sees nothing so. The next turns are steps.
+				if (_is && { (_r get "method") == "lean" } && { (_unit distance2D (_r get "outFrom")) < 0.1 }) exitWith { _offer set ["lean", false]; [_r, _unit, "lean blocked"] call SCR_back; };
 				if (_is) then { [_r, _unit, false] call SCR_hush; [_r, "out"] call SCR_note; _r set ["state", "fire"]; _r set ["fireAt", time]; };
 			};
 			case "back": {

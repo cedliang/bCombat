@@ -35,7 +35,7 @@ private _make = {
 	_cell params ["_kind", "_mirror", "_stance", "_dist", "_bearing", "_off"];
 	private _lane = [_kind, _at, _mirror] call SCL_build;
 	SC_things append (_lane get "things");
-	private _place = [_lane, -(([_stance, _mirror] call SCC_spot) select 0) + _dist * sin _bearing, -SCC_standoff + _dist * cos _bearing] call SCL_at;
+	private _place = [_lane, -(([_stance, _mirror] call SCC_spot) select 0) + _dist * sin _bearing, -(SCC_standoffs select 0) + _dist * cos _bearing] call SCL_at;
 	private _threat = [_lane, "N", SC_range] call SCL_threat;
 	private _u = [ASLToATL _place, (_place getDir _threat) + _mirror * _off, _stance] call SC_soldier;
 	SC_units pushBack _u;
