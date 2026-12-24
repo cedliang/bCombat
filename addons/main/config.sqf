@@ -13,6 +13,9 @@
 // suppression and alertness amounts, performance and diagnostics). Both use the
 // same subcategory names, so a feature's tuning sits under the same heading.
 // Saved values follow the variable name, not the category.
+//
+// A third category, "bCombat Dev", exists only between releases: the dev features
+// at the end of this file, work in progress behind one switch a line of work.
 
 // -----------------------
 // CORE & PERFORMANCE
@@ -955,4 +958,22 @@ private _catDiagAdv = ["bCombat Advanced", "Diagnostics"];
 			call bcombat_fnc_debug_stop;
 		};
 	}
+] call CBA_fnc_addSetting;
+
+// -----------------------
+// DEV FEATURES (between releases only)
+// -----------------------
+// Work in progress on master: one switch for a whole line of work, named bcombat_dev_<line>, labelled "Dev:" and off
+// by default. With every switch here off the mod behaves as the last release with its fixes. A line adds to its own
+// switch and never registers a second one. Before a release each switch is dissolved: its behaviour becomes the mod's,
+// a normal setting or an "Experimental:" one, or it is removed. No release ships a setting from this section.
+private _catDev = ["bCombat Dev", "Dev Features"];
+
+[
+	"bcombat_dev_body",
+	"CHECKBOX",
+	["Dev: Body", "Work in progress on what a soldier's body carries out on a run to cover. Off by default, and nothing changes while it is off. Not for missions: its behaviour changes from one build to the next, and the switch is gone before the next release."],
+	_catDev,
+	false,
+	1
 ] call CBA_fnc_addSetting;
