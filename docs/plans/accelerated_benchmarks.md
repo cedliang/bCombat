@@ -1,6 +1,6 @@
 # Accelerated benchmark screening
 
-24 December 2026 · Contributor branch `codex/accelerated_benchmarks` from `origin/master` at `ee20d0a`, delivered at `3193868`. [Combined with the run queue](#combined-with-the-run-queue) by the coordinator on `claude/accelerated_benchmarks_combined`. Tooling and measurement only. No gameplay, suite speed, roadmap, workpad or release change. Only normal speed may inform a merge or release.
+24 December 2026 · Contributor branch `codex/accelerated_benchmarks` from `origin/master` at `ee20d0a`, delivered at `3193868`. [Combined with the run queue](#combined-with-the-run-queue) by the coordinator on `claude/accelerated_benchmarks_combined` and **merged into master in `7ab9e173`** on the maintainer's word. Tooling and measurement only. No gameplay, suite speed, roadmap, workpad or release change. Only normal speed may inform a merge or release.
 
 ## Question and prior evidence
 
@@ -93,5 +93,5 @@ Checked on the combined revision `4de8845e` on dev2, beside eight to twenty serv
 | Route answers | Recount confirmed E only. A/B/C/D/E unanswered 11/1/1/10/1 in each copy of 120. No exclusions | [Report](../research/benchmark_acceleration.md#route-answers) and [replay](../research/probes/benchmark_acceleration/README.md) |
 | Ambush | Recount confirmed D and E passed, D at exclusion limit. All 200 costs retained | [Report](../research/benchmark_acceleration.md#ambush) |
 | 24v24 | Recount confirmed normal only. B 10/10, D 2/10 and E 0/10 valid pairs for both A/B and A/A | [Report](../research/benchmark_acceleration.md#broken-ground-24v24) |
-| Delivery | Complete on `codex/accelerated_benchmarks`. All 330 mission rows reproduced and three recounts done | Reviewed and [combined with the run queue](#combined-with-the-run-queue). The merge is the maintainer's decision |
+| Delivery | Complete on `codex/accelerated_benchmarks`. All 330 mission rows reproduced and three recounts done | Reviewed, [combined with the run queue](#combined-with-the-run-queue) and merged in `7ab9e173` |
 | On the queue | The mode runs under the queue's quiet mode. No panel was collected that way | A panel under the queue before a fourth scene is cleared for 2× |
