@@ -50,6 +50,16 @@ The [report](../research/benchmark_acceleration.md) and [mission table](../resea
 
 - **Routes** on `22c96bc`. All 10 missions counted. D missed the 60-frame reference, E matched it in both copies. E uses two processes for 43.36 wall s per mission against 64.78 s for B's single process.
 - **Ambush** on `223e0b0f`. D retained 8/10 A/B, gained 25.75 points and kept control SD at 12.23 points. B gained 21.40 across ten and 20.625 on the same eight. E retained 10/10 and gained 23.05. Both fast modes passed, so use D only for screening this large effect. D's two losses hit the limit.
+- **Broken ground 24v24** on `07c0f60b`. B had +0.094 sustained stops in the analyzer and +0.113 in the historical replay, each positive in all ten pairs. D retained two pairs with +0.100 in the analyzer against two controls at +0.115. E retained none. Normal only. Of 40 missions each, 27 in D and 39 in E failed clock checks. See [both definitions](../research/benchmark_acceleration.md#broken-ground-24v24).
+
+## Scope and handoff
+
+All three independent recounts confirmed the figures at reported precision. The complete CSV of 330 missions reproduced byte for byte. The report separates new measurements on the 16-core, 32-thread host from historical observations. The queue shared the machine throughout. Unseen load, other processors, other concurrency levels and future engine versions remain unverified.
+
+- The ordinary CLI has no explicit connected-60 option. Run the [collector](../research/probes/benchmark_acceleration/collect.py) to get C. B and C have the same public arguments. Their manifest, worker PBO and client markers distinguish them.
+- One extra same-build copy per route mode supplies a control for a single course. Ten mirrored fight pairs mean five attacks per orientation, matching the original study. The older stop share is a different measure from the one requested by analyzer name. Both are reported. All other scenes stay normal. The numerical rules were fixed at `ed5aa91` and unchanged.
+- The mission work is `codex/accelerated_benchmarks_mission` at `c197f90`, analyst work `codex/accelerated_benchmarks_analysis` at `7d97ddd`, scheduler `codex/accelerated_benchmarks_scheduler` at `ea45d84`. The runner and mission implementation tested together since `0b9ee76` are unchanged by the later collector and record commits.
+- **Integration caution.** The upstream reference moved during the study. At `992cbd17` the ground map changes overlap the runner, condition sampler and tools guide. The research index also changed. A read-only three-way check found no textual conflict. The newer version and mission fixtures have different inputs. Recheck hooks and default digests on any combined revision. Nothing was integrated into master and no review or release was opened.
 
 ## Resume note
 
@@ -58,5 +68,5 @@ The [report](../research/benchmark_acceleration.md) and [mission table](../resea
 | Mode | Verified on branch. Normal suite 99/99, no skips or script errors, HC locality passed | Keep the release and regression path at 1× |
 | Route answers | Recount confirmed E only. A/B/C/D/E unanswered 11/1/1/10/1 in each copy of 120. No exclusions | [Report](../research/benchmark_acceleration.md#route-answers) and [replay](../research/probes/benchmark_acceleration/README.md) |
 | Ambush | Recount confirmed D and E passed, D at exclusion limit. All 200 costs retained | [Report](../research/benchmark_acceleration.md#ambush) |
-| 24v24 | 120/120 completed on `07c0f60b`, recount in progress. B 10/10 comparison pairs valid, D 2/10, E 0/10 | Check raw results against independent count, including overlapping reasons |
-| Delivery | All 330 experiment attempts recorded | Complete final recount, consistency checks and push |
+| 24v24 | Recount confirmed normal only. B 10/10, D 2/10 and E 0/10 valid pairs for both A/B and A/A | [Report](../research/benchmark_acceleration.md#broken-ground-24v24) |
+| Delivery | Complete on `codex/accelerated_benchmarks`. All 330 mission rows reproduced and three recounts done | Coordinator handoff only. No merge or release decision |
