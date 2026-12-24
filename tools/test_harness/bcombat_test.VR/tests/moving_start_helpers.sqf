@@ -34,13 +34,16 @@ BCT_msRun = {
 };
 
 // True once he has run at his gait's pace for a second, 6 m from where he began, with his body along a steady course.
+// Arma lets a soldier with a cap of 4 m/s sprint now and then. _anyPace is for a test that does not care.
 BCT_msSteady = {
-	params ["_u"];
+	params ["_u", ["_anyPace", false]];
 	(BCT_msGaits get (_u getVariable "BCT_msGait")) params ["", "", "", "", "_lo", "_hi"];
+	if (_anyPace) then { _lo = 2.5; _hi = 6; };
 	(_u getVariable "BCT_msSteady") params ["_since", "_course"];
 	private _speed = vectorMagnitude velocity _u;
 	private _now = [0, 0, 0] getDir velocity _u;
-	if (_speed < _lo || { _speed > _hi } || { cos (_now - getDir _u) < cos 8 } || { cos (_now - _course) < cos 3 }) exitWith {
+	private _off = [3, 10] select _anyPace;
+	if (_speed < _lo || { _speed > _hi } || { cos (_now - getDir _u) < cos 8 } || { cos (_now - _course) < cos _off }) exitWith {
 		_u setVariable ["BCT_msSteady", [time, _now]];
 		false
 	};

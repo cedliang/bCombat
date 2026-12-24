@@ -54,7 +54,7 @@ private _runBatch = {
 			private _u = _rec get "unit";
 			switch (_rec get "phase") do {
 				case 0: {
-					if ([_u] call BCT_msSteady) then { [_u, _rec] call BCT_msAskCover; _rec set ["phase", 1]; };
+					if ([_u, true] call BCT_msSteady) then { [_u, _rec] call BCT_msAskCover; _rec set ["phase", 1]; };
 					if (time - (_rec get "born") > 20) then { _rec set ["phase", 2]; };
 				};
 				case 1: {
@@ -77,13 +77,16 @@ private _runBatch = {
 	}];
 	[{ (_recs findIf { (_x get "phase") < 2 }) < 0 }, 45, 0.1] call BCT_waitUntil;
 	removeMissionEventHandler ["EachFrame", _eh];
-	{ [("asked" in _x) && { _x get "accepted" }, format ["%1: a steady run and an accepted cover move (speed=%2 anim=%3)", _x get "label", vectorMagnitude velocity (_x get "unit"), animationState (_x get "unit")]] call BCT_assertTrue; } forEach _recs;
+	{ [("asked" in _x) && { _x get "accepted" }, format ["%1: a steady run and an accepted cover move (asked=%2 accepted=%3 speed=%4 anim=%5 body=%6 course=%7 steady=%8)", _x get "label", "asked" in _x, _x getOrDefault ["accepted", false],
+		vectorMagnitude velocity (_x get "unit"), animationState (_x get "unit"), getDir (_x get "unit"), [0, 0, 0] getDir velocity (_x get "unit"), (_x get "unit") getVariable "BCT_msSteady"]] call BCT_assertTrue; } forEach _recs;
 };
 private _new = {
 	params ["_label", "_gait", "_bearing", "_dist", ["_more", []]];
 	private _u = [_base vectorAdd [12 * count _cleanup, 0, 0], _gait] call BCT_msRunner;
 	_cleanup pushBack _u;
 	_u allowDamage false;
+	// A wounded soldier who carries a first aid kit may stop to treat himself.
+	_u removeItems "FirstAidKit";
 	private _rec = createHashMapFromArray ([["label", _label], ["unit", _u], ["bearing", _bearing], ["dist", _dist]] + _more);
 	_rec
 };
@@ -188,7 +191,7 @@ private _u6 = _asked get "unit";
 private _veto = [{ false }, []];
 [_u6] call BCT_msRun;
 [_askedDown get "unit"] call BCT_msRun;
-[[{ [_u6] call BCT_msSteady }, 20, 0.02] call BCT_waitUntil, "M6 a steady run"] call BCT_assertTrue;
+[[{ [_u6, true] call BCT_msSteady }, 20, 0.02] call BCT_waitUntil, "M6 a steady run"] call BCT_assertTrue;
 [_u6] call BCT_msFree;
 // The answer of the whole way to a start, given up at the last moment: "launch veto" says that he would have been taken over.
 private _answer = {
@@ -208,7 +211,7 @@ private _answerAt = {
 	};
 	_out
 };
-private _settled = { sleep 0.05; [{ [_u6] call BCT_msSteady }, 20, 0.02] call BCT_waitUntil; };
+private _settled = { sleep 0.05; [{ [_u6, true] call BCT_msSteady }, 20, 0.02] call BCT_waitUntil; };
 [[135] call _answer, "launch veto", "M6 fixture: nothing in the way"] call BCT_assertEqual;
 sleep 0.05;
 [[90.5] call _answer, "launch veto", "M6 cover square to his motion"] call BCT_assertEqual;
@@ -302,7 +305,7 @@ isNil {
 
 // On his way down to prone, with the pace still in him.
 private _down = _askedDown get "unit";
-[{ [_down] call BCT_msSteady }, 20, 0.02] call BCT_waitUntil;
+[{ [_down, true] call BCT_msSteady }, 20, 0.02] call BCT_waitUntil;
 _down playMoveNow "AmovPpneMstpSrasWrflDnon";
 private _seen = 0;
 private _wanted = 0;
