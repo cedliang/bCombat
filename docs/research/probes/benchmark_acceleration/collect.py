@@ -85,7 +85,22 @@ class Cohort:
 
     def reserve(self):
         costs = [self.costs[k] for k in self.keys for _ in range(2)]
-        tickets = self.gate.acquire(costs)
+        # A shared host seldom frees 28 slots on the same tick. Hold real
+        # tickets for the next launches, charged as booting until ready.
+        # Serialize partial reservations so two collectors cannot deadlock.
+        tickets = []
+        host = h.Capacity(*h.resources())
+        if sum(costs) > min(host.live, host.cpus):
+            raise RuntimeError("This host cannot fit a simultaneous block")
+        with h.exclusive(self.gate.root / "benchmark-block"):
+            try:
+                for i in range(0, len(costs), 2):
+                    tickets.extend(self.gate.acquire(costs[i:i+2]))
+                    print(f"Next block reserved {sum(costs[:i+2])}/{sum(costs)} processes", flush=True)
+            except BaseException:
+                for ticket in tickets:
+                    self.gate.release(ticket)
+                raise
         self.tickets = {k: tickets[2*i:2*i+2] for i, k in enumerate(self.keys)}
         self.wave += 1
         cap = h.Capacity(*h.resources())
