@@ -6,7 +6,7 @@
 
 **The soldier who is shot at reacts at any range. His squad mostly does not.** A near miss suppresses him, puts him down and can send him to cover, from 600 m or from a silenced rifle alike. What is missing is the rest of the squad, and any answer to the shooter.
 
-- **A squad in AWARE is seldom raised to COMBAT by near misses, at any range.** Beyond 250 m the code forbids it. Below 250 m a second gate, scaled by skill, stops most of them too. Read alone, the code lets the others walk on.
+- **A squad in AWARE is seldom raised to COMBAT by near misses, at any range.** Beyond 250 m the code forbids it. Below 250 m a second gate, scaled by skill, stops most of them too. Read alone, the code lets the others walk on. *Measured since, 24 December: that holds for bCombat's order. Arma's own alarm rises at the first near miss, in 81 of 81 squads, and lapses 9 to 15 s after the last round when the leader has not learned the shooter ([alarm study](combat_alarm.md#near-misses-again-24-december)). So the squad is in COMBAT while rounds pass and for a quarter of a minute after, and walks on in the pauses.*
 - **A SAFE squad reacts less to the louder shot.** If it hears the rifle from 250 m to about 450 m it goes to AWARE, and the near miss that follows then finds no SAFE squad to startle. If it hears nothing (a silencer, or 600 m) the same near miss raises COMBAT.
 - **Nobody is told to look toward a shooter he has not placed.** bCombat knows the direction for ten seconds and uses it only to choose cover.
 - **A silencer forbids return fire and support fire even when the shooter stands in plain view.** The rule is from 2014, when the shot itself gave the shooter away. That is no longer so.

@@ -26,7 +26,7 @@
 
 **Next decision.** Can a soldier resume useful movement under a live route during contact, including via a protected next position? In ten 24v24 assault pairs the positioning build spent more time in prolonged stops than v1.25 in every pair. Most of it was soldiers standing on a live route with no task, leaders above all. Read the [episode evidence and recount](positioning_playtest.md#the-next-concrete-experiment) before changing expiry, targeting or movement commands. Long strides cannot act while Arma's alarm is up, so they leave this as it was. Preserve protected participation and turns after waypoint edits.
 
-**The COMBAT hand-back is built.** The [question](long_strides.md#decisions-waiting) of how long Arma's alarm lasts is answered on `claude/combat_handback`: about 30 s once the last seen enemy is gone, about six minutes while he lives hidden nearby. The maintainer has not played it.
+**The COMBAT hand-back is merged, in `aa1a1ba` on 24 December, on the maintainer's decision and without a dedicated playtest ([review](body_round.md#the-combat-hand-back-repaired-review)).** The [question](long_strides.md#decisions-waiting) of how long Arma's alarm lasts is answered on `claude/combat_handback`: about 30 s once the last seen enemy is gone, about six minutes while he lives hidden nearby. Nobody has played it yet.
 
 **Owed after the merge.** The leader pause stays at 20 s, adjustable from 10 to 30 s. The formation refresh, part of v1.28, now runs only with long strides off. The maintainer keeps it to try during contact. No automated scene covers a release from a hold followed by a stride. The maintainer wants the teamfight harness at `bcfa7f0` reviewed for merge. It is local on dev2 and has no origin head.
 

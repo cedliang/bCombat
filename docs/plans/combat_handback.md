@@ -1,6 +1,6 @@
 # Give bCombat's COMBAT order back
 
-[Roadmap: should bCombat give its COMBAT order back?](../decision_roadmap.md#what-to-do-next) · Built for playtest, 2026-12-23 · Base `c95a855` · Work `claude/combat_handback` · Study: [how long Arma's alarm lasts](../research/combat_alarm.md)
+[Roadmap: should bCombat give its COMBAT order back?](../decision_roadmap.md#what-to-do-next) · Built 2026-12-23, [repaired](#repair-of-24-december-fire-the-quiet-time-did-not-see) and **merged into master in `aa1a1bad` on 24 December** on the maintainer's decision, as a repair of bCombat's own lasting order and without a dedicated playtest · Base `c95a855` · Work `claude/combat_handback`, then `claude/combat_handback_playtest` · Study: [how long Arma's alarm lasts](../research/combat_alarm.md)
 
 ## Decision and scope
 
@@ -270,6 +270,8 @@ On the mod of `9b23dc4`, before the [repair of 24 December](#repair-of-24-decemb
 - **New tests.** `test_combat_order` passed 10 of 10 and `test_hc_combat_order` 10 of 10 (`--repeat 10`), with no script errors. `test_settings_init` counts the new setting (87).
 
 ### Recommendation and next steps
+
+**Corrected on 24 December: the "plain Arma" column above is not Arma's own soldier.** Up to v1.29 a soldier left out of bCombat still got a stop to fire from the danger fallback. Against Arma's own soldier, in fresh missions ([study](../research/true_arma_arms.md), 96 trials an arm): the hand-back gains 481 m in the 150 s after a fight against 205 m on v1.29 and 528 m for Arma, so 91% of Arma's pace and not 95%. Caught by the second ambush it hits the ambushers 2.3 times against 17.0 on v1.29 and 2.5 for Arma, and loses 3.9 of six against 2.7 and 4.9. The second ambush of this benchmark also ran on ground that had seen a fight, which sent part of the plain squads on a detour.
 
 **Playtest it as built, with the setting on.** It does what it was for. After a fight, squads walk on at about 95% of plain Arma's pace instead of 40%. They stay in COMBAT through a lull while the enemy they saw is still alive nearby. What they give up is the readiness of a squad that is still in COMBAT a minute after the shooting stopped. A second ambush then finds them where Arma's own squads would be, standing and about 3 s slower to get down. They hit the ambushers about a tenth as often as on master, and lose about one more soldier in six.
 
