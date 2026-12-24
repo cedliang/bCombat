@@ -1,6 +1,6 @@
 // The mission to watch run on a server, without its screen: every scene of StepAndCorner.VR/scene.sqf once, in both stances and on
 // both hands, and the word to stop in the middle. What each says of itself is logged as [SCW] lines. The menu and the drawing
-// (initPlayerLocal.sqf) can only be compiled here.
+// (initPlayerLocal.sqf) can only be compiled here. run.py --sqm loads the mission's own mission.sqm.
 //   V <scene> <options> | how it ended | turns begun, done | rounds, hits | m from the anchor at the end
 if (isNil "SC_cases") then { SC_cases = [["kneel", 1], ["stand", 1], ["kneel", -1], ["stand", -1]]; };
 SCW_folder = "sc_";
@@ -8,7 +8,8 @@ SC_ui = compile preprocessFileLineNumbers "sc_initPlayerLocal.sqf";
 call compile preprocessFileLineNumbers "sc_scene.sqf";
 SCW_modLoaded = SC_mod;
 if (SC_mod) then { bcombat_degradation_distance = -1; bcombat_player_positions_until = -1; };
-["PANEL watch mod=%1 ui=%2", SC_mod, SC_ui isEqualType {}] call SC_log;
+// "slots" is what the mission file brings: with run.py --sqm the one civilian a player takes.
+["PANEL watch mod=%1 ui=%2 mission=%3 slots=%4", SC_mod, SC_ui isEqualType {}, briefingName, playableSlotsNumber civilian] call SC_log;
 private _show = {
 	params ["_what", "_args", "_set", ["_seconds", 25], ["_stop", false]];
 	{ SCW_options set _x; } forEach _set;

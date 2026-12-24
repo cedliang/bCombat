@@ -1,11 +1,11 @@
 """One scene of the step-and-corner study on the VR map, each mission fresh.
 
     python3 docs/research/probes/step_and_corner/run.py SCENE MISSIONS --fps 30|60 [--speed 2] [--plain]
-        [--client idle|owner] [--set "A=1;B=2;"] [--first 0] [--jobs N] --out DIR
+        [--client idle|owner] [--sqm] [--set "A=1;B=2;"] [--first 0] [--jobs N] --out DIR
 
 SCENE is a script of this directory, run on the server. --client idle connects a Headless Client that owns nothing: its
 unit stands at (1000, 1000), so soldiers near it are near a client. --client owner runs the scene on that client, which
-then owns the soldiers while the server sees them from outside. --plain leaves out bCombat and CBA. --speed 2 runs the mission at twice the speed
+then owns the soldiers while the server sees them from outside. --sqm loads the mission file of the mission to watch. --plain leaves out bCombat and CBA. --speed 2 runs the mission at twice the speed
 (the scene keeps its own clock check, see server.sqf). --set is put in front of the scene. bCombat is the build of --ref,
 unmodified: what the prototype changes lies in the scene's own scripts. Every server takes its turn in the host's queue
 through the harness, and with no --jobs as many missions run side by side as the queue has room for.
@@ -39,12 +39,15 @@ def main():
     parser.add_argument("--of", type=int, default=0, help="missions the panel is spread over, when this call runs only some")
     parser.add_argument("--jobs", default="auto")
     parser.add_argument("--timeout", type=int, default=900)
+    parser.add_argument("--sqm", action="store_true", help="with the mission file of the mission to watch in place of the harness's")
     parser.add_argument("--ref", default=REF)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     scene = HERE / args.scene
     if not scene.is_file():
         parser.error(f"no scene {scene}")
+    if args.sqm and args.client:
+        parser.error("the mission to watch has no slot for a client")
     if args.speed == 2 and args.client:
         parser.error("twice the speed is for a server without a client")
     hc, owner = bool(args.client), args.client == "owner"
@@ -78,6 +81,8 @@ def main():
                 "cba_settings.sqf": b"",
                 "description.ext": desc,
             })
+            if args.sqm:
+                files["mission.sqm"] = (HERE / "StepAndCorner.VR" / "mission.sqm").read_bytes()
             digest = hashlib.sha256(b"".join(k.encode() + b"\0" + v for k, v in sorted(files.items()))).hexdigest()
             pbo = root / f"m{number}" / "probe.VR.pbo"
             harness.pack_pbo(harness.MISSION_SRC_DIR, pbo, overrides=files)

@@ -402,6 +402,7 @@ SCR_figures = createHashMapFromArray [
 //   "accept"  ATTACK does not end the routine, and nothing is done about it
 //   "restop"  doStop again whenever ATTACK shows, twice a second at most
 //   "pulse"   his own combat mode to BLUE and back in one call whenever ATTACK shows, as bcombat_fnc_attack_pulse does
+//   "hidden"  the same, only while he is hidden: while he is out ATTACK is let stand
 //   "yellow"  his own combat mode is YELLOW while the routine runs, if it was RED, and what it was afterwards
 //   "speed"   ATTACK is accepted, his speed capped at 0.01 while the routine runs, as the shipped pause of a hold does
 //   "path"    ATTACK is accepted, PATH off while the routine runs
@@ -410,7 +411,7 @@ SCR_attacks = ["ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"];
 SCR_keep_begin = {
 	params ["_r", "_unit"];
 	private _keep = _r get "keep";
-	if (_keep in ["accept", "speed", "path", "move"]) then { _r set ["command", [_r get "command"] + SCR_attacks]; };
+	if (_keep in ["accept", "speed", "path", "move", "hidden"]) then { _r set ["command", [_r get "command"] + SCR_attacks]; };
 	switch (_keep) do {
 		case "yellow": { if (unitCombatMode _unit == "RED") then { _r set ["was", "RED"]; _unit setUnitCombatMode "YELLOW"; }; };
 		case "speed": { if ((getForcedSpeed _unit) < 0) then { _r set ["was", -1]; _unit forceSpeed 0.01; }; };
@@ -425,6 +426,7 @@ SCR_keep_end = {
 	params ["_r", "_unit"];
 	private _was = _r get "was";
 	_unit setVariable ["SCT_own", nil];
+	if ((_r get "keep") == "hidden" && { local _unit }) then { [_r, _unit, true] call SCR_keep_tick; };
 	if (isNil "_was" || { !local _unit }) exitWith {};
 	switch (_r get "keep") do {
 		case "yellow": { if (unitCombatMode _unit == "YELLOW") then { _unit setUnitCombatMode _was; }; };
@@ -433,12 +435,13 @@ SCR_keep_end = {
 	};
 };
 SCR_keep_tick = {
-	params ["_r", "_unit"];
+	params ["_r", "_unit", ["_last", false]];
 	if !(currentCommand _unit in SCR_attacks) exitWith {};
 	if (isNil { _r get "attackAt" }) then { _r set ["attackAt", time]; [_r, "ATTACK"] call SCR_note; };
-	if (time - (_r getOrDefault ["keptAt", 0]) < 0.5) exitWith {};
+	if (!_last && { time - (_r getOrDefault ["keptAt", 0]) < 0.5 }) exitWith {};
 	private _keep = _r get "keep";
-	if !(_keep in ["restop", "pulse"]) exitWith {};
+	if !(_keep in ["restop", "pulse", "hidden"]) exitWith {};
+	if (_keep == "hidden" && { (_r get "state") in ["out", "fire"] } && { !_last }) exitWith {};
 	_r set ["keptAt", time];
 	_r set ["kept", (_r get "kept") + 1];
 	if (_keep == "restop") exitWith { doStop _unit; };

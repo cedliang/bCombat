@@ -475,7 +475,9 @@ def rows_of(rows, kind, sep=";"):
     for k, rest in rows:
         if k == kind:
             n, _, body = rest.partition(" ")
-            out[int(n)] += [r.split(",") for r in body.split(sep) if r]
+            # What a grenade's row says may hold the separator itself: there a new one begins with a time.
+            parts = re.split(re.escape(sep) + r"(?=[\d.]+,)", body) if kind == "K" else body.split(sep)
+            out[int(n)] += [r.split(",") for r in parts if r]
     return out
 
 

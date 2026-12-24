@@ -16,6 +16,8 @@ SCW_start = {
 		SCW_cam = "camera" camCreate (SCW_origin vectorAdd [4, -4, 2]);
 		SCW_cam cameraEffect ["INTERNAL", "BACK"];
 		showCinemaBorder false;
+		// Without this the action menu and the drawing are gone while the camera is up.
+		cameraEffectEnableHUD true;
 	};
 };
 SCW_camOff = {
@@ -100,13 +102,30 @@ player addAction ["Tell him to stop now", { [SCW_stopNow] call SCW_start; }, nil
 		if ((SCW_last select 0) != "") then { [SCW_again] call SCW_start; };
 	}, _x, 15 - 0.1 * _forEachIndex, false, false];
 } forEach SCW_choices;
-player addAction ["   Camera: beside, behind, the enemy's eye, above, walk", {
+SCW_nextView = {
 	SCW_view = SCW_views select (((SCW_views find SCW_view) + 1) mod (count SCW_views));
 	if (SCW_view == "walk") then { call SCW_camOff; } else {
-		if (isNull SCW_cam) then { SCW_cam = "camera" camCreate (SCW_origin vectorAdd [4, -4, 2]); SCW_cam cameraEffect ["INTERNAL", "BACK"]; showCinemaBorder false; };
+		if (isNull SCW_cam) then { SCW_cam = "camera" camCreate (SCW_origin vectorAdd [4, -4, 2]); SCW_cam cameraEffect ["INTERNAL", "BACK"]; showCinemaBorder false; cameraEffectEnableHUD true; };
 	};
-}, nil, 10, false, false];
+};
+player addAction ["   Camera: beside, behind, the enemy's eye, above, walk", { call SCW_nextView; }, nil, 10, false, false];
 player addAction ["   Speed: normal or a quarter", { setAccTime ([1, 0.25] select (accTime > 0.5)); }, nil, 9.9, false, false];
 player addAction ["   Clear the place", { call SCW_clear; call SCW_camOff; }, nil, 9.8, false, false];
 
-SCW_result = "Open the action menu (mouse wheel) and choose a scene.";
+// The same by keys, whatever the camera does to the menu: Page Up the next camera, Page Down again, End the word to stop, Home back to
+// walking.
+[] spawn {
+	waitUntil { sleep 0.1; !isNull (findDisplay 46) };
+	(findDisplay 46) displayAddEventHandler ["KeyDown", {
+		params ["", "_key"];
+		switch (_key) do {
+			case 0xC9: { call SCW_nextView; true };
+			case 0xD1: { if ((SCW_last select 0) != "") then { [SCW_again] call SCW_start; }; true };
+			case 0xCF: { if (!isNull SCW_soldier) then { [SCW_stopNow] call SCW_start; }; true };
+			case 0xC7: { SCW_view = "walk"; call SCW_camOff; true };
+			default { false };
+		}
+	}];
+};
+
+SCW_result = "Open the action menu (mouse wheel) and choose a scene.<br/>Keys: Page Up next camera, Page Down again, End stop, Home walk.";
