@@ -41,6 +41,12 @@ bcombat_fnc_is_player_led = { params [["_u", objNull]]; !isNull _u && { (group _
 
 private _cleanup = [];
 private _slots = [];
+// Where the lanes stand. An ATTACK and enemies who die can leave the engine's side memory on a place, which bends
+// routes up to about 600 m round it (docs/research/used_ground.md). The band from y 250 to 1000 is test_attack_codex's.
+// The lanes keep over 750 m from the other tests that need Arma's attack order. No place inside the map is 750 m from
+// every other test: cap, reassessment, initiative, grenade, leader and own were put where the most room was left,
+// about 400 to 600 m from the nearest, and about 1 km or more from each other and from this test's other lanes.
+// Check the map before moving one.
 {
 	_x params ["_case", "_base"];
 	private _grp = createGroup [west, true];
@@ -67,9 +73,9 @@ private _slots = [];
 	_cleanup append [_enemy, group _enemy, _grp];
 	_slots pushBack createHashMapFromArray [["case", _x select 0], ["grp", _grp], ["enemy", _enemy], ["base", _base]];
 } forEach [
-	["cap", [3500, 560, 0]], ["reassessment", [4750, 560, 0]], ["initiative", [6000, 560, 0]], ["grenade", [7250, 560, 0]],
-	["leader", [500, 560, 0]], ["none", [500, 3950, 0]], ["player", [7750, 3500, 0]], ["waypoint", [7750, 2000, 0]],
-	["pause", [300, 6030, 0]], ["own", [1800, 6030, 0]]
+	["cap", [400, 2850, 0]], ["reassessment", [7350, 6300, 0]], ["initiative", [400, 7100, 0]], ["grenade", [6500, 1700, 0]],
+	["leader", [6750, 7800, 0]], ["none", [500, 3950, 0]], ["player", [7750, 3500, 0]], ["waypoint", [7750, 2000, 0]],
+	["pause", [300, 6030, 0]], ["own", [5800, 3950, 0]]
 ];
 {
 	private _enemy = _x get "enemy";
