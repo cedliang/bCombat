@@ -174,7 +174,7 @@ Four things are missing:
 ### Checked
 
 - `hemtt check` and build without a warning, `self-test` passing.
-- The suite with a Headless Client: 111 of 111, no script error, `test_hc_locality` passing. After it only the bid's third argument was added, which nothing uses yet, and the tests of the step and the corner were run again.
+- The suite with a Headless Client: 111 of 111, no script error, `test_hc_locality` passing. After it only the bid's third argument was added, which nothing uses yet, and one test of the corner waits longer for a turn. The tests of the step and the corner were run again, `test_corner` and `test_corner_moment` ten times each, `test_hc_corner` sixteen times. (That one first failed once in eight: a client that has just joined can get the server's settings after the test has set its own. The test now sets them again.)
 - `test_step`, `test_corner_find`, `test_corner`, `test_corner_moment`, `test_hc_corner` are new.
 - The mission to watch runs on a server with "bCombat's corner routine" as the one who fights.
 

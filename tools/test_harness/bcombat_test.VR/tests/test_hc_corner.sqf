@@ -46,11 +46,19 @@ BCT_hcCornerReply = nil;
 	_u setVariable ["bcombat_stance", "Middle"];
 	[{ currentCommand _u == "STOP" && { ([_u] call bcombat_fnc_step_pose) == "Middle" } }, 14] call BCT_waitUntil;
 	private _lane = createHashMapFromArray [["label", "client"], ["origin", _origin], ["mirror", 1], ["mode", "YELLOW"], ["seconds", 40], ["u", _u], ["e", _e], ["rounds", 0], ["hits", 0], ["hidden", 0]];
-	isNil { [_lane] call BCT_cornerHold; };
-	private _r = _lane getOrDefault ["record", createHashMap];
+	private _devBefore = bcombat_dev_body;
+	isNil {
+		// A client that has just joined can get the settings of the server after the test has set its own.
+		bcombat_dev_body = true;
+		bcombat_degradation_distance = -1;
+		bcombat_allow_grenades = false;
+		[_lane] call BCT_cornerHold;
+	};
+	private _r = _u getVariable ["bcombat_corner", createHashMap];
+	_lane set ["record", _r];
 	private _hushed = false;
 	[{ _hushed = _hushed || { !(_u checkAIFeature "FIREWEAPON") }; (_r getOrDefault ["turns", 0]) >= 1 }, 30, 0.02] call BCT_waitUntil;
-	private _state = [_lane] call BCT_cornerState;
+	private _state = format ["%1, dev feature before the hold %2", [_lane] call BCT_cornerState, _devBefore];
 	isNil { [_u, "move"] call bcombat_fnc_owner_release; };
 	private _after = [_u] call BCT_hcCornerSay;
 	BCT_hcCornerReply = [_ready, _hushed, _r getOrDefault ["seats", 0], _r getOrDefault ["turns", 0], _after, _state];
@@ -104,6 +112,7 @@ private _asked = {
 [[{ !isNil "BCT_hcCornerReply" }, 60, 0.1] call BCT_waitUntil, "K3 the client replied"] call BCT_assertTrue;
 if (!isNil "BCT_hcCornerReply") then {
 	BCT_hcCornerReply params ["_ready", "_hushed", "_seats", "_turns", "_after", "_state"];
+	diag_log text ("[BCT_CORNER] on the client: " + _state);
 	[_ready && { _hushed } && { _seats >= 1 } && { _turns >= 1 }, "K3 seated, hidden and out on the client. " + _state] call BCT_assertTrue;
 	[_after, [[], "", false, []], "K3 with the hold everything is returned. " + _state] call BCT_assertEqual;
 };

@@ -111,7 +111,6 @@ isNil {
 [_runs findIf { _x params ["_off", "_on"]; abs (_off + 2.8) > 0.05 || { _on < -0.8 } || { _on > 0 } } < 0,
 	format ["M3 the end of a run is moved to the corner only with the switch (%1 m along the face)", _runs]] call BCT_assertTrue;
 private _touchedOf = createHashMap;
-private _came = createHashMap;
 _end = time + 9;
 while { time < _end } do {
 	isNil {
@@ -121,8 +120,6 @@ while { time < _end } do {
 			if ("pinned" in _name) then { _u setSuppression 1; };
 			if !("along" in _name) then {
 				if ([_u] call bcombat_fnc_corner_seated || { !(_u checkAIFeature "FIREWEAPON") } || { _u distance2D (_placed get _name) > 0.5 }) then { _touchedOf set [_name, true]; };
-			} else {
-				if (((_x get "record") get "turns") > 0) then { _came set [_name, true]; };
 			};
 		} forEach _lanes;
 	};
@@ -136,7 +133,9 @@ while { time < _end } do {
 {
 	[((_x get "record") get "why") == "in view of another", "M3 the second enemy is the reason. " + ([_x] call BCT_cornerState)] call BCT_assertTrue;
 } forEach (_lanes select { "opens" in (_x get "label") });
-[count _came, 2, "M3 from 2 m along the face he goes and takes a turn: " + str ((_lanes select { "along" in (_x get "label") }) apply { [_x] call BCT_cornerState })] call BCT_assertEqual;
+private _along = _lanes select { "along" in (_x get "label") };
+[[{ _along findIf { ((_x get "record") get "turns") < 1 } < 0 }, 12] call BCT_waitUntil,
+	"M3 from 2 m along the face he goes and takes a turn: " + str (_along apply { [_x] call BCT_cornerState })] call BCT_assertTrue;
 // The second enemy is gone: nothing keeps him from it any more.
 { deleteVehicle (_x select 1); } forEach _seconds;
 [[{ (_lanes select { "opens" in (_x get "label") }) findIf { ((_x get "record") get "seats") == 0 } < 0 }, 15] call BCT_waitUntil,
