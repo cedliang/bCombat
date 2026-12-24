@@ -67,6 +67,16 @@ bcombat_fnc_settle_ai_state = {
 	{ _unit enableAI _x; } forEach _owed;
 };
 
+// Ends a watch bCombat gave for an action that is over. A machine the soldier has left cannot end it, and he would look
+// at the old point again when he comes back. It keeps a note instead and settles it then, like the snapshots above.
+bcombat_fnc_watch_release = {
+	params ["_unit"];
+
+	if (!local _unit) exitWith { _unit setVariable ["bcombat_watch_restore", true]; };
+	_unit setVariable ["bcombat_watch_restore", nil];
+	if (alive _unit && { isNull assignedTarget _unit }) then { _unit doWatch objNull; };
+};
+
 bcombat_skill_subskills = [
 	"aimingAccuracy",
 	"aimingShake",
@@ -223,6 +233,7 @@ bcombat_fnc_on_unit_local = {
 			_unit setUnitPosWeak "AUTO";
 		};
 	};
+	if (!isNil { _unit getVariable "bcombat_watch_restore" }) then { [_unit] call bcombat_fnc_watch_release; };
 	if (!bcombat_enable || { !alive _unit } || { isPlayer _unit }) exitWith {};
 
 	if (isNil { _unit getVariable "bcombat_initialized" }) then {

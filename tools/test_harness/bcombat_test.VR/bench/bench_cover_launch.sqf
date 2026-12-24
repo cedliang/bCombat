@@ -3,6 +3,10 @@
 // compare the travel log, peak eastward displacement and final position.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 call compile preprocessFileLineNumbers "tests\cover_launch_helpers.sqf";
+// Full detail: with nobody connected every soldier is beyond the shipped detail distance, and bCombat's reactions
+// to fire, its cover search and its hearing would not run. A benchmark shows the soldier a player meets nearby.
+private _savedDetail = bcombat_degradation_distance;
+bcombat_degradation_distance = -1;
 private _scenarios = [
 	["launch_move", 8, 4, "Move"],
 	["launch_stop", 8, 4, "Stop"],
@@ -61,3 +65,4 @@ private _scenarios = [
 	[_name] call BCB_endIsolationCheck;
 	[_units] call BCT_cleanup;
 } forEach _scenarios;
+bcombat_degradation_distance = _savedDetail;

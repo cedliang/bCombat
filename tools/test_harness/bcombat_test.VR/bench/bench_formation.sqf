@@ -1,6 +1,10 @@
 // Quiet COMBAT advance, followed by an edit of the current waypoint. Keep the
 // original roster. Concurrent travel counts net motion along the ordered axis.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
+// Full detail: with nobody connected every soldier is beyond the shipped detail distance, and bCombat's reactions
+// to fire, its cover search and its hearing would not run. A benchmark shows the soldier a player meets nearby.
+private _savedDetail = bcombat_degradation_distance;
+bcombat_degradation_distance = -1;
 private _scenarios = [
 	["formation_turn", 110, 4, "COMBAT"]
 ];
@@ -97,3 +101,4 @@ private _scenarios = [
 	} forEach _cases;
 	[_name] call BCB_endIsolationCheck;
 } forEach _scenarios;
+bcombat_degradation_distance = _savedDetail;
