@@ -327,7 +327,7 @@ Seconds until he stands at the cover, as a start plus the distance *d* in metres
 | What | Smallest next check |
 | --- | --- |
 | Any gain in a fight: fewer hits, more covers reached | The [fight probe](probes/moving_start/README.md#fights) with the prototype in four of its nine squads, 32 missions at 80 m with low barriers. First question: does the 0.8 s appear there? |
-| The guard at 1.3 and 0.8 m, and the limit at 90° | The dry run once more with both, 16 missions: how much of the 62% is left? The reach was asked with 1 m and 0.6 m |
+| ~~The guard at 1.3 and 0.8 m, and the limit at 90°~~ | Asked in the [review](#run-and-read): 58% of the refused and 18% of all requests are left, 53% and 17% if the limit is drawn at 90° itself |
 | Bearings between 45° and 90° | Six gaits at 60 and 75°, 6 m, *today* and *clear*: where does the gain begin? |
 | Corners at 3 and 10 m, behind him, or for crouched men | The corner lane with those cells, and the shipped corner hop from rest beside it |
 | Whether an upright run is hit more than a crouched one | A panel of its own, below |
@@ -348,6 +348,15 @@ Seconds until he stands at the cover, as a start plus the distance *d* in metres
 - **Not run:** the mod's own test suite. Nothing under `addons/` changed.
 - **Recounted.** A subagent read Part 1 and Part 2 again from the logs, each with a reader of its own. Medians, weighted gains, ground and hand-back of the first scene came out the same to the second decimal. It found that the recommended form had not been run as such, that its refusals had no control, and that my reader cut the distance to an obstacle short. The second scene and a corrected reader answer these. *The second scene itself was not recounted.*
 - **Reviewed 24 December by the coordinator, second scene recounted.** `results.tsv` comes out of the raw logs byte for byte with this reader, four single-cell replays of the first scene pooled in. A reader of the coordinator's own over the second scene's 18 missions gave the same 1,524 cell medians to 0.005 s, the same gains (+0.67 / +0.68 s at 60 frames, +0.75 / +0.71 at 30), the same reach (720 of 1,096 refused, 683 with the cover at 90° or more) and the same ground: none of 3,586 takeovers more than 0.3 m off what the hop had checked, 0.28 m at most. Those 3,586 are the open lanes. With the blocked and squad lanes it is none of 4,180, and the corner lanes are judged [apart](#the-criteria-one-by-one). Where the method loses: it stood at the cover later than today in 17 of 79 cells, which hold 3% of the refused. Sixteen have the cover ahead, at 0° or 45°, by up to 0.6 s at 60 frames, and the limit at 90° leaves them out. The seventeenth is the crouched man with his rifle lowered and the cover 10 m straight behind, 0.1 s later. Part 1's tables and both weight files reproduce from its logs, and a plain count of the raw request lines gives 7,216 requests and 3,640 moving. Two heavy cells were run again on `master` after the old queue wrapper had been taken out of both runners, 16 trials each: sprint at 90° and 3 m gained 0.60 s at 2 m and 0.59 s at the cover, sprint at 135° and 6 m 0.86 and 0.80 s. The funnel of the fights and the first scene were not recounted again.
+- **The guard at 1.3 m and 0.8 m, asked in the review.** 16 further fights, four a scene at 60 frames a second, with [the wider dry run](probes/moving_start/README.md#fights): 1,402 requests, 445 of them (31.7%) a moving soldier refused for want of room. Over those same 445:
+
+  | The takeover reaches | Stop free | Past the spot 1 m, crouched 0.6 m | **1.3 m, crouched 0.8 m** |
+  | --- | ---: | ---: | ---: |
+  | Any bearing | 320 (72%) | 280 (63%) | 272 (61%) |
+  | Cover in the 90° cell or beyond, from 67.5° | 288 (65%) | 265 (60%) | **257 (58%), 18% of all requests** |
+  | Cover at 90° or more | 255 (57%) | 242 (54%) | 235 (53%), 17% of all requests |
+
+  The wider guard costs 8 men of 280. Where the limit is drawn costs more: the cell of 90° begins at 67.5°, and the lanes were run at 45° and at 90° with nothing between. These 16 fights hold the four scenes in equal parts, the 44 of the report more of the low barriers, so the 63% here is the 66% there.
 
 ## Question and scope
 

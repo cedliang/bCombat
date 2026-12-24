@@ -36,6 +36,14 @@ python3 docs/research/probes/moving_start/fights/run.py 8 --kind cover --range 8
 
 The report's 44 missions are 8 a scene and frame rate at 80 m and 6 at 200 m with low barriers, and 4 each with high walls. 16 more, low barriers at 80 m, `--first 16` at 60 and `--first 24` at 30 frames a second, 8 each, also note whether a man stands just past the spot.
 
+**The wider guard.** [reach_guard.sqf](fights/reach_guard.sqf) in the place of `reach.sqf` also notes whether 1.3 m and 0.8 m past the spot are free, the guard the report recommends for a build. [reach_guard.py](fights/reach_guard.py) counts both guards over the same requests. `read.py` does not read these logs. The review's count is four missions a scene at 60 frames a second: `--kind cover --range 80 --first 1100`, `cover` at 200 m from `1200`, `tall` at 80 m from `1300` and at 200 m from `1400`.
+
+```sh
+python3 docs/research/probes/moving_start/fights/run.py 4 --kind cover --range 80 --fps 60 --first 1100 --jobs 4 --extra \
+  docs/research/probes/moving_start/start/arc.sqf docs/research/probes/moving_start/fights/reach_guard.sqf --out GUARD
+python3 -I docs/research/probes/moving_start/fights/reach_guard.py GUARD
+```
+
 ## Lanes
 
 [start/run.py](start/run.py) runs [start.sqf](start/start.sqf), 96 lanes a wave. [plans.sqf](start/plans.sqf) lists the panels, [prototype.sqf](start/prototype.sqf) holds the methods and [arc.sqf](start/arc.sqf) the check of the ground they need. A panel is spread over the missions of one call.
