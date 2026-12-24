@@ -4,7 +4,7 @@
 
 **Answer.** Arma itself remembers the enemies. An enemy who is deleted alive stays in his opponents' side memory for the rest of the mission, and that side plans its routes up to about 600 m around the empty spot. It is the same with bCombat and without any mod. Nothing we tried clears it once the units are gone, but a reset before the deletion does ([resets](#resets)).
 
-On master's exposed benchmarks the effect is small. One of 25 later scenes had squad routes bent by it, `bench_launch_repeat/renewed_isolated` (9 of 24 leaders). Two more differences came from the first seconds of a mission and not from the ground, and `bench_opening` is changed a little by the scene before it. No merged decision that we found needs to be reopened ([list](#recorded-decisions)). On `claude/used_ground` the benchmark reader says whether scenes shared a mission and refuses to pool the two kinds.
+On master's exposed benchmarks the effect is small. One of 25 later scenes had squad routes bent by it, `bench_launch_repeat/renewed_isolated` (9 of 24 leaders). Two more differences came from the first seconds of a mission and not from the ground, and `bench_opening` is changed a little by the scene before it. No merged decision that we found needs to be reopened ([list](#recorded-decisions)). The benchmark reader now says whether scenes shared a mission and refuses to pool the two kinds.
 
 ## The cause
 
@@ -135,8 +135,6 @@ Not in time. The trials of a scene stand side by side and run at the same moment
 This is a reading of the records against the table above. No old comparison was run again.
 
 ## What changed in the tools
-
-*On master this page came ahead of its tools: the three changes below are on `claude/used_ground` and wait for the maintainer.*
 
 - `analyze_benchmarks.py` states for every run whether its missions were fresh or chained, and how many scene runs came after another scene. It takes this from `plan.json`, so it works for old runs too.
 - It refuses to pool a chained run with a fresh one or to use one as the other's noise. `teamfight_analysis.py` refuses as well.

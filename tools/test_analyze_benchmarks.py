@@ -255,6 +255,29 @@ class Benchmarks(unittest.TestCase):
             "off the default in b/one, b/two · bcombat_x=-1(1250)", "off the default in base only: b/three · none",
             "off the default in head only: b/three · bcombat_x=-1(1250)"])
 
+    def test_chained_and_fresh_missions_never_pool_or_serve_as_noise(self):
+        def chain(name, ids, revisions):
+            path = self.fixture(name, [[2]], [[3]], ids=ids)
+            # The same mission ran another scene first. Both have their rows.
+            lines = (path / "rows.csv").read_text().splitlines(keepends=True)
+            (path / "rows.csv").write_text("".join(lines + [line.replace("lane", "before") for line in lines[1:]]))
+            (path / "plan.json").write_text(json.dumps([{"bench_probe/before": 1, "bench_probe/lane": 1}]))
+            text = (path / "report.md").read_text()
+            (path / "report.md").write_text(text + text[text.index("| lane |"):].replace("| lane |", "| before |"))
+            return self.seal(path, revisions=revisions) if revisions else path
+
+        aa = ("a" * 40, "a" * 40)
+        fresh, fresh_aa = self.seal(self.fixture("fresh", [[2]], [[4]])), self.seal(self.fixture("fresh_aa", [[2]], [[2]]), revisions=aa)
+        chained, chained_aa = chain("chained", (A, B), ("a" * 40, "b" * 40)), chain("chained_aa", (A, A), aa)
+        self.cli(fresh, "--noise", fresh_aa, "--report", self.md)
+        self.assertNotIn("chained", self.md.read_text(encoding="utf-8"))
+        self.cli(chained, "--noise", chained_aa, "--report", self.md)
+        self.assertIn("missions · chained, up to 2 scenes in one, 1 of 2 scene runs came after another", self.md.read_text(encoding="utf-8"))
+        for runs in ((chained, "--noise", fresh_aa), (fresh, "--noise", chained_aa), (fresh, chained)):
+            self.assertIn("incompatible missions: chained", self.cli(*runs, expected=2))
+        # Runs from before the manifest have a plan as well.
+        self.assertIn("incompatible missions", self.cli(self.fixture("old", [[1]], [[3]]), chain("old_chained", (A, B), None), expected=2))
+
     def test_mod_digest_is_portable_and_covers_extra_files(self):
         original = self.root / "build"
         original.mkdir()
