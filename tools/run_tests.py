@@ -1838,7 +1838,7 @@ def server_costs(result: ShardResult | None, args) -> dict:
     """What a finished server took, for the queue to judge the next one by, and whether it kept its frame rate."""
     if result is None:
         return {"failed": True}
-    out = {"boot": result.boot_seconds, "boot_cpu": result.boot_cpu_seconds, "gib": result.peak_gib,
+    out = {"boot": result.boot_seconds and round(result.boot_seconds, 1), "boot_cpu": result.boot_cpu_seconds, "gib": result.peak_gib,
            "cores": result.peak_cores, "cpu_s": result.cpu_seconds}
     # A server beside an uncapped client runs as fast as it can, so it has no rate to keep.
     limit = getattr(args, "limit_fps", None)

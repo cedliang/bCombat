@@ -188,7 +188,7 @@ def show(state, arma) -> str:
     if state["by_hand"]:
         out.append(f"         Set by hand: {', '.join(f'{k} {v}' for k, v in state['by_hand'].items())}")
     room = state["room"]
-    out.append(f"Room     for {room['servers'] or 'no'} more now. {room['servers'] + 1} would not start: {room['detail']}.")
+    out.append(f"Room     for {room['servers'] or 'no'} more server processes. {room['servers'] + 1} would wait: {room['detail']}.")
     rows = {}
     for t in state["held"]:
         key = (t["session"], t["run"] or t["pid"], t["label"], t["state"], t["inside"])
@@ -268,23 +268,24 @@ def sum_up(entries, now, since, cpus, alive=()) -> dict:
         area += up * (t - at) if at is not None else 0
         up, at = up + n, t
         most = max(most, up)
-    waits, by_reason, sessions = [e.get("waited", 0) for e in starts], {}, {}
+    waits, by_reason, sessions = [e.get("waited", 0) for e in starts if not e.get("inside")], {}, {}
+    servers = lambda e: 0 if e.get("kind") == "command" else len(e.get("tickets", ()))
     for e in starts:
         for why, seconds in e.get("waited_for", {}).items():
             by_reason[why] = by_reason.get(why, 0) + seconds
         row = sessions.setdefault(e.get("session", ""), {"runs": set(), "servers": 0, "hours": 0.0, "waits": []})
         row["runs"].add(e.get("run"))
-        row["servers"] += len(e.get("tickets", ()))
-        row["waits"].append(e.get("waited", 0))
+        row["servers"] += servers(e)
+        row["waits"] += [] if e.get("inside") else [e.get("waited", 0)]
     for a, b, n, session in places:
         sessions[session]["hours"] += (b - a) * n / 3600
     rates = [e["rate"] for e in ended.values() if "rate" in e]
     first = min((e["t"] for e in entries), default=now)
     return {"from": first, "to": now, "covers": now - max(since, first), "busy": busy / all_ticks if all_ticks else None,
             "arma_share": sum(e.get("cpu_s", 0) for e in ended.values()) / max(1.0, (now - first) * cpus),
-            "servers": sum(len(e.get("tickets", ())) for e in starts), "mean_up": area / max(1.0, now - first), "most_up": most,
+            "servers": sum(map(servers, starts)), "mean_up": area / max(1.0, now - first), "most_up": most,
             "lost": lost, "waits": sorted(waits), "waited_for": by_reason, "slow": sum(r < 0.9 for r in rates), "rated": len(rates),
-            "sessions": {s: {**row, "runs": len(row["runs"]), "waited": median(row["waits"])} for s, row in sessions.items()}}
+            "sessions": {s: {**row, "runs": len(row["runs"]), "waited": median(row["waits"] or [0])} for s, row in sessions.items()}}
 
 
 def cmd_usage(args) -> int:

@@ -511,7 +511,8 @@ class Admission:
         """Wait for the turn and the room of a group that starts together, and return one ticket for each of `costs`.
 
         A cost is the processes of one ticket: 1 for a server, 2 with a Headless Client. Waiting consumes no shard timeout.
-        Never ask for more while holding a ticket: hold a place for the whole command instead (arma_queue.py run)."""
+        Do not keep a ticket that ends only once another is granted: two such programs would wait for each other for ever.
+        `arma_queue.py run --servers N` holds the whole number from the start."""
         request = Request(self, costs, kind=kind, world=world, **mode)
         try:
             while True:

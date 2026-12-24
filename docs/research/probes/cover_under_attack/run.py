@@ -3,8 +3,8 @@
     python3 docs/research/probes/cover_under_attack/run.py PLAN --missions N [--fps 30|60] [--jobs 2] [--ref REV] [--hops on|off] [--out DIR]
 
 PLAN names a set of lanes in plans.json. Each mission runs the plan's lanes side by side, shifted by one place from mission to
-mission so that no lane keeps its ground. lanes.sqf describes the fight and the options. Start it through the shared queue and
-read the logs with read.py.
+mission so that no lane keeps its ground. lanes.sqf describes the fight and the options. It queues itself (tools/arma_queue.py
+status). Read the logs with read.py.
 """
 import argparse
 import json
@@ -35,12 +35,6 @@ def main():
     out = args.out or harness.TEST_OUT_DIR / "cover_under_attack" / f"{args.plan}-{run_id}"
     out.mkdir(parents=True, exist_ok=True)
     harness.check_docker_available()
-    capacity = harness.Capacity
-
-    class Limited(capacity):
-        live = property(lambda self: min(args.jobs, capacity.live.fget(self)))
-
-    harness.Capacity = Limited
     desc = (harness.MISSION_SRC_DIR / "description.ext").read_bytes().split(b"class Extended_InitPost_EventHandlers")[0]
     bad = 0
     with tempfile.TemporaryDirectory(prefix="bcombat-cua-") as temp:
@@ -65,7 +59,7 @@ def main():
                 tasks.append((harness.ShardSpec(number + 1, ["test_probe"], False, 90.0), pbo, f"m{number}", built.mod_dir))
                 metas.append(dict(run=run_id, plan=args.plan, mission=number, fps=rate, hops=args.hops, build=built.revision))
             ns = argparse.Namespace(image=harness.DEFAULT_IMAGE, volume=harness.DEFAULT_VOLUME, verbose=False, timeout=600, jobs=str(args.jobs))
-            for (spec, *_), meta, result in zip(tasks, metas, harness.dispatch(ns, run_id, tasks, server_cfg=cfg)):
+            for (spec, *_), meta, result in zip(tasks, metas, harness.dispatch(ns, run_id, tasks, server_cfg=cfg, max_live=args.jobs)):
                 report = harness.merge_reports([result], expected_tests=spec.tests)
                 meta["ok"] = report.is_success() and report.passed == spec.tests and not report.skipped
                 (out / f"m{meta['mission']:03d}.rpt").write_text(json.dumps(meta) + "\n" + "".join(result.captured_lines))
