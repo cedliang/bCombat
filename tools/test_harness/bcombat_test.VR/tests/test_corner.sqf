@@ -3,8 +3,8 @@
 //   C1: Goes to the edge when a turn is worth taking, out for a burst and back, again and again, with the open side on either hand: he hits,
 //       and fires nothing while hidden. The hold is as long as it was, and at its end everything is given back.
 //   C2: In RED Arma puts an ATTACK over his STOP. The pulse takes it off, he stays where he is, no more than two a second.
-//   C3: Given up at once, with everything returned: an order while he is hidden, an order while he is out, a PATH lock, captive,
-//       the hold released. A cover move takes him out of a turn.
+//   C3: Given up at once, with everything returned: an order or a moveTo while he is hidden and while he is out, a PATH lock,
+//       captive, the hold released. The moveTo is carried out. A cover move takes him out of a turn.
 //   C4: Suppressed while out he goes back, and no turn is begun until it has worn off.
 //       Fire that would have him run for cover sends him back to his corner, if the corner covers him from it.
 //   C5: A grenade near him: hidden or out, he is the engine's.
@@ -22,7 +22,7 @@ bcombat_allow_grenades = false;
 private _cases = [
 	["right", "corner", 1], ["left", "corner", -1], ["wall", "wall", 1],
 	["red", "corner", 1, "RED"], ["redLeft", "corner", -1, "RED"],
-	["orderHidden"], ["orderOut", "corner", -1], ["path"], ["captive"], ["release", "corner", -1], ["cover"],
+	["orderHidden"], ["orderOut", "corner", -1], ["sentHidden", "corner", -1], ["sentOut"], ["path"], ["captive"], ["release", "corner", -1], ["cover"],
 	["suppressed"], ["grenade"], ["posed", "corner", -1], ["nobody"], ["duck", "corner", -1], ["lockFire"], ["lockMove", "corner", -1], ["short", "corner", 1, "YELLOW", 14]
 ];
 private _lanes = [_cases, [3200, 5200, 0]] call compile preprocessFileLineNumbers "tests\corner_fixture.sqf";
@@ -84,9 +84,10 @@ diag_log text format ["[BCT_CORNER] seated=%1 after %2 s", _seated, time - ((_la
 
 // Each case waits for a state of the routine, acts, and looks again a moment later. All at once, or the holds would run out.
 private _away = { _this doMove (_this getRelPos [25, 180]); };
+private _send = { _this setVariable ["BCT_sentFrom", getPosASL _this]; _this moveTo (_this getRelPos [25, 180]); };
 private _shells = createHashMap;
 private _acts = [
-	["orderHidden", ["hold"], _away], ["orderOut", ["fire"], _away], ["path", ["out"], { _this disableAI "PATH"; }], ["captive", ["out", "fire"], { _this setCaptive true; }],
+	["orderHidden", ["hold"], _away], ["orderOut", ["fire"], _away], ["sentHidden", ["hold"], _send], ["sentOut", ["out"], _send], ["path", ["out"], { _this disableAI "PATH"; }], ["captive", ["out", "fire"], { _this setCaptive true; }],
 	["release", ["fire", "back", "fix"], { [_this, "move"] call bcombat_fnc_owner_release; }],
 	["cover", ["out", "fire"], {
 		private _to = _this getRelPos [9, 180];
@@ -157,6 +158,11 @@ while { time < _actBy && { count _acted < count _acts || { time < selectMax (val
 	sleep 0.01;
 };
 [count _acted, count _acts, format ["fixture: every case came up (%1)", keys _acted]] call BCT_assertEqual;
+{
+	private _u = (_x call _ofName) get "u";
+	private _on = _u distance2D (_u getVariable ["BCT_sentFrom", getPosASL _u]);
+	[_on > 3, format ["C3 %1: the mission's moveTo is carried out (%2 m on)", _x, _on]] call BCT_assertTrue;
+} forEach ["sentHidden", "sentOut"];
 [_turnsUnderFire, 0, "C4 no turn is begun or gone on with while suppressed"] call BCT_assertEqual;
 ((["suppressed"] call _of) get "u") setSuppression 0;
 private _posed = (["posed"] call _of) get "u";

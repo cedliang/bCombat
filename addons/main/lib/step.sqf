@@ -16,9 +16,9 @@
 //
 // [unit, mark ASL, facing or -1, options] call bcombat_fnc_step_start returns the step's record, a HashMap whose
 // "result" is "" while it runs, "arrived" or "there" when he stands at the mark, else why not. The caller owns the
-// soldier: a step claims nothing and asks no admission. It switches nothing off either: under a STOP a stride runs to its
-// mark without, and a lock found on him while he steps is always the mission's. Only the engine's ATTACK, once it has begun
-// to walk him, can keep a stride from starting. The caller takes it off first (bcombat_fnc_attack_pulse).
+// soldier: a step claims nothing and asks no admission. It switches nothing off either: a path to the mark does what taking
+// Arma's MOVE off would do, and a lock found on him while he steps is always the mission's. Only the engine's ATTACK, once it
+// has begun to walk him, can keep a stride from starting. The caller takes it off first (bcombat_fnc_attack_pulse).
 
 // How a stride is stopped: "move" lets the walk play out into the stop, "switch" ends it in the same frame, 0.4 s
 // sooner and with a visible snap of the pose.
@@ -90,6 +90,12 @@ bcombat_fnc_step_locked = {
 	""
 };
 
+// False when a mission has set him a stance other than the one he steps in.
+bcombat_fnc_step_stance_free = {
+	params ["_unit", "_pose"];
+	toUpperANSI (unitPos _unit) in ["AUTO", toUpperANSI _pose, toUpperANSI (_unit getVariable ["bcombat_stance", ""])]
+};
+
 // Seconds Arma lets pass between two moves of this soldier. What his last step showed holds for a minute. Otherwise it
 // is what a server was measured to do. With a screen it is taken to be every frame, and his first jump corrects it.
 bcombat_fnc_step_interval = {
@@ -134,7 +140,7 @@ bcombat_fnc_step_plan = {
 	if ((_plan get "why") != "") exitWith { _plan };
 	if (_pose == "") then { _pose = [_unit] call bcombat_fnc_step_pose; };
 	if (_pose == "") exitWith { _plan set ["why", "pose"]; _plan };
-	if !(toUpperANSI (unitPos _unit) in ["AUTO", toUpperANSI _pose, toUpperANSI (_unit getVariable ["bcombat_stance", ""])]) exitWith { _plan set ["why", "mission stance"]; _plan };
+	if !([_unit, _pose] call bcombat_fnc_step_stance_free) exitWith { _plan set ["why", "mission stance"]; _plan };
 	private _from = getPosASL _unit;
 	private _dist = _from distance2D _mark;
 	if (_facing < 0) then { _facing = getDir _unit; };
@@ -174,7 +180,7 @@ bcombat_fnc_step_start = {
 		["unit", _unit], ["mark", _mark], ["plan", _plan], ["commands", _commands], ["boxes", _boxes], ["stopBy", _options getOrDefault ["stopBy", bcombat_step_stop_by]],
 		["result", _plan get "why"], ["abort", ""], ["state", "turn"], ["start", time], ["from", _pos], ["pos", _pos], ["stillAt", time],
 		["turnAt", time], ["interval", _plan getOrDefault ["interval", 0.2]], ["jump", 0], ["jumps", 0], ["again", true],
-		["orderAt", -1], ["orders", 0], ["stopAt", -1], ["stops", 0], ["stopPos", []], ["onJump", false], ["shownAt", -1]
+		["orderAt", -1], ["orders", 0], ["stopAt", -1], ["stops", 0], ["stopPos", []], ["onJump", false], ["shownAt", -1], ["before", expectedDestination _unit]
 	];
 	if ((_step get "result") != "") exitWith { _step };
 	_unit setVariable ["bcombat_step", _step];
@@ -218,6 +224,7 @@ bcombat_fnc_step_end = {
 	if (isNull _unit) exitWith {};
 	_unit setVariable ["bcombat_step", nil];
 	private _pos = getPosASL _unit;
+	if (local _unit && { alive _unit }) then { [_unit, _step] call bcombat_fnc_step_path_end; };
 	_step set ["error", _pos distance2D (_step get "mark")];
 	_step set ["faced", getDir _unit];
 	if ((_step get "jumps") < 2 || { !(_step get "onJump") }) exitWith {};
@@ -254,11 +261,36 @@ bcombat_fnc_step_ask_stop = {
 	_step set ["stops", (_step get "stops") + 1];
 };
 
+// A path to the mark, set again in every frame until the stop. Without it Arma often lets the stride play and does not let it
+// move him: in fights in a third of the steps of men who had walked to their cover (docs/plans/corner_routine.md). A path
+// that Arma has finished holds him just as well, which is why once is not enough, and one that it has to plan anew in every
+// frame does too, so no replanning is asked for.
+bcombat_fnc_step_path = {
+	params ["_unit", "_step"];
+	_unit setDestination [ASLToATL (_step get "mark"), "LEADER DIRECT", false];
+};
+// Arma would walk him the rest of a step that was broken off, even under his STOP. This is the destination its own doStop
+// leaves behind. Somebody else's order or destination is left as it is.
+bcombat_fnc_step_path_end = {
+	params ["_unit", "_step"];
+	if ((_step get "orderAt") < 0 || { !(currentCommand _unit in (_step get "commands")) } || { [_unit, _step get "before"] call bcombat_fnc_step_sent }) exitWith {};
+	_unit setDestination [getPosATL _unit, "DoNotPlan", true];
+};
+// True when somebody has sent him somewhere by a moveTo since _before, his expectedDestination then. That leaves his STOP as it
+// is. The path above does not show there.
+bcombat_fnc_step_sent = {
+	params ["_unit", "_before"];
+	if (currentCommand _unit != "STOP") exitWith { false };
+	private _now = expectedDestination _unit;
+	(_now param [1, ""]) in ["LEADER PLANNED", "LEADER DIRECT"] && { (_now select [0, 2]) isNotEqualTo (_before select [0, 2]) }
+};
+
 bcombat_fnc_step_ask_stride = {
 	params ["_unit", "_step"];
 	private _plan = _step get "plan";
 	private _anim = _plan get "anim";
 	_unit playMoveNow _anim;
+	[_unit, _step] call bcombat_fnc_step_path;
 	// One request is one cycle of a second and a half. A longer way gets the next behind it.
 	if ((_step get "orders") == 0) then {
 		private _cycle = 1.5 * (_plan get "speed");
@@ -282,8 +314,10 @@ bcombat_fnc_step_tick = {
 	// An order, a lock or a grenade that came while he steps ends it where he is.
 	private _lock = [_unit, _step get "commands"] call bcombat_fnc_step_locked;
 	if (_lock != "") exitWith { [_unit, _lock] call bcombat_fnc_step_stop; };
+	if ([_unit, _step get "before"] call bcombat_fnc_step_sent) exitWith { [_unit, "sent"] call bcombat_fnc_step_stop; };
 
 	private _plan = _step get "plan";
+	if !([_unit, _plan get "pose"] call bcombat_fnc_step_stance_free) exitWith { [_unit, "mission stance"] call bcombat_fnc_step_stop; };
 	private _speed = _plan get "speed";
 	private _mark = _step get "mark";
 	private _pos = getPosASL _unit;
@@ -302,6 +336,8 @@ bcombat_fnc_step_tick = {
 	private _anim = toLowerANSI (animationState _unit);
 	// A mission plays an animation on him. It is left alone.
 	if !(_anim call bcombat_fnc_step_own_anim) exitWith { [_unit, "animation"] call bcombat_fnc_step_stop; };
+
+	if ((_step get "orderAt") >= 0 && { (_step get "stopAt") < 0 }) then { [_unit, _step] call bcombat_fnc_step_path; };
 
 	switch (_step get "state") do {
 		case "turn": {

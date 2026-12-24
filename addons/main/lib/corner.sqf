@@ -827,6 +827,7 @@ bcombat_fnc_corner_tick = {
 	if !(([_unit] call bcombat_fnc_cover_hold) isEqualRef (_r get "hold")) exitWith { [_r, "hold over"] call bcombat_fnc_corner_end; };
 	[_r, _unit] call bcombat_fnc_corner_sight;
 	if ([_unit] call bcombat_fnc_step_active) then { [_r, _unit] call bcombat_fnc_corner_keep; };
+	if (_state in ["seat", "hold", "out", "fire", "back", "fix"] && { [_unit, _r get "before"] call bcombat_fnc_step_sent }) exitWith { [_r, "sent"] call bcombat_fnc_corner_give_way; };
 	switch (_state) do {
 		case "ask": { [_r, _unit] call bcombat_fnc_corner_tick_ask; };
 		case "watch": { [_r, _unit] call bcombat_fnc_corner_tick_watch; };
@@ -948,6 +949,7 @@ bcombat_fnc_corner_tick_wait = {
 	if (_barred != "") exitWith { _r set ["why", _barred]; };
 	if !([_r, _unit, "seat"] call bcombat_fnc_corner_take) exitWith {};
 	private _offer = _r get "offer";
+	_r set ["before", expectedDestination _unit];
 	_r set ["seats", (_r get "seats") + 1];
 	if (bcombat_action_record > 0) then { [_r, "corner seat", _offer get "anchor"] call bcombat_fnc_corner_act_open; };
 	if ((_r get "fired") < 0) then {

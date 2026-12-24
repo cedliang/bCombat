@@ -5,6 +5,9 @@ For [the plan](../../../plans/corner_routine.md). A whole fight says little abou
 - [arms.sqf](arms.sqf) — the coin. It is put at the end of `addons/main/lib/corner.sqf` in a scratch build and never committed there.
 - [arms.py](arms.py) — hits dealt, hits taken, men killed and own death in the 30 s after the toss, with 95% intervals by soldier.
 - [others.sqf](others.sqf) — how often a look that finds no corner would find one against another enemy he knows of. Put in the same way, changes nothing.
+- [hush.sqf](hush.sqf) — the coin for holding his fire while hidden: the soldiers go to the corner alike, and one half may fire. Put in the same way, read with `arms.py`, and its own lines `[CRH]` count the rounds fired while hidden.
+- [stride.sqf](stride.sqf), read with [stride.py](stride.py) — a coin for every step: the stride alone, with `MOVE` off, or with a path to the mark. Only fights show the difference.
+- [test_probe_hold_fire.sqf](test_probe_hold_fire.sqf), [test_probe_stride_free.sqf](test_probe_stride_free.sqf) — whether his fire and Arma's planner can be kept off without switching a feature of his off. Tests for the harness: copied into its `tests` folder, named in `initServer.sqf`, run with `--pool -k test_probe_`, never committed there. The second one found nothing wrong with a stride alone, because its soldiers had not walked to their place before. `stride.sqf` is the answer that counts.
 
 ```sh
 cat docs/research/probes/corner_routine/arms.sqf >> addons/main/lib/corner.sqf
@@ -19,4 +22,4 @@ Both sides of `ab` are the same build here and both count. With `--scenario` nam
 
 What the coin holds still: all that leads up to it is alike in both arms and gives no command, the soldiers are of one kind, and the fight is the same. What it does not: a soldier of one arm can shoot the soldier of the other, or draw fire away from him, and one man can be tossed for several times.
 
-The first run of 26 December 2026 tossed the coin earlier, when a corner was offered to a holder or to a run (this file at `54662181`). It is the one that showed that moving the end of a run to the corner costs men. Since then the coin comes at the moment he would go to the corner.
+The first run of 25 December 2026 tossed the coin earlier, when a corner was offered to a holder or to a run (this file at `54662181`). It is the one that showed that moving the end of a run to the corner costs men. Since then the coin comes at the moment he would go to the corner.

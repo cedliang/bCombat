@@ -1,6 +1,6 @@
 # Fighting from a corner: the driven step and the corner routine
 
-[Roadmap: what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · Built and through its test, 26 December 2026, not watched yet · Base `271fdcd8` · Work `claude/corner_routine`
+[Roadmap: what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · Built and through its test, 25 December 2026, not watched yet · Base `271fdcd8` · Work `claude/corner_routine`
 
 ## Decision and scope
 
@@ -19,7 +19,7 @@ The six choices of the research are answered for now by the coordinator on the m
 | --- | --- | --- |
 | Stop a step by `switchMove` | No, the stride plays out | `bcombat_step_stop_by = "switch"` |
 | Pulse his combat mode against an engine `ATTACK` in RED | Yes, for a seated soldier only | `bcombat_corner_pulse = false` |
-| Hold fire while hidden | Yes, inside the routine only | `bcombat_corner_hush = false` |
+| Hold fire while hidden | Yes, inside the routine only, and by his weapon's shot timer instead of a lock ([why](#the-missions-locks)) | `bcombat_corner_hush = false` |
 | The cover move aims at the spot | Built, tried, and off since: it cost men ([below](#results-and-handoff)) | `bcombat_corner_aim = true` |
 | The shipped lean | Left as it is | |
 | How long he is kept | The hold's rules, unchanged | |
@@ -29,7 +29,7 @@ The six choices of the research are answered for now by the coordinator on the m
 [The step and the corner](../research/step_and_corner.md) holds the measurements and a working prototype in lanes at 40 m.
 
 - **Confirmed there** — One step seats him within 0.15 m from up to 1.5 m away. A kneeling lean brings the first round 0.75 s after the word, a step 1.5 s. Hidden again after 0.8 to 1.1 s. The pulse kept him in 64 of 64 lanes in RED. bCombat's own hold at the same corner hit in 1 of 12.
-- **Confirmed in the code** — While a hold runs, no task does, so nothing in the registry speaks for him. `bcombat_fnc_can_reposition` is false while `MOVE` is off, except for a hop. The voluntary layer goes quiet while `FIREWEAPON` is off. The pause of an engine `ATTACK` ends for good once its guard says no.
+- **Confirmed in the code** — While a hold runs, no task does, so nothing in the registry speaks for him. The pause of an engine `ATTACK` ends for good once its guard says no.
 - **Hypothesis** — In fights the routine raises hits a hold by more than hits taken a hold. It fails if few holds stand near a corner he can recognise (11% on a village map), if the threat is seldom placed well enough to ask, or if enemies move so much that the corner found is soon wrong. The shares below tell which.
 - **Verify** — How it behaves with several enemies, with a squad round him, and on a Headless Client.
 
@@ -62,24 +62,23 @@ The six choices of the research are answered for now by the coordinator on the m
 
 | Command | When | Given back |
 | --- | --- | --- |
-| `disableAI "MOVE"` (`bcombat_step_ai_state`) | From the first frame of a stride until he stands, 1 to 2 s | At the end of the step, whatever ended it |
-| `disableAI "FIREWEAPON"` (`bcombat_corner_ai_state`) | While seated and hidden from every enemy he can place | When he is out, and at every end |
+| `setWeaponReloadingTime` | In every frame while seated and hidden from every enemy he can place | Nothing to give back: a frame later he may fire |
 | `playMoveNow`, `playMove`, `playActionNow` | The stride, its stop, the lean and its end | The rifle stop of his stance |
 | `setVectorDir` | Turning at rest at a man's rate, small corrections in the stride | |
 | `setUnitPosWeak "Middle"` | While seated, under bCombat's stance tag | `AUTO` at the end, if the tag is still the routine's |
-| `setUnitCombatMode` | The pulse, seated and hidden, at most twice a second | In the same call |
+| `setUnitCombatMode` | The pulse, seated and hidden or before and during a step, at most twice a second | In the same call |
 
-**A feature is one flag.** If a mission locks `MOVE` or `FIREWEAPON` while the routine has it off, nothing shows it. Where the lock includes `ANIM`, as `disableAI "ALL"` and posing scripts do, both are owed until `ANIM` is back. A lone lock in that moment is lifted by the hand-back. That is documented in the [inventory](../command_ownership.md), and the time is kept short.
+**No feature of his is switched off,** so a lock found on him is always the mission's: it ends what it forbids, and it stays ([The mission's locks](#the-missions-locks)). The first build switched `FIREWEAPON` and `MOVE` off for a time, and a mission's lone lock given meanwhile went when it gave them back.
 
-**Rejected.** The routine as a task that runs as long as he is seated: it would hide the hold from the sweep that ends it, and every reaction would have to preempt it. A rewrite of the held edge walk (`bcombat_fnc_task_peek`): its rules belong to the halt posture, and it stays for places without a corner. Holding `MOVE` off for the whole time: Arma then plans nothing for him, and the way out on release was seen in the lanes.
+**Rejected.** The routine as a task that runs as long as he is seated: it would hide the hold from the sweep that ends it, and every reaction would have to preempt it. A rewrite of the held edge walk (`bcombat_fnc_task_peek`): its rules belong to the halt posture, and it stays for places without a corner. Holding `MOVE` off for the whole time: Arma then plans nothing for him, and the way out on release was seen in the lanes. Holding his fire by unit combat mode GREEN: a script cannot tell its own GREEN from a mission's, and an explicit `doFire` outranks it.
 
 ## Implementation and verification
 
 | Step | Functions or files | Check and expected outcome |
 | --- | --- | --- |
-| The step | `lib/step.sqf`; `can_reposition`, `settle_ai_state`, `on_unit_local` | VR: arrives, refused under each lock, through a wall, through a man; `MOVE` back at each end |
+| The step | `lib/step.sqf`; `on_unit_local` | VR: arrives, refused under each lock, through a wall, through a man; ended by each lock and order, which stay |
 | The recogniser | `lib/corner.sqf` | VR: the maintainer's three cases |
-| The routine | `lib/corner.sqf`; one line each in `task_set`, `owner_release`, `cover_hold_begin`, `cover_dispatch`, the maintenance sweep, the `ATTACK` pause, three guards | VR: seat, turn, back; gives way; the pulse bounded; off equals master; hand-over between machines |
+| The routine | `lib/corner.sqf`; one line each in `task_set`, `owner_release`, `cover_hold_begin`, `cover_dispatch`, the maintenance sweep, the `ATTACK` pause, one guard | VR: seat, turn, back; gives way; the pulse bounded; off equals master; hand-over between machines |
 | Records | `lib/action.sqf` table | One act for each turn ("corner turn") and one for each seat ("corner seat"), one count for each refused offer, for each run that asked ("corner aim") and for each hold's end with the reason it brought no turn ("corner end") |
 | Fights | `ab --base . --head . --head-setting bcombat_dev_body=true`, `bench_corner` from `claude/cover_scenes`, `tools/panel.py` | See below |
 
@@ -156,6 +155,65 @@ The last two are the scenes where nothing should change. One mission on the side
 
 A kneeling lean carries the body 0.22 to 0.27 m aside. A solid face in front can keep it where it is, and only the head comes over. In a probe without bCombat this happened up to 1.4 to 1.6 m from the face and depended on the object and on how it slants: a concrete wall turned by 8 to 45 degrees, a stone wall by 30 and more, a container or an H-barrier almost never, though both did it in fights at 1.2 to 1.5 m. No rule was found that predicts it, so the routine asks for 1.2 m of room, sees after the lean whether his feet moved, and takes steps from then on.
 
+### The mission's locks
+
+A feature is one flag: a script that switches it off cannot see that a mission wanted it off as well. The build that fought the 96 fights switched `FIREWEAPON` off while he hid and `MOVE` while he stepped. Now neither is touched.
+
+**His fire** is held by `setWeaponReloadingTime`: in every frame his weapon is put back to the moment right after a shot, 0.15 s from the next one. Six ways in the open against a man in full view, 4.5 s each ([probe](../research/probes/corner_routine/test_probe_hold_fire.sqf)):
+
+| Way | Rounds while held, a man | First round after the release, s |
+| --- | --- | --- |
+| Nothing | 9.6 | 0.2 |
+| `disableAI "FIREWEAPON"` | 0.3 | 0.2 |
+| The shot timer, all the time between two shots | 0.1 | 0.2; a heavy rifle or one with a bolt 0.5 to 2.1 |
+| **The shot timer, 0.15 s of it** | 0 | 0.2; those rifles 0.3 to 0.5 |
+| Unit combat mode GREEN | 0.7 | 0.2 |
+| Unit combat mode BLUE | 9.3, it does not stop a man under a `doTarget` | 0.2 |
+
+A burst already begun can end first, as under the lock. It holds at 10 frames a second as well. He goes on aiming and changes magazines meanwhile in the same 3.2 to 3.7 s. Its state lasts one frame, so there is nothing for a mission to lose and nothing to restore. Not looked at: whether a player beside him sees the bolt of his weapon stand back.
+
+**A stride with `MOVE` on** often plays without moving him. In fights 124 of 337 steps had gone nowhere 0.7 s after the stride showed, some for ten seconds and more, and one turn in three ended as "never out". VR lanes had not shown it, where 96 of 96 arrived: it takes a man whom Arma has walked to his place. A coin for every step, in 120 fights ([stride.sqf](../research/probes/corner_routine/stride.sqf), runs `ab1-4d0e09d59912`, `ab1-00b2c2530b48`, `ab1-cb87cf7bed49`, `ab1-c43c49cdf2d8`, `ab1-37a3b685cf60`, `ab1-899721229b52`):
+
+| Way | Steps | Not moved after 0.7 s | Over 4 s |
+| --- | --- | --- | --- |
+| `disableAI "MOVE"` | 573 | 0% | 0% |
+| The stride alone | 389 | 37% | 34% |
+| `PATH`, or `TARGET` and `AUTOTARGET` off; the pulse; `forceSpeed`; `limitSpeed`; `setVelocity`; a `moveTo` to where he stands | 44 to 118 each | 29 to 46%, a `moveTo` to his own place 7% | 28 to 50% |
+| One `moveTo` to the mark | 133 | 3% | 13% |
+| `setDestination` to the mark in every frame, replanning asked for | 273 | 16% | 10% |
+| **The same without replanning, until the stop** | 352 | 2% | 0% |
+
+The last one is built. Seconds for a step, median and worst tenth: 1.64 and 2.3, with `MOVE` off 1.65 and 2.2. He stands as near the mark (0.04 m, nine in ten within 0.09). So Arma pins a man at rest unless a path is alive, and a path to where the stride takes him anyway is enough. Arma would walk the rest of a step that is broken off, even under his `STOP` (16 of 20). So the step ends with the destination that Arma's own `doStop` leaves (`DoNotPlan` at his place): 0 of 20.
+
+An `ATTACK` of Arma over the `STOP` in RED stops a stride too: begun under it, 16 of 32 steps ended up to 1.15 m short after 4 to 9 s. With the pulse in the same frame before the step 100 of 100 arrived. An `ATTACK` that came in the middle of a stride kept 2 of 37 from arriving, so the pulse goes on during the step.
+
+**What a mission can do in the second of a step, and what happens then:**
+
+| The mission gives | He |
+| --- | --- |
+| A lock of `PATH`, `MOVE`, `ANIM` or everything; captive; garrisoned; `forceSpeed 0`; a vehicle; remote control | Stops where he is, less than a metre on. The routine is over. The lock stays |
+| An order to move, or a `moveTo` | The same, and he carries it out. A `moveTo` leaves his `STOP` as it is. It is read from `expectedDestination`, which the step's own path does not touch |
+| A lock of `FIREWEAPON`, or hold fire | Ends the step, comes out no more, fires no round, stays behind his corner for the rest of the hold. The lock stays |
+| A stance | Stops and takes it. No further turn |
+| Another place (`setPos`), `attachTo`, an animation (`switchMove`, `playMove`) | The step ends in that frame, and the animation plays on |
+| Locks of targeting, cover, suppression | Goes on with the step. No further turn |
+| `doStop`, `doWatch`, `setDir` | **Not seen.** His own `STOP` reads the same, as in every cover hold of the mod, and at the end of the hold he returns to his squad. The step turns him back to where he was to face |
+| `setDestination` | **Not seen,** no command reads it back. The path to the mark replaces it for the rest of the second, and at the end he stays. A script that steers a man this way does it in every frame and has him back in the next one. Under a `STOP` nobody was found to use it |
+
+The direct hop still switches `MOVE`, `TARGET` and `AUTOTARGET` off while it runs, with the [known limit](../command_ownership.md). It was not touched here.
+
+**What holding his fire is worth.** A coin when he sets off for the corner: fire held while hidden, or not ([hush.sqf](../research/probes/corner_routine/hush.sqf), 48 fights, run `ab1-679048937760`). The rule, written before: it goes off by default if hits dealt less hits taken are worse with it, the whole interval below nought.
+
+| For each man in the 30 s after | Fire not held (349) | Held (353) | Difference, 95% |
+| --- | --- | --- | --- |
+| Rounds fired while hidden, into his own cover for the most part | 0.32 | 0.03 | |
+| Hits dealt | 0.28 | 0.32 | −0.08 to +0.16 |
+| Hits taken | 0.30 | 0.24 | −0.18 to +0.04 |
+| Killed | 0.08 | 0.05 | −0.07 to 0 |
+| Dealt less taken | −0.02 | +0.08 | −0.07 to +0.26 |
+
+It stays on. What it saves for certain is 0.3 rounds a man. That it saves him hits is likely and not shown. Without it the routine would do. Both arms had the strides that did not move him, so the figures for hits are lower than the routine's own.
+
 ### What it costs the machine
 
 One look for a corner takes 3.4 ms by the mean and up to 10 in one of twenty, in fights on a host shared with other runs (0.6 to 2.4 ms in the test). One soldier a frame looks, four times a hold at most, five seconds apart.
@@ -174,7 +232,7 @@ Four things are missing:
 ### Checked
 
 - `hemtt check` and build without a warning, `self-test` passing.
-- The suite with a Headless Client: 111 of 111, no script error, `test_hc_locality` passing. After it only the bid's third argument was added, which nothing uses yet, and one test of the corner waits longer for a turn. The tests of the step and the corner were run again, `test_corner` and `test_corner_moment` ten times each, `test_hc_corner` sixteen times. (That one first failed once in eight: a client that has just joined can get the server's settings after the test has set its own. The test now sets them again.)
+- The suite with a Headless Client: @SUITE@
 - `test_step`, `test_corner_find`, `test_corner`, `test_corner_moment`, `test_hc_corner` are new.
 - The mission to watch runs on a server with "bCombat's corner routine" as the one who fights.
 

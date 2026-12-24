@@ -5,7 +5,8 @@
 //   T2: Refused before the first stride, and nothing changed: under each mission lock, a mission's stance, an order, captive,
 //       wounded legs, a pistol in hand, a mark too far or where he stands, a wall or a man on the way.
 //   T3: A lock or an order in the middle of a stride ends it: he stands within a second and a half, less than a metre further
-//       on. So does a mission that puts him somewhere else or plays an animation on him, and the animation goes on.
+//       on. So does a mission that puts him somewhere else, plays an animation on him or sends him on by a moveTo, and the
+//       animation and the moveTo go on.
 //   T4: What a mission locks in the middle of a stride stays locked: MOVE alone, and everything.
 //   T5: The caller's own stop, death and deletion in the middle of a stride. No handler is left when the last step is over.
 
@@ -43,7 +44,7 @@ private _walks = [
 private _steppers = [];
 { _steppers pushBack ([[10 * _forEachIndex, 0, 0], _x select 1] call _spawn); } forEach _walks;
 private _locked = [[0, 40, 0]] call _spawn;
-private _broken = ["PATH", "FORMATION", "order", "captive", "stop", "dead", "deleted", "pose", "MOVE", "moved", "animation"] apply { [_x, [[10 * count _all, 80, 0]] call _spawn] };
+private _broken = ["PATH", "FORMATION", "order", "captive", "stop", "dead", "deleted", "pose", "MOVE", "moved", "animation", "stance", "sent"] apply { [_x, [[10 * count _all, 80, 0]] call _spawn] };
 private _other = [[1.1, 40, 0]] call _spawn;
 { [[_x, 8] call BCT_waitUnitInit, "unit init"] call BCT_assertTrue; } forEach _all;
 { [_x, _x, getPosATL _x, [], time + 300, time + 300] call BCT_fakeCoverHold; } forEach _all;
@@ -102,6 +103,7 @@ isNil {
 		["garrisoned", { _this setVariable ["bcombat_garrisoned", true] }, { _this setVariable ["bcombat_garrisoned", nil] }, "garrisoned"],
 		["a mission's stance", { _this setUnitPos "UP" }, { _this setUnitPos "AUTO"; _this setUnitPosWeak "Middle" }, "mission stance"],
 		["wounded legs", { _this setHitPointDamage ["HitLegs", 0.6] }, { _this setDamage 0 }, ["wounded", "cannot move"]],
+		["tied to something", { _this attachTo [_other] }, { detach _this }, "attached"],
 		["a pistol in hand", { _this selectWeapon (handgunWeapon _this) }, { _this selectWeapon (primaryWeapon _this) }, "weapon"]
 	];
 	[[[-4, 0, 0]] call _why, "too far", "T2 a mark 4 m away"] call BCT_assertEqual;
@@ -148,6 +150,8 @@ isNil {
 			case "deleted": { deleteVehicle _u; };
 			case "pose": { _u disableAI "ALL"; };
 			case "MOVE": { _u disableAI "MOVE"; };
+			case "stance": { _u setUnitPos "UP"; };
+			case "sent": { _u moveTo (_u getRelPos [30, 0]); };
 			case "moved": { _u setPosASL ((getPosASL _u) vectorAdd [0, 12, 0]); };
 			case "animation": { _u switchMove "Acts_CivilTalking_1"; };
 		};
@@ -156,7 +160,8 @@ isNil {
 sleep 0.12;
 private _expected = createHashMapFromArray [
 	["PATH", ["PATH lock"]], ["order", ["order MOVE"]], ["captive", ["captive"]], ["stop", ["caller"]], ["dead", ["dead"]], ["deleted", ["deleted"]], ["pose", ["PATH lock", "ANIM lock"]],
-	["MOVE", ["MOVE lock"]], ["moved", ["moved"]], ["animation", ["animation"]]
+	["MOVE", ["MOVE lock"]], ["moved", ["moved"]], ["animation", ["animation"]],
+	["stance", ["mission stance"]], ["sent", ["sent"]]
 ];
 {
 	_x params ["_case", "_u", "_step"];
@@ -174,6 +179,7 @@ sleep 1.5;
 	if (_case == "animation") then {
 		[(toLowerANSI (animationState _u)) find "acts_" == 0, format ["T3 the mission's animation goes on (%1)", animationState _u]] call BCT_assertTrue;
 	};
+	if (_case == "stance") then { [stance _u, "STAND", "T3 he has taken the mission's stance"] call BCT_assertEqual; };
 	if (_case == "moved") then {
 		private _on = (getPosASL _u) distance2D ((_at select _forEachIndex) vectorAdd [0, 12, 0]);
 		[_on < 1 && { ([_u] call bcombat_fnc_step_pose) == "Middle" }, format ["T3 he stands %1 m from where the mission put him (%2)", _on, animationState _u]] call BCT_assertTrue;
@@ -195,6 +201,17 @@ sleep 1.5;
 private _posed = (_broken select 7) select 1;
 _posed enableAI "ANIM";
 sleep 3;
+{
+	private _case = _x;
+	private _index = _runs findIf { _x select 0 == _case };
+	private _u = (_runs select _index) select 1;
+	private _on = (getPosASL _u) distance2D (_at select _index);
+	if (_case == "sent") then {
+		[_on > 3, format ["T3 the mission's moveTo is carried out (%1 m on, %2)", _on, currentCommand _u]] call BCT_assertTrue;
+	} else {
+		[_on < 1, format ["T3 %1: he does not walk the rest of the way by himself (%2 m on, %3)", _case, _on, animationState _u]] call BCT_assertTrue;
+	};
+} forEach ["stop", "sent"];
 { [_x checkAIFeature "MOVE", false, "T4 MOVE stays off until the mission gives it back"] call BCT_assertEqual; } forEach [_posed, (_broken select 8) select 1];
 [bcombat_steps isEqualTo [] && { bcombat_step_pfh == -1 }, "T5 no step and no handler is left"] call BCT_assertTrue;
 
