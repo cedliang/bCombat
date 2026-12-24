@@ -104,6 +104,7 @@ private _tests = [
 	["test_c3_hop_guards", "tests\test_c3_hop_guards.sqf"],
 	["test_c3_hop_extensions", "tests\test_c3_hop_extensions.sqf"],
 	["test_hop_motion", "tests\test_hop_motion.sqf"],
+	["test_wounded_hop", "tests\test_wounded_hop.sqf"],
 	["test_cover_slot", "tests\test_cover_slot.sqf"],
 	["test_attack_cover", "tests\test_attack_cover.sqf"],
 	["test_attack_codex", "tests\test_attack_codex.sqf"],
@@ -121,6 +122,7 @@ private _tests = [
 private _bench = [
 	["bench_detour", "bench\bench_detour.sqf"],
 	["bench_hop", "bench\bench_hop.sqf"],
+	["bench_wounded_hop", "bench\bench_wounded_hop.sqf"],
 	["bench_evasive_cover", "bench\bench_evasive_cover.sqf"],
 	["bench_contact_loss", "bench\bench_contact_loss.sqf"],
 	["bench_close_awareness", "bench\bench_close_awareness.sqf"],
