@@ -181,16 +181,16 @@ private _u5 = _late get "unit";
 [[{ [_u5] call BCT_msSteady }, 15, 0.01] call BCT_waitUntil, "U5 he stands upright and ready"] call BCT_assertTrue;
 private _to = (getPosATL _u5) vectorAdd [0, 6, 0];
 _to set [2, 0];
-private _plan = createHashMap;
+private _plan = [_u5, _to, "", -1, true, false, createHashMap, true] call bcombat_fnc_hop_probe;
 _u5 setUnitPosWeak "MIDDLE";
 _u5 playMoveNow "AmovPknlMstpSrasWrflDnon";
 // The last dry run before he begins to go down.
 private _goes = [{
-	private _late = [_u5, _to, "", -1, true, false, createHashMap, true] call bcombat_fnc_hop_probe;
-	if (_late getOrDefault ["gait", ""] == "upright") then { _plan = _late; };
+	private _new = [_u5, _to, "", -1, true, false, createHashMap, true] call bcombat_fnc_hop_probe;
+	if (_new getOrDefault ["gait", ""] == "upright") then { _plan = _new; };
 	(toLowerANSI animationState _u5) find "_amovpknl" > 0
 }, 4, 0.01] call BCT_waitUntil;
-[_goes && { time - (_plan getOrDefault ["at", -9]) < 0.25 }, format ["U5 fixture: a fresh plan that says upright (%1)", _plan getOrDefault ["gait", "none"]]] call BCT_assertTrue;
+[_goes && { _plan getOrDefault ["gait", ""] == "upright" } && { time - (_plan getOrDefault ["at", -9]) < 0.25 }, format ["U5 fixture: a fresh plan that says upright (%1)", _plan getOrDefault ["gait", "none"]]] call BCT_assertTrue;
 private _started = [_u5, _plan] call bcombat_fnc_hop_start;
 [[_started getOrDefault ["result", "none"], _started getOrDefault ["move", ""]], ["", _crouched], "U5: he runs crouched"] call BCT_assertEqual;
 [_u5] call bcombat_fnc_hop_stop;
