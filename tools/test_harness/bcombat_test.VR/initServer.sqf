@@ -23,6 +23,7 @@ private _tests = [
 	["test_skill_baseline", "tests\test_skill_baseline.sqf"],
 	["test_alertness", "tests\test_alertness.sqf"],
 	["test_hold_fire", "tests\test_hold_fire.sqf"],
+	["test_fire_order", "tests\test_fire_order.sqf"],
 	["test_waypointless_movement", "tests\test_waypointless_movement.sqf"],
 	["test_tasks", "tests\test_tasks.sqf"],
 	["test_cover_launch", "tests\test_cover_launch.sqf"],

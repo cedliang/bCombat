@@ -968,7 +968,9 @@ bcombat_fnc_task_fire_engage = {
 
 		[_unit] call bcombat_fnc_lof_retire_suppress;
 		_state set ["directActive", true];
-		_unit doFire _enemy;
+		// Never doFire: the engine lets that order outrank hold fire until the target dies, and doTarget objNull does
+		// not take it back. Under YELLOW and RED he opens fire on an assigned target just as soon and as often.
+		_unit doTarget _enemy;
 		if (bcombat_allow_lof_safety) then {
 			[_unit, _enemy, false, -1, true, true] call bcombat_fnc_lof_watch_set;
 		};
