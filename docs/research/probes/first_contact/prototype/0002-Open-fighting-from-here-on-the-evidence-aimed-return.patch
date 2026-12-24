@@ -1,0 +1,126 @@
+From 5c6996527bfecbb126f5588fc3bfd47aba2369b3 Mon Sep 17 00:00:00 2001
+From: bCombat contributor <contributor@example.invalid>
+Date: Wed, 23 Dec 2026 13:51:09 +1100
+Subject: [PATCH 2/2] Open fighting from here on the evidence aimed return fire
+ uses
+
+The first version needed a sighting within the last second, which a soldier
+fired on from 200 m rarely has when his first cover decision comes. Use the
+same evidence bcombat_fnc_react_return_fire needs for aimed return fire
+instead: the shooter visible and his position known to within 2 m.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ addons/main/lib/utility.sqf                   | 23 +++++++++----------
+ .../tests/test_cover_fight_here.sqf           | 20 ++++++++--------
+ 2 files changed, 20 insertions(+), 23 deletions(-)
+
+diff --git a/addons/main/lib/utility.sqf b/addons/main/lib/utility.sqf
+index 6f9f38e..241a152 100644
+--- a/addons/main/lib/utility.sqf
++++ b/addons/main/lib/utility.sqf
+@@ -168,34 +168,33 @@ bcombat_fnc_cover_press_score = {
+ };
+ 
+ // Fighting from here (bcombat_cover_fight_from_here, experimental): while unsuppressed, returning fire on a shooter the
+-// soldier can see from where he stands is worth as much as reaching low hard cover (bcombat_cover_hard_low). The value
+-// fades with pressure, so suppression hands the choice back to protection and a hit (pressure 1) leaves none. The
+-// gates are pure so tests can drive them: _fix is bcombat_fnc_sight_fix's result, _view the VIEW visibility from the
+-// soldier's eyes to the fixed point, _range the weapon's reach.
++// soldier could hit from where he stands is worth as much as reaching low hard cover (bcombat_cover_hard_low). The value
++// fades with pressure, so suppression hands the choice back to protection and a hit (pressure 1) leaves none. "Could
++// hit" is the evidence bcombat_fnc_react_return_fire needs for aimed return fire: the shooter visible and his position
++// known to within 2 m. The gates are pure so tests can drive them.
+ bcombat_fnc_cover_fight_here_value = {
+-	params ["_on", "_incoming", "_trigger", "_mayFire", "_armed", "_fix", "_view", "_range", "_distance", "_pressure"];
++	params ["_on", "_incoming", "_trigger", "_mayFire", "_armed", "_visible", "_precision", "_range", "_distance", "_pressure"];
+ 	if (!_on || { !_incoming } || { _trigger != "incoming fire" } || { !_mayFire } || { !_armed }
+-		|| { _fix isEqualTo [] } || { _view <= bcombat_visibility_threshold } || { _distance > _range }) exitWith { 0 };
++		|| { !_visible } || { _precision >= 2 } || { _distance > _range }) exitWith { 0 };
+ 	bcombat_cover_hard_low * ((1 - _pressure) max 0)
+ };
+ 
+-// The soldier's own read of the shooter for bcombat_fnc_cover_fight_here_value: a fresh personal sighting and a clear
+-// view from his eyes to where he saw him. Nothing he has not perceived.
++// The soldier's own read of the shooter for bcombat_fnc_cover_fight_here_value, from his targetKnowledge and a VIEW check.
+ bcombat_fnc_cover_fight_here = {
+ 	params ["_s"];
+ 	if (!bcombat_cover_fight_from_here) exitWith { 0 };
+ 	private _unit = _s get "unit";
+ 	private _enemy = _s get "enemy";
+ 	if (isNull _enemy || { !alive _enemy }) exitWith { 0 };
++	private _precision = [_unit, _enemy] call bcombat_fnc_knprec;
++	if (_precision >= 2) exitWith { 0 };
+ 	private _weapon = currentWeapon _unit;
+-	private _fix = [_unit, _unit targetKnowledge _enemy, time] call bcombat_fnc_sight_fix;
+-	private _view = if (_fix isEqualTo []) then { 0 } else { [_unit, "VIEW", _enemy] checkVisibility [eyePos _unit, _fix select 1] };
+ 	[
+ 		true, _s get "incoming", _s get "trigger",
+ 		[_unit] call bcombat_fnc_may_open_fire && { !([_unit] call bcombat_fnc_fire_locked_by_mission) },
+ 		_weapon != "" && { _unit ammo _weapon > 0 },
+-		_fix, _view, [_unit] call bcombat_fnc_weapon_max_range,
+-		if (_fix isEqualTo []) then { 0 } else { _unit distance2D (_fix select 1) },
++		[_unit, _enemy] call bcombat_fnc_is_visible, _precision, [_unit] call bcombat_fnc_weapon_max_range,
++		_unit distance2D ((_unit targetKnowledge _enemy) select 6),
+ 		_s get "pressure"
+ 	] call bcombat_fnc_cover_fight_here_value
+ };
+diff --git a/tools/test_harness/bcombat_test.VR/tests/test_cover_fight_here.sqf b/tools/test_harness/bcombat_test.VR/tests/test_cover_fight_here.sqf
+index 341762f..795b92e 100644
+--- a/tools/test_harness/bcombat_test.VR/tests/test_cover_fight_here.sqf
++++ b/tools/test_harness/bcombat_test.VR/tests/test_cover_fight_here.sqf
+@@ -2,7 +2,7 @@
+ // soldier stands, which the cover decision adds to Press (lib/utility.sqf).
+ //   F1: with every gate open the value is bcombat_cover_hard_low, fading with pressure to none at full pressure.
+ //   F2: each gate alone closes it: setting off, not incoming fire, a hit, a cover request, hold fire or a mission
+-//       FIREWEAPON lock, no weapon or ammunition, no fresh personal sighting, no view from his eyes, out of range.
++//       FIREWEAPON lock, no weapon or ammunition, the shooter not visible, his position not known to 2 m, out of range.
+ //   F3: a real rifleman who has seen his opponent gets the value from his own read; hold fire, a mission
+ //       FIREWEAPON lock and the setting off each take it away, and so does an opponent he has never seen.
+ //   F4: the shared comparison carries it as Press's named "engage" term, and only while the setting is on.
+@@ -16,15 +16,14 @@ bcombat_allow_initiative = false;
+ private _cleanup = [];
+ 
+ // --- F1/F2: the pure gates.
+-private _fix = [time, [0, 100, 0], 0.5];
+ private _value = {
+ 	params [["_on", true], ["_incoming", true], ["_trigger", "incoming fire"], ["_mayFire", true], ["_armed", true],
+-		["_f", _fix], ["_view", 1], ["_range", 500], ["_distance", 100], ["_pressure", 0]];
+-	[_on, _incoming, _trigger, _mayFire, _armed, _f, _view, _range, _distance, _pressure] call bcombat_fnc_cover_fight_here_value
++		["_visible", true], ["_precision", 0.5], ["_range", 500], ["_distance", 100], ["_pressure", 0]];
++	[_on, _incoming, _trigger, _mayFire, _armed, _visible, _precision, _range, _distance, _pressure] call bcombat_fnc_cover_fight_here_value
+ };
+ [[] call _value, bcombat_cover_hard_low, 0.001, "F1: an unsuppressed soldier who can fight from here should value it as low hard cover"] call BCT_assertNear;
+-[[true, true, "incoming fire", true, true, _fix, 1, 500, 100, 0.5] call _value, bcombat_cover_hard_low / 2, 0.001, "F1: half pressure should halve it"] call BCT_assertNear;
+-[[true, true, "incoming fire", true, true, _fix, 1, 500, 100, 1] call _value, 0, 0.001, "F1: full pressure should leave none"] call BCT_assertNear;
++[[true, true, "incoming fire", true, true, true, 0.5, 500, 100, 0.5] call _value, bcombat_cover_hard_low / 2, 0.001, "F1: half pressure should halve it"] call BCT_assertNear;
++[[true, true, "incoming fire", true, true, true, 0.5, 500, 100, 1] call _value, 0, 0.001, "F1: full pressure should leave none"] call BCT_assertNear;
+ {
+ 	_x params ["_label", "_args"];
+ 	[_args call _value, 0, 0.001, format ["F2: %1 should give no value", _label]] call BCT_assertNear;
+@@ -36,9 +35,9 @@ private _value = {
+ 	["a contact walk", [true, true, "contact"]],
+ 	["no permission to fire", [true, true, "incoming fire", false]],
+ 	["no weapon or ammunition", [true, true, "incoming fire", true, false]],
+-	["no fresh personal sighting", [true, true, "incoming fire", true, true, []]],
+-	["no view from his eyes", [true, true, "incoming fire", true, true, _fix, 0.3]],
+-	["a shooter out of range", [true, true, "incoming fire", true, true, _fix, 1, 80, 100]]
++	["a shooter he cannot see", [true, true, "incoming fire", true, true, false]],
++	["a position known only to 2 m", [true, true, "incoming fire", true, true, true, 2]],
++	["a shooter out of range", [true, true, "incoming fire", true, true, true, 0.5, 80, 100]]
+ ];
+ 
+ // --- F3: a real rifleman's own read.
+@@ -67,8 +66,7 @@ _unseen hideObjectGlobal true;
+ (group _actor) setCombatMode "YELLOW";
+ _actor setUnitCombatMode "YELLOW";
+ private _seen = [{
+-	([_actor, _actor targetKnowledge _opponent, time] call bcombat_fnc_sight_fix) isNotEqualTo []
+-		&& { ([_actor, "VIEW", _opponent] checkVisibility [eyePos _actor, (_actor targetKnowledge _opponent) select 6]) > 0.5 }
++	([_actor, _opponent] call bcombat_fnc_knprec) < 2 && { [_actor, _opponent] call bcombat_fnc_is_visible }
+ }, 15, 0.05] call BCT_waitUntil;
+ [_seen, format ["F3: the rifleman should see his opponent (%1)", _actor targetKnowledge _opponent]] call BCT_assertTrue;
+ 
+-- 
+2.56.1
+
