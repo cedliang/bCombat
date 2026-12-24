@@ -95,6 +95,18 @@ No run had a script error, and `test_hc_locality` passed in each.
 - **The coordinator's replay.** `test_fallback_scope` and `test_danger_queue` 6 of 6 each, every logged case with nobody held and nobody signalling. Full suite with a Headless Client 99 of 99, no script errors. The contributor reported the same, and 2 of 2 failures of the rewritten test on master.
 - **Not measured.** No benchmark has such soldiers, so there is no comparison of fights. The merged tree itself was built and self-tested, not run through the suite again: it differs from the tested one by documents only.
 
+## Benchmarks at twice the speed: a second look
+
+The maintainer asked on 24 December for a reassessment of the [recommendation against acceleration](../research/time_acceleration.md#integration-recommendation), after an independent Codex session measured a correction for CBA's timers on `750c760`. Its evidence is uncommitted, in that session's worktree on the host under `tmp/clock_2x_750c760` (73 missions, a per-mission table, the temporary correction and a reader). Nothing is built.
+
+- **Recounted by the coordinator** from the per-mission table with a reader of his own: every headline figure comes back. A turn's first animation request 0.343 s corrected at 2× against 0.349 s at 1× and 0.688 s uncorrected. A two-second CBA delay 2.026 s against 4.021 s. The fight at 200 m, eight missions a speed: no measure differs beyond its error, and a worker takes 37.2 s against 60.7 s. The raw logs show the correction loaded in all eight fast missions and 46.9 mission seconds in 23.9 real ones.
+- **What that evidence cannot carry.** Eight missions a side could only have shown a difference of 7% in the first shot, 16% in rounds and 20% in survivors. One scene, one build, no comparison of builds.
+- **Corrected 2× at a cap of 60 behaves as 1× at 30 did**, in what was measured: 31 frames a mission second, a turn in 11 or 12 frames against 23, a peak turn of 9.8° a frame against 10.3° at 1× and 30. So what is known to differ between 30 and 60 frames differs here: route answers among houses went unanswered 10 times in 120 at 30 frames and once at 60.
+- **The correction as written would spoil a comparison of builds.** It takes twelve functions from the checkout that runs the harness and overrides them in the mission, so both builds of an A/B would run the head's version of them. A correction has to be made from each build's own functions, at run time.
+- **Load.** A mission frame gains at most 100 ms, so at 2× every real frame over 50 ms loses time. Two of six fast missions lost a step in the batch that overlapped with others. A 24 against 24 fight has not been tried.
+- **The idle Headless Client** restores 62 frames a mission second at 2×, costs a second process of about 1 GiB, and ran 23 s behind the server. With it a mission saves 32% of its time, not 39%, and the frames a mission costs the host are those of 1×: it shortens the wait for a result and saves the host nothing.
+- **Recommended to the maintainer:** build the opt-in mode with the two parameters he named, keep 1× the default and the only ground for a merge or a release, and settle by one experiment which benchmarks may use which mode. The reply of 24 December has the design and the experiment.
+
 ## What waits for the maintainer
 
 - **Start the Codex session** for the [body's floor](../research/body_floor.md).
