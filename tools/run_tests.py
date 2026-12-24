@@ -1321,6 +1321,30 @@ RE_STEPS = re.compile(r"\[BCOMBAT_TEST\]\s+STEPS\s+(\S+)\s+(.*?)\"?\s*$")
 STEP_FIELDS = ("n", "p50", "p95", "p99", "max", "ge50", "ge100")
 
 
+# What `ab` runs unless told otherwise (maintainer's decision, 24 December 2026): 60 server frames a second, nearer to a
+# real server than the engine's idle cap of 30, and every scene in a mission of its own (docs/research/used_ground.md).
+AB_IDLE_FPS = 60
+
+
+def ab_defaults(args) -> bool:
+    """Fill in what an `ab` run leaves open. Returns whether every scene runs in a fresh mission."""
+    if getattr(args, "idle_fps", None) is None:
+        args.idle_fps = AB_IDLE_FPS
+    chained = bool(getattr(args, "chained", False))
+    if chained and getattr(args, "fresh_missions", False):
+        raise RuntimeError("--chained and --fresh-missions contradict each other. Fresh missions are the default.")
+    return not chained
+
+
+def use_written_plan(args) -> bool:
+    """The full suite runs the written shard plan, so that the same tests share a mission on every host and run. A
+    focused selection (-k) or a pool is shared out by weight as before, unless --fixed-shards asks for the plan."""
+    fixed, timed = bool(getattr(args, "fixed_shards", False)), bool(getattr(args, "timed_shards", False))
+    if fixed and timed:
+        raise RuntimeError("--fixed-shards and --timed-shards contradict each other.")
+    return fixed or not (timed or getattr(args, "filter", None) or getattr(args, "pool", False))
+
+
 def frame_settings(args) -> dict:
     """The frame settings a run requested, validated. Missing attributes mean the defaults."""
     settings = {key: getattr(args, key, default) for key, default in FRAME_DEFAULTS.items()}
@@ -1995,7 +2019,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         all_tests = parse_registered_tests(INIT_SERVER_PATH)
         selected_tests = filter_tests(all_tests, args.filter)
         weights = load_test_weights()
-        if getattr(args, "fixed_shards", False):
+        args.fixed_shards = use_written_plan(args)
+        if args.fixed_shards:
             # Composition from the written plan; -j only bounds how many shards run at once.
             plan = load_shard_plan()
             shards = fixed_shards(plan, selected_tests, enable_hc=args.hc)
@@ -2338,7 +2363,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
     """Run the opt-in benchmark scenarios against two builds and compare their metrics."""
     try:
         world = validate_world_name(getattr(args, "world", "VR"))
-        fresh_missions = bool(getattr(args, "fresh_missions", False))
+        fresh_missions = ab_defaults(args)
         randomize_order = bool(getattr(args, "randomize_order", False))
         order_seed_arg = getattr(args, "order_seed", None)
         frame = frame_settings(args)
@@ -2916,6 +2941,20 @@ def _run_parser_unit_tests() -> None:
 
     # 12. Frame settings: defaults change nothing, a cap is generated, the step observer is opt-in.
     ns = argparse.Namespace
+    # The full suite runs the written plan; a selection or a pool does not unless asked. `ab` fills in its own defaults.
+    assert use_written_plan(ns(filter=None, pool=False)) and use_written_plan(ns(filter="lean", fixed_shards=True))
+    assert not use_written_plan(ns(filter="lean")) and not use_written_plan(ns(filter=None, timed_shards=True))
+    assert not use_written_plan(ns(filter="lean", pool=True))
+    plain, capped, chain = ns(), ns(idle_fps=30, fresh_missions=True), ns(chained=True)
+    assert ab_defaults(plain) and plain.idle_fps == AB_IDLE_FPS == 60 and ab_defaults(capped) and capped.idle_fps == 30
+    assert not ab_defaults(chain) and frame_settings(chain)["idle_fps"] == 60
+    for bad in (lambda: use_written_plan(ns(fixed_shards=True, timed_shards=True)),
+                lambda: ab_defaults(ns(chained=True, fresh_missions=True))):
+        try:
+            bad()
+            raise AssertionError("accepted contradicting options")
+        except RuntimeError:
+            pass
     assert frame_settings(ns()) == FRAME_DEFAULTS == frame_settings(ns(idle_fps=None, limit_fps=None, step_trace=False))
     for bad in (ns(idle_fps=61), ns(idle_fps=4), ns(limit_fps=1001), ns(idle_fps="60")):
         try:
@@ -3173,12 +3212,13 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
 
 
 def add_frame_arguments(sub: argparse.ArgumentParser) -> None:
-    """Frame settings for fresh servers. The defaults run exactly as before and are recorded as such."""
-    group = sub.add_argument_group("frame rate (defaults leave the server and client as they are)")
+    """Frame settings for fresh servers. The suite's defaults leave the engine as it is and are recorded as such."""
+    group = sub.add_argument_group("frame rate (the suite's defaults leave the server and client as they are)")
     group.add_argument(
         "--idle-fps", type=int, default=None, metavar="N",
         help=f"Generate the run's server config with `idleFPSLimit = N;` ({IDLE_FPS_RANGE[0]}-{IDLE_FPS_RANGE[1]}). "
-             "It caps a server without a connected client; the engine's default is 30.",
+             f"It caps a server without a connected client; the engine's default is 30. `ab` runs at {AB_IDLE_FPS} "
+             "unless told otherwise.",
     )
     group.add_argument(
         "--limit-fps", type=int, default=None, metavar="N",
@@ -3308,7 +3348,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help=f"Run the written shard plan ({SHARD_PLAN_PATH.relative_to(REPO_ROOT)}): the same tests share a "
              "mission in the same order on every host and run, with the Headless Client tests on several server "
-             "and client pairs. -j then sets only how many shards run at once.",
+             "and client pairs. -j then sets only how many shards run at once. The default for the full suite; "
+             "give it with -k to keep a selection in its planned missions.",
+    )
+    p_run.add_argument(
+        "--timed-shards",
+        action="store_true",
+        help="Share the full suite out over -j missions by the tests' weights, as before the written plan became "
+             "the default. A -k selection is always shared out this way unless --fixed-shards is given.",
     )
     add_frame_arguments(p_run)
     p_run.set_defaults(func=cmd_run)
@@ -3340,7 +3387,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_ab.add_argument(
         "--fresh-missions",
         action="store_true",
-        help="Assign each scenario repeat to its own fresh server container and mission.",
+        help="Each scenario repeat gets its own fresh server container and mission. This is the default; the option "
+             "is kept for older command lines.",
+    )
+    p_ab.add_argument(
+        "--chained",
+        action="store_true",
+        help="Run a benchmark's scenarios one after another in one mission, as before fresh missions became the "
+             "default. A later scenario then meets what an earlier one left (docs/research/used_ground.md), and the "
+             "analysers refuse to mix such a run with fresh ones.",
     )
     p_ab.add_argument(
         "--randomize-order",

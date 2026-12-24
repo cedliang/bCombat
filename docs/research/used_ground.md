@@ -138,7 +138,7 @@ This is a reading of the records against the table above. No old comparison was 
 
 - `analyze_benchmarks.py` states for every run whether its missions were fresh or chained, and how many scene runs came after another scene. It takes this from `plan.json`, so it works for old runs too.
 - It refuses to pool a chained run with a fresh one or to use one as the other's noise. `teamfight_analysis.py` refuses as well.
-- `ab` itself is unchanged and still chains.
+- `ab` itself was unchanged and still chained when this was written. **Since 24 December 2026 it runs every scene in a fresh mission**, on the maintainer's decision, and `--chained` gives the old behaviour.
 
 A count of bent routes in every benchmark was not added. [`routes.sqf`](probes/used_ground/routes.sqf) does it for a run of the probe and could move into the harness.
 

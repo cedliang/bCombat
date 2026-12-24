@@ -34,8 +34,10 @@ Run tiers in order during any refactor:
    python3 tools/run_tests.py --hc
 
    # Parallel sharded run (recommended for full suites on multi-core hosts)
-   # Splits registered tests into balanced shards across isolated containers
-   # (only the HC shard launches HC1 when --hc is set).
+   # The full suite runs the written shard plan (tools/test_harness/shard_plan.json):
+   # the same tests share a mission on every host, the HC tests on three server and
+   # client pairs, and -j only bounds how many missions run at once.
+   # --timed-shards shares the suite out by weight over -j missions instead.
    python3 tools/run_tests.py --hc -j 4
    python3 tools/run_tests.py --hc -j auto
 
@@ -91,6 +93,7 @@ python3 tools/run_tests.py ab -k cover_hold --scenario squad_sustained_20s --rep
 python3 tools/run_tests.py ab --base master --head my_branch -k evasive --report /tmp/ab.md --csv /tmp/ab.csv
 ```
 
+- Every scenario runs in a fresh mission of its own, on servers at 60 frames a second (`--chained` and `--idle-fps 30` give the behaviour of runs before 24 December 2026; the analysers refuse to mix the two kinds).
 - Git refs use cached builds keyed by commit and HEMTT binary. `.` snapshots a fresh working-tree build unless `--no-build` requests the existing one.
 - Worker pairs balance scenarios across repeats. `plan.json` maps each pair to the original repeat numbers. `--scenario` matches comma-separated substrings of benchmark/scenario IDs.
 - The benchmark scenarios always come from the current checkout, so both builds receive identical stimuli.
