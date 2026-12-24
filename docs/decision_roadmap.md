@@ -141,7 +141,7 @@ One owner handles free formation travel: long strides while the setting is on, t
 | Changing posture, mostly getting up from prone | 0.37 | 22% |
 | Direct hop turning or starting | 0.27 | 5% |
 
-A run of 6 m was chosen as if it took 1.4 s and took 2.5 s. 23% of runs were called off on the way, and 45% of those soldiers were dead within ten seconds, against 23% of those who arrived. The study concluded that the run should not have started. That holds for three against three, where the shot he gives up would have removed a third of the fire. Against a larger force the run may be right, and then its execution decides whether he lives. *Uneven odds with usable cover were not measured.*
+A run of 6 m was chosen as if it took 1.4 s and took 2.5 s. 23% of runs were called off on the way, and 45% of those soldiers were dead within ten seconds, against 23% of those who arrived. The study concluded that the run should not have started. That holds for the fight that was measured: six soldiers against three ambushers, where the shot he gives up would have removed a third of the fire. Against an equal or larger force the run may be right, and then its execution decides whether he lives. *Even odds with usable cover, and odds against him with any cover, were not measured.*
 
 **How to judge a behaviour from now on.**
 
