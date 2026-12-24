@@ -2,6 +2,7 @@
 
     python3 -I docs/research/probes/step_and_corner/read.py survey DIR [DIR ...] [--tsv FILE]
     python3 -I docs/research/probes/step_and_corner/read.py fire DIR [DIR ...] [--tsv FILE]
+    python3 -I docs/research/probes/step_and_corner/read.py stop DIR [DIR ...] [--by stance|stride]
     python3 -I docs/research/probes/step_and_corner/read.py step DIR [DIR ...] [--by dist|bearing|stance] [--min-dist M] [--max-dist M]
     python3 -I docs/research/probes/step_and_corner/read.py guards DIR [DIR ...]
     python3 -I docs/research/probes/step_and_corner/read.py lean DIR [DIR ...]
@@ -155,6 +156,43 @@ def survey(args):
             print("\t".join(row), file=out)
     if out:
         out.close()
+
+
+# --- ways of stopping a stride ----------------------------------------------------------------------------------------------
+
+def stop(args):
+    cells, seen = defaultdict(list), defaultdict(list)
+    for meta, rows in missions(args.dirs):
+        far = {}
+        for kind, rest in rows:
+            if kind == "V" and "gone" not in rest:
+                parts = [p.strip() for p in rest.split("|")]
+                far[int(parts[0])] = (float(parts[3].split()[0]), float(parts[4].split()[1]))
+        for kind, rest in rows:
+            if kind == "NOT":
+                print("no stop:", rest)
+            if kind != "Z":
+                continue
+            p = [x.strip() for x in rest.split("|")]
+            n, stance, anim, way, when, _ = p[0].split()
+            gone, after, side = [float(v) for v in p[2].split()]
+            moves, last = p[3].split()
+            jump, gap = [float(v) for v in p[6].split()]
+            key = (stance if args.by == "stance" else anim, way, when)
+            cells[key].append(dict(after=after, side=side, moves=int(moves), last=float(last), showed=float(p[4]), ended=p[5].split()[0], turn=float(p[5].split()[1]),
+                                   jump=jump, gap=gap))
+            if int(n) in far:
+                seen[key].append(far[int(n)])
+    print("\t".join(["stance" if args.by == "stance" else "stride", "way", "asked at", "n", "m after it", "in jumps", "moves after it", "s until the last", "s until the stop shows",
+                     "never showed it", "ended in", "turned deg worst", "other machine: m apart worst"]))
+    for key, ts in sorted(cells.items()):
+        ends = defaultdict(int)
+        for t in ts:
+            ends[t["ended"]] += 1
+        print("\t".join([*key, str(len(ts)), span([t["after"] for t in ts], 3), span([t["after"] / t["jump"] for t in ts if t["jump"] > 0]), span([t["moves"] for t in ts], 0),
+                         span([max(t["last"], 0) for t in ts]), span([t["showed"] for t in ts if t["showed"] >= 0]), str(sum(1 for t in ts if t["showed"] < 0)),
+                         " ".join(f"{k} {v}" for k, v in sorted(ends.items(), key=lambda kv: -kv[1])[:2]), fmt(max(abs(t["turn"]) for t in ts), 1),
+                         fmt(max((a for a, _ in seen.get(key, [])), default=None))]))
 
 
 # --- fire during a driven stride ---------------------------------------------------------------------------------------
@@ -509,10 +547,12 @@ def clocks(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="what", required=True)
-    for name, fn in (("survey", survey), ("fire", fire), ("clock", clocks), ("step", step), ("lean", lean), ("resight", resight), ("guards", guards), ("detect", detect)):
+    for name, fn in (("survey", survey), ("fire", fire), ("stop", stop), ("clock", clocks), ("step", step), ("lean", lean), ("resight", resight), ("guards", guards), ("detect", detect)):
         p = sub.add_parser(name)
         p.add_argument("dirs", nargs="+")
         p.add_argument("--tsv")
+        if name == "stop":
+            p.add_argument("--by", choices=["stance", "stride"], default="stance")
         if name == "resight":
             p.add_argument("--by", default="method,aid,hide,enemy")
         if name == "step":

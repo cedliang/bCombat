@@ -64,7 +64,9 @@ def main():
             built = harness._prepare_ab_build("bcombat", args.ref, root, harness.ab_checkout(), no_build=False)
             mod, build = built.mod_dir, built.revision
         cfg = harness.frame_server_config(harness.SERVER_CFG_PATH, args.fps, root)
-        scripts = {f"sc_{p.name}": p.read_bytes() for p in sorted(HERE.glob("*.sqf")) if p.name != "server.sqf"}
+        # The scenes of this directory, and the prototype, which lives in the folder of the mission to watch.
+        sources = [p for p in sorted(HERE.glob("*.sqf")) if p.name != "server.sqf"] + sorted((HERE / "StepAndCorner.VR").glob("*.sqf"))
+        scripts = {f"sc_{p.name}": p.read_bytes() for p in sources}
         tasks, metas = [], []
         for number in range(args.first, args.first + args.missions):
             options = (f"SC_mission={number};SC_mod={str(not args.plain).lower()};SC_hc={str(owner).lower()};SC_client={str(hc).lower()};SC_fps={args.fps};"

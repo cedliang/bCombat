@@ -6,16 +6,23 @@
 //   "off"   MOVE off, the stride and the same queued once behind it, the stop after 3 s
 //   "on"    the same with MOVE left on
 //   "long"  MOVE off, the stride queued three times behind itself, the stop after 8 s: does he fire in a later cycle?
+//   "switch"  as "off", and the stop by switchMove: is he ready to fire sooner?
+//   "action"  MOVE off, the stride asked for as the walk's own action (WalkL, WalkR, WalkB) again and again
+//   "trigger" as "off", and while the stride plays his trigger is pulled (forceWeaponFire) three times a second whenever his
+//             own barrel lies within SC_near degrees of the enemy he sees. He aims; only the finger is the script's
+//   "walk"    MOVE left on, no animation: a moveTo 4 m to the stride's side under his STOP, with forceWalk. Arma moves him
 // Controls, in the place of the stride: "none" is not driven and kept where he is with PATH off, "moveoff" has MOVE off
 // from the moment the others are driven and no animation.
 // Records, read by read.py:
 //   F <n> stance anim rep drive | seconds until his fourth round | stop asked s | end right ahead turn | weapon, rounds left
+//   B <n> his barrel's angle off the enemy, deg, every 0.1 s: t,deg
 //   R <n> rows, one a round: t from the order, the number of the animation he was in, 1 if the round struck the enemy
 //   P <n> the trace, as in survey.sqf
 if (isNil "SC_reps") then { SC_reps = 6; };
 if (isNil "SC_range") then { SC_range = 60; };
 if (isNil "SC_class") then { SC_class = "B_Soldier_F"; };
 if (isNil "SC_drives") then { SC_drives = ["off"]; };
+if (isNil "SC_near") then { SC_near = 1.5; };
 if (isNil "SC_strides") then {
 	SC_strides = [
 		["stand", ["none", "moveoff", "AmovPercMwlkSrasWrflDl", "AmovPercMwlkSrasWrflDr", "AmovPercMwlkSrasWrflDb", "AmovPercMtacSrasWrflDl", "AmovPercMtacSrasWrflDr", "AmovPercMtacSrasWrflDb", "AmovPercMrunSrasWrflDl", "AmovPercMrunSrasWrflDb"]],
@@ -75,11 +82,23 @@ private _make = {
 	_rec
 };
 
+// How far his barrel points off the enemy's middle, in degrees.
+SC_off = {
+	params ["_u", "_e"];
+	private _w = _u weaponDirection (currentWeapon _u);
+	if (_w isEqualTo [0, 0, 0]) exitWith { 180 };
+	acos (((vectorNormalized _w) vectorDotProduct (vectorNormalized ((aimPos _e) vectorDiff (eyePos _u)))) min 1 max -1)
+};
+
 private _tick = {
 	params ["_rec"];
 	private _u = _rec get "u";
 	(_rec get "cell") params ["", "_anim", "", "_drive"];
 	private _stopAt = [3, 8] select (_drive == "long");
+	if ((_rec get "phase") > 0 && { time - (_rec getOrDefault ["barrelAt", 0]) >= 0.1 }) then {
+		_rec set ["barrelAt", time];
+		(_rec getOrDefault ["barrel", [], true]) pushBack (format ["%1,%2", (time - (_rec get "t0")) toFixed 2, ([_u, _rec get "e"] call SC_off) toFixed 1]);
+	};
 	switch (_rec get "phase") do {
 		case 0: {
 			if (count (_rec get "shots") < 4) exitWith {
@@ -92,18 +111,40 @@ private _tick = {
 			};
 			_rec set ["engaged", (_rec get "ready") - (_rec get "born")];
 			[_u, _rec] call SC_traceStart;
-			if (_anim != "none" && { _drive != "on" }) then { _u disableAI "MOVE"; };
+			if (_anim != "none" && { !(_drive in ["on", "walk"]) }) then { _u disableAI "MOVE"; };
 			if !(_anim in ["none", "moveoff"]) then {
-				_u playMoveNow _anim;
-				_u playMove _anim;
-				if (_drive == "long") then { _u playMove _anim; _u playMove _anim; };
+				private _way = _anim select [count _anim - 1];
+				switch (_drive) do {
+					case "action": { _rec set ["action", "Walk" + toUpperANSI _way]; _u playActionNow (_rec get "action"); };
+					case "walk": {
+						private _side = (getDir _u) + ([-90, 90, 180] select (["l", "r", "b"] find _way));
+						_u forceWalk true;
+						_u moveTo (ASLToATL ((getPosASL _u) vectorAdd [4 * sin _side, 4 * cos _side, 0]));
+					};
+					default {
+						_u playMoveNow _anim;
+						_u playMove _anim;
+						if (_drive == "long") then { _u playMove _anim; _u playMove _anim; };
+					};
+				};
 			};
 			_rec set ["phase", 1];
 		};
 		case 1: {
 			[_u, _rec] call SC_trace;
+			if (_drive == "action" && { toLowerANSI (animationState _u) == (_rec get "stop") } && { time - (_rec getOrDefault ["asked", -9]) > 0.5 }) then { _rec set ["asked", time]; _u playActionNow (_rec get "action"); };
+			if (_drive == "trigger" && { toLowerANSI (animationState _u) == toLowerANSI _anim } && { time - (_rec getOrDefault ["pulled", -9]) > 0.33 } && { ([_u, _rec get "e"] call SC_off) < SC_near }) then {
+				_rec set ["pulled", time];
+				_u forceWeaponFire [currentMuzzle _u, "Single"];
+			};
 			if (time - (_rec get "t0") >= _stopAt) then {
-				if !(_anim in ["none", "moveoff"]) then { _u playMoveNow (_rec get "stop"); };
+				if !(_anim in ["none", "moveoff"]) then {
+					switch (_drive) do {
+						case "switch": { _u switchMove (_rec get "stop"); };
+						case "walk": { doStop _u; _u forceWalk false; };
+						default { _u playMoveNow (_rec get "stop"); };
+					};
+				};
 				_rec set ["brake", time - (_rec get "t0")];
 				_rec set ["phase", 2];
 			};
@@ -127,6 +168,7 @@ private _report = {
 	private _t0 = _rec get "t0";
 	[format ["R %1", _rec get "n"], (_rec get "shots") apply { format ["%1,%2,%3", ((_x select 0) - _t0) toFixed 2, _x select 1, _x select 2] }] call SC_rows;
 	[format ["P %1", _rec get "n"], _rec get "path"] call SC_rows;
+	[format ["B %1", _rec get "n"], _rec getOrDefault ["barrel", []], 40] call SC_rows;
 };
 
 // 300 m between lanes: a soldier is to fight his own enemy and no other lane's.
