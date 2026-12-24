@@ -1,6 +1,6 @@
 # Multi-squad teamfight benchmark, analysis and replay
 
-**Status:** Reviewed, trial-merged into master `39c1998` without conflict and recommended for merge; awaiting the coordinator and the maintainer ([review](#integration-on-current-master-and-merge-review)) · **Branch:** `claude/teamfight_harness` (the original `codex/teamfight_benchmarks` is kept as `refs/review/teamfight_benchmarks`, `bcfa7f0`) · **Pinned gameplay of the original campaigns:** `0aa4540434698e4d766aba5fb6b22267ba87d035` · **Scope:** Tooling, missions, analysis, replay, tests and documentation only (zero changes to `addons/`, defaults, `docs/decision_roadmap.md`, `docs/workpad/` or other branches).
+**Status:** Merged in `f1ae7de`, after a review and a trial merge into master `39c1998` ([review](#integration-on-current-master-and-merge-review)) · **Branch:** `claude/teamfight_harness` (the original `codex/teamfight_benchmarks` is kept as `refs/review/teamfight_benchmarks`, `bcfa7f0`) · **Pinned gameplay of the original campaigns:** `0aa4540434698e4d766aba5fb6b22267ba87d035` · **Scope:** Tooling, missions, analysis, replay, tests and documentation only (zero changes to `addons/`, defaults, `docs/decision_roadmap.md`, `docs/workpad/` or other branches).
 
 ## Goal and decision question
 

@@ -2,7 +2,7 @@
 
 [Desk](README.md) · [Roadmap](../decision_roadmap.md#what-to-do-next) · 23 December 2026
 
-**Five contributor branches came back from a night nobody supervised. Three hold up under the coordinator's checks and sit together on a playtest branch. Two are negative results whose findings matter more than their prototypes. Nothing is merged. A second round of five agents followed.**
+**Five contributor branches came back from a night nobody supervised. Three hold up under the coordinator's checks and sit together on a playtest branch. Two are negative results whose findings matter more than their prototypes. Nothing was merged at that review. A second round of five agents followed.**
 
 ## How it ran
 
@@ -133,7 +133,7 @@ The squadmate who could add fire is the one who knows where the enemy is and can
 ## Waiting on the maintainer
 
 - `claude/suite_reliability` is merged (`a238276`).
-- `claude/route_planner_agent` is held until the contributor's follow-up reports. See [the planning agent](#the-planning-agent).
+- `claude/route_planner_agent` was held until the contributor's follow-up reported, and was merged on 24 December, squashed, as `ab5f758` ([record](body_round.md#the-route-planner-on-master)). See [the planning agent](#the-planning-agent).
 - **Play `claude/combat_handback_playtest`** and decide on the hand-back.
 - Whether `bench_advance_contact` should go to master by itself.
 

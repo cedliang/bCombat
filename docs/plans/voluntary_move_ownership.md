@@ -2,7 +2,7 @@
 
 [Formation and orders](../decision_roadmap.md#formation-and-orders) · [Shared plan](using_cover.md#movement-duties-and-voluntary-searches) · Contributor study, 17 December 2026 · Base `c9f0af4` (v1.27.1 gameplay) · `codex/voluntary_move_ownership`
 
-**Accepted on master · 18 December 2026.** The maintainer playtested the combined build at `f913181` and approved [integration in `aa68412`](using_cover.md#combined-playtest-and-integration). The original contributor results below describe earlier builds. No release yet.
+**Accepted on master · 18 December 2026.** The maintainer playtested the combined build at `f913181` and approved [integration in `aa68412`](using_cover.md#combined-playtest-and-integration). The original contributor results below describe earlier builds. Released in v1.28.
 
 ## Decision and scope
 

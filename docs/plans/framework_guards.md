@@ -1,6 +1,6 @@
 # Leaving a claimed soldier to the mission
 
-[Mission tangentiality in the charter](../../AGENTS.md#1-charter-what-bcombat-is-and-is-not) · Awaiting review, 23 December 2026 · Base `67a037c` (1.29) · Work `claude/framework_guards`
+[Mission tangentiality in the charter](../../AGENTS.md#1-charter-what-bcombat-is-and-is-not) · Merged in `b1ae7f1`, 23 December 2026 · Base `67a037c` (1.29) · Work `claude/framework_guards`
 
 ## Decision and scope
 
@@ -128,4 +128,4 @@ The soldier in that scene has a mission stance and no bCombat one, so nothing he
 
 **In play.** Take a position by assault and watch the moment its defenders give up: everyone's hands should go up, and nobody should keep turning to the fight. Watch medics work under fire. Then watch ordinary dashes to cover, which should look exactly as in 1.29. A soldier made captive without any animation now runs on for up to 3 m before he stops.
 
-**Next action** — Coordinator review of `claude/framework_guards`. After the merge, run the server checklist with the real frameworks.
+**Next action** — Merged in `b1ae7f1`. Still to do: run the server checklist with the real frameworks.

@@ -1,6 +1,6 @@
 # Ending a run to cover under an engine ATTACK
 
-[Research behind it](../research/late_orders.md#k2-explained-23-december) · 23 December 2026 · Base `67a037c` (v1.29) · Work `claude/test_reliability`, `9959c8c` (mechanical) and `6b6bcb9` (behaviour) · Awaiting review
+[Research behind it](../research/late_orders.md#k2-explained-23-december) · 23 December 2026 · Base `67a037c` (v1.29) · Work `claude/test_reliability`, `9959c8c` (mechanical) and `6b6bcb9` (behaviour) · Merged in `8310d7e`
 
 ## Decision and scope
 

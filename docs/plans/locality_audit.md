@@ -1,6 +1,6 @@
 # What bCombat leaves on a soldier who changes machine
 
-[Mission tangentiality in the charter](../../AGENTS.md#1-charter-what-bcombat-is-and-is-not) · Awaiting review, 24 December 2026 · Base `d8aa46d` · Work `claude/locality_audit`
+[Mission tangentiality in the charter](../../AGENTS.md#1-charter-what-bcombat-is-and-is-not) · Merged in `f2b122f`, 24 December 2026 · Base `d8aa46d` · Work `claude/locality_audit`
 
 ## Decision and scope
 
@@ -118,4 +118,4 @@ The full suite's three failures are the three tests repeated below it. `test_att
 
 There is no benchmark. The change acts only when a soldier changes owner, and no benchmark moves soldiers between machines.
 
-**Next action** — Review. Then decide who takes the [hold-fire fault](#a-fault-that-needs-no-transfer). The change has not been played.
+**Next action** — Merged in `f2b122f`. Still to decide who takes the [hold-fire fault](#a-fault-that-needs-no-transfer). The change has not been played.

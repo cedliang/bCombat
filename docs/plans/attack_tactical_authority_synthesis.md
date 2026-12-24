@@ -1,6 +1,6 @@
 # Native ATTACK during cover travel and holds
 
-**Merged in `3092c49` · unreleased.** Built on [cover reassessment](cover_reassessment.md) at `ceb886e`. Fits [ATTACK as an objective](../decision_roadmap.md#attack-as-an-objective). [Integration on master](#integration-on-master) supersedes the original candidate recommendation.
+**Merged in `3092c49` · released in v1.29.** Built on [cover reassessment](cover_reassessment.md) at `ceb886e`. Fits [ATTACK as an objective](../decision_roadmap.md#attack-as-an-objective). [Integration on master](#integration-on-master) supersedes the original candidate recommendation.
 
 ## Evidence and plan
 

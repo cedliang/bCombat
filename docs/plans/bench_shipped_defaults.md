@@ -187,7 +187,7 @@ A fix on `claude/fallback_scope` narrows who gets the fallback's stop to fire. I
 
 ## Handoff
 
-**State.** Built and tested on `claude/bench_shipped_defaults`, not merged. Tier 1 and the self-test, analyzer and teamfight tool tests pass. The full suite passes 95 of 95 under both plans on the branch merged with master (`3a611d6`), no script errors and `test_hc_locality` passed: 478 s with `--hc -j 4`, 504 s with `--fixed-shards` added. Tools and addon are unchanged since, apart from two guide files. The suite still runs with 0.2 s.
+**State.** Built and tested on `claude/bench_shipped_defaults`, merged in `a6926fa`. Tier 1 and the self-test, analyzer and teamfight tool tests pass. The full suite passes 95 of 95 under both plans on the branch merged with master (`3a611d6`), no script errors and `test_hc_locality` passed: 478 s with `--hc -j 4`, 504 s with `--fixed-shards` added. Tools and addon are unchanged since, apart from two guide files. The suite still runs with 0.2 s.
 
 **When it merges**
 

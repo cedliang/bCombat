@@ -1,6 +1,6 @@
 # A soldier's normal skill after suppression
 
-[Roadmap](../decision_roadmap.md#what-to-do-next) · Awaiting integration and playtest, 23 December 2026 · Base `67a037c` (v1.29) · Work `claude/skill_baseline_fix`
+[Roadmap](../decision_roadmap.md#what-to-do-next) · Merged in `9e7b266`, awaiting playtest, 23 December 2026 · Base `67a037c` (v1.29) · Work `claude/skill_baseline_fix`
 
 ## Decision and scope
 
@@ -161,4 +161,4 @@ On v1.29 the same twelve checks of the server test failed in all twenty repeats 
 
 The full suite with the client passed 93 of 93 on `6660bef`, before the handover case was added to `test_hc_skill_baseline`. The addons are the same since.
 
-**Next action** — Review and integration by the coordinator, then a playtest. Open: a handover over a real connection, the ACE flashbang, and how much `aimingAccuracy` alone changes hits at a given range.
+**Next action** — Merged in `9e7b266`; a playtest is next. Open: a handover over a real connection, the ACE flashbang, and how much `aimingAccuracy` alone changes hits at a given range.
