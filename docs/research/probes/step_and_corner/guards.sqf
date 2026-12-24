@@ -15,7 +15,7 @@ private _cases = createHashMapFromArray [
 	["raw", ["none", "ANIM", "MOVE", "PATH", "speed0", "captive", "limp", "careless", "all"]],
 	["tool", ["none", "ANIM", "MOVE", "PATH", "speed0", "captive", "limp", "careless", "stance", "moving"]],
 	["mid", ["none", "stop", "PATH", "ANIM", "captive", "move", "follow", "dead"]],
-	["after", ["stop", "follower", "followerStop", "moved", "hold", "leader"]],
+	["after", ["stop", "follower", "followerFree", "followerStop", "moved", "hold", "leader"]],
 	["arms", ["rifle", "mg", "at", "marksman", "pistol", "launcher", "none", "binoculars"]],
 	["into", ["nothing", "block", "container", "wall", "cncwall", "tin", "crate", "bags", "man"]]
 ];
@@ -44,13 +44,16 @@ private _make = {
 	if (_kind == "after") then {
 		switch (_case) do {
 			// A second man of a squad whose leader stands ten metres ahead: he keeps his place in the formation.
-			case "follower"; case "followerStop": {
+			// "followerFree": the leader is not held by a stop either, and the word to keep his place is given twice.
+			case "follower"; case "followerFree"; case "followerStop": {
 				private _lead = [_at vectorAdd [0, 10, 0], 0, _stance] call SC_soldier;
 				SC_units pushBack _lead;
+				if (_case == "followerFree") then { _lead doFollow _lead; _rec set ["followAgain", true]; };
 				[_u] joinSilent (group _lead);
 				(group _lead) selectLeader _lead;
 				_rec set ["follow", true];
 				_rec set ["settle", 4];
+				_rec set ["cmds", []];
 			};
 			// He has walked to where he was sent and stands there.
 			case "moved": { _u doMove (_at vectorAdd [0, 6, 0]); _rec set ["settle", 3]; };
@@ -112,10 +115,12 @@ private _tick = {
 	private _u = _rec get "u";
 	(_rec get "cell") params ["_kind", "_case", "_stance"];
 	if (alive _u) then { (_rec get "anims") pushBackUnique (toLowerANSI (animationState _u)); };
+	if (!isNil { _rec get "cmds" }) then { (_rec get "cmds") pushBackUnique (format ["%1:%2", _rec get "phase", ["none", currentCommand _u] select (currentCommand _u != "")]); };
 	switch (_rec get "phase") do {
 		case 0: {
 			// The follower is told to keep his place once he is of the squad: told in the frame he joins, he stays stopped.
 			if (_rec getOrDefault ["follow", false] && { time - (_rec get "born") > 1.5 }) then { _rec set ["follow", false]; _u doFollow (leader _u); _rec set ["since", time]; };
+			if (_rec getOrDefault ["followAgain", false] && { time - (_rec get "born") > 3 }) then { _rec set ["followAgain", false]; [_u] doFollow (leader _u); _rec set ["since", time]; };
 			// Settled: in his stance's stop where one is expected, and still, for the lane's time.
 			private _still = vectorMagnitude velocity _u < 0.01 && { (_rec get "stop") == "?" || { toLowerANSI (animationState _u) == (_rec get "stop") } };
 			if (_case == "moving") then { _still = time - (_rec get "born") > 3; _rec set ["since", time - 99]; };
@@ -133,6 +138,7 @@ private _tick = {
 			if (time - (_rec get "since") < 0.5) exitWith {};
 			_rec set ["command", currentCommand _u];
 			_rec set ["from", getPosASL _u];
+			_rec set ["slot", (getPosASL _u) distance2D (formationPosition _u)];
 			_rec set ["t0", time];
 			_rec set ["anims", [toLowerANSI (animationState _u)]];
 			private _left = (getDir _u) - 90;
@@ -203,6 +209,10 @@ private _report = {
 	["G %1 %2 %3 %4 %5 | %6 | %7 | %8 %9 %10 | %11 | %12 %13 %14", _rec get "n", _kind, _case, _stance, _rep, _rec get "command", _rec get "result",
 		((getPosASL _u) distance2D _from) toFixed 3, ((getPosASL _u) distance2D _freedAt) toFixed 3, (_rec getOrDefault ["pulledAt", -1]) toFixed 2,
 		(_rec get "anims") joinString ",", [currentWeapon _u, "none"] select (currentWeapon _u == ""), (_rec getOrDefault ["error", -1]) toFixed 3, (_rec getOrDefault ["toRest", -1]) toFixed 2] call SC_log;
+	// A man of a squad: the orders he was seen under, and how far he stood from his place in the formation before the step and at the end.
+	if (!isNil { _rec get "cmds" }) then {
+		["F %1 %2 %3 | %4 | %5 %6", _rec get "n", _case, _stance, (_rec get "cmds") joinString ",", (_rec getOrDefault ["slot", -1]) toFixed 2, ((getPosASL _u) distance2D (formationPosition _u)) toFixed 2] call SC_log;
+	};
 };
 
 [_cells, 96, 14, 12, _make, _tick, _report, 60, SC_origin] call SC_waves;

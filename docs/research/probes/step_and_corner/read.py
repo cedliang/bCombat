@@ -348,11 +348,14 @@ def lean(args):
 def resight_trials(dirs):
     for meta, rows in missions(dirs):
         ck = clock(meta, rows)
-        shots, seen, marks = paths(rows, "R"), paths(rows, "E"), {}
+        shots, seen, marks, shifts = paths(rows, "R"), paths(rows, "E"), {}, {}
         for kind, rest in rows:
             if kind == "M":
                 n, _, body = rest.partition(" ")
                 marks[int(n)] = [float(v) for v in body.split(",")]
+            if kind == "S":
+                n, _, body = rest.partition(" ")
+                shifts[int(n)] = [float(v) for v in body.split(",")]
         for kind, rest in rows:
             if kind == "NOT":
                 yield dict(meta=meta, clock=ck, ok=False, why=rest)
@@ -372,6 +375,8 @@ def resight_trials(dirs):
                      acquired=float(parts[1]), age=float(know[0]), believed=float(know[1]), target=know[2] == "true", knows=float(know[3]),
                      command=know[4] if len(know) > 4 else "?", taken=int(parts[6]), cross=float(parts[7]), back_error=float(back[1]), back_s=float(back[0]),
                      reach=float(parts[4]), came_out=t_out >= 0 and "no lean" not in parts[8] and "step in" not in parts[8])
+            moved = shifts.get(n, [-9, -9])
+            t["place_shift"], t["eye_shift"] = (moved[0], moved[1]) if moved[0] > -9 else (None, None)
             if t_out >= 0:
                 end = t_back if t_back >= 0 else t_out + 7
                 window = [s for s in mine if t_out <= s[0] <= end]
@@ -399,7 +404,7 @@ def resight(args):
     cells = defaultdict(list)
     for t in good:
         cells[tuple(t[k] for k in keys)].append(t)
-    head = keys + ["lanes", "order at the time: STOP", "came out", "age of the sighting s", "rounds into the wall", "first round s", "lanes that fired", "first hit s", "lanes that hit",
+    head = keys + ["lanes", "order at the time: STOP", "came out", "his place moved m", "his eye moved m", "age of the sighting s", "rounds into the wall", "first round s", "lanes that fired", "first hit s", "lanes that hit",
                    "rounds", "hits", "cells hidden", "cells out", "first shown s", "shown for s", "hidden again s", "hits taken", "back: error m", "what went wrong"]
     print("\t".join(head))
     for key, ts in sorted(cells.items(), key=lambda kv: [str(v) if isinstance(v, str) else f"{v:09.2f}" for v in kv[0]]):
@@ -408,7 +413,7 @@ def resight(args):
         for t in ts:
             if t["why"] != "ok":
                 wrong[t["why"][:28]] += 1
-        print("\t".join([str(v) for v in key] + [str(len(ts)), str(sum(1 for t in ts if t["command"] == "STOP")), str(len(out)), med([t["age"] for t in ts]),
+        print("\t".join([str(v) for v in key] + [str(len(ts)), str(sum(1 for t in ts if t["command"] == "STOP")), str(len(out)), med([t["place_shift"] for t in out], 3), med([t["eye_shift"] for t in out], 3), med([t["age"] for t in ts]),
                          med([t.get("blind") for t in out], 0), span([t.get("first_shot") for t in out]), f"{sum(1 for t in out if t.get('first_shot') is not None)}/{len(out)}",
                          span([t.get("first_hit") for t in out]), f"{sum(1 for t in out if t.get('first_hit') is not None)}/{len(out)}",
                          med([t.get("shots") for t in out], 0), med([t.get("hits") for t in out], 0), med([t.get("hidden_cells") for t in out], 0),
@@ -448,6 +453,54 @@ def guards(args):
                          med(a["after"]), fmt(max(a["after"]), 2), med(a["first"]), med(a["err"]), med(a["rest"]), ",".join(sorted(a["weapon"]))]))
 
 
+# --- recognising a corner by rays ------------------------------------------------------------------------------------------
+
+def detect(args):
+    lanes, things = defaultdict(list), defaultdict(list)
+    for meta, rows in missions(args.dirs):
+        for kind, rest in rows:
+            p = [x.strip() for x in rest.split("|")]
+            if kind == "C":
+                lane, mirror, threat, stance = p[0].split()
+                found = []
+                # Each corner found: side, kind, [what is missing or ok], anchor x y, out x y, room, angle, rays | body places seen, the place out sees.
+                for part in " | ".join(p[3:-1]).split(" ; "):
+                    if "[" not in part:
+                        continue
+                    f = part.split()
+                    why = part[part.index("[") + 1:part.index("]")]
+                    tail = part[part.index("]") + 1:].replace("|", " ").split()
+                    found.append(dict(side=f[0], kind=f[1], why=why, tail=tail))
+                lanes[(lane, threat, stance)].append(dict(mirror=mirror, found=found, ms=float(p[-1])))
+            if kind == "B":
+                kinds = [int(v) for v in p[5].split()]
+                bad = [int(v) for v in p[7].split()]
+                things[p[0]].append(dict(places=int(p[2]), with_=int(p[3]), corners=int(p[4]), kinds=kinds, angles=[int(v) for v in p[6].split()], bad=bad,
+                                         rays=int(p[9])))
+    print("\t".join(["lane", "threat", "stance", "places asked from", "places with a corner offered", "its anchor x", "its anchor y", "its place out x", "y", "angle deg",
+                     "body places the threat reaches there: worst", "places out that do not see", "refused, and why", "rays a call"]))
+    for (lane, threat, stance), calls in lanes.items():
+        ok = [f for c in calls for f in c["found"] if f["why"] == "ok" and len(f["tail"]) >= 9]
+        refused = defaultdict(int)
+        for c in calls:
+            if not any(f["why"] == "ok" for f in c["found"]):
+                refused[", ".join(sorted({f["why"] for f in c["found"]})) or "nothing found"] += 1
+        num = lambda i: [float(f["tail"][i]) for f in ok if f["tail"][i] != "-"]
+        print("\t".join([lane, threat, stance, str(len(calls)), str(sum(1 for c in calls if any(f["why"] == "ok" for f in c["found"]))),
+                         span([abs(v) for v in num(0)]), span(num(1)), span([abs(v) for v in num(2)]), span(num(3)), span(num(5), 0),
+                         str(int(max([float(f["tail"][7]) for f in ok], default=0))), str(sum(1 for f in ok if f["tail"][8] != "true")),
+                         "; ".join(f"{k}: {v}" for k, v in refused.items()), med(num(6), 0)]))
+    print()
+    print("\t".join(["thing", "threat bearings", "places asked from", "places with a corner", "corners", "corner", "end", "edge", "angles within 70 to 110",
+                     "anchors the threat reaches", "places out that do not see", "rays a call"]))
+    for cls, bs in things.items():
+        angles = [a for b in bs for a in b["angles"]]
+        print("\t".join([cls, str(len(bs)), str(sum(b["places"] for b in bs)), str(sum(b["with_"] for b in bs)), str(sum(b["corners"] for b in bs)),
+                         str(sum(b["kinds"][0] for b in bs)), str(sum(b["kinds"][1] for b in bs)), str(sum(b["kinds"][2] for b in bs)),
+                         f"{sum(1 for a in angles if 70 <= a <= 110)}/{len(angles)}", str(sum(b["bad"][0] for b in bs)), str(sum(b["bad"][1] for b in bs)),
+                         med([b["rays"] for b in bs], 0)]))
+
+
 def clocks(args):
     for meta, rows in missions(args.dirs):
         print(meta["file"], clock(meta, rows))
@@ -456,7 +509,7 @@ def clocks(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="what", required=True)
-    for name, fn in (("survey", survey), ("fire", fire), ("clock", clocks), ("step", step), ("lean", lean), ("resight", resight), ("guards", guards)):
+    for name, fn in (("survey", survey), ("fire", fire), ("clock", clocks), ("step", step), ("lean", lean), ("resight", resight), ("guards", guards), ("detect", detect)):
         p = sub.add_parser(name)
         p.add_argument("dirs", nargs="+")
         p.add_argument("--tsv")
