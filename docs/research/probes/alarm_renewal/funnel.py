@@ -135,12 +135,37 @@ def compared(per, least=3):
         print(f'     {b}: orders a mission {sorted(m["ordered"] for m in per[b])}, conditions held {sorted(m["held"] for m in per[b])}')
 
 
+def together(everything, least=3):
+    """All the named runs at once, mission by mission and not paired: every mission with at least `least` such men gives one
+    value. For states too rare to be found on both sides of enough pairs. Name only runs of one arm."""
+    print(f'===== all of these runs, attackers, missions with {least} such men or more, not paired')
+    names = ('gained 2 m in 5 s', 'metres nearer in 5 s', 'reached his place in 15 s', 'speed 0-1 s, m/s', 'speed 1-2 s, m/s', 'speed 2-3 s, m/s',
+             'halted within 1.5 s', 'still halted at 3 s')
+    for gait in ('standing', 'walking'):
+        for name in names:
+            cells = []
+            for b in ('base', 'head'):
+                v = []
+                for m in everything[b]:
+                    order = max(('ordered', 'off'), key=lambda o: m[f'{o}, was {gait}'])
+                    x = m.get(f'{order}, was {gait}: {name}')
+                    if m[f'{order}, was {gait}'] >= least and x is not None:
+                        v.append(x)
+                cells.append(v)
+            if min(map(len, cells)) < 2:
+                continue
+            (a, h), se = cells, [statistics.stdev(v) / len(v) ** 0.5 for v in cells]
+            d = statistics.mean(h) - statistics.mean(a)
+            print(f'  {gait:8s} {name:26s} {statistics.mean(a):6.2f} ± {se[0]:.2f} ({len(a)})  -> {statistics.mean(h):6.2f} ± {se[1]:.2f} ({len(h)})  '
+                  f'{d:+.2f} ± {(se[0] ** 2 + se[1] ** 2) ** 0.5:.2f}')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('runs', nargs='+', type=Path)
     ap.add_argument('--json', type=Path)
     args = ap.parse_args()
-    out = {}
+    out, everything = {}, {'base': [], 'head': []}
     for run in args.runs:
         print(f'===== {run.name}')
         groups = collections.defaultdict(lambda: {'base': [], 'head': []})
@@ -154,7 +179,10 @@ def main():
             table(per, f'{fam}, {side}')
             if side != 'defenders':
                 compared(per)
+                for b in everything:
+                    everything[b] += per[b]
             out.setdefault(run.name, {})[f'{fam}/{side}'] = per
+    together(everything)
     if args.json:
         args.json.write_text(json.dumps(out, indent=1) + '\n')
 

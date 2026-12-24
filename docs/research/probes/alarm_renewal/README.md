@@ -2,7 +2,7 @@
 
 [Plan and results](../../../plans/alarm_renewal.md)
 
-All read finished `tools/run_tests.py ab` runs and need nothing but Python. Run them with `python3 -I`.
+All read finished `tools/run_tests.py ab` runs of this branch and need nothing but Python. Run them with `python3 -I`.
 
 | Reader | Answers |
 | --- | --- |
