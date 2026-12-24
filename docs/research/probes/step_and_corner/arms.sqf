@@ -6,8 +6,9 @@
 //            lean setting is on. Only in a run with bCombat loaded, which is made to act with no player near.
 //   "lean"   the prototype's routine, a turn by the lean every SC_rest seconds
 //   "step"   the same by a step out
+//   "auto"   by whichever of the two the routine's own figures prefer at that corner
 //            each may carry "+switch" (the tool stops a stride with switchMove) and one of the ways of keeping him at the corner
-//            in RED, "+yellow", "+pulse" ... (corner.sqf, SCR_keep_begin)
+//            in RED, "+yellow", "+pulse" ... (corner.sqf, SCR_keep_begin), and "+hush" (he holds his fire while hidden)
 // kind "corner", "wall"; "crate" the corner with a container where he would come out; "crateE" the same container with the enemy
 // on its other side; "jog" the step in a wall. His squad SC_squad is "solo" or "led" (a leader 25 m behind who takes no part).
 // know "seen" he knows what he saw; "told" the mission also tells him every three seconds where the enemy is.
@@ -48,6 +49,7 @@ if (SC_mod) then {
 	bcombat_degradation_distance = -1;
 	bcombat_player_positions_until = -1;
 	bcombat_allow_lean = SC_lean;
+	if (!isNil "SC_grenades") then { bcombat_allow_grenades = SC_grenades; };
 };
 private _cells = [];
 {
@@ -196,7 +198,7 @@ private _tick = {
 					_rec set ["routine", format ["hold %1", [_u, time + 4, time + SC_time, 4, _e] call bcombat_fnc_cover_hold_begin]];
 					[_u, _at, 30] call bcombat_fnc_cover_blacklist_add;
 				};
-				case "lean"; case "step": {
+				case "lean"; case "step"; case "auto": {
 					// Where he believes the enemy: what he saw himself.
 					private _believed = (_u targetKnowledge _e) select 6;
 					private _offer = [_u, _believed, _stance] call SCR_offer;
@@ -205,8 +207,8 @@ private _tick = {
 						_rec set ["offer", format ["none: %1", (_all apply { _x get "why" }) joinString ", "]];
 					} else {
 						_rec set ["offer", format ["%1 %2 %3", _offer get "kind", _offer get "side", (_offer get "reach") toFixed 2]];
-						private _keeps = _extra - ["switch"];
-						_rec set ["scr", [_u, _offer, createHashMapFromArray [["keep", _keeps param [0, "none"]], ["stopBy", ["move", "switch"] select ("switch" in _extra)]]] call SCR_begin];
+						private _keeps = _extra - ["switch", "hush"];
+						_rec set ["scr", [_u, _offer, createHashMapFromArray [["keep", _keeps param [0, "none"]], ["stopBy", ["move", "switch"] select ("switch" in _extra)], ["hush", "hush" in _extra]]] call SCR_begin];
 						_rec set ["restFrom", time];
 					};
 				};
