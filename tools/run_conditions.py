@@ -326,6 +326,7 @@ class Meter:
     def __init__(self):
         self.held_bytes: int | None = None
         self.cores: float | None = None
+        self.cpu_seconds: float | None = None
         self._cpu: list[tuple[float, int]] = []
 
     def mission_started(self) -> None:
@@ -337,6 +338,7 @@ class Meter:
         if "held_bytes" in snap:
             self.held_bytes = max(self.held_bytes or 0, snap["held_bytes"])
         if "usage_usec" in snap:
+            self.cpu_seconds = snap["usage_usec"] / 1e6
             self._cpu.append((snap["mono"], snap["usage_usec"]))
             while len(self._cpu) > 2 and snap["mono"] - self._cpu[1][0] >= self.SPAN:
                 self._cpu.pop(0)

@@ -309,6 +309,7 @@ class ShardResult:
     # The most the container took: memory without cached files, and CPUs over ten seconds of the mission (cgroup v2).
     peak_gib: float | None = None
     peak_cores: float | None = None
+    cpu_seconds: float | None = None
 
 
 def _utc_now() -> str:
@@ -1722,6 +1723,7 @@ def _run_single_shard(
         boot_cpu_seconds=round(boot_cpu, 2) if boot_cpu is not None else None,
         peak_gib=round(meter.held_bytes / 2**30, 3) if meter.held_bytes is not None else None,
         peak_cores=round(meter.cores, 2) if meter.cores is not None else None,
+        cpu_seconds=round(meter.cpu_seconds, 1) if meter.cpu_seconds is not None else None,
     )
 
 
@@ -1837,7 +1839,7 @@ def server_costs(result: ShardResult | None, args) -> dict:
     if result is None:
         return {"failed": True}
     out = {"boot": result.boot_seconds, "boot_cpu": result.boot_cpu_seconds, "gib": result.peak_gib,
-           "cores": result.peak_cores}
+           "cores": result.peak_cores, "cpu_s": result.cpu_seconds}
     # A server beside an uncapped client runs as fast as it can, so it has no rate to keep.
     limit = getattr(args, "limit_fps", None)
     cap = limit if result.spec.use_hc else min(limit or 1000, getattr(args, "idle_fps", None) or 30)
@@ -2807,10 +2809,12 @@ def _run_parser_unit_tests() -> None:
     # What a finished server tells the queue.
     def finished(use_hc, fps, real=20.0):
         return ShardResult(ShardSpec(1, ["test_a"], use_hc, 1.0), "c", 30.0, parse_rpt_log([]), [], {}, boot_seconds=8.0,
-                           tests=[{"perf": {"fps": fps, "real": real}}], boot_cpu_seconds=7.5, peak_gib=1.1, peak_cores=0.4)
+                           tests=[{"perf": {"fps": fps, "real": real}}], boot_cpu_seconds=7.5, peak_gib=1.1, peak_cores=0.4,
+                           cpu_seconds=14.0)
 
     ns = argparse.Namespace
-    assert server_costs(finished(False, 27.0), ns()) == {"boot": 8.0, "boot_cpu": 7.5, "gib": 1.1, "cores": 0.4, "rate": 0.9}
+    assert server_costs(finished(False, 27.0), ns()) == {
+        "boot": 8.0, "boot_cpu": 7.5, "gib": 1.1, "cores": 0.4, "cpu_s": 14.0, "rate": 0.9}
     assert server_costs(finished(False, 54.0), ns(idle_fps=60, limit_fps=None))["rate"] == 0.9
     assert "rate" not in server_costs(finished(True, 900.0), ns()) and "rate" not in server_costs(finished(False, 9.0, 2.0), ns())
     assert server_costs(None, ns()) == {"failed": True}
@@ -2978,7 +2982,7 @@ def _run_parser_unit_tests() -> None:
     meter = conditions.Meter()
     for second, cpu, held in ((0, 0, 5), (5, 8e6, 9), (10, 10e6, 7)):
         meter.add({"mono": second, "usage_usec": cpu, "held_bytes": held})
-    assert meter.held_bytes == 9 and meter.cores == 1.0, "a boot's mean over ten seconds"
+    assert meter.held_bytes == 9 and meter.cores == 1.0 and meter.cpu_seconds == 10.0, "a boot's mean over ten seconds"
     meter.mission_started()
     for second in range(12, 60, 5):
         meter.add({"mono": second, "usage_usec": 10e6 + (max(0, min(second, 42) - 30)) * 2e6})

@@ -4,8 +4,10 @@
 """
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import importlib.util
+import io
 import json
 import os
 import signal
@@ -22,6 +24,7 @@ from unittest.mock import patch
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+import arma_queue  # noqa: E402
 import harness_scheduler as sched  # noqa: E402
 
 GIB = sched.GIB
@@ -186,7 +189,7 @@ def old_scheduler(host):
     return module
 
 
-class Queue(unittest.TestCase):
+class Simulated(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="bcombat-queue-test-")
         self.addCleanup(temp.cleanup)
@@ -209,11 +212,15 @@ class Queue(unittest.TestCase):
             self.host.step(0.5)
             tickets = request.look()
         self.addCleanup(request.close)
+        for ticket in tickets or ():
+            self.addCleanup(ticket.close)
         return request, tickets
 
     def log(self):
         return [json.loads(line) for line in (self.root / "records/log.jsonl").read_text().splitlines()]
 
+
+class Queue(Simulated):
     # Room -----------------------------------------------------------------------------------------------------------
 
     def reading(self, cpus, total, available, busy=0.0, pressure=0.0, memory_pressure=0.0):
@@ -395,7 +402,10 @@ class Queue(unittest.TestCase):
         fifth, no = self.ask(inner, [1])
         self.assertEqual((no, fifth.why), (None, "held"))
         self.assertEqual(sum(t.count for t in outer.tickets()), 4)
+        self.assertEqual(outer.tickets()[0].coming(self.host.now(), 60)[0], 4)
         inner.release(started[0])
+        self.assertEqual(outer.tickets()[0].coming(self.host.now(), 60)[0], 4, "the free part stays reserved while it starts")
+        self.assertEqual(outer.tickets()[0].coming(self.host.now() + 61, 60)[0], 0, "but not for ever")
         self.assertTrue(fifth.look())
         outer.release(place)
         self.assertEqual(sched.Admission(self.root, self.host).held(outer.tickets()), None)
@@ -588,6 +598,159 @@ class Queue(unittest.TestCase):
             self.assertLessEqual(up, 4, "three at once, and the killed one never logs its end")
         self.assertEqual(up, 1)
         self.assertEqual([*self.root.glob("slot-*")], [])
+
+
+class Command(Simulated):
+    """arma_queue.py on the simulated machine, with real child processes."""
+
+    def setUp(self):
+        super().setUp()
+        self.root.chmod(0o700)
+        os.environ["BCOMBAT_ARMA_DIR"] = str(self.root)  # Undone with the others.
+        guard = patch.object(sched, "Machine", lambda: self.host)
+        guard.start()
+        self.addCleanup(guard.stop)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.checkout("elsewhere", None))
+
+    def checkout(self, name, scheduler):
+        folder = self.root / name
+        (folder / "tools").mkdir(parents=True)
+        if scheduler is not None:
+            (folder / "tools/run_tests.py").write_text("")
+            (folder / "tools/harness_scheduler.py").write_text(scheduler)
+        return folder
+
+    def call(self, *args):
+        """(exit code, stdout, stderr) of a call"""
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = arma_queue.main(list(args))
+        return code, out.getvalue(), err.getvalue()
+
+    def child(self, code):
+        """A command that does something with the queue's folder, `root`, and its own environment, `env`."""
+        return [sys.executable, "-c", f"import json, os, pathlib\nenv, root = os.environ, pathlib.Path({str(self.root)!r})\n{code}"]
+
+    def test_run_holds_a_place_and_passes_on_the_exit_code(self):
+        code, _, _ = self.call("run", "--servers", "3", "--quiet", "--label", "cohort", "--", *self.child(
+            "slot = root / env['BCOMBAT_ARMA_HOLD']\nassert json.loads(slot.read_text()) == [3, True] and env['BCOMBAT_ARMA_QUIET'] == '1'\n"
+            "assert json.loads((root / 'line' / f'about-{slot.name}').read_text())['label'] == 'cohort'\nraise SystemExit(7)"))
+        self.assertEqual(code, 7)
+        self.assertEqual([*self.root.glob("slot-*")], [])
+        _, start, end = self.log()  # It reads how busy the machine is first.
+        self.assertEqual((start["servers"], start["label"], end["code"]), (3, "cohort", 7))
+
+    def test_the_place_outlives_a_killed_front_end(self):
+        gate = self.gate()
+        ticket, = gate.create("slot-", [1, False]),
+        child = subprocess.Popen(["sleep", "30"], pass_fds=[ticket.fileno()])
+        ticket.close()
+        self.assertEqual(len(gate.tickets()), 1)
+        child.kill()
+        child.wait()
+        self.assertEqual(gate.tickets(), [])
+
+    def test_a_command_that_is_not_there(self):
+        code, _, err = self.call("run", "--servers", "1", "--", "/no/such/command")
+        self.assertEqual((code, "/no/such/command" in err, [*self.root.glob("slot-*")]), (2, True, []))
+
+    def test_run_asks_what_it_cannot_know(self):
+        self.assertEqual(self.call("run", "--", "true")[0], 2)
+        self.assertEqual(self.call("run", "--servers", "2", "--")[0], 2)
+
+    def test_a_current_checkout_queues_itself(self):
+        os.chdir(self.checkout("current", "QUEUES_ITSELF = True"))
+        for words in (["run", "--label", "x", "--"], ["heavy"]):
+            with patch.object(os, "execvpe", side_effect=SystemExit) as run, self.assertRaises(SystemExit):
+                self.call(*words, "python3", "tools/run_tests.py")
+            self.assertEqual(run.call_args.args[:2], ("python3", ["python3", "tools/run_tests.py"]))
+        self.assertFalse((self.root / "records/log.jsonl").exists())
+
+    def test_an_older_checkout_gets_a_turn(self):
+        os.chdir(self.checkout("older", "# before the queue"))
+        look = self.child("print(json.dumps([[p.name[:5] for p in root.glob(x)] for x in ('slot-*', 'line/turn-*')]), file=open(root / 'seen', 'w'))\n"
+                          "assert 'BCOMBAT_ARMA_HOLD' not in env")
+        for words in (["run", "--"], ["small"]):
+            self.assertEqual(self.call(*words, *look)[0], 0)
+            self.assertEqual(json.loads((self.root / "seen").read_text()), [[], ["turn-"]])
+        self.assertEqual({e["session"] for e in self.log()}, {str(self.root / "older")})
+
+    def test_the_words_of_the_temporary_queue(self):
+        for word, servers in (("small", 2), ("heavy", 8), ("solo", 1)):
+            self.assertEqual(self.call(word, "true")[0], 0)
+            start = [e for e in self.log() if e["event"] == "start"][-1]
+            self.assertEqual((start["servers"], start["alone"]), (servers, word == "solo"))
+
+    def test_an_old_run_that_wants_quiet_gets_it_until_it_ends(self):
+        with patch.dict(os.environ, BCOMBAT_ARMA_QUIET="1"):
+            gate = self.gate("/work/old")
+        _, (turn,) = self.ask(gate, [2], turn=True)
+        self.host.step(300)
+        seen, = gate.tickets()
+        self.assertEqual((seen.count, seen.about["quiet"]), (0, True))
+        gate.release(turn)
+
+    def test_status(self):
+        gate = self.gate("/work/first")
+        _, (ticket,) = self.ask(gate, [2])
+        self.host.step(20)
+        gate.ready(ticket)
+        elder = old_scheduler(self.host).Admission(self.root)
+        self.host.step(1)
+        theirs, = elder.acquire([1])
+        self.addCleanup(theirs.close)
+        os.utime(theirs.name, (self.host.now(), self.host.now()))
+        self.host.locks[os.stat(theirs.name).st_ino] = 1
+        waiting, _ = self.ask(self.gate("/work/second"), [40])
+        state = json.loads(self.call("status", "--json")[1])
+        self.assertEqual({(h["processes"], h["state"], h["session"], bool(h["old"])) for h in state["held"]},
+                         {(2, "up", "/work/first", False), (1, "booting", "/work/old", True)})
+        self.assertEqual([(w["processes"], w["why"], w["session"]) for w in state["waiting"]], [(40, waiting.why, "/work/second")])
+        with patch.object(arma_queue, "arma_processes", return_value=(3, 3.6)):
+            text = self.call("status")[1]
+        for part in ("32 CPUs", "Held     3 server processes", "older checkout", "second", waiting.detail):
+            self.assertIn(part, text)
+
+    def test_status_says_how_much_room_is_left(self):
+        """As many servers start as the status said."""
+        self.host = Host(cpus=8, total=32, used=8)
+        self.call("status")
+        room = json.loads(self.call("status", "--json")[1])["room"]
+        gate, started = self.gate(), []
+        while tickets := self.ask(gate, [1])[1]:
+            started += tickets
+        self.assertEqual(room["servers"], len(started))
+        self.assertGreater(len(started), 0)
+
+    def test_limits(self):
+        self.assertEqual(self.call("limits", "--servers", "0")[0], 0)
+        request, no = self.ask(self.gate(), [1])
+        self.assertEqual((no, request.why), (None, "paused"))
+        self.assertIn("paused", self.call("status")[1])
+        self.assertIn("Undo", self.call("limits", "--pressure", "0.1")[1])
+        self.assertEqual(json.loads((self.root / "records/limits.json").read_text()), {"servers": 0, "pressure": 0.1})
+        self.assertEqual(self.call("limits", "--pressure", "10")[0], 2)
+        self.assertIn("Nothing is set", self.call("limits", "--clear")[1])
+        for ticket in request.look():
+            ticket.close()
+
+    def test_usage(self):
+        self.assertIn("Nothing logged", self.call("usage")[1])
+        gate, self.host.other = self.gate("/work/first"), 8.0
+        _, (one,) = self.ask(gate, [1])
+        _, (two,) = self.ask(self.gate("/work/second"), [2])
+        self.host.step(1800)
+        gate.release(one, boot=10.0, cpu_s=5760.0, rate=0.5)
+        self.host.step(1800)
+        total = json.loads(self.call("usage", "--json")[1])
+        self.assertAlmostEqual(total["mean_up"], 2.5, 2)
+        self.assertEqual((total["most_up"], total["servers"], total["slow"], total["rated"], total["lost"]), (3, 2, 1, 1, 0))
+        self.assertAlmostEqual(total["busy"], 0.25, 2)
+        self.assertAlmostEqual(total["arma_share"], 0.05, 2)
+        self.assertAlmostEqual(total["sessions"]["/work/second"]["hours"], 2.0, 2)
+        self.assertIn("25% busy", self.call("usage")[1])
+        self.gate().release(two)
 
 
 def main() -> int:

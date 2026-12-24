@@ -35,6 +35,7 @@ from pathlib import Path
 from statistics import median
 
 ROOT = Path(__file__).resolve().parents[1]
+QUEUES_ITSELF = True  # tools/arma_queue.py looks for this word to tell a checkout's age.
 GIB = 1024**3
 # What a server process may take before this host has run three. Measured 1.1 to 1.25 GiB, the client included.
 PROCESS_BYTES = int(1.35 * GIB)
@@ -323,12 +324,15 @@ class Ticket:
         """(processes whose memory is not taken yet, CPUs that the averages do not show yet)."""
         if self.placeholder or self.alone and not self.subs:
             return 0, 0.0
-        if self.subs:
-            both = [one.coming(now, boot_limit) for one in self.subs]
-            return sum(p for p, _ in both), sum(c for _, c in both)
         booting = self.booting and now - self.since < boot_limit
+        cores = self.about.get("cores", self.count * PROCESS_CORES)
+        if self.subs:
+            # Those started inside, and the rest of the place, or two half-started groups could each wait for the other.
+            both = [one.coming(now, boot_limit) for one in self.subs]
+            left = max(0, self.count - sum(one.count for one in self.subs)) if booting else 0
+            return sum(p for p, _ in both) + left, sum(c for _, c in both) + left * cores / max(1, self.count)
         new = booting or not self.booting and now - self.since < WINDOW
-        return self.count if booting else 0, self.about.get("cores", self.count * PROCESS_CORES) if new else 0.0
+        return self.count if booting else 0, cores if new else 0.0
 
 
 def who(about):
@@ -377,9 +381,9 @@ def blocked(need, cores, memory, host, tickets, limits, costs, now, *, waited=0.
 class Request:
     """One wait for a group of servers that start together."""
 
-    def __init__(self, gate, costs, *, kind="", world="VR", alone=False, turn=False):
+    def __init__(self, gate, costs, *, kind="", world="VR", alone=False, turn=False, older=False):
         self.gate, self.costs, self.kind, self.world = gate, list(costs), kind, world
-        self.alone, self.turn = alone, turn
+        self.alone, self.turn, self.older = alone, turn, older
         self.need = sum(self.costs)
         self.asked = self.looked = gate.machine.now()
         self.first_since = None
@@ -465,7 +469,8 @@ class Request:
             elif self.turn:
                 ticket = gate.create("turn-", [count, True], about, folder=gate.line)
             elif self.alone:
-                ticket = gate.create("slot-", [reading.capacity.most, False], about)
+                # The count keeps older checkouts out. It would also keep out a command that is one of them.
+                ticket = gate.create("slot-", [0 if self.older else reading.capacity.most, False], about)
             else:
                 ticket = gate.create("slot-", [count, True], about)
             out.append(ticket)
@@ -473,7 +478,7 @@ class Request:
         up = sum(t.count for t in tickets if not t.placeholder and not t.alone)
         gate.log(now, "start", servers=self.need, kind=self.kind, waited=round(now - self.asked, 1),
                  waited_for={k: round(v, 1) for k, v in self.waited_for.items()}, up=up, turn=self.turn, alone=self.alone,
-                 inside=bool(hold), tickets=[Path(t.name).name for t in out])
+                 inside=bool(hold), tickets={Path(t.name).name: n for t, n in zip(out, self.costs)})
         return out
 
     def close(self):
@@ -502,11 +507,12 @@ class Admission:
 
     # Asking and giving back ---------------------------------------------------------------------------------------------
 
-    def acquire(self, costs, *, kind="", world="VR", alone=False, turn=False):
+    def acquire(self, costs, *, kind="", world="VR", **mode):
         """Wait for the turn and the room of a group that starts together, and return one ticket for each of `costs`.
 
-        A cost is the group's processes: 1 for a server, 2 with a Headless Client. Waiting consumes no shard timeout."""
-        request = Request(self, costs, kind=kind, world=world, alone=alone, turn=turn)
+        A cost is the processes of one ticket: 1 for a server, 2 with a Headless Client. Waiting consumes no shard timeout.
+        Never ask for more while holding a ticket: hold a place for the whole command instead (arma_queue.py run)."""
+        request = Request(self, costs, kind=kind, world=world, **mode)
         try:
             while True:
                 tickets = request.look()
@@ -631,7 +637,9 @@ class Admission:
                 limit = self.boot_limit() if limit is None else limit
                 started = any(t.about.get("old") and t.session == one.session and t.since >= one.since for t in tickets)
                 if started or now - one.since >= limit:
-                    continue
+                    if not one.about.get("quiet"):
+                        continue
+                    one.count, one.booting = 0, False  # The command still runs and still wants the machine calm.
             out.append(one)
         return out
 
