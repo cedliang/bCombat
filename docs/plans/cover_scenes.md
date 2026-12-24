@@ -1,6 +1,6 @@
 # Scenes with cover close together
 
-[Work plan, stream C](../workpad/workplan.md#c-what-the-features-need) · **Plan, 25 December 2026. Nothing built.** · Base `9b2ac597` · Work `claude/cover_scenes`
+[Work plan, stream C](../workpad/workplan.md#c-what-the-features-need) · **Being built since 25 December 2026. Part 1 of 4 is built and tested.** · Base `9b2ac597` · Work `claude/cover_scenes`
 
 ## Decision and scope
 
@@ -40,13 +40,14 @@ One rifleman a lane, lanes 3 km apart, nobody can be hurt, hits are counted. **H
 
 | Scene | Set-up | What a corner routine should change | What must stay |
 | --- | --- | --- | --- |
-| `corner_house` | He stands 7 m from the outer corner of a house and sees an enemy 60 m off along the far face, who fires at him. Half the lanes mirrored | Seated, turns, first round out, hits | He is not walked off the spot |
+| `corner_house` | He stands about 7 m from the outer corner of a block and sees an enemy 60 m off along the far face, who fires at him. Half the lanes mirrored | Lanes that fire and hit from the hold | He is not walked off the spot |
 | `corner_wall` | The same at the end of a free wall | The same | |
-| `corner_crate` | The house corner with a crate where he would come out | Nothing: the refusal | Equal on both sides |
-| `corner_red` | `corner_house` in RED with a leader | He stays | |
-| `corner_round` | A MOVE waypoint leads round the house, an enemy known to his leader stands beyond | For a later tool: how far past the edge he is when first seen, seconds from there to his first round, who fires first | He reaches the waypoint |
+| `corner_fence` | The block with a wire fence where he would come out: he sees and fires through it and cannot step through | Nothing that needs the step | Equal on both sides if the step is refused |
+| `corner_low` | A sandbag row he can fire over | Little | Rounds and hits as without the routine |
+| `corner_red` | `corner_house` in RED | The same as `corner_house` | |
+| `round_known`, `round_new` | A MOVE leads him alone round the block toward that enemy, whom he has been told of or not | For a later tool: how far past the edge he is when first seen, seconds from there to his first round, who fires first | |
 
-Columns, one row a lane: which object he holds at and how far from the edge; seconds until he holds; rounds, those into his own cover, hits, seconds to the first; hits taken; share of the time he can be seen; farthest from his spot; where he ends and under which order. For the funnel itself the mod's action records are read, not repeated.
+In the corner scenes he belongs to a leader who stands behind the cover, does not move and may not give attack orders. The file's header lists the columns, one row a lane. For the funnel itself the mod's action records are read, not repeated.
 
 ### 2. Dry run on a real map: `docs/research/probes/real_ground/`
 
@@ -107,12 +108,46 @@ A scene is dropped or reworked if it cannot show a known difference, if its spre
 
 **Conflicts.** `initServer.sqf`, where every branch adds its scenes to one list. No other file is shared.
 
-## For the coordinator
+## Answers and choices
 
-1. **The order: corner lanes first,** because the routine is being built now and has no comparison in the mod. Recommended.
-2. **The close fights as a member of the standard panel?** It would add about half to what each panel of fights costs. Recommended: not by default, but selectable by name with `--only close`, until a feature has shown something there.
-3. **Whether the builders of the corner routine already have lanes of this kind in their branch.** If so, part 1 becomes only what theirs lacks.
+The coordinator's answers of 25 December. The second is a choice made for the maintainer and is open to change.
+
+1. Corner lanes first.
+2. The close fights are chosen by name and are not in the standard panel. Built so that adding them to the default is one line.
+3. The corner routine has no lanes of its own. It is accepted by `ab` with `--head-setting bcombat_dev_body=true` on these.
+4. The close fight without an order is what the cover-to-cover work will be judged on. Its squads know of the enemy and have no waypoint and no command.
 
 ## Results and handoff
 
-Nothing built. Next action: the coordinator's answer, then part 1.
+### Part 1: corner lanes
+
+**They can tell a difference that is known, and it is not the lean.** Lanes of 24 in which he hit the enemy from his hold:
+
+| Scene | Shipped, three runs | Initiative off | Lean on | Dev body on |
+| --- | --- | --- | --- | --- |
+| `corner_house` | 15, 9, 10 | **0** | 9 | 13 |
+| `corner_wall` | 4, 3, 2 | **0** | 2 | 3 |
+| `corner_fence` | 10, 9, 14 | **0** | 11 | 11 |
+| `corner_low` | 20, 18, 19 | 17 | 18 | 19 |
+| `corner_red` | 13, 18, 17 | 13 | 14 | 17 |
+
+- **Initiative in lulls is what steps along cover to a firing angle today.** Without it nobody in YELLOW hits from a corner, and the row he can fire over is as before. That is the known difference and its control.
+- **The lean cannot show here.** It reaches 0.2 to 0.45 m inside the edge (`bench_lean`). He holds 0.9 to 1.5 m inside by the mean, and at the block and the wall 5 of 285 holds were within 0.45 m. The research's gain of 1 to 6 of 12 came from a soldier the scene had put inside that reach.
+- **The floor.** The shipped columns are one build, and so is dev body here, where nobody is wounded: 9 to 15 lanes at the block, 2 to 4 at the wall. With three repeats a side, a change under about seven lanes of 24 at the block is not a finding. The wall has the most room.
+- **What today's mod does at a corner:** he holds after 6 to 7 s, nothing of him shows 85 to 90% of the time, and he fires 2 to 7 rounds in the rest of the minute.
+- **Going round a corner:** the enemy fires 0.5 to 0.9 s after he comes into view. Of 24 told soldiers 5 to 11 fire back within ten seconds, of those not told at most one. Nobody comes within 5 m of the waypoint in the minute, so `arrived` says nothing here yet.
+
+**How the lanes came to be as they are.** Three things of the first pilot were the scene's and not the corner's:
+
+- A soldier alone has no place to return to, and the mod then lets every cover go on arrival. In YELLOW he held in 0 to 4 of 8 lanes. With a leader he holds in nearly all.
+- A leader sent him off to attack: up to 73 m from his hold. The group may not give attack orders now.
+- A crate at the corner was itself the cover he chose. The fence is none.
+
+`corner_low` took the place of the long wall without an end, where the enemy cannot see him from the start and nothing happened.
+
+**Runs.** Initiative off `ab1-d57e3058b9df`, lean `ab1-ab3435151158`, dev body `ab1-ab3f24bc4c62`: three repeats of eight lanes each, 42 servers, 0.9 server hours and about three minutes each on 32 CPUs, no script error, no fixture failure.
+
+**For whoever judges a change by them:**
+`python3 tools/run_tests.py ab --base . --head . -k bench_corner --repeat 3 --head-setting bcombat_dev_body=true --randomize-order --order-seed 1`
+
+**Next action.** Part 2.
