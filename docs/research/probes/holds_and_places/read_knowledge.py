@@ -159,6 +159,21 @@ def main():
                         off.append(span(vals) if vals else '-')
                         err.append(span(errs, 2) if errs else '-')
                     print(f'     {role:4s}{cells}{", ".join(off):>36s}{", ".join(err):>40s}')
+            # How long after the screen came back at 40 s the spotter's own sight time was still renewed, and what
+            # knowsAbout reads.
+            own = [r['rows'].get((v, 'S1', 'H' if r['hc'] == 'spot' else 'S')) for r in runs]
+            renewed = []
+            for rows_ in own:
+                for p in rows_ or ():
+                    if float(p[3]) > 52 and p[7] != '-1':
+                        renewed.append(float(p[3]) - float(p[7]) - 40)
+                        break
+            about = []
+            for role in ('S1', 'M1', 'N1'):
+                vals = [at(r['rows'].get((v, role, m)) or [], t, 12) for r in runs for m in 'SH' for t in (39, 89) if r['rows'].get((v, role, m))]
+                vals = sorted({float(x) for x in vals if x is not None})
+                about.append(f'{role} {" to ".join(f"{x:g}" for x in ([vals[0], vals[-1]] if len(vals) > 1 else vals))}')
+            print(f'     the spotter\'s own sight time was last renewed {span(renewed, 2)} s after his screen came back; knowsAbout at 39 and 89 s: ' + ', '.join(about))
             if arm == 'expiry':
                 print('     when it was given up (seconds; "kept" if still held at the end of 420 s):')
                 for role in ROLES:

@@ -91,7 +91,8 @@ def how_ended(h):
 
 
 def blind(h):
-    """No sighting of his own, by his own targetKnowledge, since the hold began. None when the hold has no end line."""
+    """No sighting of his own, by his own targetKnowledge, since the hold began. None when the hold has no end line.
+    The engine also sets that time when he hears the enemy fire (knowledge.sqf), so this is "neither seen nor heard"."""
     s = h['S'].get('e')
     if not s:
         return None
@@ -145,6 +146,8 @@ def place_table(out, holds, objects_of, title):
     out(f'   no such edge, behind a low top: {pct(len(low), n)} (he looks over it kneeling {sum(x["kind"] == "kneel over" for x in low)}, he would have to stand {sum(x["kind"] == "stand over" for x in low)})')
     out(f'   no such edge, hidden standing too (the middle of something tall): {pct(len(tall), n)}')
     out(f'   no such edge, in the open toward this threat or hidden in part only: {pct(len(bare), n)}')
+    def kind_of(log, n):
+        return rp.obj_kind(objects_of[log].get(n)) if n >= 0 else 'ground'
     walled = [x for _, _, x in o if x['ends'] is not None]
     if walled:
         # The end of what is in front of him, whether or not the threat's place shows from there.
@@ -155,6 +158,8 @@ def place_table(out, holds, objects_of, title):
         out('     from where he stopped to where he would kneel: ' + ', '.join(f'{name} {pct(sum(lo <= v <= hi for v in d), len(d))}' for name, lo, hi in (('0 m', 0, 0), ('0.25 to 0.5 m', 0.25, 0.5), ('0.75 to 1 m', 0.75, 1), ('1.25 to 1.5 m', 1.25, 1.5), ('1.75 to 2 m', 1.75, 2))) + f'; median {med(d, 2)} m')
         sides = collections.Counter(('both' if {e['side'] for e in x['ends']} == {-1, 1} else 'left' if x['ends'][0]['side'] < 0 else 'right') for x in end)
         out('     it ends to his: ' + ', '.join(f'{k} {v}' for k, v in sides.most_common()) + f'; the wall he would kneel behind is a median of {med(x["ends"][0]["wall"] for x in end)} m ahead')
+        owner = collections.Counter(kind_of(h['log'], x['ends'][0]['obj']) for h, _, x in o if x['ends'] and x['kind'] in ('tall', 'stand over'))
+        out('     what ends there: ' + ', '.join(f'{k} {v}' for k, v in owner.most_common()))
         shows = sum(1 for x in end if x['edge'])
         out(f'     of those ends, the threat\'s place shows from one (an edge to fight from, above): {pct(shows, len(end))}; hidden kneeling with neither an end nor a low top within reach: {pct(sum(1 for x in cover if not x["ends"] and x["kind"] == "tall"), len(walled))}')
         split = collections.Counter(('edge that shows the place' if x['edge'] else 'end of his cover, the place stays hidden' if x['ends'] and x['kind'] in ('tall', 'stand over') else
@@ -169,8 +174,6 @@ def place_table(out, holds, objects_of, title):
     out('   lowest height at his spot the threat point sees: ' + ', '.join(f'{k} {tops[k]}' for k in ('under 0.5 m', '0.5 to 1.0 m', '1.1 to 1.5 m', '1.6 to 2.0 m', 'none to 2 m')))
 
     # What hides him, and what the edge belongs to.
-    def kind_of(log, n):
-        return rp.obj_kind(objects_of[log].get(n)) if n >= 0 else 'ground'
     hide = collections.Counter()
     for h, m, x in o:
         if x['kind'] == 'open':
@@ -201,49 +204,50 @@ def place_table(out, holds, objects_of, title):
     out(f'   toward the true place, all {len(t)} holds with the enemy alive: edge {pct(sum(bool(x["edge"]) for x in t), len(t))}; ' + ', '.join(f'{k} {v}' for k, v in collections.Counter(x['kind'] for x in t).most_common()))
 
 
+CHOICES = ('from here: he has a view of it as he is', 'from here: a rise gives the view', 'a step to an edge within 2.5 m',
+           'an unseen way to a view within 9 m', 'a short rush: a view within 6 m, shown on the way', 'none of these',
+           'he holds no place for the enemy')
+
+
 def ladder(x, ring, eye_view):
-    """The first thing that would give him a view of one point: [name, ...all that apply]."""
-    has = []
+    """What would give him a view of one point, as the plan's choices: [the first that applies, all that apply]."""
     if x is None:
-        return ['no place for the enemy'], []
+        return CHOICES[6], []
+    has = []
     if eye_view or x['kind'] in ('open', 'kneel over') or x['line']:
-        has.append('he has a view of it as he is')
+        has.append(CHOICES[0])
     if x['rise']:
-        has.append('rise')
-    if x['edge'] and x['edge']['dist'] <= 1.0:
-        has.append('edge within 1 m')
-    elif x['edge']:
-        has.append('edge within 2.5 m')
+        has.append(CHOICES[1])
+    if x['edge']:
+        has.append(CHOICES[2])
     if ring:
         s = rp.ring_summary(ring)
-        for r in rp.RING:
-            if s[r]['unseen_way']:
-                has.append(f'unseen way to a view, {r} m')
-                break
-        for r in rp.RING:
-            if s[r]['view']:
-                has.append(f'view after a move shown on the way, {r} m')
-                break
-    return (has[:1] or ['nothing within 9 m']), has
+        if any(s[r]['unseen_way'] for r in rp.RING):
+            has.append(CHOICES[3])
+        if s[3]['view'] or s[6]['view']:
+            has.append(CHOICES[4])
+    return (has[0] if has else CHOICES[5]), has
 
 
 def blind_table(out, holds, title, fights):
     """Part two: holds that ended with no sighting of his own since they began."""
     ended = [h for h in holds if blind(h) is not None]
     bl = [h for h in ended if blind(h)]
-    out(f'\n   -- {title}: {len(ended)} holds with an end line, {pct(len(bl), len(ended))} without a sighting of his own (his targetKnowledge) since the hold began')
+    out(f'\n   -- {title}: {len(ended)} holds with an end line, {pct(len(bl), len(ended))} without a sighting of his own (his targetKnowledge, which a heard shot also sets) since the hold began')
     both = [h for h in ended if 'observer_saw' in h]
     if both:
         c = collections.Counter((blind(h), not h['observer_saw']) for h in both)
-        out(f'   against the observer\'s stricter sighting (seen within 3 s, his place within 5 m of the truth, a clear view at the frame), {len(both)} holds: blind by both {c[True, True]}, by his own knowledge only {c[True, False]}, by the observer only {c[False, True]}, by neither {c[False, False]}')
+        out(f'   against the observer\'s test (seen within 3 s, his place within 5 m of the truth and a clear view at the frame, for his target or the three nearest enemies), {len(both)} holds: no sighting by both {c[True, True]}, by his own knowledge only {c[True, False]}, by the observer only {c[False, True]}, a sighting by both {c[False, False]}')
     ends = collections.Counter((how_ended(h), blind(h)) for h in ended)
     out('   how it ended (blind / with a sighting): ' + ', '.join(f'{k} {ends[k, True]}/{ends[k, False]}' for k in sorted({k for k, _ in ends}, key=lambda k: -(ends[k, True] + ends[k, False]))))
     ages = [float(h['S']['e'][22]) for h in ended]
     out('   seconds since his own last sighting when the hold ended: ' + ', '.join(f'{name} {pct(sum(lo <= a < hi for a in ages), len(ages))}' for name, lo, hi in (('under 3', 0, 3), ('3 to 10', 3, 10), ('10 to 30', 10, 30), ('30 and more', 30, 1e5), ('never saw one', 1e5, 1e9))))
-    late = [h for h in ended if float(h['S']['e'][22]) >= 10 and how_ended(h) not in ('dead', 'fight over')]
-    for name, group in (('ended as "threat lost" (the rule: no sighting or danger of his own for 10 s)', [h for h in ended if how_ended(h) == 'threat lost']),
-                        ('ended for another reason with no sighting of his own in the last 10 s', [h for h in late if how_ended(h) != 'threat lost']),
-                        ('of both, no sighting of his own since the hold began', [h for h in late if blind(h)])):
+    alive = [h for h in ended if how_ended(h) not in ('dead', 'fight over')]
+    unseen = [h for h in alive if h.get('observer_saw') is False]
+    for name, group in (('ended as "threat lost" (nothing seen or heard of the threat of the hold, or else of the nearest enemy he knows, and no danger from him, for 10 s)', [h for h in ended if how_ended(h) == 'threat lost']),
+                        ('no view of an enemy during the hold by the observer\'s test, and ended as "threat lost"', [h for h in unseen if how_ended(h) == 'threat lost']),
+                        ('no view of an enemy during the hold by the observer\'s test, every end but death and the end of the fight', unseen),
+                        ('his own knowledge holds no sighting since the hold began, every end but death and the end of the fight', [h for h in alive if blind(h)])):
         if not group:
             continue
         n = len(group)
@@ -283,7 +287,7 @@ def blind_table(out, holds, title, fights):
                 tag = 'B' if ('e', 'B') in h['T'] else 'A'
                 t = h['T'].get(('e', tag))
                 if t is None:
-                    first['no enemy at all'] += 1
+                    first[CHOICES[6]] += 1
                     counted += 1
                     continue
                 if which == 'T' and t[3] != '1':
@@ -292,11 +296,12 @@ def blind_table(out, holds, title, fights):
                 m = h['G'].get(('e', tag, which))
                 view = float(t[14 if which == 'P' else 15]) > 0.5
                 a, b = ladder(offers(m), h['R'].get((tag, which)), view)
-                first[a[0]] += 1
+                h['first', which] = a
+                first[a] += 1
                 for k in b:
                     every[k] += 1
-            out(f'     {label}, {counted} holds. The first that applies: ' + ', '.join(f'{k} {v} ({v / counted:.0%})' for k, v in first.most_common()))
-            out('       each on its own: ' + ', '.join(f'{k} {v} ({v / counted:.0%})' for k, v in every.most_common()))
+            out(f'     {label}, {counted} holds. The first that applies: ' + '; '.join(f'{k} {first[k]} ({first[k] / counted:.0%})' for k in CHOICES if first[k]))
+            out('       each on its own: ' + '; '.join(f'{k} {every[k]} ({every[k] / counted:.0%})' for k in CHOICES[:5] if every[k]))
         # What came next, from the observer's frames of the same fight.
         nxt = collections.Counter()
         moved = []
@@ -312,6 +317,10 @@ def blind_table(out, holds, title, fights):
         if nxt['followed']:
             d = nxt['followed']
             out(f'     in the next 10 s ({d} with 10 s left): moved over 3 m {pct(nxt["moved"], d)}, median {med(moved, 0)} m; got a sighting (observer) {pct(nxt["saw"], d)}; fired {pct(nxt["fired"], d)}; was hit {pct(nxt["hit"], d)}; died {pct(nxt["dead"], d)}')
+            for name, keys in (('a view from here, an edge or an unseen way', CHOICES[:4]), ('a short rush only, or none of these', CHOICES[4:6])):
+                part = [h['after'] for h in group if h.get('after') and h.get(('first', 'P')) in keys]
+                if part:
+                    out(f'       where the place offered {name} ({len(part)}): moved over 3 m {pct(sum(f["moved"] for f in part), len(part))}; got a sighting {pct(sum(f["saw"] for f in part), len(part))}; was hit {pct(sum(f["hit"] for f in part), len(part))}')
 
 
 def follow(run):
