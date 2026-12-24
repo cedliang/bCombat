@@ -1,12 +1,16 @@
-// A soldier on the run who is given a cover beside or behind his motion, for test_moving_start and bench_moving_start.
-// He runs north along a waypoint, alone in his squad, until his gait and course are steady.
+// A soldier who is given a cover, for test_moving_start, test_upright_start and bench_moving_start. He runs north along a
+// waypoint, alone in his squad, until his gait and course are steady. Or he stands there: "stand" ready with his rifle up,
+// "idle" in one of Arma's idle animations, "kneel" on his way down on one knee.
 
 // gait: [squad's speed mode, stance, speed cap, behaviour, least and highest pace in m/s]
 BCT_msGaits = createHashMapFromArray [
 	["sprint", ["FULL", "AUTO", -1, "AWARE", 4.7, 5.8]],
 	["run", ["NORMAL", "AUTO", 4, "AWARE", 3.6, 4.3]],
 	["crouch", ["NORMAL", "MIDDLE", -1, "COMBAT", 2.7, 3.1]],
-	["slow", ["NORMAL", "AUTO", 3, "AWARE", 2.7, 3.3]]
+	["slow", ["NORMAL", "AUTO", 3, "AWARE", 2.7, 3.3]],
+	["stand", ["NORMAL", "AUTO", -1, "AWARE", 0, 0]],
+	["idle", ["NORMAL", "AUTO", -1, "AWARE", 0, 0]],
+	["kneel", ["NORMAL", "AUTO", -1, "AWARE", 0, 0]]
 ];
 
 BCT_msRunner = {
@@ -28,7 +32,7 @@ BCT_msRun = {
 	_g setSpeedMode _mode;
 	_u forceSpeed _cap;
 	if (_stance != "AUTO") then { _u setUnitPos _stance; };
-	(_g addWaypoint [(getPosATL _u) vectorAdd [0, 700, 0], 0]) setWaypointType "MOVE";
+	if ((BCT_msGaits get (_u getVariable "BCT_msGait")) select 5 > 0) then { (_g addWaypoint [(getPosATL _u) vectorAdd [0, 700, 0], 0]) setWaypointType "MOVE"; };
 	_u setVariable ["BCT_msFrom", getPosATL _u];
 	_u setVariable ["BCT_msSteady", [time, 999]];
 };
@@ -38,6 +42,7 @@ BCT_msRun = {
 BCT_msSteady = {
 	params ["_u", ["_anyPace", false]];
 	(BCT_msGaits get (_u getVariable "BCT_msGait")) params ["", "", "", "", "_lo", "_hi"];
+	if (_hi == 0) exitWith { [_u] call BCT_msStands };
 	if (_anyPace) then { _lo = 2.5; _hi = 6; };
 	(_u getVariable "BCT_msSteady") params ["_since", "_course"];
 	private _speed = vectorMagnitude velocity _u;
@@ -48,6 +53,24 @@ BCT_msSteady = {
 		false
 	};
 	time - _since >= 1 && { _u distance2D (_u getVariable "BCT_msFrom") > 6 }
+};
+
+// The same for one who stands. The posture asked for shows a moment later.
+BCT_msStands = {
+	params ["_u"];
+	private _anim = toLowerANSI animationState _u;
+	private _ready = _anim == "amovpercmstpsraswrfldnon" && { vectorMagnitude velocity _u < 0.1 };
+	switch (_u getVariable "BCT_msGait") do {
+		case "stand": { _ready };
+		case "idle": {
+			if (_ready) then { _u switchMove "AidlPercMstpSrasWrflDnon_G01"; _u setVariable ["BCT_msIdleAt", time]; };
+			_anim find "aidlperc" == 0 && { time - (_u getVariable ["BCT_msIdleAt", time]) > 0.3 }
+		};
+		default {
+			if (_ready) then { _u setUnitPosWeak "MIDDLE"; };
+			_anim find "amovpercmstpsraswrfldnon_amovpknl" == 0
+		};
+	}
 };
 
 // Takes the mission's hand off his pace and stance, as a cover request in a fight finds a soldier.

@@ -1,6 +1,7 @@
-// A soldier on the run is given a cover, one man a flat lane, no enemy and no fire. Every scenario has one gait and
-// thirty-six soldiers: three bearings of the cover from his motion, 3, 6 and 10 m away, four trials a cell (left and right
-// in turn), asked one after the other once their gait is steady. The cover is a high wall 2.4 m beyond the spot, square to
+// A soldier on the run, or one who stands, is given a cover, one man a flat lane, no enemy and no fire. Every scenario has
+// one gait and four trials a cell (three where he stands), left and right in turn: three bearings of the cover from his
+// motion (five from the way he faces where he stands), 3, 6 and 10 m away. They are asked one after the other once their
+// gait is steady. The cover is a high wall 2.4 m beyond the spot, square to
 // a threat 60 m off, which is a point and nobody.
 //   _side     cover at 90, 135 and 180 degrees, where the dev feature Body takes a runner over
 //   _ahead    cover at 45, 60 and 75 degrees with the limit on the bearing lowered to 45, to show where the gain begins
@@ -8,10 +9,11 @@
 // The slow gait is the upright tactical pace, where nobody is taken over: a run passes through it as it begins, and its stop
 // is the least certain. Its two scenes show the walk he gets instead.
 //   _wounded  overall damage 0.7 with the legs sound
+//   stand, idle, kneel  he stands upright and ready, stands in one of Arma's idle animations, or is going down on a knee
 // A build from before the takeover gives today's behaviour in every scene, which makes it the control. Read it by cell: a
 // mean over a scenario mixes them.
 // Metrics: steady is 1 when he reached his gait and was asked. taken says that a hop took him over in his run and first
-// what the cover move noted first. t05 and t2 are seconds from the request until he is 0.5 and 2 m nearer the spot, tNear
+// what the cover move noted first. up is 1 when his hop began in the upright run. t05 and t2 are seconds from the request until he is 0.5 and 2 m nearer the spot, tNear
 // until he is within 1 m of it, tStand until he stands there and tHold until the cover move notes him as arrived or
 // holding. off is how far he left the checked ground, past how far he went beyond the spot, jump the most that a step had
 // beyond his pace, miss his distance to the spot one second after the cover move ended. ms is the time of the ground check. low
@@ -46,7 +48,10 @@ private _scenarios = [
 	["run_side_off", 55, 36, "run", [90, 135, 180], false, 0],
 	["sprint_side_off", 55, 36, "sprint", [90, 135, 180], false, 0],
 	["run_side_wounded", 55, 36, "run", [90, 135, 180], true, 0.7],
-	["crouch_side_wounded", 55, 36, "crouch", [90, 135, 180], true, 0.7]
+	["crouch_side_wounded", 55, 36, "crouch", [90, 135, 180], true, 0.7],
+	["stand", 60, 45, "stand", [0, 45, 90, 135, 180], true, 0],
+	["idle", 60, 45, "idle", [0, 45, 90, 135, 180], true, 0],
+	["kneel", 60, 45, "kneel", [0, 45, 90, 135, 180], true, 0]
 ];
 private _lengths = [3, 6, 10];
 
@@ -55,7 +60,7 @@ BCB_msAsk = {
 	[_u] call BCT_msFree;
 	// Contact, as a request in a fight has it.
 	(group _u) setBehaviour "COMBAT";
-	private _course = [0, 0, 0] getDir velocity _u;
+	private _course = if (vectorMagnitude velocity _u < 0.5) then { getDir _u } else { [0, 0, 0] getDir velocity _u };
 	private _side = _s get "side";
 	private _dir = _course + _side * (_s get "bearing");
 	private _goal = (getPosATL _u) vectorAdd [(_s get "length") * sin _dir, (_s get "length") * cos _dir, 0];
@@ -109,10 +114,11 @@ BCB_msFollow = {
 	BCB_msThings = [];
 	BCB_msRuns = [];
 	BCB_msNext = 0;
+	private _n = count _bearings;
 	for "_i" from 0 to _trials - 1 do {
 		private _u = [[900 + 62 * _i, 1500, 0], _gait] call BCT_msRunner;
 		_u removeItems "FirstAidKit";
-		BCB_msRuns pushBack createHashMapFromArray [["unit", _u], ["phase", 0], ["bearing", _bearings select (_i mod 3)], ["length", _lengths select (floor (_i / 3) mod 3)], ["side", [1, -1] select (floor (_i / 9) mod 2)]];
+		BCB_msRuns pushBack createHashMapFromArray [["unit", _u], ["phase", 0], ["bearing", _bearings select (_i mod _n)], ["length", _lengths select (floor (_i / _n) mod 3)], ["side", [1, -1] select (floor (_i / (3 * _n)) mod 2)]];
 	};
 	{ [[_x get "unit", 8] call BCT_waitUnitInit, format ["%1: soldier %2 initialised", _name, _forEachIndex]] call BCT_assertTrue; } forEach BCB_msRuns;
 	{
@@ -145,7 +151,7 @@ BCB_msFollow = {
 		private _t = { _s getOrDefault [_this, "na"] };
 		[_name, _forEachIndex, [
 			["bearing", _s get "bearing"], ["length", _s get "length"], ["side", _s get "side"], ["steady", parseNumber ("start" in _s)],
-			["taken", parseNumber ("from motion" in _note)], ["first", (_note splitString " ,") joinString "_"], ["pace0", "pace0" call _t],
+			["taken", parseNumber ("from motion" in _note)], ["up", parseNumber ("hop" in _s && { "Perc" in (_s get "hop" get "move") })], ["first", (_note splitString " ,") joinString "_"], ["pace0", "pace0" call _t],
 			["t05", "t05" call _t], ["t2", "t2" call _t], ["tNear", "tNear" call _t], ["tStand", "tStand" call _t],
 			["tHold", if (_held isEqualTo [] || { !("start" in _s) }) then { "na" } else { (_held select 0 select 0) - (_s get "start") }],
 			["off", if ("hop" in _s && { "ground" in (_s get "hop") }) then { _s getOrDefault ["off", 0] } else { "na" }],

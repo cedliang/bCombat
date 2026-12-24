@@ -39,6 +39,9 @@ bcombat_hop_takeover = true;
 bcombat_hop_takeover_bearing = 90;
 bcombat_hop_takeover_upright = true;
 bcombat_hop_takeover_frame = -1;
+// Dev feature Body: the first hop of a run to cover starts in the upright run if he stands upright
+// (bcombat_fnc_hop_upright_wanted). Also a part of its own.
+bcombat_hop_upright_start = true;
 // The run must begin within this many seconds of the start. Leaving an AI idle animation takes ~1.8-2.3 s (probe),
 // stretching past 3 s under heavy server load.
 bcombat_hop_start_time = 3.5;
@@ -523,21 +526,24 @@ bcombat_fnc_hop_stop_ground = {
 // and names the obstacle otherwise. _gait "" picks one from the mission's stance order. _maxDist caps the hop's length
 // (default bcombat_hop_max_dist); _corner false keeps it to one straight leg. A launch must face the following walk.
 // _request, an answered bcombat_fnc_route_request, has the hop follow that route, whatever its length and corners.
-// _takeover: the hop may take a moving soldier over (bcombat_fnc_hop_takeover_wanted) and then has "takeover" in its plan.
-// The ground of his stop is not checked here: by the time of the start he has run on, so bcombat_fnc_hop_start does it.
+// _first: the hop is the first order of a run to cover. It may take a moving soldier over (bcombat_fnc_hop_takeover_wanted)
+// and then has "takeover" in its plan. The ground of his stop is not checked here: by the time of the start he has run on,
+// so bcombat_fnc_hop_start does it. And it may start upright from where he stands (bcombat_fnc_hop_upright_wanted).
 bcombat_fnc_hop_probe = {
-	params [["_unit", objNull, [objNull]], ["_destAGL", [], [[]]], ["_gait", "", [""]], ["_maxDist", -1, [0]], ["_corner", true, [true]], ["_launch", false, [true]], ["_request", createHashMap, [createHashMap]], ["_takeover", false, [true]]];
+	params [["_unit", objNull, [objNull]], ["_destAGL", [], [[]]], ["_gait", "", [""]], ["_maxDist", -1, [0]], ["_corner", true, [true]], ["_launch", false, [true]], ["_request", createHashMap, [createHashMap]], ["_first", false, [true]]];
 
 	private _asked = _gait;
-	private _wanted = _takeover && { !isNull _unit } && { _destAGL isNotEqualTo [] }
+	private _wanted = _first && { !isNull _unit } && { _destAGL isNotEqualTo [] }
 		&& { [_unit, AGLToASL _destAGL] call bcombat_fnc_hop_takeover_wanted };
 	private _taken = _wanted;
+	private _upright = _first && { !_wanted } && { _gait == "" } && { [_unit] call bcombat_fnc_hop_upright_wanted };
 	if (_maxDist < 0) then { _maxDist = bcombat_hop_max_dist; };
 	private _plan = createHashMapFromArray [["why", ""]];
 	private _why = call {
 		if (isNull _unit || { _destAGL isEqualTo [] }) exitWith { "no position" };
 		([_unit] call bcombat_fnc_hop_eligibility) params ["_reason", ["_missionStance", ""], ["_weapon", ""]];
 		if (_reason != "") exitWith { _reason };
+		if (_missionStance != "AUTO") then { _upright = false; };
 		private _points = +(_request getOrDefault ["points", []]);
 		private _follow = _points isNotEqualTo [];
 		if (_gait == "") then {
@@ -545,7 +551,7 @@ bcombat_fnc_hop_probe = {
 			private _long = _follow && { _missionStance == "AUTO" } && { stance _unit != "CROUCH" || { _unit distance2D _destAGL > bcombat_hop_max_dist } };
 			private _up = _taken && { bcombat_hop_takeover_upright } && { _missionStance == "AUTO" }
 				&& { (toLowerANSI animationState _unit) find "amovperc" == 0 };
-			_gait = ["crouch", "upright"] select (_missionStance == "UP" || _long || _up);
+			_gait = ["crouch", "upright"] select (_missionStance == "UP" || _long || _up || _upright);
 		};
 		private _spec = bcombat_hop_gaits getOrDefault [_gait, []];
 		if (_spec isEqualTo []) exitWith { "no gait" };
@@ -597,7 +603,8 @@ bcombat_fnc_hop_probe = {
 			[_unit, _toASL, _heights, _fromASL, true, _boxes, true] call bcombat_fnc_hop_path_clear
 		};
 		// A wall's end or a corner across the line: round it on two legs if a corner point clears.
-		if (!_follow && { _corner } && { _geo in ["obstacle", "low obstacle"] }) then {
+		// Not in an upright start: the room a corner needs was measured in the crouched run, which turns more tightly.
+		if (!_follow && { _corner } && { !_upright } && { _geo in ["obstacle", "low obstacle"] }) then {
 			private _p = [_unit, _toASL, _heights, _maxDist, _boxes, true] call bcombat_fnc_hop_corner;
 			if (_p isNotEqualTo []) then {
 				_path = [_p, _toASL];
@@ -605,6 +612,7 @@ bcombat_fnc_hop_probe = {
 			};
 		};
 		if (_geo != "") exitWith { _geo };
+		if (_upright && { ([_unit, _fromASL, _toASL, true, _heights, _boxes] call bcombat_fnc_hop_past_spot) isEqualTo [] }) exitWith { "not clear past the spot" };
 
 		private _legMoves = [_df];
 		private _moveOff = 0;
@@ -659,7 +667,7 @@ bcombat_fnc_hop_probe = {
 		if (_follow) then { _plan set ["route", _points]; };
 		if (_taken) then { _plan set ["takeover", true]; };
 		// The upright run is his own choice here, not the mission's: he kneels at the spot like after any other hop.
-		if (_takeover && { _gait == "upright" } && { _missionStance == "AUTO" }) then { _plan set ["kneel", true]; };
+		if (_first && { _gait == "upright" } && { _missionStance == "AUTO" }) then { _plan set ["kneel", true]; };
 		_plan set ["dest", _toASL];
 		_plan set ["from", _fromASL];
 		_plan set ["at", time];
@@ -673,8 +681,8 @@ bcombat_fnc_hop_probe = {
 		_plan set ["dist", _total];
 		""
 	};
-	// Where a takeover does not fit, the answer is that for any other soldier, in his gait.
-	if (_wanted && { _why != "" || { !("takeover" in _plan) } }) exitWith {
+	// Where a takeover or an upright start does not fit, the answer is that for any other soldier, in his gait.
+	if (_wanted && { _why != "" || { !("takeover" in _plan) } } || { _upright && { _why != "" } }) exitWith {
 		[_unit, _destAGL, _asked, _maxDist, _corner, _launch, _request] call bcombat_fnc_hop_probe
 	};
 	_plan set ["why", _why];
@@ -867,6 +875,8 @@ bcombat_fnc_hop_start = {
 	];
 
 	private _taken = "takeover" in _plan;
+	// He runs upright by his own choice, so he may choose again if the plan is made anew.
+	private _upright = !_taken && { "kneel" in _plan };
 	if (
 		(_plan getOrDefault ["why", "no plan"]) == ""
 		&& { !isNull _unit }
@@ -874,13 +884,18 @@ bcombat_fnc_hop_start = {
 			private _age = time - (_plan get "at");
 			// He is on the move. Only once he stands of himself does he need another plan.
 			if (_taken) exitWith { _age > 0.5 || { vectorMagnitude velocity _unit < bcombat_hop_moving_speed } };
+			// On his way down by now, the upright run would have to raise him again.
+			if (canSuspend && { _upright } && { !([_unit] call bcombat_fnc_hop_upright_wanted) }) exitWith { true };
 			private _moved = (getPosASL _unit) distance2D (_plan get "from");
 			_age > 0.5 || { _moved > ([0.3, 0.65] select (_age <= 0.25)) }
 		}
 	) then {
 		// If even the refreshed first leg aged across the scheduler handoff, let the task try native travel.
 		if (!canSuspend && { _onStart isNotEqualTo [] }) exitWith { _plan = createHashMapFromArray [["why", "stale plan"]]; };
-		_plan = [_unit, ASLToAGL (_plan get "dest"), _plan get "gait", _plan get "maxDist", _plan get "corner", _plan get "launch", _plan get "request", _taken] call bcombat_fnc_hop_probe;
+		_plan = [
+			_unit, ASLToAGL (_plan get "dest"), [_plan get "gait", ""] select _upright, _plan get "maxDist", _plan get "corner",
+			_plan get "launch", _plan get "request", _taken || _upright
+		] call bcombat_fnc_hop_probe;
 	};
 	private _why = _plan getOrDefault ["why", "no plan"];
 	if (_why != "") exitWith { createHashMapFromArray [["result", _why]] };
@@ -1222,9 +1237,9 @@ bcombat_fnc_hop_check = {
 	// on the corner wall the instant leg 1 switches.
 	if (_animAt < 0) exitWith { "" };
 	private _ahead = (_hop get "slide") + 1.0;
-	// A stop asked for shortly before his next step takes hold one step later. A man who came out of a run in the open is
-	// watched over that length: 0.82 m crouched and 1.42 m upright.
-	if ("takeover" in _hop) then { _ahead = [1.8, 2.4] select (_state find "amovperc" == 0); };
+	// A stop asked for shortly before his next step takes hold one step later. A man who was taken over or runs upright by
+	// his own choice is watched over that length: 0.82 m crouched and 1.42 m upright.
+	if ("gaitStop" in _hop) then { _ahead = [1.8, 2.4] select (_state find "amovperc" == 0); };
 	private _look = ([_dist, _dist - 0.15] select _last) min _ahead;
 	// Coming round a corner on a route he faces the wall for a moment: look only as far as he can still go that way.
 	if ("aim" in _hop && { abs ((((_unit getDir (_hop get "aim")) - getDir _unit + 540) mod 360) - 180) > 15 }) then { _look = _look min 0.9; };

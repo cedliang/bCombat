@@ -629,6 +629,20 @@ bcombat_fnc_hop_takeover_wanted = {
 	!([_unit] call bcombat_fnc_is_leaderless)
 };
 
+// Dev feature Body: may _unit's first hop to cover start in the upright run? Only from standing upright with his rifle in
+// hand, idle or not. The crouched run costs him half a second on the way down, and it is slower. One who is already on his
+// way into another posture has paid for it.
+bcombat_fnc_hop_upright_wanted = {
+	params ["_unit"];
+
+	if (!bcombat_dev_body || { !bcombat_hop_upright_start }) exitWith { false };
+	if (vectorMagnitude velocity _unit >= bcombat_hop_moving_speed || { currentWeapon _unit != primaryWeapon _unit }) exitWith { false };
+	private _anim = toLowerANSI (animationState _unit);
+	if !(_anim select [0, 8] in ["amovperc", "aidlperc"] && { _anim find "wrfl" >= 0 }) exitWith { false };
+	private _into = _anim find "_amovp";
+	_into < 0 || { _anim select [_into + 5, 4] == "perc" }
+};
+
 // A hop temporarily has MOVE off. Check the order it inherited both in flight and after braking.
 // A new engine ATTACK can stack over cover and the snapped doMove may finish planning during the hop.
 bcombat_fnc_hop_order_replaced = {
