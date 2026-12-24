@@ -178,7 +178,7 @@ Then 2.9 m/s crouched and 3.9 m/s upright, and a slide of 0.6 to 0.9 m at the st
 | Question | Answer | Whose |
 | --- | --- | --- |
 | Merge the research? | Done, as research | Coordinator |
-| Commission a prototype in the mod? | **Not yet. First the prototype in fights, where it lives now: in the probe's mission.** Four of the nine squads, 32 missions, low barriers at 80 m, with lane cells at 60° and 75° beside it. The dry run with the longer guard is done, above. A build in the mod follows only if the 0.8 s shows there, and should be the first user of [funnel records](#a-design-for-funnel-records) | Maintainer: one research session |
+| Commission a prototype in the mod? | **Not yet. First the prototype in fights, where it lives now: in the probe's mission.** Four of the nine squads, 32 missions, low barriers at 80 m, with lane cells at 60° and 75° beside it. The dry run with the longer guard is done, above. A build in the mod follows only if the 0.8 s shows there, and should be the first user of [funnel records](#a-design-for-funnel-records). *Revised the same day in the [work plan](workplan.md#a-the-body-to-cover-faster): build behind a setting that is off, with the fight run as its benchmark* | Maintainer: one research session |
 | Should an upright man run upright and kneel on arrival? | **Yes, within the takeover.** He is already running upright, and the crouch costs him 0.2 s at 2 m and 0.4 s at the cover. No panel of 180 missions an arm for it now: read the hits between request and hold in the fight run above, and judge the look in play | Maintainer |
 | Repair the unguarded ground past the spot in the shipped hop, as a fix of its own? | **Not as a fix of its own.** Sized below | Coordinator, with the maintainer |
 
