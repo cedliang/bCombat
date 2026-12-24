@@ -402,7 +402,7 @@ Fights differ from each other, so equality cannot be proven by fighting. Three s
 
 ## Stage 1 as built
 
-Built on `claude/funnel_records` from `27917665`, in six commits and this record. The sections above were corrected in place where the build differs. This section lists the differences once, then the checks.
+Built on `claude/funnel_records` from `27917665`, in the commits `1b94a377` to `bc32f456` and this record. The sections above were corrected in place where the build differs. This section lists the differences once, then the checks.
 
 ### What stage 1 answers
 
