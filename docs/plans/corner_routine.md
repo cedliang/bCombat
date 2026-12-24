@@ -232,8 +232,8 @@ Four things are missing:
 ### Checked
 
 - `hemtt check` and build without a warning, `self-test` passing.
-- The suite with a Headless Client: @SUITE@
-- `test_step`, `test_corner_find`, `test_corner`, `test_corner_moment`, `test_hc_corner` are new.
+- The suite with a Headless Client: code `b33ad8a2`, 111 of 111 in the second run. In the first `test_halt_player_squad` and `test_voluntary_positioning` failed. Neither touches this code with the dev feature off, and alone both passed three times of three.
+- `test_step`, `test_corner_find`, `test_corner`, `test_corner_moment`, `test_hc_corner` are new. A mission's locks, orders, `moveTo`, stance, animation and move in the middle of a step are in `test_step` T2 to T4 and `test_corner` C3 and C6.
 - The mission to watch runs on a server with "bCombat's corner routine" as the one who fights.
 
 ### Open
