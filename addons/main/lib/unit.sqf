@@ -172,6 +172,7 @@ bcombat_fnc_on_unit_local = {
 		_unit setVariable ["bcombat_position_next", nil];
 		_unit setVariable ["bcombat_debug_last_move", nil];
 		_unit setVariable ["bcombat_debug_danger_state", nil];
+		[_unit] call bcombat_fnc_debug_unwatch;
 		// Like a speed cap, the old owner's weak stance can return with locality, when the suppression, dash or peek
 		// that asked for it is gone. Save only our own tag, never a command or a target.
 		private _held = _unit getVariable ["bcombat_stance", ""];

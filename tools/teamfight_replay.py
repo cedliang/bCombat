@@ -815,8 +815,8 @@ if (typeof window !== "undefined") {
       `<span class="badge">${pair.run_id}</span>`,
       `<span class="badge">scenario: ${pair.scenario} (rep ${pair.rep})</span>`,
       `<span class="badge">world: ${(pair.base.meta || {}).world || "VR"}</span>`,
-      `<span class="badge">base: ${(runInfo.base_rev || "?").slice(0, 7)}</span>`,
-      `<span class="badge">head: ${(runInfo.head_rev || "?").slice(0, 7)}</span>`,
+      `<span class="badge">base: ${(runInfo.base_rev || "?").slice(0, 7)} ${(runInfo.setups || {}).base || ""}</span>`,
+      `<span class="badge">head: ${(runInfo.head_rev || "?").slice(0, 7)} ${(runInfo.setups || {}).head || ""}</span>`,
       `<span class="badge ${runInfo.health === "ok" ? "ok" : "warn"}">health: ${runInfo.health || "?"}</span>`,
     ].join("");
 

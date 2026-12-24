@@ -431,7 +431,7 @@ From one fight run, for every scene and build, `python3 tools/action_records.py 
 | The observer sets the variable | The event `bcombat_actionRecord` sets it through `action_set` on every machine | One way in, which flushes and writes the header. A Headless Client is reached without a remote call of the observer's own |
 | `bcombat_action_` joins the running-state list of the suite | Only the counters, lists and the handler id do | A test that leaves the records on must be reported |
 | Reader tests in `test_teamfight_tools.py` | Their own file, run as `python3 tools/test_action_records.py` | The reader is no part of the teamfight tools |
-| Level 0 against level 1 by a second scene | Built as `bench_teamfight_cal/broken_ground_24v24_norecords_w` | As proposed |
+| Level 0 against level 1 by a second scene | Built as `bench_teamfight_cal/broken_ground_24v24_norecords_w`, since removed: `ab --action-records head` runs any scene with the records on one side only | As proposed |
 | – | `run_tests.py --action-records N` raises the level around every test of the suite | It turns the whole suite into a check of the backstop: any ending without a reason in any test shows in the saved log |
 | Rows of old counts for a build without records | Not built | The analyser's `covReq`, `covArr`, `covHold` and `covAband` are those counts. The reader names them in one line under the scene |
 | A split by bearing | Not built | Speed, stance and method are there. The bearing is in every `OPEN` for a reader that wants it |

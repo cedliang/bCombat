@@ -210,7 +210,9 @@ Assignment 3 counts with the same two tests how often a hold on a real map has a
 
 ### B. Decisions: fight from cover, and cover to cover
 
-One writer. **The order is B2, then B4.** B3 is welcome and not pressing. B1 is set aside.
+One writer. **The order is B2, then B4.** B3 is welcome and not pressing. B1 is set aside. All behind a second dev feature, **Cover** (`bcombat_dev_cover`), agreed by the maintainer on 25 December.
+
+**Settled for B2 by the maintainer on 25 December,** from the [holds research](../research/holds_and_places.md): a squadmate's own sight time may date his report, within the squad and no further; a heard shot keeps the threat alive and is not a view; staying in cover resists the formation no further than today's leash. Recorded with the [draft plan](../plans/blind_hold_return.md#decisions-for-the-maintainer).
 
 | | Feature | Where it stands | Next step |
 | --- | --- | --- | --- |
@@ -262,7 +264,19 @@ A first statement for the maintainer to correct, not a design.
 | 3 | `claude/holds_groundwork` | The whole of its row |
 | 4 | `claude/step_and_corner` | The whole of its row |
 
-**State on 25 December, early.** Assignments 1 and 2 have delivered and are reviewed. Assignments 3 and 4 run.
+**State on 25 December, early.** Assignments 1 and 2 have delivered their first parts, which are merged, and run on with their second: the build of A2 on `claude/body_moving_start`, and C1 with the release guard on `claude/dev_compare`. Assignment 3 has delivered a draft, which is merged as research. Assignment 4 runs on, taken over by a second contributor from the first one's handoff.
+
+- **Records, second delivery** (`claude/dev_compare` `e2add79a`), reviewed and **merged on the maintainer's word, 25 December:** one build against itself with a setting or the records on one side only (`ab --base . --head . --head-setting bcombat_dev_body=true`), the standard panel in one command in blocks that stop when a stated rule is met or refuted (`tools/panel.py`), a release guard inside the self-test, and the diagnostics setting `bcombat_dev_mode` renamed `bcombat_diagnostic_overlays`. The coordinator's replay on a local merge with master: build, self-test with the guard, five offline test files, the full suite at 105 passed with no script error, and a one-sided run in which 0 of 18 wounded soldiers hopped on the side without the switch and 18 of 18 on the side with it.
+  - **After its merge:** the fights of the shelf are run again with the panel command, since the benchmark mission and the fight observer have changed and old runs no longer pool with new ones. The old name in `settings_1_26.md` is corrected. The release procedure gains two lines: the self-test before a tag, and `Unreleased` back on top of the changelog after it.
+  - `test_c3_hop_guards` failed 21 of 356 times in other checkouts' histories, with three different messages. It is with the builder of A2.
+- **Beside the four, at the maintainer's request (25 December), merged the same day:** the developer overlay draws the path a soldier is on (`claude/overlay_paths` `06d979f2`). A run the mod steers is a solid line read from the hop's record, marked `direct route` when it is a long one round obstacles and `hop` otherwise, colours unchanged. Arma's reported plan is dashed. Where no path is known the old straight line stays, faint. The marker counts the metres left along the path. Overlay only, no behaviour: with the overlay off no handler, record or loop exists. The coordinator's replay on the tested revision, which already holds master: build, self-test, and the full suite at 106 passed with no script error and the locality test passing. **Nobody has seen the picture yet:** the server has no screen, so the tests check what is collected and sent. To look at in a playtest: the lines on slopes and in towns, whether the faint line is faint enough and still visible by day, and frame rate with 40 soldiers in view. Two engine facts from its probe are in the root guide: followers in step with their leader raise no `PathCalculated`, and in COMBAT Arma plans about 25 m at a time. The overlay reads `route`, `path`, `leg`, `dest` and `start` from the hop's record, so a change to those names in the hop must change the overlay with it.
+- **Holds, delivered as a draft** ([report](../research/holds_and_places.md), [draft plan for B2](../plans/blind_hold_return.md), merged `5af8e71a`). The coordinator ran its readers over the raw records and got its headline figures: 2,105 of 4,126 holds blind on broken ground, 982 of them ended as "threat lost", a squadmate with a sighting of his own in the last 3 s for 788 of those; on Altis an edge to fight from at 240 of 2,138 holds.
+  - **Half to three quarters of all holds are blind,** a median of 10 s. A blind holder fires in 11 to 18% of them and stands up in 2%.
+  - **Nearly half of them end as "threat lost" while his squad still sees the enemy:** a squadmate had a sighting of his own within 3 s in 71 to 80% of those endings. Three in four then walk a few metres, and a quarter of those are back within 3 m inside 20 s.
+  - **Arma already tells his squad where the enemy is,** at once and to 0.1 m, and tells another squad nothing. It gives no time with it. A heard shot within about 50 m sets his sight time as a sighting would.
+  - **A corner toward the enemy's known place is there at half the holds on the VR maps and at one in ten in the village on Altis.** There something further off screens that place too. His cover ends within reach at half the holds on Altis as well. Where there is an edge it is within a metre of where he stopped, and a second face meets it at 70 to 110° in 71 to 92% of cases, as the maintainer's sketch supposed.
+  - **What it means for the plan.** On real ground the larger gain is in where he chooses to stand, not in what his body does where he stopped: the anchor has to be aimed at when the cover is chosen. The rise is a behaviour of low walls and is all but absent in a village.
+  - **Open:** all Altis figures are from one village. Which of today's rules refuses a blind holder's rise is not measured and is the draft plan's first step. Six decisions for the maintainer are listed in the draft plan.
 
 - **Body, first delivery** (`claude/body_dev` `e86955ea`): the section `bCombat Dev` with `bcombat_dev_body`, A1 behind it, and the [plan for A2](../plans/moving_start_build.md). The coordinator's replay: build, self-test, its two tests 6 of 6, the full suite, and one pass of its lanes with the same result as the contributor's. Off equals master: no wounded soldier hopped with the switch off, 18 of 18 hopped and arrived at every level of body damage with it on.
 - **What A1 turned out to be.** A body wound does slow him, by 12 to 19%, and it slows the hop's run and Arma's walk alike. The hop still has him 2 m nearer his cover 0.5 to 1.4 s sooner, at every level up to 0.97. No bound on body damage was kept. The gain is in the first 2 m, not at the hold. Of the 313 refused soldiers the count rested on, about a third can hop today; 124 were moving and wait for A2.
@@ -334,13 +348,14 @@ A first statement for the maintainer to correct, not a design.
 | 2 | A1, A2 and the funnel records? | **Yes.** Started on the maintainer's word, 24 December |
 | 3 | The first decision feature? | **B2.** B1 set aside, B3 low, B4 the goal |
 | 4 | The waiting branches and the real-server checks | **Deferred** until this round of feature work is done |
-| 5 | Who builds? | **Claude sessions,** unless the maintainer asks otherwise |
+| 5 | Who builds? | **Claude sessions on Opus 5.6,** unless the maintainer asks otherwise |
+| 6 | The dev feature for the decisions in and around cover? | **`bcombat_dev_cover`,** a second switch beside the body's |
+| 7 | What a soldier may use of his squad's knowledge at the end of a blind hold? | **A squadmate's place for the enemy and that squadmate's own sight time, within the squad.** A heard shot keeps the threat alive and is not a view |
 
 **Open, for the maintainer.**
 
 - Whether work behind a dev feature that is off by default, passes all three tiers and the coordinator's review may be merged on a standing word, reported each time. Until answered, each merge is asked for.
 - Whether [B4 in a few lines](#b4-in-a-few-lines) says what is wanted, above all the part on YELLOW and RED.
-- The name and place of dev features in the menu. Taken here as a section of its own, `bCombat Dev`, with every entry labelled `Dev:`.
 - Which mods showed the behaviour the maintainer has in mind, if they are for Arma 3. How they drive the body is worth reading before assignment 4 measures.
 
 **A release to aim at,** the maintainer's to call: v1.30 when the body line is done and its dev feature is dissolved into the mod.
@@ -357,6 +372,12 @@ Each with where it stands: the [second version of the position comparison](body_
 - **24 December 2026, later still.** A6 added at the maintainer's request: a toolkit for moving a soldier round structures and ground, as a standing aim, with the ways rejected before read again. Rule 6 added: in the body line a benchmark that shows nothing, or a soldier who ended elsewhere, closes nothing by itself. Assignment 4 and C3 widened.
 - **24 December 2026, after that.** A5 takes the shape the maintainer proposed: a routine for each kind of place, as the how under the decision's what, built from A6's tools, with today's behaviour as the fallback. Assignment 4 adds the count of the kinds of place and writes its method as the first two routines.
 - **24 December 2026, before the word to start.** The corner is the first routine, on the maintainer's word. The count of the kinds of place moves to assignment 3, so that assignment 4 is the step and the corner. C4 added at the maintainer's request, with rules for how experiments are run: the cheap rung first, everything asked at once, lanes first at twice the speed, a control on the shelf, deciding panels that stop when decided.
+- **25 December 2026, the overlay merged.** `claude/overlay_paths` is on master, as the maintainer said it could be once reviewed. Not yet seen in the game.
+- **25 December 2026, the tools merged.** `claude/dev_compare` is on master.
+- **25 December 2026, the overlay.** A fifth, small assignment commissioned at the maintainer's request: real paths in the developer overlay.
+- **25 December 2026, the tools for dev features.** Assignment 2's second delivery reviewed, waiting for the maintainer's word.
+- **25 December 2026, B2's ground rules.** The maintainer's answers to the draft plan's questions recorded: squad knowledge with its sight time, the heard shot, the leash, and `bcombat_dev_cover`. The section `bCombat Dev` with `Dev:` labels is settled by the merge of the first switch.
+- **25 December 2026, the holds.** The research of assignment 3 merged as a draft with its probes. Assignment 3 is not restarted: what remains is review and the first step of B2's plan.
 - **25 December 2026, the first merges.** The body switch with A1 and the funnel records, stage 1, merged into master on the maintainer's word. **From here on every assignment runs on Opus 5.6,** at the effort agreed for it: the maintainer's word, for cost. The two research assignments were asked to write a handoff, commit and stop, and are restarted so.
 - **25 December 2026.** First deliveries of assignments 1 and 2 reviewed and merged on a local branch, waiting for the maintainer's word. The control on the shelf written. The coordinator's answers to the open points of A2's plan recorded.
 - **24 December 2026, the word to start.** The four assignments commissioned from master `27917665`.

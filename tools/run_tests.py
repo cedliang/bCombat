@@ -195,6 +195,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_cover_intents": 11.0,
     "test_cover_path": 3.0,
     "test_steady_travel": 45.0,
+    "test_overlay_paths": 40.0,
     "test_long_frame_retry": 6.0,
     "test_long_frame_landing": 8.0,
     "test_suppression_fsm": 11.0,
@@ -632,13 +633,16 @@ def render_test_manifest(test_names: Sequence[str], *, step_trace: bool = False,
     """Render SQF manifest array consumed by initServer.sqf. With `step_trace` it first installs the injected
     step observer (STEP_TRACE_SQF), which initServer reads before any test runs. A `ground_cell` other than 250 asks
     the mission to log each test's ground in cells of that size. `action_records` above 0 asks it to run every test
-    with the mod's action records at that level."""
+    with the mod's action records at that level, below 0 takes the way to switch them on out of the mission, which the
+    fight observer reads as a build without them."""
     escaped = ", ".join(f'"{name}"' for name in test_names)
     install = 'call compile preprocessFileLineNumbers "frame_trace.sqf";\n' if step_trace else ""
     if ground_cell != conditions.GROUND_CELL:
         install += f"BCT_groundCellAsked = {ground_cell};\n"
-    if action_records:
+    if action_records > 0:
         install += f"BCT_actionRecordsAsked = {action_records};\n"
+    elif action_records < 0:
+        install += "bcombat_fnc_action_set = nil;\n"
     return f"{install}[{escaped}]\n".encode("utf-8")
 
 
@@ -942,16 +946,28 @@ def build_ab_report(
     return "\n".join(lines)
 
 
-def parse_forced_settings(items: Sequence[str] | None) -> dict[str, str]:
+def parse_forced_settings(items: Sequence[str] | None, option: str = "--force-setting") -> dict[str, str]:
     """`--force-setting NAME=VALUE` options as {name: value}, sorted. Empty means the defaults players get."""
     forced: dict[str, str] = {}
     for item in items or ():
         name, _, value = item.partition("=")
         if (not re.fullmatch(artifacts.SETTING_NAME, name) or not re.fullmatch(artifacts.SETTING_VALUE, value)
                 or name in forced):
-            raise RuntimeError(f"--force-setting needs bcombat_NAME=VALUE once per setting, with a number, true or false: {item!r}")
+            raise RuntimeError(f"{option} needs bcombat_NAME=VALUE once per setting, with a number, true or false: {item!r}")
         forced[name] = value
     return dict(sorted(forced.items()))
+
+
+def side_setups(args, forced: dict[str, str]) -> dict[str, dict] | None:
+    """What each side of an `ab` run has to itself, or None when neither has anything, which leaves the run as it always was."""
+    records = getattr(args, "action_records", None)
+    setups = {side: {"settings": parse_forced_settings(getattr(args, f"{side}_setting", None), f"--{side}-setting"),
+                     "records": records and ("on" if records in (side, "both") else "off")} for side in artifacts.SIDES}
+    base, head = (setups[side]["settings"] for side in artifacts.SIDES)
+    for name in sorted(base.keys() | head.keys()):
+        if name in forced or (name in base and base[name] == head.get(name)):
+            raise RuntimeError(f"{name} is the same on both sides or forced on both: give it once, with --force-setting")
+    return setups if records or base or head else None
 
 
 def render_settings_file(forced: dict[str, str]) -> bytes:
@@ -979,6 +995,13 @@ def parse_settings(lines: Iterable[str]) -> dict:
     return {"boot": boot, "defaults": defaults, "scenarios": {k: sorted(v) for k, v in scenarios.items()}}
 
 
+def same_value(a: str, b: str | None) -> bool:
+    try:
+        return b is not None and float(a) == float(b)
+    except ValueError:
+        return a == b
+
+
 def settings_problems(record: dict, forced: dict[str, str], scenarios: Sequence[str]) -> list[str]:
     """A benchmark server must start on the shipped defaults plus exactly what the run forced, and say what it ran."""
     if record["boot"] is None:
@@ -987,19 +1010,49 @@ def settings_problems(record: dict, forced: dict[str, str], scenarios: Sequence[
     # `name=value(default)`. Forcing a setting to its own default changes nothing and is not logged.
     changed = {name: rest.partition("(")[0] for name, _, rest in (item.partition("=") for item in record["boot"])}
 
-    def same(a: str, b: str | None) -> bool:
-        try:
-            return b is not None and float(a) == float(b)
-        except ValueError:
-            return a == b
-
     for name in sorted(changed.keys() - forced.keys()):
         problems.append(f"{name} is {changed[name]} before the first scenario, not its shipped default, and the run did not force it")
     for name, value in forced.items():
-        if not same(value, changed.get(name, record["defaults"].get(name))):
+        if not same_value(value, changed.get(name, record["defaults"].get(name))):
             problems.append(f"forced {name}={value} did not take effect ({changed.get(name, record['defaults'].get(name, 'no such setting'))})")
     problems.extend(f"no settings record for {name}" for name in scenarios if name not in record["scenarios"])
     return problems
+
+
+def overridden_settings(lines: Iterable[str], expected: dict[str, str]) -> dict[str, list[str]]:
+    """{scenario: names} for each setting that did not keep its expected value through a scenario, because the scene writes
+    the variable itself. The scene wins, so a comparison of that setting says nothing there. A snapshot of the log may take
+    several lines of ten changes each, sorted by name."""
+    snapshots: dict[str, list[list[str]]] = {}
+    for line in lines:
+        match = RE_SETTINGS.search(line.rstrip("\r\n"))
+        if not match or match[1] != "SETTINGS" or match[2] == "boot":
+            continue
+        items = [item for item in match[3].split() if item != "none"]
+        seen = snapshots.setdefault(match[2], [])
+        if seen and items and seen[-1] and len(seen[-1]) % 10 == 0 and items[0] > seen[-1][-1]:
+            seen[-1].extend(items)
+        else:
+            seen.append(items)
+    defaults = parse_settings(lines)["defaults"]
+    out: dict[str, set[str]] = {}
+    for scenario, taken in snapshots.items():
+        for items in taken:
+            held = {name: rest.partition("(")[0] for name, _, rest in (item.partition("=") for item in items)}
+            out.setdefault(scenario, set()).update(
+                name for name, value in expected.items()
+                if name in defaults and not same_value(value, held.get(name, defaults[name])))
+    return {scenario: sorted(names) for scenario, names in out.items() if names}
+
+
+def record_problems(lines: Iterable[str], records: str | None) -> list[str]:
+    """A side asked to record must have, and a side asked not to must not."""
+    if records is None:
+        return []
+    written = any("[BC_ACT] " in line for line in lines)
+    if records == "on" and not written:
+        return ["the action records were switched on and wrote nothing (a build without them?)"]
+    return ["the action records were switched off and wrote lines"] if records == "off" and written else []
 
 
 def merge_settings(records: Sequence[dict]) -> dict:
@@ -2369,7 +2422,17 @@ def plan_bench_repeats(scenarios: Sequence[BenchScenario], repeat: int, jobs: in
 def filter_scenarios(scenarios, expr):
     if not expr:
         return scenarios
-    keys = set(filter_tests([s.key for s in scenarios], expr))
+    # `=name` picks the scene of exactly that name: `cover_80_lethal` alone also matches `cover_80_lethal_bare`.
+    parts = [part.strip() for part in expr.split(",") if part.strip()]
+    keys = set()
+    for part in (part[1:] for part in parts if part.startswith("=")):
+        exact = {s.key for s in scenarios if part in (s.name, s.key)}
+        if not exact:
+            raise RuntimeError(f"No scenario is named `{part}`. Available: {', '.join(s.key for s in scenarios)}")
+        keys |= exact
+    loose = [part for part in parts if not part.startswith("=")]
+    if loose or not keys:
+        keys |= set(filter_tests([s.key for s in scenarios], ",".join(loose)))
     return [s for s in scenarios if s.key in keys]
 
 
@@ -2554,6 +2617,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
         order_seed_arg = getattr(args, "order_seed", None)
         frame = frame_settings(args)
         forced = parse_forced_settings(getattr(args, "force_setting", None))
+        setups = side_setups(args, forced)
         checkout = ab_checkout()
         src_mission_digest = artifacts.tree_digest(MISSION_SRC_DIR)
         src_config_digest = artifacts.file_digest(SERVER_CFG_PATH)
@@ -2612,27 +2676,39 @@ def cmd_ab(args: argparse.Namespace) -> int:
                 # The cap is part of the frozen configuration, so its digest tells runs of different caps apart.
                 server_cfg = frame_server_config(server_cfg, frame["idle_fps"], tmp_root / "frame")
                 config_digest = artifacts.file_digest(server_cfg)
+            # A side with settings of its own gets a copy of the same mission that differs in the settings file alone.
+            side_missions = {b.label: mission for b in builds}
+            for side, own in (setups or {}).items():
+                if own["settings"]:
+                    side_missions[side] = shutil.copytree(mission, tmp_root / f"mission-{side}")
+                    (side_missions[side] / SETTINGS_FILE).write_bytes(
+                        render_settings_file(dict(sorted({**forced, **own["settings"]}.items()))))
+                own["mission_sha256"] = artifacts.tree_digest(side_missions[side])
         except (OSError, RuntimeError, ValueError) as exc:
             print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
             return 2
 
-        # Pack each distinct assignment once from this checkout and give both builds that PBO.
-        missions: dict[tuple[BenchScenario, ...], Path] = {}
+        # Pack each distinct assignment once from this checkout and give both builds that PBO, or each its own where the
+        # sides are set up differently.
+        missions: dict[tuple, Path] = {}
+        worker_pbos: dict[str, list[str]] = {b.label: [] for b in builds}
         runs = []
         for index, copies in enumerate(plan, 1):
             shard = list(copies)
             spec = ShardSpec(index, list(dict.fromkeys(s.bench for s in shard)), bool(args.clock and args.clock["idle_client"]),
                              sum(s.seconds for s in shard))
-            assignment = tuple(shard)
-            if assignment not in missions:
-                pbo_path = out_dir / f"bench-{len(missions) + 1}.{world}.pbo"
-                manifest = json.dumps([[s.bench, s.name] for s in shard])
-                pack_pbo(mission, pbo_path, overrides={
-                    **frame_overrides(frame, spec.tests),
-                    "bench_manifest.sqf": manifest.encode("utf-8"),
-                })
-                missions[assignment] = pbo_path
             for build in builds:
+                own = (setups or {}).get(build.label, {"settings": {}, "records": None})
+                assignment = (tuple(shard), side_missions[build.label], own["records"])
+                if assignment not in missions:
+                    pbo_path = out_dir / f"bench-{len(missions) + 1}.{world}.pbo"
+                    manifest = json.dumps([[s.bench, s.name] for s in shard])
+                    pack_pbo(side_missions[build.label], pbo_path, overrides={
+                        **frame_overrides(frame, spec.tests, action_records={"on": 1, "off": -1}.get(own["records"], 0)),
+                        "bench_manifest.sqf": manifest.encode("utf-8"),
+                    })
+                    missions[assignment] = pbo_path
+                worker_pbos[build.label].append(artifacts.file_digest(missions[assignment]))
                 runs.append((build, copies, f"{build.label}-s{index}", spec, missions[assignment], shard))
         (out_dir / "plan.json").write_text(json.dumps([
             {s.key: rep for s, rep in copies.items()} for copies in plan], indent=2))
@@ -2641,19 +2717,21 @@ def cmd_ab(args: argparse.Namespace) -> int:
             "table_sum": artifacts.TABLE_SUM,
             "checkout": checkout, "builds": {b.label: b.provenance() for b in builds},
             "mission_sha256": mission_digest, "server_cfg_sha256": config_digest,
-            "worker_pbos": [artifacts.file_digest(missions[tuple(copies)]) for copies in plan],
+            "worker_pbos": worker_pbos["base"],
             "scenarios": {s.key: {"seconds": s.seconds, "trials": s.trials} for s in scenarios},
             "options": {"repeat": repeat, "jobs": jobs, "workers": workers,
                         "timeout": args.timeout, "no_build": args.no_build},
             "frame": frame,
             "forced_settings": forced,
         }
+        if setups:
+            metadata["sides"] = {side: {**own, "worker_pbos": worker_pbos[side]} for side, own in setups.items()}
         if args.clock:
             metadata["clock"] = {**args.clock, "census": {"base": {}, "head": {}}, "missions": []}
         print(
             f"[run_tests] A/B run {run_id} (world={world}, fresh_missions={fresh_missions}, "
             f"randomize_order={randomize_order}): {', '.join(selected)} × {repeat} repeat(s) per build, "
-            f"at most {workers} container(s) at a time, {artifacts.describe_forced(forced)}..."
+            f"at most {workers} container(s) at a time, {'; '.join([artifacts.describe_forced(forced), *artifacts.side_lines(metadata)])}..."
         )
 
         started_utc = _utc_now()
@@ -2718,9 +2796,17 @@ def cmd_ab(args: argparse.Namespace) -> int:
         metadata["frame_observed"] = {b.label: frame_observed([t for build, *_, res in results if build is b
                                                                for t in res.tests]) for b in builds}
         settings_by_build: dict[str, list[dict]] = {b.label: [] for b in builds}
+        overridden: dict[str, dict[str, list[str]]] = {b.label: {} for b in builds}
+        own_settings = {b.label: (setups or {}).get(b.label, {}).get("settings", {}) for b in builds}
         for build, copies, tag, shard, res in results:
             settings = parse_settings(res.captured_lines)
             settings_by_build[build.label].append(settings)
+            # What the other side alone forced must stay at its default here.
+            other = own_settings["head" if build.label == "base" else "base"]
+            expected = {**{name: settings["defaults"][name] for name in other if name in settings["defaults"]},
+                        **forced, **own_settings[build.label]}
+            for scenario, names in overridden_settings(res.captured_lines, expected).items():
+                overridden[build.label][scenario] = sorted({*overridden[build.label].get(scenario, ()), *names})
             (out_dir / f"{tag}.log").write_text("".join(res.captured_lines), encoding="utf-8")
             rows = parse_bench_rows(res.captured_lines)
             repetitions = {(s.bench, s.name): rep for s, rep in copies.items()}
@@ -2737,7 +2823,10 @@ def cmd_ab(args: argparse.Namespace) -> int:
                 problems.append(f"{tag}: expected passes for {', '.join(res.spec.tests)}")
             problems.extend(f"{tag}: {item}" for item in bench_row_problems(rows, shard))
             if report.suite_done:
-                problems.extend(f"{tag}: {item}" for item in settings_problems(settings, forced, [s.key for s in shard]))
+                problems.extend(f"{tag}: {item}" for item in settings_problems(
+                    settings, {**forced, **own_settings[build.label]}, [s.key for s in shard]))
+                problems.extend(f"{tag}: {item}" for item in record_problems(
+                    res.captured_lines, (setups or {}).get(build.label, {}).get("records")))
             if args.clock:
                 errors = observe_clock(metadata["clock"], build.label, res, shard)
                 if len(problems) > previous:
@@ -2752,6 +2841,8 @@ def cmd_ab(args: argparse.Namespace) -> int:
 
         merged = {label: merge_settings(records) for label, records in settings_by_build.items()}
         metadata["settings_observed"] = {label: record["scenarios"] for label, record in merged.items()}
+        if any(overridden.values()):
+            metadata["settings_overridden"] = overridden
         base_defaults, head_defaults = (merged[b.label]["defaults"] for b in builds)
         metadata["defaults_differ"] = {
             name: [base_defaults.get(name), head_defaults.get(name)]
@@ -3043,6 +3134,7 @@ def _run_parser_unit_tests() -> None:
     assert [sum(s.seconds for s in b) for b in plan_bench_repeats(weighted, 1, 4)] == [11, 9]
     assert len(plan_bench_repeats(weighted[:2], 1, 4, boot_width=1, boot_seconds=10)) == 1
     assert filter_scenarios(weighted, "x/s2,s4") == [weighted[2], weighted[4]]
+    assert filter_scenarios(weighted, "=s2, s4") == filter_scenarios(weighted, "=bench_x/s2,=s4") == [weighted[2], weighted[4]]
     assert len(plan_bench_repeats(weighted[:1], 2, 20)) == 2
     assert max(sum(s.seconds for s in b) for b in plan_bench_repeats(scenarios, 4, 12)) < sum(s.seconds for s in scenarios)
     # 9b. Fresh-mission planning, randomized balanced build order and world selection.
@@ -3315,6 +3407,35 @@ def _run_parser_unit_tests() -> None:
     assert settings_problems(record, {"bcombat_a": "0.2"}, ["bench_x/other"]) == ["no settings record for bench_x/other"]
     assert settings_problems(parse_settings([]), {}, []) == ["the server logged no settings"]
     assert merge_settings([record, record])["scenarios"] == record["scenarios"]
+    # One side alone: what it had to itself, and a scene that writes the variable itself is named.
+    sides = lambda *argv: side_setups(parser.parse_args(["ab", *argv]), {"bcombat_c": "true"})  # noqa: E731
+    assert sides() is None
+    assert sides("--head-setting", "bcombat_a=1", "--action-records", "base") == {
+        "base": {"settings": {}, "records": "on"}, "head": {"settings": {"bcombat_a": "1"}, "records": "off"}}
+    assert sides("--base-setting", "bcombat_a=1", "--head-setting", "bcombat_a=2")["head"]["settings"] == {"bcombat_a": "2"}
+    assert [s["records"] for s in sides("--action-records", "both").values()] == ["on", "on"]
+    for bad in (("--head-setting", "bcombat_c=false"), ("--head-setting", "a=1"),
+                ("--base-setting", "bcombat_a=1", "--head-setting", "bcombat_a=1")):
+        try:
+            sides(*bad)
+            raise AssertionError(f"accepted {bad}")
+        except RuntimeError:
+            pass
+    assert overridden_settings(logged, {"bcombat_a": "0.2", "bcombat_b": "1250"}) == {
+        "bench_x/lane": ["bcombat_a", "bcombat_b"], "bench_x/open": ["bcombat_a"]}
+    assert overridden_settings(logged, {"bcombat_c": "false", "bcombat_z": "1"}) == {}
+    many = [f"[BCOMBAT_TEST] DEFAULTS boot {' '.join(f'bcombat_{n:02}=0' for n in range(12))}",
+            f"[BCOMBAT_TEST] SETTINGS bench_x/lane {' '.join(f'bcombat_{n:02}=1(0)' for n in range(10))}",
+            "[BCOMBAT_TEST] SETTINGS bench_x/lane bcombat_10=1(0) bcombat_11=1(0)"]
+    assert overridden_settings(many, {"bcombat_00": "1", "bcombat_11": "1"}) == {}
+    assert overridden_settings([*many, "[BCOMBAT_TEST] SETTINGS bench_x/lane bcombat_00=1(0)"],
+                               {"bcombat_00": "1", "bcombat_11": "1"}) == {"bench_x/lane": ["bcombat_11"]}
+    assert render_test_manifest(["test_a"], action_records=0) == b'["test_a"]\n'
+    assert render_test_manifest(["test_a"], action_records=1) == b'BCT_actionRecordsAsked = 1;\n["test_a"]\n'
+    assert render_test_manifest(["test_a"], action_records=-1) == b'bcombat_fnc_action_set = nil;\n["test_a"]\n'
+    acted = ['"[BC_ACT] [""DEF"",1]"']
+    assert not record_problems(acted, "on") and not record_problems([], "off") and not record_problems(acted, None)
+    assert record_problems([], "on") and record_problems(acted, "off")
     assert parse_rpt_log(logged).passed == [] and parse_bench_rows(logged) == []
     init_source = INIT_SERVER_PATH.read_text(encoding="utf-8")
     listed = set(re.findall(r'"(bcombat_\w+)"', re.search(r"BCT_settingsLists = \[(.*?)\];", init_source, re.S)[1]))
@@ -3368,7 +3489,7 @@ def _run_parser_unit_tests() -> None:
 
 def cmd_self_test(_args: argparse.Namespace) -> int:
     """Offline self-test: PBO pack + manifest injection round-trip + sharding & RPT parser unit tests."""
-    print("[self-test] 1/4 Checking CBA preset parsing...")
+    print("[self-test] 1/5 Checking CBA preset parsing...")
     workshop_ids = parse_preset_workshop_ids(CBA_PRESET_PATH)
     if workshop_ids != ["450814997"]:
         print(
@@ -3378,7 +3499,7 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
         return 1
     print("[self-test]     OK: cba_preset.html -> ['450814997']")
 
-    print("[self-test] 2/4 Packing mission PBO & verifying via HEMTT inspect + unpack...")
+    print("[self-test] 2/5 Packing mission PBO & verifying via HEMTT inspect + unpack...")
     hemtt_env = _hemtt_env()
     with tempfile.TemporaryDirectory(prefix="bcombat_pbo_selftest_") as tmp:
         tmp_path = Path(tmp)
@@ -3478,7 +3599,7 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
             f"inspected, and unpacked with byte-for-byte equality."
         )
 
-    print("[self-test] 3/4 Running sharding, filtering & RPT parser unit tests...")
+    print("[self-test] 3/5 Running sharding, filtering & RPT parser unit tests...")
     try:
         _run_parser_unit_tests()
     except AssertionError as exc:
@@ -3489,7 +3610,13 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
         return 1
     print("[self-test]     OK: All sharding, filtering, merge, and RPT parser cases passed.")
 
-    print("[self-test] 4/4 Running the run queue's tests on simulated machines...", flush=True)
+    print("[self-test] 4/5 Checking that no release ships a dev feature and that the action records are off...", flush=True)
+    for script in ("release_guard.py", "test_release_guard.py"):
+        if subprocess.run([sys.executable, str(REPO_ROOT / "tools" / script)], check=False).returncode:
+            print(f"[self-test] FAIL: tools/{script}", file=sys.stderr)
+            return 1
+
+    print("[self-test] 5/5 Running the run queue's tests on simulated machines...", flush=True)
     if subprocess.run([sys.executable, str(REPO_ROOT / "tools/test_harness_scheduler.py")], check=False).returncode:
         print("[self-test] FAIL: tools/test_harness_scheduler.py", file=sys.stderr)
         return 1
@@ -3676,7 +3803,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="EXPR",
         help="Run only benchmarks matching comma-separated case-insensitive substrings.",
     )
-    p_ab.add_argument("--scenario", help="Comma-separated substrings of benchmark/scenario IDs.")
+    p_ab.add_argument("--scenario", help="Comma-separated substrings of benchmark/scenario IDs, or `=name` for exactly that scene.")
     p_ab.add_argument("--repeat", type=int, default=1, help="Full sets of benchmark scenarios per build (default: 1).")
     p_ab.add_argument(
         "--world",
@@ -3732,6 +3859,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--force-setting", action="append", metavar="NAME=VALUE",
         help="Force a bCombat setting for the whole run, on both builds. Repeatable, recorded, and never compared with a run "
              "that forced anything else. Without it benchmarks run the shipped defaults.",
+    )
+    for side, other in (("head", "base"), ("base", "head")):
+        p_ab.add_argument(
+            f"--{side}-setting", action="append", metavar="NAME=VALUE",
+            help=f"Force a bCombat setting on the {side} side alone, which leaves it at its default on {other}. Repeatable. "
+                 "`--base . --head . --head-setting bcombat_dev_body=true` compares one build with a switch on and off.",
+        )
+    p_ab.add_argument(
+        "--action-records", choices=["both", "base", "head", "none"], default=None,
+        help="Switch the mod's action records on for these sides and off for the others. Without it the scene decides: "
+             "the fights record, nothing else does.",
     )
     p_ab.add_argument("--verbose", action="store_true", help="Stream all Arma 3 container output live.")
     p_ab.add_argument("--report", metavar="PATH", help="Also copy the markdown report to PATH.")

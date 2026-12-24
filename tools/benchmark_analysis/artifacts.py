@@ -12,12 +12,11 @@ from decimal import Decimal
 from pathlib import Path
 
 from .manifest import (
-    accelerated, chained, check_clocks, clock_lines, describe_forced, describe_missions,
-    excluded_pairs, forced_settings, frame_settings, read_manifest,
+    SIDES, accelerated, chained, check_clocks, clock_lines, describe_forced, describe_missions,
+    excluded_pairs, forced_settings, frame_settings, read_manifest, side_setup,
 )
 from .tables import comparison_cells
 
-SIDES = ("base", "head")
 KEYS = {"build", "bench", "scenario", "rep", "trial"}
 HEALTHY = "- Run health: every container finished with no fixture failures and no script errors."
 Scenario = tuple[str, str]
@@ -32,6 +31,7 @@ class Build:
     dirty: bool | None = None
     explicit: bool = False
     mod_sha256: str | None = None
+    setup: str = ""  # what this side had to itself (manifest.side_setup), part of its identity
 
 
 @dataclass
@@ -301,6 +301,7 @@ def check_metadata(run: Run, repeats: int | None, pairs: int | None) -> None:
             run.problems.append(f"manifest.json {side} build differs from report.md")
         build.commit = revision
         build.mod_sha256 = info["mod_sha256"]
+        build.setup = side_setup(meta, side)
     for key in ("arma", "cba"):
         versions = set(meta["environment"][key])
         if None in versions:
@@ -357,6 +358,8 @@ def identify_binaries(builds: list[Build]) -> None:
             if any(b.commit == build.commit and not b.working_tree and b.mod_sha256 != build.mod_sha256
                    for b in builds):
                 build.identity += "@" + binary
+        if build.setup:
+            build.identity += "+" + build.setup
 
 
 def identify(runs: list[Run], assignments: list[str]) -> None:
@@ -379,7 +382,11 @@ def identify(runs: list[Run], assignments: list[str]) -> None:
                 run.notes.append(f"{side} identity unknown, use --identify {run.name}:{side}=ID")
     commits = {}
     binaries = {}
+    setups = {}
     for build in by_side.values():
+        if setups.setdefault(build.identity, build.setup) != build.setup:
+            raise ValueError(f"{build.identity} names sides with different setups "
+                             f"({setups[build.identity] or 'none'} and {build.setup or 'none'}), use distinct build IDs")
         if build.mod_sha256:
             if binaries.setdefault(build.identity, build.mod_sha256) != build.mod_sha256:
                 raise ValueError(f"conflicting mod digests for {build.identity}, use distinct build IDs")
@@ -416,6 +423,8 @@ def check_compatibility(runs: list[Run]) -> None:
         # First, so that a run under other settings is refused for that reason. It changes the mission digest as well.
         fields = {"settings": describe_forced(forced_settings(meta))}
         fields.update({key: meta[key] for key in ("mission_sha256", "server_cfg_sha256")})
+        fields.update({f"mission of a side with {side_setup(meta, side) or 'no setup of its own'}": own["mission_sha256"]
+                       for side, own in meta.get("sides", {}).items()})
         # The frame cap changes what a benchmark measures. The idle cap also changes the config digest, but
         # -limitFPS and the step observer do not, so compare the requested settings themselves.
         fields.update({f"frame {key}": value for key, value in frame_settings(meta).items()})
@@ -461,7 +470,7 @@ def load_inputs(paths: list[Path], noise: list[Path], labels: list[str]) -> list
         if noise or (len(runs) > 1 and any(r.ids[0] == r.ids[1] for r in runs)):
             raise ValueError("accelerated runs cannot supply noise estimates, review each accelerated A/A separately")
     for run in runs:
-        if (run.manifest and run.ids[0] != run.ids[1]
+        if (run.manifest and run.ids[0] != run.ids[1] and run.builds["base"].setup == run.builds["head"].setup
                 and run.builds["base"].mod_sha256 == run.builds["head"].mod_sha256):
             run.notes.append("distinct labels but identical mounted mod bytes")
     for run in runs[len(paths):]:

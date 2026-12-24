@@ -1923,7 +1923,7 @@ Landing error moved by about 1 m either way (frag about 10 m, smoke about 16 m f
 
 #### H2. Decision log & "why" overlay — ★★ (DX) · S–M · High
 **Partial through 1.25.** Level 70 logs ownership transitions. Level 30 logs the cover winner, runner-up, terms, search status, probe counts, evidence source and dispatch when the comparison runs. The overlay reads the latest cover decision. A history tying alternatives to execution and release, plus candidate visualisation, remains open.
-- Per-unit ring buffer of the last ~10 decisions, e.g. `[time, action, top-3 utilities, trigger, leash]`, shown in the existing `bcombat_dev_mode` overlay. It answers "why did he throw smoke instead of moving?" during playtests.
+- Per-unit ring buffer of the last ~10 decisions, e.g. `[time, action, top-3 utilities, trigger, leash]`, shown in the existing `bcombat_diagnostic_overlays` overlay. It answers "why did he throw smoke instead of moving?" during playtests.
 - Cover visualiser: draw candidate points coloured by score and intent, plus reservations, in dev mode.
 
 #### H3. Settings consolidation & presets (T12) — ★★ · S–M · High

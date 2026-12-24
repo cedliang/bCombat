@@ -327,8 +327,13 @@ def load_missions(paths: Sequence[Path], split: str = "none") -> list[dict[str, 
                     entry["why"] = "no log kept"
                 else:
                     parsed = parse_log(log)
-                    if any(s.label == mission["scenario"] for s in parsed["stretches"]):
-                        entry["figures"] = mission_figures(parsed, mission["scenario"], split)
+                    labels = {s.label for s in parsed["stretches"]}
+                    # `ab --action-records` switches them on around the whole benchmark and under its name. That is the
+                    # scene's own record where the mission held one scene.
+                    whole = len(run["plan"][mission["pair_index"] - 1]) == 1 and mission["bench"] in labels
+                    if mission["scenario"] in labels or whole:
+                        entry["figures"] = mission_figures(
+                            parsed, mission["scenario"] if mission["scenario"] in labels else mission["bench"], split)
                     elif parsed["fights"].get(mission["scenario"]) == 0:
                         entry["why"] = "records off in this scene, or a build without them"
                     else:
@@ -357,6 +362,22 @@ def _versions(paths: Sequence[Path]) -> None:
                         seen[log.name.split("-")[0]].add(json.loads(match[1])[1])
         if len({frozenset(v) for v in seen.values()}) > 1:
             raise RecordError(f"{path.name}: the builds wrote different record formats ({dict(seen)}), which cannot be compared")
+
+
+def _setups(paths: Sequence[Path]) -> list[str]:
+    """What each run forced on both sides or on one. The columns are base and head, so runs that differ in it never pool."""
+    from benchmark_analysis import manifest
+    seen: dict[str, str] = {}
+    lines = []
+    for path in (p for p in paths if p.is_dir()):
+        meta = (manifest.read_manifest(path) or {}).get("metadata", {})
+        key = json.dumps([manifest.forced_settings(meta), [manifest.side_setup(meta, side) for side in manifest.SIDES]], sort_keys=True)
+        seen.setdefault(key, path.name)
+        lines += [f"- {path.name} · {line}" for line in manifest.side_lines(meta)]
+    if len(seen) > 1:
+        raise RecordError(f"{' and '.join(seen.values())} forced different settings or gave their sides different setups, "
+                          "read them one at a time")
+    return lines
 
 
 # ---------------------------------------------------------------- tables
@@ -551,10 +572,11 @@ def render(missions: Sequence[dict[str, Any]]) -> str:
 def report(paths: Sequence[Path], split: str = "none", *, or_nothing: bool = False) -> str:
     """The tables. With `or_nothing`, an empty string when no mission of these paths recorded anything."""
     _versions(paths)
+    setups = _setups(paths)
     missions = load_missions(paths, split)
     if or_nothing and not any(m["figures"] for m in missions):
         return ""
-    return render(missions)
+    return ("\n".join(setups) + "\n\n" if setups else "") + render(missions)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -567,7 +589,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         text = report(args.paths, args.split)
-    except (RecordError, OSError) as error:
+    except (ValueError, OSError) as error:
         print(f"action_records: REFUSED: {error}", file=sys.stderr)
         return 2
     if args.report:

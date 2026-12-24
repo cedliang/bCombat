@@ -6,7 +6,7 @@ from collections import defaultdict
 from itertools import groupby
 
 from .analysis import scenario_key
-from .manifest import ACCELERATED_WARNING, accelerated, describe_frame, settings_lines
+from .manifest import ACCELERATED_WARNING, accelerated, describe_frame, settings_lines, side_lines
 from .metrics import NOTES, RELATED
 
 DASH = "—"
@@ -253,8 +253,11 @@ def overview(data: dict, limit: int, *, links: bool = False) -> list[str]:
             if build["dirty"]:
                 lines.append(f"- {run['id']} {side} · uncommitted changes at {build['commit']}")
         lines.extend(f"- {run['id']} · {note}" for note in run["notes"])
+        if run["manifest"]:
+            lines.extend(f"- {run['id']} · {line}" for line in side_lines(run["manifest"]["metadata"]))
     if data["runs"][0]["manifest"]:
-        lines.append("- Manifest v1 · original file digests checked. Local builds identified by mounted bytes.")
+        versions = "/".join(sorted({f"v{run['manifest']['version']}" for run in data["runs"]}))
+        lines.append(f"- Manifest {versions} · original file digests checked. Local builds identified by mounted bytes.")
     elif any(b["working_tree"] for r in data["runs"] for b in r["builds"].values()):
         lines.append("- Working trees are separate snapshots unless explicitly identified.")
     references = data["references"]

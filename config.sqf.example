@@ -96,4 +96,4 @@
 // On a machine with a player interface, hide the startup hint or turn on
 // overlays for a private test. Overlays can reveal units on both sides.
 // bcombat_startup_hint = false;
-// bcombat_dev_mode = true;
+// bcombat_diagnostic_overlays = true;

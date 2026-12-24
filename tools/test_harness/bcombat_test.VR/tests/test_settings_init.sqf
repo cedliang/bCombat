@@ -129,7 +129,7 @@ private _other = [];
 {
 	private _entry = cba_settings_default getVariable [_x, []];
 	private _isDev = _x in _dev;
-	[(_x select [0, 12]) == "bcombat_dev_" && { _x != "bcombat_dev_mode" }, _isDev, format ["%1: the bcombat_dev_ prefix and the bCombat Dev section go together", _x]] call BCT_assertEqual;
+	[(_x select [0, 12]) == "bcombat_dev_", _isDev, format ["%1: the bcombat_dev_ prefix and the bCombat Dev section go together", _x]] call BCT_assertEqual;
 	[((_entry param [5, ""]) select [0, 4]) == "Dev:", _isDev, format ["%1: the Dev: label and the bCombat Dev section go together (%2)", _x, _entry param [5, ""]]] call BCT_assertEqual;
 	if (_isDev) then {
 		[[_entry param [0, 0], _entry param [2, ""], _entry param [7, -1]], [false, "CHECKBOX", 1], format ["%1 should be a global checkbox that is off by default", _x]] call BCT_assertEqual;
@@ -188,18 +188,18 @@ private _initialized = [_unit, 8] call BCT_waitUnitInit;
 // 8. MP-safe debug, telemetry HashMap, lazy gating, and headless overlay isolation.
 [!isNil "bcombat_stats" && { bcombat_stats isEqualType createHashMap }, "bcombat_stats should be a missionNamespace HashMap"] call BCT_assertTrue;
 
-private _origDevMode = bcombat_dev_mode;
-bcombat_dev_mode = false;
+private _origDevMode = bcombat_diagnostic_overlays;
+bcombat_diagnostic_overlays = false;
 bcombat_stats deleteAt "bcombat_stats_test";
 "bcombat_stats_test" call bcombat_fnc_increment_player_stat;
-[!("bcombat_stats_test" in bcombat_stats), "bcombat_fnc_increment_player_stat should no-op when bcombat_dev_mode is false"] call BCT_assertTrue;
+[!("bcombat_stats_test" in bcombat_stats), "bcombat_fnc_increment_player_stat should no-op when bcombat_diagnostic_overlays is false"] call BCT_assertTrue;
 
-bcombat_dev_mode = true;
+bcombat_diagnostic_overlays = true;
 "bcombat_stats_test" call bcombat_fnc_increment_player_stat;
 "bcombat_stats_test" call bcombat_fnc_increment_player_stat;
 [bcombat_stats getOrDefault ["bcombat_stats_test", 0], 2, "bcombat_stats should increment cleanly on Dedicated without player object"] call BCT_assertEqual;
 bcombat_stats deleteAt "bcombat_stats_test";
-bcombat_dev_mode = _origDevMode;
+bcombat_diagnostic_overlays = _origDevMode;
 
 // Lazy level gating in bcombat_fnc_debug must skip code evaluation when level is disabled.
 BCT_debugLazyEval = false;

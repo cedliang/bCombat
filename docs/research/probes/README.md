@@ -48,6 +48,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [One feature on and off, in full detail](far_away_decisions/README.md): one build, a feature switched off per arm, all arms at the same moment, with a half-second trace of what each soldier does
 - [Fire at an enemy out of sight](unseen_fire/README.md): what makes a soldier fire at a remembered place, how to end it, and readers for the covering-fire panels and whole fights
 - [Late pose after a claim](framework_compatibility/README.md), for the framework guards
+- [Paths for the developer overlay](overlay_paths/README.md): which moves raise `PathCalculated` on the soldier, and how closely he keeps to the plan
 - [Frame rate and clocks](clock_margins/README.md): long frames, the two cover timers and the route planner's answers, for the ordinary test runner
 - [Maintenance sweep and route answers](sweep_and_routes/README.md): the length of a sweep and what waits for it, lost planner answers, orders under a dead leader, and the turn before a hop
 - [The first seconds of contact](../first_contact.md#how-the-review-measured-it): `arms/run.py` fights the same ambush with one arm per squad side by side (no mod, mod off, left out, bCombat, bCombat with one thing taken out) at the shipped settings, with three readers. [Trace reader](../first_contact.md#reproduce-the-study) for `bench_first_contact`, and a per-scene server-load reader from its sampler
