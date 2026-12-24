@@ -82,7 +82,7 @@ def trials(paths, again=()):
         for r in rs.values():
             r["path"] = [(float(t), float(x), float(y), float(v), float(d), names[a]) for t, x, y, v, d, a in r["path"]]
             r["wall"] = meta.get("wall")
-            r["fps"], r["machine"], r["mission"] = meta["fps"], "client" if meta["hc"] else "server", meta["mission"]
+            r["fps"], r["machine"], r["mission"] = meta["fps"], ("client" if meta["hc"] else "server") + (" far" if "MS_back=" in meta["set"] else ""), meta["mission"]
         # A fault of the test host puts every soldier of a mission into the drag pose (docs/research/suite_reliability.md).
         meta["stuck"] = sum("acin" in r["raw"].lower() for r in rs.values()) > len(rs) / 2
         yield meta, perf, list(rs.values())
@@ -167,8 +167,9 @@ def measure(r):
             if r["obstacle"] not in walls:
                 return hypot(x, y)
             along, across = x * cos(t) - y * sin(t), x * sin(t) + y * cos(t)
-            return hypot(max(0, abs(along) - r["wall"][0]), max(0, abs(across) - r["wall"][1]))
-        m["blockAll"] = min(near(q) for q in way if q[0] >= since)
+            dx, dy = abs(along) - r["wall"][0], abs(across) - r["wall"][1]
+            return max(dx, dy) if dx < 0 and dy < 0 else hypot(max(0, dx), max(0, dy))
+        m["blockAll"] = min(near(q) for q in p if since <= q[0] <= max(until, r.get("overAt", until)))
         ended = float(r["hops"][0]["ended"]) + 0.3 if r["hops"] and r["hops"][0]["ended"] != "-" else until
         m["block"] = min((near(q) for q in way if since <= q[0] <= ended), default=None)
     m["mode"] = r["hops"][0]["mode"] if r["hops"] and r["hops"][0]["mode"] != "-" else r["mode"] if r.get("mode") == "left" else "-"
@@ -235,7 +236,7 @@ def gains(cells, weights, reach):
         for method in METHODS[2:]:
             if not any(k[:2] == (fps, on) and k[6] == method for k in cells):
                 continue
-            line, late, weight = [], [], 0
+            line, late, weight = [], [], []
             for name in names:
                 got = [(gain(*k, method, name), n) for k, n in all_weights.items()]
                 got = [(v, n) for v, n in got if v is not None]
@@ -243,12 +244,12 @@ def gains(cells, weights, reach):
                     line.append(None)
                     continue
                 line.append(sum(v * n for v, n in got) / sum(n for _, n in got))
-                weight = sum(n for _, n in got) / all_weights.total()
+                weight.append(f"{sum(n for _, n in got) / all_weights.total():.0%}")
             for k, n in all_weights.items():
                 v = gain(*k, method, "stand")
                 if v is not None and n >= 0.05 * all_weights.total() and v < 0:
                     late.append(f"{k[0]} {k[1]}° {k[2]} m {-v:.2f} s")
-            print(f"| {fps} | {on} | {method} | {weight:.0%} | " + " | ".join("-" if v is None else f"{v:+.2f}" for v in line) + f" | {', '.join(late) or 'none'} |")
+            print(f"| {fps} | {on} | {method} | {' / '.join(weight)} | " + " | ".join("-" if v is None else f"{v:+.2f}" for v in line) + f" | {', '.join(late) or 'none'} |")
         if reach:
             asked = load(reach)
             total = sum(a[4] for a in asked)
@@ -287,18 +288,17 @@ def criteria(cells):
                                           high(col("maxTurn"), "{:.0f}°"), rate([m["clean"] for m in ms]), rate([m["obeyed"] for m in ms]), rate([m["on"] for m in ms])])) + " |")
 
 
-def costs(cells):
+def costs(cells, on="server"):
     """Seconds until he stands at the cover as a start and a pace, over 3, 6 and 10 m."""
-    print("\n### Seconds to stand at the cover: a start and a second for so many metres (least squares over the medians at 3, 6 and 10 m; both caps)\n")
+    print(f"\n### Seconds to stand at the cover: a start and a second for so many metres (least squares over the medians at 3, 6 and 10 m; both caps; {on})\n")
     print("| gait | method | " + " | ".join(f"{b}°" for b in (0, 45, 90, 135, 180)) + " |\n|" + " --- |" * 7)
-    main = [k for k in cells if k[1] == "server" and not k[5]]
     for gait in GAITS:
         for method in METHODS:
             line = []
             for b in (0, 45, 90, 135, 180):
                 points = []
                 for d in (3, 6, 10):
-                    got = [c[1]["stand"] for fps in (30, 60) for c in cells.get((fps, "server", gait, b, d, "", method), []) if c]
+                    got = [c[1]["stand"] for fps in (30, 60) for c in cells.get((fps, on, gait, b, d, "", method), []) if c]
                     there = [v for v in got if v is not None]
                     if got and len(there) >= len(got) / 2:
                         points.append((d, median(there)))
@@ -338,14 +338,14 @@ def stops(cells):
         print(f"| {stop} | {own} | " + " | ".join(line) + f" | {past[int(len(past) * 0.9)]:.2f} / {past[int(len(past) * 0.99)]:.2f} / {past[-1]:.2f} |")
 
 
-def by_bearing(cells, weights):
+def by_bearing(cells, weights, on="server"):
     """The refused requests of the fights as they are spread, by bearing: the times of each method."""
-    print("\n### By bearing, weighted by the refused requests of the fights: 2 m nearer / stands, s\n")
+    print(f"\n### By bearing, weighted by the refused requests of the fights, {on}: 2 m nearer / stands, s\n")
     all_weights = Counter()
     for g, b, d, _, n, _ in load(weights):
         all_weights[g, b, d] += n
     print("| fps | bearing | share of the refused | " + " | ".join(METHODS) + " |\n|" + " --- |" * (3 + len(METHODS)))
-    for fps in sorted({k[0] for k in cells if k[1] == "server"}):
+    for fps in sorted({k[0] for k in cells if k[1] == on}):
         for b in (0, 45, 90, 135, 180, None):
             line = []
             for method in METHODS:
@@ -356,7 +356,7 @@ def by_bearing(cells, weights):
                         if b is not None and b1 != b:
                             continue
                         use = "carry" if method == "upright" and g in CROUCHED else "turn" if g == "dive" and method in TAKES else method
-                        v = middle(cells, (fps, "server", g, b1, d, "", use), name)
+                        v = middle(cells, (fps, on, g, b1, d, "", use), name)
                         if v is not None:
                             got.append((v, n))
                     pair.append(f"{sum(v * n for v, n in got) / sum(n for _, n in got):.2f}" if got else "-")
@@ -380,9 +380,11 @@ def write(cells, path, order):
             most = lambda k: num(max(col(k)) if col(k) else None)
             of = lambda k: f"{sum(col(k))}/{len(col(k))}" if col(k) else ""
             fps, on, gait, bearing, dist, obstacle, method = key
-            panel = {"": "main", "squad": "squad", "corner": "corner", "beyond": "past", "back": "past"}.get(obstacle, "blocked") if on == "server" else "client"
+            panel = {"": "main", "squad": "squad", "corner": "corner", "beyond": "past", "back": "past"}.get(obstacle, "blocked") if on.startswith("server") else "client"
             panel = "clear" if method == "clear" and panel == "main" else "raised" if gait in ("crouchup", "stalkup") else panel
-            command = f"start/run.py start/start.sqf 1 --fps {fps}{' --plain' if method == 'arma' else ''}{' --hc' if on == 'client' else ''} --set 'MS_panel=\"{panel}\";MS_only=[\"{gait}\",{bearing},{dist},\"{method}\",\"{obstacle}\"];MS_reps=16;' --out OUT"
+            far = on.endswith("far")
+            panel = {"client": "finalclient"}.get(panel, "final") if far else panel
+            command = f"start/run.py start/start.sqf 1 --fps {fps}{' --plain' if method == 'arma' else ''}{' --hc' if on.startswith('client') else ''} --set '{"MS_back=2.4;" if far else ""}MS_panel=\"{panel}\";MS_only=[\"{gait}\",{bearing},{dist},\"{method}\",\"{obstacle}\"];MS_reps=16;' --out OUT"
             w.writerow([fps, on, gait, bearing, dist, obstacle, method, len(cells[key]), len(got), len(cells[key]) - len(got), len(col("half")), med("half"), len(col("two")), med("two"), *quart("two"),
                         len(col("stand")), med("stand"), *quart("stand"), med("miss"), med("stray"), most("off"), most("aside"), most("past"), med("slide"), med("turns", "{:.0f}"), most("maxTurn"), most("step"), most("jump"),
                         *(num(min(col(k)) if col(k) else None) for k in ("block", "blockAll")), *(sum(m["mode"].startswith(k) for m in got) for k in ("carry", "turn", "left")), of("clean"), of("obeyed"), of("on"), command])
@@ -434,10 +436,13 @@ def main():
                                           mid(col("stray")), f"{max((o for o in col('off') if o is not None), default=-1):.2f}", f"{max((o for o in col('past') if o is not None), default=-1):.2f}", mid(col("slide")), mid(col("turns"), "{:.0f}"),
                                           mid(col("maxTurn"), "{:.0f}"), f"{max(col('step')):.2f}", f"{max(col('jump')):.2f}", " ".join(f"{k} {n}" for k, n in Counter(col("mode")).most_common()), *(f"{min((b for b in col(k) if b is not None), default=-1):.2f}" for k in ("block", "blockAll")), rate(col("clean")), rate(col("obeyed")), rate(col("on"))])) + " |")
     criteria(cells)
-    costs(cells)
+    ons = sorted({k[1] for k in cells if k[1].startswith("server")})
+    for on in ons:
+        costs(cells, on)
     stops(cells)
     if args.weights:
-        by_bearing(cells, args.weights)
+        for on in ons:
+            by_bearing(cells, args.weights, on)
         gains(cells, args.weights, args.reach)
     if args.tsv:
         write(cells, args.tsv, order)

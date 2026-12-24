@@ -474,6 +474,12 @@ It is judged by the same criteria. It must refuse the squadmate in every trial, 
 
 **Corrected after the first of these runs, before it was run again.** Two things written above were wrong. A wall does not stop him: a driven body goes through walls, as the head of [`hop.sqf`](../../addons/main/lib/hop.sqf) says, and beside the wall one guarded man of 72 ended inside it. And the overruns do not come from stops asked for late, which are asked for farther out. They come from the 2% of stops that take one step more than the others although they were asked for right after a step. *clear* now refuses solid things in the ground past the spot as well, and the panel *Past* is run again with that. The panel *Clear* is not: its soldiers move the same way, and in its scene the cover's own wall stands 0.94 m past the spot when the cover is at 90°, so that all of these would be refused.
 
+**Added after the recount, before its runs: the finished method itself.** A subagent recounted Part 2 from the logs with a reader of its own. The figures held, but it found a gap. *clear* with its last change had not moved one man: it refused in every trial it was given, and by the recount's geometry the cover's own wall alone made it refuse, with or without the obstacle. So the refusals had no control, and gain, ground and hand-back were known for the form before it only.
+
+- *The panel "final"* sets the cover's wall 2.4 m behind the spot instead of 1.45 m, which leaves the ground past the spot free. It holds *today* and *clear* side by side in the same missions: the six gaits of the fights in all bearings and distances, and every scene with something in the way, the corner, the squad and the ground past the spot. 20 trials a cell, server, 30 and 60 frames a second. Run and sprint at 90, 135 and 180°, 3 and 6 m, once more on a Headless Client.
+- *It is judged by the criteria above*, and the verdict on the method rests on this panel alone. The check past the spot counts as shown only if *clear* takes over at 90 and 135° without an obstacle and refuses with one.
+- *How near he comes to an obstacle* is now taken until the cover move is over, not only until he first stands, and a place inside a wall counts as less than zero. It is given for *today* over the same time.
+
 ## Resume
 
 Answered. Nothing is running and nothing is built into the mod. A plan for it would start from [the method](#the-recommended-method-step-by-step) and the first line of [what is not measured](#not-measured): the fights with the prototype.

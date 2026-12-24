@@ -7,7 +7,7 @@
 //             of a wall in the ground a turning runner sweeps, clear of the ground a stop needs. "shut": a wall end that closes
 //             that too. "corner": a wall end across the straight line. "man": a squadmate in the swept ground. "late": he appears there 0.3 s after the cover is named.
 //             "beyond" and "back": a squadmate 1 m or the face of a wall 0.6 m past the spot, straight on
-// The cover is a high wall 1.45 m beyond the spot, square to a threat 60 m off at 90 degrees to his motion, on the side of
+// The cover is a high wall MS_back metres (1.45 unless set) beyond the spot, square to a threat 60 m off at 90 degrees to his motion, on the side of
 // the cover. There is no enemy: the threat is a point. He counts as under fire until he is there, as in a fight.
 call compile preprocessFileLineNumbers "ms_arc.sqf";
 if (MS_mod) then { call compile preprocessFileLineNumbers "ms_prototype.sqf"; };
@@ -19,6 +19,7 @@ isNil {
 };
 private _cells = call compile preprocessFileLineNumbers "ms_plans.sqf";
 if (isNil "MS_mood") then { MS_mood = "COMBAT"; };
+if (isNil "MS_back") then { MS_back = 1.45; };
 MS_window = 12;
 private _perWave = 96;
 
@@ -33,9 +34,9 @@ MS_ask = {
 	private _goal = _from vectorAdd [_dist * sin _dir, _dist * cos _dir, 0];
 	private _east = _course + 90 * _side;
 	private _out = [sin _east, cos _east, 0];
-	private _wall = createVehicle ["Land_CncWall4_F", _goal vectorAdd (_out vectorMultiply 1.45), [], 0, "CAN_COLLIDE"];
+	private _wall = createVehicle ["Land_CncWall4_F", _goal vectorAdd (_out vectorMultiply MS_back), [], 0, "CAN_COLLIDE"];
 	_wall setDir _east;
-	_wall setPosATL (_goal vectorAdd (_out vectorMultiply 1.45));
+	_wall setPosATL (_goal vectorAdd (_out vectorMultiply MS_back));
 	MS_things pushBack _wall;
 	if (isNil "MS_boxed") then { MS_boxed = true; ["BOX %1", boundingBoxReal [_wall, "Geometry"]] call MS_log; };
 	_rec set ["goal", _goal];
