@@ -67,7 +67,7 @@ All behind the dev feature **Body** (`bcombat_dev_body`). **Three lines:** the r
 
 **A routine answers four questions and nothing else.**
 
-1. **Does it apply here?** Read from the shape of the place when he arrives: where the end is, how high the top, whether there is an opening. By rays and not by the names of objects, so that it holds on any map and with any mod's buildings.
+1. **Does it apply here, and where should he stand?** Read from the shape of the place: where the end is, how high the top, whether there is an opening. By rays and not by the names of objects, so that it holds on any map and with any mod's buildings. The answer includes the routine's [anchor](#a5-seating-him-at-the-anchor): the one place, facing and stance it starts from.
 2. **What would it give?** Time to the first shot, what of him shows meanwhile, time to be back. This is the price the decision compares.
 3. **Do one turn of it:** out, fire, back.
 4. **Stop now.** Back behind his cover, or handed over, within a bound of about a second.
@@ -127,6 +127,33 @@ Assignment 3 counts with the same two tests how often a hold on a real map has a
 - **The decision must be able to tell what ran.** Each turn of a routine goes into the funnel: recognised, offered, begun, out, fired, back, and why it ended.
 - **Within the charter as it stands.** Posture and peeking at cover are in scope, a player does each of these with his own keys, and the routine is always under the decision.
 
+#### A5: seating him at the anchor
+
+**Proposed by the maintainer on 24 December:** a soldier near one of these places is drawn onto its standard starting point, so that every routine begins from the same baseline, such as the same distance from the edge of a corner. Whether before the move or after it was left open.
+
+**Both, at two scales.**
+
+| When | What | Why there |
+| --- | --- | --- |
+| **When the cover is chosen** | If the chosen spot lies within the catchment of a recognised place, his destination becomes its anchor. The choice between covers is not changed, only the last metre of where he is sent | He should run to the right place, not be corrected for the wrong one |
+| **On arrival** | If he stands within the catchment and not on the anchor, one driven step seats him: to the place, facing and stance | Arma does not deliver him that exactly. Stops at cover land 0.5 to 1 m deep, the lean's band is 0.1 to 0.2 m, and `moveTo` ignores a goal nearer than a metre |
+| **After every turn** | "Back" means back to the anchor | The lean left him 0.17 m further out each time and walked him out of his cover. Returning to one point ends that |
+
+**What it buys.**
+
+- **One baseline for each routine.** Its timing and what shows of him are measured from one place, so what the routine says it would give is true where he stands.
+- **Lanes measure the routine from the anchor only.** Fights then measure something else: how often he was seated. Recognised, aimed at, arrived within the catchment, seated, turns taken.
+- **Less to build.** The routine has no case for "half a metre too deep".
+
+**Limits.**
+
+- **Seated by a step, never moved by a jump.** A player shuffles into place. Setting his position is a teleport and stays out.
+- **One step, decided once.** Outside the catchment, or where the step is refused, he fights from where he stands by the fallback.
+- **Both rooms are kept for him.** The anchor and the room to come out are reserved, or a squadmate becomes the crate of the [sketch](#a5-routines-by-the-kind-of-place).
+- **The hold owns it.** No step under a mission's lock on his path, and none once an order has replaced the hold.
+
+**To be measured by assignment 4:** where the anchor lies for the corner (distance from the edge and from the wall), how near a driven step ends to it, and from how far it may fetch him, which sets the catchment. The [earlier trial of three depths at the end of one wall](../research/reachable_cover.md) is the precedent for changing the last metre at the choice: 119 of 152 lasting screens against 23.
+
 #### A6: a toolkit for moving round structures and ground
 
 **The aim, from the maintainer on 24 December.** A mod like bCombat must in the end give its soldiers better ways to move round structures and terrain than Arma's planner does. The animation system can do more than the work so far has asked of it. Not to copy what other mods show, such as slicing a corner, but to keep trying for such behaviour here, with missions, orders and perceived knowledge as the limits.
@@ -143,7 +170,7 @@ Assignment 3 counts with the same two tests how often a hold on a real map has a
 | --- | --- |
 | Run to a spot | Shipped: the hop |
 | Stop, turn and run | A2 |
-| **A step that ends where it was asked to,** to the side or back, rifle up | A5's measurement. The base of everything below |
+| **A step that ends where it was asked to,** to the side or back, rifle up | A5's measurement. The base of everything below. Its first use is [seating him at the anchor](#a5-seating-him-at-the-anchor) |
 | Step out from cover and back; the stance that just clears the top | A5 |
 | **Round a corner a slice at a time:** short steps on an arc round the corner, facing it, stopping when he sees what he expected or the far side is clear | After the step is measured. In body terms it is the step repeated with a turn |
 | Back away into cover, facing the enemy | After the step is measured |
@@ -309,4 +336,5 @@ Each with where it stands: the [second version of the position comparison](body_
 - **24 December 2026, later still.** A6 added at the maintainer's request: a toolkit for moving a soldier round structures and ground, as a standing aim, with the ways rejected before read again. Rule 6 added: in the body line a benchmark that shows nothing, or a soldier who ended elsewhere, closes nothing by itself. Assignment 4 and C3 widened.
 - **24 December 2026, after that.** A5 takes the shape the maintainer proposed: a routine for each kind of place, as the how under the decision's what, built from A6's tools, with today's behaviour as the fallback. Assignment 4 adds the count of the kinds of place and writes its method as the first two routines.
 - **24 December 2026, before the word to start.** The corner is the first routine, on the maintainer's word. The count of the kinds of place moves to assignment 3, so that assignment 4 is the step and the corner. C4 added at the maintainer's request, with rules for how experiments are run: the cheap rung first, everything asked at once, lanes first at twice the speed, a control on the shelf, deciding panels that stop when decided.
+- **24 December 2026, the anchor.** Seating a soldier at a routine's standard starting point added under A5, on the maintainer's proposal: aimed at when the cover is chosen, seated by one driven step on arrival, returned to after every turn.
 - **24 December 2026, with the maintainer's sketch.** A first heuristic for recognising a corner added under A5: room to be hidden and room to come out, toward one threat, with the coordinator's reading of it for assignment 4.
