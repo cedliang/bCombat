@@ -1,6 +1,6 @@
 # Work plan: from research to features
 
-[Coordinator index](README.md) · [Roadmap](../decision_roadmap.md) · Kept by the coordinator since 24 December 2026, at the maintainer's request · **Agreed in outline with the maintainer on 24 December. Nothing is commissioned until the maintainer gives the word for [the first four assignments](#ready-to-start).** The coordinator answers "where are we?" from this page. Changes are noted [at the end](#changes). Items keep their letters when the order changes.
+[Coordinator index](README.md) · [Roadmap](../decision_roadmap.md) · Kept by the coordinator since 24 December 2026, at the maintainer's request · **Agreed with the maintainer on 24 December, who gave the word to start that evening. [Four assignments are under way](#ready-to-start) from master `27917665`.** The coordinator answers "where are we?" from this page. Changes are noted [at the end](#changes). Items keep their letters when the order changes.
 
 ## Where we are
 
@@ -253,7 +253,14 @@ A first statement for the maintainer to correct, not a design.
 
 ## Ready to start
 
-Four assignments, each a Claude session, on the maintainer's word. They touch different things and can run together.
+**Under way since the evening of 24 December,** on the maintainer's word: four Claude sessions, each on a branch and worktree of its own from master `27917665`. The two builds run at high effort, the two research assignments at the highest, since their method is not known in advance. They touch different things and run together.
+
+| | Branch | First delivery |
+| --- | --- | --- |
+| 1 | `claude/body_dev` | The dev feature `bcombat_dev_body`, A1 behind it, and the plan for A2 with no code for it yet. Resumed for A2's build once the records are merged |
+| 2 | `claude/funnel_records` | C2 alone. Resumed for C1 and the two additions to the queue |
+| 3 | `claude/holds_groundwork` | The whole of its row |
+| 4 | `claude/step_and_corner` | The whole of its row |
 
 | | Assignment | Scope | Stops at |
 | --- | --- | --- | --- |
@@ -310,14 +317,14 @@ Four assignments, each a Claude session, on the maintainer's word. They touch di
 | | Question | Answer |
 | --- | --- | --- |
 | 1 | Merge work in progress behind a switch and play it on master? | **Yes, as dev features:** one a line of work, marked as such, none in a release |
-| 2 | A1, A2 and the funnel records? | **Yes.** To start on the maintainer's word once this planning is done |
+| 2 | A1, A2 and the funnel records? | **Yes.** Started on the maintainer's word, 24 December |
 | 3 | The first decision feature? | **B2.** B1 set aside, B3 low, B4 the goal |
 | 4 | The waiting branches and the real-server checks | **Deferred** until this round of feature work is done |
 | 5 | Who builds? | **Claude sessions,** unless the maintainer asks otherwise |
 
 **Open, for the maintainer.**
 
-- The word to start the four assignments.
+- Whether work behind a dev feature that is off by default, passes all three tiers and the coordinator's review may be merged on a standing word, reported each time. Until answered, each merge is asked for.
 - Whether [B4 in a few lines](#b4-in-a-few-lines) says what is wanted, above all the part on YELLOW and RED.
 - The name and place of dev features in the menu. Taken here as a section of its own, `bCombat Dev`, with every entry labelled `Dev:`.
 - Which mods showed the behaviour the maintainer has in mind, if they are for Arma 3. How they drive the body is worth reading before assignment 4 measures.
@@ -336,5 +343,6 @@ Each with where it stands: the [second version of the position comparison](body_
 - **24 December 2026, later still.** A6 added at the maintainer's request: a toolkit for moving a soldier round structures and ground, as a standing aim, with the ways rejected before read again. Rule 6 added: in the body line a benchmark that shows nothing, or a soldier who ended elsewhere, closes nothing by itself. Assignment 4 and C3 widened.
 - **24 December 2026, after that.** A5 takes the shape the maintainer proposed: a routine for each kind of place, as the how under the decision's what, built from A6's tools, with today's behaviour as the fallback. Assignment 4 adds the count of the kinds of place and writes its method as the first two routines.
 - **24 December 2026, before the word to start.** The corner is the first routine, on the maintainer's word. The count of the kinds of place moves to assignment 3, so that assignment 4 is the step and the corner. C4 added at the maintainer's request, with rules for how experiments are run: the cheap rung first, everything asked at once, lanes first at twice the speed, a control on the shelf, deciding panels that stop when decided.
+- **24 December 2026, the word to start.** The four assignments commissioned from master `27917665`.
 - **24 December 2026, the anchor.** Seating a soldier at a routine's standard starting point added under A5, on the maintainer's proposal: aimed at when the cover is chosen, seated by one driven step on arrival, returned to after every turn.
 - **24 December 2026, with the maintainer's sketch.** A first heuristic for recognising a corner added under A5: room to be hidden and room to come out, toward one threat, with the coordinator's reading of it for assignment 4.
