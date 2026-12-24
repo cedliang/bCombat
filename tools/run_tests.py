@@ -306,6 +306,9 @@ class ShardResult:
     launch_index: int | None = None
     # CPU seconds the container had used when the mission started (cgroup v2), the cost of booting it.
     boot_cpu_seconds: float | None = None
+    # The most the container took: memory without cached files, and CPUs over ten seconds of the mission (cgroup v2).
+    peak_gib: float | None = None
+    peak_cores: float | None = None
 
 
 def _utc_now() -> str:
@@ -1561,6 +1564,8 @@ def _run_single_shard(
 
     boot_seconds = None
     boot_cpu = None
+    meter = conditions.Meter()
+    meter_at = start_time
     suite_done_at: float | None = None
     timed_out = False
     deadline = start_time + timeout
@@ -1568,6 +1573,9 @@ def _run_single_shard(
     try:
         while not cancel_event.is_set():
             now = time.monotonic()
+            if now >= meter_at:
+                meter.add(watch.snapshot())
+                meter_at = now + meter.EVERY
             if suite_done_at is not None and now - suite_done_at >= 1.5:
                 break
             if suite_done_at is None and now >= deadline:
@@ -1602,6 +1610,7 @@ def _run_single_shard(
 
             if RE_SUITE_START.search(stripped):
                 boot_seconds = now_line - start_time
+                meter.mission_started()
                 on_ready()
                 last_marker_time = now_line
                 test_snap = watch.snapshot()
@@ -1677,6 +1686,7 @@ def _run_single_shard(
             if suite_done_at is None and RE_SUITE_DONE.search(stripped):
                 suite_done_at = time.monotonic()
     finally:
+        meter.add(watch.snapshot())
         _stop_container(container_name)
         try:
             proc.wait(timeout=10)
@@ -1704,6 +1714,8 @@ def _run_single_shard(
         finished_utc=finished_utc,
         launch_index=launch_index,
         boot_cpu_seconds=round(boot_cpu, 2) if boot_cpu is not None else None,
+        peak_gib=round(meter.held_bytes / 2**30, 3) if meter.held_bytes is not None else None,
+        peak_cores=round(meter.cores, 2) if meter.cores is not None else None,
     )
 
 
@@ -1817,8 +1829,9 @@ def record_history(args, run_id: str, results: Sequence[ShardResult], *, repeats
                   "jobs": str(args.jobs), "shards": count, "shard": (res.spec.index - 1) % count + 1,
                   "shard_hc": res.spec.use_hc, "shard_tests": len(res.spec.tests),
                   "repeat": repeats[i] if repeats else 1, "boot_seconds": res.boot_seconds,
-                  "boot_cpu_s": res.boot_cpu_seconds, "started_utc": res.started_utc,
-                  "shard_timed_out": res.report.timed_out, "plan": getattr(args, "plan_id", "lpt"),
+                  "boot_cpu_s": res.boot_cpu_seconds, "peak_gib": res.peak_gib, "peak_cores": res.peak_cores,
+                  "started_utc": res.started_utc, "shard_timed_out": res.report.timed_out,
+                  "plan": getattr(args, "plan_id", "lpt"),
                   **frame_settings(args), **env}
         for test in res.tests:
             rec = {k: v for k, v in test.items() if k not in ("start_mono", "end_mono")}
@@ -2922,6 +2935,19 @@ def _run_parser_unit_tests() -> None:
     assert delta == {"ctr_cpu_cores": 0.5, "ctr_cpu_stall": 0.1, "ctr_memory_stall": 0.0, "ctr_majflt": 4,
                      "ctr_swap_mb": 2.0}, delta
     assert conditions.container_delta(None, {"mono": 1.0}) == {}
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "memory.current").write_text("1000\n")
+        (Path(tmp) / "memory.stat").write_text("anon 700\nfile 300\npgmajfault 2\n")
+        assert conditions.container_snapshot(Path(tmp))["held_bytes"] == 700, "cached files are given back"
+    meter = conditions.Meter()
+    for second, cpu, held in ((0, 0, 5), (5, 8e6, 9), (10, 10e6, 7)):
+        meter.add({"mono": second, "usage_usec": cpu, "held_bytes": held})
+    assert meter.held_bytes == 9 and meter.cores == 1.0, "a boot's mean over ten seconds"
+    meter.mission_started()
+    for second in range(12, 60, 5):
+        meter.add({"mono": second, "usage_usec": 10e6 + (max(0, min(second, 42) - 30)) * 2e6})
+    assert 1.9 < meter.cores <= 2.0, "the ten busiest seconds of the mission, not its mean"
+    meter.add(None)
     sampler = conditions.HostSampler()
     sampler.samples = [{"mono": 1.0, "busy": 0.2, "workers": 3, "swap_in": 10},
                        {"mono": 2.0, "busy": 0.6, "workers": 5, "swap_in": 0},

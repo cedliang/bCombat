@@ -297,14 +297,50 @@ def container_snapshot(directory: Path | None) -> dict | None:
         totals = _psi_totals(_read(str(directory / f"{kind}.pressure")))
         if "some" in totals:
             snap[f"{kind}_some"] = totals["some"]
+    cached = 0
     for line in (_read(str(directory / "memory.stat")) or "").splitlines():
         key, _, value = line.partition(" ")
         if key == "pgmajfault":
             snap["pgmajfault"] = int(value)
+        elif key == "file":
+            cached = int(value)
     swap = _read(str(directory / "memory.swap.current"))
     if swap and swap.strip().isdigit():
         snap["swap_bytes"] = int(swap)
+    held = _read(str(directory / "memory.current"))
+    if held and held.strip().isdigit():
+        snap["held_bytes"] = int(held) - cached
     return snap
+
+
+class Meter:
+    """The most memory and CPU one container took. Feed it a snapshot every few seconds.
+
+    Memory leaves out cached files, which the kernel gives back. CPU is the highest mean over about ten seconds, and
+    starts afresh at `mission_started`, so that the boot does not count as the mission's need."""
+
+    EVERY, SPAN = 5.0, 10.0
+
+    def __init__(self):
+        self.held_bytes: int | None = None
+        self.cores: float | None = None
+        self._cpu: list[tuple[float, int]] = []
+
+    def mission_started(self) -> None:
+        self._cpu, self.cores = [], None
+
+    def add(self, snap: dict | None) -> None:
+        if not snap:
+            return
+        if "held_bytes" in snap:
+            self.held_bytes = max(self.held_bytes or 0, snap["held_bytes"])
+        if "usage_usec" in snap:
+            self._cpu.append((snap["mono"], snap["usage_usec"]))
+            while len(self._cpu) > 2 and snap["mono"] - self._cpu[1][0] >= self.SPAN:
+                self._cpu.pop(0)
+            span = snap["mono"] - self._cpu[0][0]
+            if span >= self.SPAN:
+                self.cores = max(self.cores or 0.0, (snap["usage_usec"] - self._cpu[0][1]) / 1e6 / span)
 
 
 def container_delta(before: dict | None, after: dict | None) -> dict:
