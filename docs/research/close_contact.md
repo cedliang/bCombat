@@ -2,7 +2,7 @@
 
 [Research queue](README.md) · 24 December 2026 · Branch `claude/close_contact` from `883316b`, whose `addons/` is `master` at `710a18a` plus two experimental settings, both off · Answered. The prototype (`docs/plans/answer_close_fire.md` on `claude/close_contact`) is measured and off by default
 
-**On master as evidence and tools only, since 24 December 2026.** The probe and its readers are in [`probes/first_contact/arms`](probes/first_contact/arms/run.py) and run against any build. The prototype stays on its branch: the maintainer objected that the result of three against three does not carry to uneven fights and that cover is several related things, and made [what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) the first priority ([record](../workpad/body_round.md#the-maintainers-two-objections-to-the-close-contact-result)). Arms that switch on a setting master does not have (`look`, `fight`, `answer`) change nothing there.
+**On master as evidence and tools only, since 24 December 2026.** The probe and its readers are in [`probes/first_contact/arms`](probes/first_contact/arms/run.py) and run against any build. The prototype stays on its branch: the maintainer objected that the result of one small fight (six soldiers against three ambushers, which the coordinator had described to him as three against three) does not carry to uneven fights and that cover is several related things, and made [what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) the first priority ([record](../workpad/body_round.md#the-maintainers-two-objections-to-the-close-contact-result)). Arms that switch on a setting master does not have (`look`, `fight`, `answer`) change nothing there.
 
 ## Question
 

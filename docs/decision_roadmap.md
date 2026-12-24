@@ -141,14 +141,14 @@ One owner handles free formation travel: long strides while the setting is on, t
 | Changing posture, mostly getting up from prone | 0.37 | 22% |
 | Direct hop turning or starting | 0.27 | 5% |
 
-A run of 6 m was chosen as if it took 1.4 s and took 2.5 s. 23% of runs were called off on the way, and 45% of those soldiers were dead within ten seconds, against 23% of those who arrived. The study concluded that the run should not have started. That holds for three against three, where the shot he gives up would have removed a third of the fire. Against a larger force the run may be right, and then its execution decides whether he lives. *Uneven odds with usable cover were not measured.*
+A run of 6 m was chosen as if it took 1.4 s and took 2.5 s. 23% of runs were called off on the way, and 45% of those soldiers were dead within ten seconds, against 23% of those who arrived. The study concluded that the run should not have started. That holds for the fight that was measured: six soldiers against three ambushers, where the shot he gives up would have removed a third of the fire. Against an equal or larger force the run may be right, and then its execution decides whether he lives. *Even odds with usable cover, and odds against him with any cover, were not measured.*
 
 **How to judge a behaviour from now on.**
 
 - **Report the funnel.** Chosen, admitted, started, arrived, effective (he has a shot or is protected), with the time between each. The [decision model](#from-evidence-to-action) already names these steps; benchmarks rarely print them. A negative result must say at which step the idea failed before the idea is closed.
 - **Measure against the player's floor.** For each action, compare what bCombat's soldier takes with what the animation itself takes. The difference is waste that may be removed; what is left is a cost the decision must price. The [body study](research/body_floor.md) did this for starts from rest. The lengths Arma reports for a transition are an upper bound: playback can leave a state earlier.
 - **Close the gap first, then adapt the decision** to what remains.
-- **Read the [closed prototypes](research/closed_contact_prototypes.md) again with the funnel** before repeating any of them.
+- **The [closed prototypes](research/closed_contact_prototypes.md) were read again with the funnel** ([page](research/closed_prototypes_funnel.md), [review](workpad/body_round.md#the-closed-prototypes-read-again-with-the-funnel)). The body did not sink the movement prototypes: what was chosen mostly arrived (15 of 19 bounds, 97 of 125 forward cover choices, 17 of 19 strides). They failed because the move was rarely there to choose and because one man's move did not bring his squad. The fire prototypes failed at the first round, from posture and the fire command. None deserves another run because of the moving start. No prototype logged its offers or the time to the first metre: the next one must.
 
 **What the body study found** ([report](research/body_floor.md), 24 December, measured on `58724f7` and plain Arma, every figure replayed by a second contributor; [the coordinator's reading](workpad/body_round.md#the-body-study-reviewed)).
 
@@ -178,6 +178,8 @@ A run of 6 m was chosen as if it took 1.4 s and took 2.5 s. 23% of runs were cal
 Routes indoors, on bridges and piers remain limited by what the path checks can prove, not by the charter.
 
 **The decision side of the same study.** Answer Close Fire on `claude/close_contact` is one case of a wider comparison and is no longer a merge candidate by itself. Every position, the one he stands on included, has protection against the threats he perceives, a shot or none in a given stance, and a cost to reach it. How outnumbered he perceives himself to be sets the weight between protection and shot. Immediate Return Fire, Fight From Cover, the stance rules and a later move to better cover are parts of that one comparison, built separately.
+
+**A design for that comparison exists as a proposal** ([plan](plans/position_comparison.md), [review](workpad/body_round.md#the-position-comparison-a-design-reviewed)). Nothing is built. The soldier compares plans (a place, a posture, what he does there), each priced in seconds of exposure: a run costs its measured time, and a second of aimed fire buys exposure back at a price divided by the odds he perceives. Its first step is a replay of existing fight logs with no change to the mod, which can stop the work. Its questions wait for the maintainer.
 
 ### Movement fluidity
 

@@ -5,9 +5,10 @@
 ## Where things stand
 
 - **Master holds, since the [integration of the morning](evening_round.md#integrated-on-24-december):** the removal of the danger fallback (`cdf7d47`) and the route planner on a helper of bCombat's own (`ab5f758`), both merges the maintainer decided; the maintainer's line on driving the body (`30ca605`); the brief for the study that follows from it (`58724f7`); and the first-contact benchmark and close-contact probe as tools (`8e5a5d7`).
-- **The next work is the body, not another decision.** The maintainer made it first priority on 24 December. Stage 1, a measurement by a Codex session, is [done and reviewed](#the-body-study-reviewed): the gap is not where the coordinator expected it. It is the soldier who is already moving when he needs cover. Stage 2 is now a study of that moving start, not yet commissioned.
+- **The next work is the body, not another decision.** The maintainer made it first priority on 24 December. Stage 1, a measurement by a Codex session, is [done and reviewed](#the-body-study-reviewed): the gap is not where the coordinator expected it. It is the soldier who is already moving when he needs cover. Stage 2, the [study of that moving start](../research/moving_start.md), runs in a session of its own on `claude/moving_start` since the afternoon of 24 December.
 - **Every waiting branch held master as of the early afternoon** and passed the full suite on it, apart from one test that fails by turns. Two of them are since merged in whole or in part: see below.
 - **Answer Close Fire is no longer a playtest candidate by itself.** See [below](#the-maintainers-two-objections-to-the-close-contact-result).
+- **Two documentation studies came back the same evening and are merged:** a [design for one comparison of positions](#the-position-comparison-a-design-reviewed), a proposal with nothing built, and a [re-read of the closed prototypes](#the-closed-prototypes-read-again-with-the-funnel), which found that the body did not sink them.
 
 ## The maintainer's direction
 
@@ -15,12 +16,12 @@ Three statements of 24 December, in the order they came. They are in the [charte
 
 ### The maintainer's two objections to the close-contact result
 
-The study on `claude/close_contact` found that at 80 m bCombat takes the soldier off a shot he has, and its prototype, Answer Close Fire, recovers three quarters of the loss in three against three ([review](evening_round.md#at-80-m-bcombat-takes-the-soldier-off-his-shot-the-study-and-its-prototype-under-review)). The maintainer objected twice, and both objections hold.
+The study on `claude/close_contact` found that at 80 m bCombat takes the soldier off a shot he has, and its prototype, Answer Close Fire, recovers three quarters of the loss in a fight of six soldiers against three ambushers ([review](evening_round.md#at-80-m-bcombat-takes-the-soldier-off-his-shot-the-study-and-its-prototype-under-review)). The maintainer objected twice, and both objections hold. *Corrected the same evening: the coordinator had described the fight to him as three against three. The probe builds a squad of six against three ambushers, so the prototype was shown to work at two to one in the squad's favour, and the first objection is stronger than it was put.*
 
-1. **Kills and deaths are one effect there.** The lives saved come from killing three enemies sooner. Against ten, a kill removes a tenth of the fire and the soldier stays as exposed. The branch's own record: three against six ambushers, every squad is wiped out in every arm, and the prototype was not run there. In 24 against 24 it changes nothing. With its range limit removed it costs 3.4 ±1.3 more attackers. *Outnumbered with cover he can fight from was never measured.*
+1. **Kills and deaths are one effect there.** The lives saved come from killing three enemies sooner. Against ten, a kill removes a tenth of the fire and the soldier stays as exposed. The branch's own record: against six ambushers, which is six against six, every squad is wiped out in every arm. The prototype was run there, against what this page first said: +0.23 ±0.11 kills of six and 0.02 ±0.01 fewer deaths a soldier, so it cost nothing and decided nothing. In 24 against 24 it changes nothing. With its range limit removed it costs 3.4 ±1.3 more attackers. *Outnumbered with cover he can fight from was never measured.*
 2. **Cover is not one thing.** A soldier could be made more effective in cover, choose cover he can fight from, or move from poor cover to better. These are related, and the study tested them one at a time: the prototype with Fight From Cover gave +0.59 kills, less than the prototype alone.
 
-**What the coordinator concluded, and the maintainer did not dispute.** Every position, the one he stands on included, has protection against the threats he perceives, a shot or none in a given stance, and a cost to reach it. How outnumbered he perceives himself to be sets the weight between protection and shot. Answer Close Fire is the case "here, unprotected, with a shot, at no cost". Immediate Return Fire is the older answer to the same intent: a short fire task at priority 10, decided by a dice roll for every round, refused to a soldier who runs, and interrupted by any cover move at priority 100. Answer Close Fire fires nothing itself; it declines the run and the order to lie down, and leaves the firing to Arma and to return fire. One comparison should replace both.
+**What the coordinator concluded, and the maintainer did not dispute.** Every position, the one he stands on included, has protection against the threats he perceives, a shot or none in a given stance, and a cost to reach it. How outnumbered he perceives himself to be sets the weight between protection and shot. Answer Close Fire is the case "here, unprotected, with a shot, at no cost". Immediate Return Fire is the older answer to the same intent: a short fire task at priority 10, decided by dice once for every window of close rounds (a new window opens after 0.1 s by default) and asked only of a soldier whom the cover decision kept or sent on, refused to a soldier who runs, and interrupted by any cover move at priority 100. Answer Close Fire fires nothing itself; it declines the run and the order to lie down, and leaves the firing to Arma and to return fire. One comparison should replace both.
 
 ### Decisions and execution are judged together
 
@@ -143,6 +144,68 @@ Then 2.9 m/s crouched and 3.9 m/s upright, and a slide of 0.6 to 0.9 m at the st
 
 **Next assignment, recommended to the maintainer:** the moving start. First measure on live fights what a moving soldier's cover request looks like and how long he then takes to gain ground toward the cover. Then, in probes only, compare today's `doMove` with a brake and a hop (which `claude/leaderless_cover` already does for a squad without a leader) and with a stride carried into the hop on a wider cleared lane.
 
+## The position comparison: a design, reviewed
+
+`claude/position_comparison` at `83457cb`, handed back 24 December about 17:00 and merged as documentation in `c4932a4`. [The design](../plans/position_comparison.md). Nothing is built or run. It is a proposal, and its questions wait for the maintainer.
+
+**What it proposes.**
+
+- **Plans, not places.** A soldier under fire compares a place, a posture there and what he does there. "Here, exposed, with a shot" becomes one of the plans. Today it is not on the list.
+- **One unit:** a second of kneeling in the enemy's view, over ten seconds. A run costs its measured time by stance, bearing and method, weighted 2.3 because running men were hit that much more often. A second of aimed fire buys exposure back.
+- **The odds enter in one place,** the price of that fire, which is divided by the odds he perceives. The odds are the larger of two measures: enemies he knows of over himself and the able friends near him, and the close rounds on him against what one rifle sends. They are held between a third and three.
+- **Hard permissions stay outside the score.** Triggers, executors and hand-backs stay separate and share only the valuation.
+- **Order of work:** a replay of existing fight logs with no change to the mod; then the run priced by time; then the odds; then cover he can fight from. Each behind its own experimental setting.
+
+**It found two errors of mine,** both confirmed in the files and corrected in `b1ccca4`.
+
+- **The fight was six against three.** `arms.sqf` builds a squad of six. I had described it to the maintainer as three against three, and the roadmap and this page said so. The prototype was shown to work at two to one in the squad's favour.
+- **The prototype was run against six ambushers,** which this page denied: +0.23 ±0.11 kills of six and 0.02 ±0.01 fewer deaths a soldier, with every squad wiped out in every arm.
+- It also corrected "a dice roll for every round": return fire is decided once for a window of close rounds, and asked only of a soldier whom the cover decision kept or sent on.
+
+**Checked.**
+
+- **In code:** the squad of six, the window in `bcombat_fnc_bullet_incoming`, and return fire asked only when `bcombat_fnc_evasive_cover` says so in `bcombat_fnc_bullet_react`. The other rows of its table of what decides what today were not checked.
+- **Its table of run lengths, recomputed from its formula:** 1.40, 2.56, 3.14 and 3.33 s to a hiding cover, 1.96 and 2.61 s to a fightable one at the two better odds, and 3.72 s with a worthless shot. The two lower rows of the fightable column equal the hiding ones because a cover is worth the better of hiding and rising there.
+- **The sum gives the measured fight.** At one enemy to two friends a run pays only under 1.4 s. The measured run took 2.5 s.
+- **The logs its replay needs exist:** 840 MB with the close-contact study's worktree on this host.
+
+**Where I disagree or add.**
+
+1. **The ten seconds are a second place where the odds enter.** The interval comes from a fight that six men decided against three in ten seconds. Against ten it is not over in ten, and the protected seconds after the tenth are where cover pays. At twenty seconds and a worthless shot the longest run that pays is 7.4 s, not 3.7 s. So "no run longer than 3.7 s pays at any odds" is a property of the interval, not a finding. The replay must vary the interval with the price.
+2. **All four weights come from one scene at one range,** and from men who knelt longer once the enemy was dying. The design says so. This is why the replay comes first and may stop the work.
+3. **Its own known weakness stands:** with a worthless shot the sum prefers a 2.5 s run, and the fights against ambushers who could not be killed say the opposite. The replay must explain that first.
+4. **Its question 1, to merge Answer Close Fire first: not now.** The maintainer deferred that branch on the same day. The replay needs no change to the mod, and stage 1 can be cut from `claude/close_contact` when it starts.
+5. **The panels are large:** nine scenes at 128 missions each. A pilot must size them. If [benchmarks at twice the speed](#benchmarks-at-twice-the-speed-a-second-look) are validated, this is where they would pay.
+
+**Next step I recommend:** commission the replay. One contributor, no change to the mod, no Arma runs. Only its last part needs the table of the moving start.
+
+## The closed prototypes, read again with the funnel
+
+`claude/funnel_reread` at `9c97245`, handed back 24 December about 17:05 and merged as documentation in `238eb41`. [The page](../research/closed_prototypes_funnel.md). Reading and recounting, no runs.
+
+**The answer goes against what the maintainer and I expected.**
+
+- **The body did not sink the movement prototypes.** What was chosen mostly arrived: 15 of 19 bounds, 97 of 125 forward cover choices, 17 of 19 long strides.
+- **They failed before and after.** The move was rarely there to choose: forward cover stood in 12% of decisions, 19 of 152 judged leader stands qualified for a stride, ten fights of 48 men gave 19 bounds. And one man's move did not bring his squad: followers made about 5 m while the leader made 22.
+- **The fire prototypes failed in execution, at the first round.** 766 of 848 rifle bursts at an unseen enemy fired nothing. Covering fire at a remembered place fired 2,188 rounds on the bench and none in 720 runs to cover in whole fights, because the soldier's own cover stood in the line.
+- **None of the ten deserves another run because of the moving start.**
+
+**What it recommends.**
+
+- **Run now, for other reasons:** formation renewal while the alarm is up, which no result ever closed, and Look Before Lying Down on open ground, where it kept 424 of 576 men up and gained +0.21 ±0.10 kills against a mark of +0.3 when the whole gap to Arma's handling is +0.31. The second at low priority.
+- **Wait for a posture change:** covering fire at a remembered place, once a soldier has a reason to rise or step out to fire. This meets the design above (rising from cover) and the roadmap's open candidate of stepping out from cover that hides him.
+- **Seven stay closed.**
+
+**Its limit.** No prototype logged how often its action was offered, the time from order to first step, or whether the man was moving when he chose. So the page cannot say what the start delays cost, only that most moves arrived in spite of them.
+
+**Checked.** The stride records of both raw runs, recounted by outcome and reason: 14 and 6 planned, one of them a defender's; 15 paths found and 5 timeouts; 55 refusals for having just fired, 20 for a target Arma held, 10 in his pause. All as the page has them. Without its filter for attacking leaders I count 160 refusals against its 133. Nothing else was recounted. The history holds no private data.
+
+**What it changes.**
+
+- **The body work stays first, for its own reason:** the run to cover of every soldier, measured in the close-contact fights. It is not a key to the closed prototypes.
+- **"One man's move is not the squad's"** points at what follows a leader's move: the formation renewal, not another single mover.
+- **A prototype logs every offer and the time to the first metre from now on.** The roadmap says so.
+
 ## Benchmarks at twice the speed: a second look
 
 The maintainer asked on 24 December for a reassessment of the [recommendation against acceleration](../research/time_acceleration.md#integration-recommendation), after an independent Codex session measured a correction for CBA's timers on `750c760`. Its evidence is uncommitted, in that session's worktree on the host under `tmp/clock_2x_750c760` (73 missions, a per-mission table, the temporary correction and a reader). Nothing is built.
@@ -157,7 +220,8 @@ The maintainer asked on 24 December for a reassessment of the [recommendation ag
 
 ## What waits for the maintainer
 
-- **Start the Codex session** for the [body's floor](../research/body_floor.md).
+- **The [position comparison](#the-position-comparison-a-design-reviewed):** its questions 1 to 3, and whether to commission the replay that comes before anything is built.
+- **Formation renewal while the alarm is up:** the [funnel page](../research/closed_prototypes_funnel.md#recommendations) asks for ten pairs of 24 against 24 at each frame rate on a branch of its own. It was already among the choices still open.
 - **A playtest of master:** as Zeus, take over and release a soldier in contact; watch an armed captive and a hostile civilian-side fighter meet an enemy. They should keep moving.
 - **The playtests of the [morning's list](evening_round.md#playtests)** stand, except that Answer Close Fire is no longer first. The maintainer expects the body work to put the six branches in a new light, so none of them is urgent before it.
 - **Choices still open** are [those of the morning](evening_round.md#choices-still-open).
