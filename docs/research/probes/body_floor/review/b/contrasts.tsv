@@ -1,0 +1,93 @@
+machine	cap	contrast	original s	fresh s	change s	criterion	verdict
+server	30	upright 0.5 m hop idle less ready	0.7630	0.8330	0.0700	0.1000	reproduced
+server	30	upright 0.5 m direct idle less ready	0.7930	0.7940	0.0010	0.1000	reproduced
+server	30	upright 0.5 m idle hop less ready direct	0.7670	0.7920	0.0250	0.1000	reproduced
+server	30	upright 0.5 m ready hop less direct	0.0040	-0.0410	-0.0450	0.1000	reproduced
+server	30	upright 0.5 m idle hop less direct	-0.0260	-0.0020	0.0240	0.1000	reproduced
+server	30	upright 2 m hop idle less ready	0.7660	0.8320	0.0660	0.1000	reproduced
+server	30	upright 2 m direct idle less ready	0.7620	0.7960	0.0340	0.1000	reproduced
+server	30	upright 2 m idle hop less ready direct	0.7380	0.7920	0.0540	0.1000	reproduced
+server	30	upright 2 m ready hop less direct	-0.0280	-0.0400	-0.0120	0.1000	reproduced
+server	30	upright 2 m idle hop less direct	-0.0240	-0.0040	0.0200	0.1000	reproduced
+server	30	crouched 0.5 m hop idle less ready	0.7990	0.7960	-0.0030	0.1000	reproduced
+server	30	crouched 0.5 m direct idle less ready	0.8115	0.7960	-0.0155	0.1000	reproduced
+server	30	crouched 0.5 m idle hop less ready direct	0.7875	0.7920	0.0045	0.1000	reproduced
+server	30	crouched 0.5 m ready hop less direct	-0.0115	-0.0040	0.0075	0.1000	reproduced
+server	30	crouched 0.5 m idle hop less direct	-0.0240	-0.0040	0.0200	0.1000	reproduced
+server	30	crouched 2 m hop idle less ready	0.7970	0.7950	-0.0020	0.1000	reproduced
+server	30	crouched 2 m direct idle less ready	0.8125	0.7960	-0.0165	0.1000	reproduced
+server	30	crouched 2 m idle hop less ready direct	0.7885	0.7930	0.0045	0.1000	reproduced
+server	30	crouched 2 m ready hop less direct	-0.0085	-0.0020	0.0065	0.1000	reproduced
+server	30	crouched 2 m idle hop less direct	-0.0240	-0.0030	0.0210	0.1000	reproduced
+server	30	arma screened exit less prompted	0.4630	0.4785	0.0155	0.2000	reproduced
+server	30	bcombat screened exit less prompted	0.6155	0.5485	-0.0670	0.2000	reproduced
+server	30	0.5 m crouched gap less upright	0.0205	0.0000	-0.0205	same sign	not reproduced
+server	60	upright 0.5 m hop idle less ready	0.7780	0.7740	-0.0040	0.1000	reproduced
+server	60	upright 0.5 m direct idle less ready	0.7740	0.8020	0.0280	0.1000	reproduced
+server	60	upright 0.5 m idle hop less ready direct	0.7880	0.7610	-0.0270	0.1000	reproduced
+server	60	upright 0.5 m ready hop less direct	0.0100	-0.0130	-0.0230	0.1000	reproduced
+server	60	upright 0.5 m idle hop less direct	0.0140	-0.0410	-0.0550	0.1000	reproduced
+server	60	upright 2 m hop idle less ready	0.7790	0.7820	0.0030	0.1000	reproduced
+server	60	upright 2 m direct idle less ready	0.7740	0.8070	0.0330	0.1000	reproduced
+server	60	upright 2 m idle hop less ready direct	0.7880	0.7630	-0.0250	0.1000	reproduced
+server	60	upright 2 m ready hop less direct	0.0090	-0.0190	-0.0280	0.1000	reproduced
+server	60	upright 2 m idle hop less direct	0.0140	-0.0440	-0.0580	0.1000	reproduced
+server	60	crouched 0.5 m hop idle less ready	0.8040	0.8030	-0.0010	0.1000	reproduced
+server	60	crouched 0.5 m direct idle less ready	0.8310	0.7920	-0.0390	0.1000	reproduced
+server	60	crouched 0.5 m idle hop less ready direct	0.8110	0.8030	-0.0080	0.1000	reproduced
+server	60	crouched 0.5 m ready hop less direct	0.0070	0.0000	-0.0070	0.1000	reproduced
+server	60	crouched 0.5 m idle hop less direct	-0.0200	0.0110	0.0310	0.1000	reproduced
+server	60	crouched 2 m hop idle less ready	0.8010	0.8075	0.0065	0.1000	reproduced
+server	60	crouched 2 m direct idle less ready	0.8275	0.7890	-0.0385	0.1000	reproduced
+server	60	crouched 2 m idle hop less ready direct	0.8065	0.8045	-0.0020	0.1000	reproduced
+server	60	crouched 2 m ready hop less direct	0.0055	-0.0030	-0.0085	0.1000	reproduced
+server	60	crouched 2 m idle hop less direct	-0.0210	0.0155	0.0365	0.1000	reproduced
+server	60	arma screened exit less prompted	0.5960	0.3895	-0.2065	0.2000	not reproduced
+server	60	bcombat screened exit less prompted	0.5975	0.2490	-0.3485	0.2000	not reproduced
+server	60	0.5 m crouched gap less upright	0.0230	0.0420	0.0190	same sign	reproduced
+headless client	30	upright 0.5 m hop idle less ready	0.8765	0.8455	-0.0310	0.1000	reproduced
+headless client	30	upright 0.5 m direct idle less ready	0.7930	0.7930	0.0000	0.1000	reproduced
+headless client	30	upright 0.5 m idle hop less ready direct	0.7060	0.7060	0.0000	0.1000	reproduced
+headless client	30	upright 0.5 m ready hop less direct	-0.1705	-0.1395	0.0310	0.1000	reproduced
+headless client	30	upright 0.5 m idle hop less direct	-0.0870	-0.0870	0.0000	0.1000	reproduced
+headless client	30	upright 2 m hop idle less ready	0.8610	0.8455	-0.0155	0.1000	reproduced
+headless client	30	upright 2 m direct idle less ready	0.7940	0.7940	0.0000	0.1000	reproduced
+headless client	30	upright 2 m idle hop less ready direct	0.7070	0.7080	0.0010	0.1000	reproduced
+headless client	30	upright 2 m ready hop less direct	-0.1540	-0.1375	0.0165	0.1000	reproduced
+headless client	30	upright 2 m idle hop less direct	-0.0870	-0.0860	0.0010	0.1000	reproduced
+headless client	30	crouched 0.5 m hop idle less ready	0.7960	0.7775	-0.0185	0.1000	reproduced
+headless client	30	crouched 0.5 m direct idle less ready	0.7630	0.6940	-0.0690	0.1000	reproduced
+headless client	30	crouched 0.5 m idle hop less ready direct	0.6760	0.7070	0.0310	0.1000	reproduced
+headless client	30	crouched 0.5 m ready hop less direct	-0.1200	-0.0705	0.0495	0.1000	reproduced
+headless client	30	crouched 0.5 m idle hop less direct	-0.0870	0.0130	0.1000	0.1000	reproduced
+headless client	30	crouched 2 m hop idle less ready	0.7970	0.7815	-0.0155	0.1000	reproduced
+headless client	30	crouched 2 m direct idle less ready	0.7630	0.6970	-0.0660	0.1000	reproduced
+headless client	30	crouched 2 m idle hop less ready direct	0.6760	0.7110	0.0350	0.1000	reproduced
+headless client	30	crouched 2 m ready hop less direct	-0.1210	-0.0705	0.0505	0.1000	reproduced
+headless client	30	crouched 2 m idle hop less direct	-0.0870	0.0140	0.1010	0.1000	not reproduced
+headless client	30	arma screened exit less prompted	0.6615	0.3960	-0.2655	0.2000	not reproduced
+headless client	30	bcombat screened exit less prompted	0.4135	0.6625	0.2490	0.2000	not reproduced
+headless client	30	0.5 m crouched gap less upright	-0.0300	0.0010	0.0310	same sign	not reproduced
+headless client	60	upright 0.5 m hop idle less ready	0.8030	0.7970	-0.0060	0.1000	reproduced
+headless client	60	upright 0.5 m direct idle less ready	0.8100	0.7620	-0.0480	0.1000	reproduced
+headless client	60	upright 0.5 m idle hop less ready direct	0.6760	0.8000	0.1240	0.1000	not reproduced
+headless client	60	upright 0.5 m ready hop less direct	-0.1270	0.0030	0.1300	0.1000	not reproduced
+headless client	60	upright 0.5 m idle hop less direct	-0.1340	0.0380	0.1720	0.1000	not reproduced
+headless client	60	upright 2 m hop idle less ready	0.8050	0.7990	-0.0060	0.1000	reproduced
+headless client	60	upright 2 m direct idle less ready	0.8130	0.7630	-0.0500	0.1000	reproduced
+headless client	60	upright 2 m idle hop less ready direct	0.6770	0.8010	0.1240	0.1000	not reproduced
+headless client	60	upright 2 m ready hop less direct	-0.1280	0.0020	0.1300	0.1000	not reproduced
+headless client	60	upright 2 m idle hop less direct	-0.1360	0.0380	0.1740	0.1000	not reproduced
+headless client	60	crouched 0.5 m hop idle less ready	0.7890	0.7410	-0.0480	0.1000	reproduced
+headless client	60	crouched 0.5 m direct idle less ready	0.8290	0.7890	-0.0400	0.1000	reproduced
+headless client	60	crouched 0.5 m idle hop less ready direct	0.7340	0.7770	0.0430	0.1000	reproduced
+headless client	60	crouched 0.5 m ready hop less direct	-0.0550	0.0360	0.0910	0.1000	reproduced
+headless client	60	crouched 0.5 m idle hop less direct	-0.0950	-0.0120	0.0830	0.1000	reproduced
+headless client	60	crouched 2 m hop idle less ready	0.7790	0.7340	-0.0450	0.1000	reproduced
+headless client	60	crouched 2 m direct idle less ready	0.8220	0.7890	-0.0330	0.1000	reproduced
+headless client	60	crouched 2 m idle hop less ready direct	0.7250	0.7710	0.0460	0.1000	reproduced
+headless client	60	crouched 2 m ready hop less direct	-0.0540	0.0370	0.0910	0.1000	reproduced
+headless client	60	crouched 2 m idle hop less direct	-0.0970	-0.0180	0.0790	0.1000	reproduced
+headless client	60	arma screened exit less prompted	0.3935	0.4350	0.0415	0.2000	reproduced
+headless client	60	bcombat screened exit less prompted	0.5140	0.5065	-0.0075	0.2000	reproduced
+headless client	60	0.5 m crouched gap less upright	0.0580	-0.0230	-0.0810	same sign	not reproduced
