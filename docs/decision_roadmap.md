@@ -264,6 +264,8 @@ In the [turn comparison](research/cover_departures.md#which-duty-survived), all 
 
 In deliberately staged blind positions, 20/21 regained sight against none on master. Only 3/21 hit from a held position with a clear view and at least two torso points screened. The opponent held fire. Play with damage and moving opposition. Check whether the soldier keeps a useful first angle, where the body lands and how soon the right duty resumes. The frequency of these opportunities in live team fights remains unknown.
 
+**A discussion with the maintainer on 24 December takes this further** ([record](workpad/rejoining_the_fight.md)): how a soldier who hid to survive comes back into the fight, what he may forecast about leaving his cover, and what he may take from his squad's reports. Agreed so far: squad information may improve one soldier's decision, and fighting from cover is the middle between hiding and leaving. Nothing is commissioned.
+
 ### P3
 
 **Close the same-batch contact selector.** The [study](research/contact_opportunities.md) reproduced a lost second option in controlled queues. In 26 fully observed server missions, eight alternatives looked eligible when the winner failed. Five faced an existing task constraint and the other three had evidence of a timely response. The study found no clear opening a second choice could recover.

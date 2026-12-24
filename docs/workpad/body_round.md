@@ -389,7 +389,7 @@ The maintainer observed on 24 December that the allocation is very conservative:
 
 ### The queue, built: review
 
-`claude/run_queue` at `4f65bc5` on master `992cbd1`, handed back 24 December about 19:05 by an Opus contributor. [The record](../plans/run_queue.md) is on the branch. **Not merged: it is tooling that every Arma run goes through, so the merge and the switch-over are the maintainer's with the coordinator.**
+`claude/run_queue` at `4f65bc5` on master `992cbd1`, handed back 24 December about 19:05 by an Opus contributor. [The record](../plans/run_queue.md) is on the branch. **Merged on 24 December in `8c218f9` on the maintainer's word.** The temporary script on this host is not yet replaced.
 
 **What it builds.**
 
@@ -438,10 +438,11 @@ The maintainer asked on 24 December for a reassessment of the [recommendation ag
 
 ## What waits for the maintainer
 
+- **[Back into the fight from cover, and what the squad tells a soldier](rejoining_the_fight.md):** a discussion in progress with the maintainer, meant to end in charter wording. Open: the count it proposes, and the engine probe on what a squad knows.
 - **The [position comparison](#the-replay-the-sum-fails-its-own-stop-rule)** is stopped as designed. Open: whether to commission a second version, with fire in two parts, and the panel it needs.
 - **[Distant and silenced fire](#fire-from-far-away-and-from-a-silenced-weapon):** whether to run its first probe, a patrol under a live rifle at 300 to 600 m with and without bCombat.
 - **[Keeping tests apart](#the-test-ground-is-nearly-full):** whether the six-hour comparison is worth the machine. The rule can go in without it, but then nobody should claim fewer failures.
-- **The [run queue](#the-host-runs-at-a-fifth-what-binds-and-the-queue-to-be-formalised):** the switch-over on this host, when its branch is handed back.
+- **The [run queue](#the-queue-built-review)** is merged in `8c218f9` on the maintainer's word. A fresh clone queued and passed one test with no setup. Open: replacing the temporary script on this host by the shim, which the record says needs nothing to drain.
 - **Formation renewal while the alarm is up:** the maintainer has the prompt for a session on the second host.
 - **The combat hand-back:** the repair of [the quiet clock](#two-branches-made-ready-for-play-and-what-a-second-reader-found) is commissioned. No playtest of it before the repair is reviewed.
 - **`claude/handback_keeps_order`** can be played. Its lanes need one more run beside the attack test on a quiet host before a merge.
