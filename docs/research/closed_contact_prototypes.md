@@ -1,6 +1,6 @@
 # Five closed prototypes for movement and fire under contact
 
-[Research index](README.md) · [Roadmap: the advance that stalls during contact](../decision_roadmap.md#movement-fluidity) · Four closed by the maintainer on 23 December 2026, the fifth by the coordinator on 24 December on its contributor's recommendation · None merged · Summary written by the coordinator from each branch's own record
+[Research index](README.md) · [Roadmap: the advance that stalls during contact](../decision_roadmap.md#movement-fluidity) · Four closed by the maintainer on 23 December 2026, the fifth by the coordinator on 24 December on its contributor's recommendation, with the maintainer's agreement · None merged · Summary written by the coordinator from each branch's own record
 
 Five prototypes tried to get a squad in contact moving, or to make its fire cover a man who moves. Each was built behind a setting, passed its guards and was measured. None helped enough to keep. This page records what each tried, what it showed and what would justify trying again, so that the next attempt starts from these results instead of repeating them.
 
