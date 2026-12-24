@@ -431,13 +431,12 @@ bcombat_fnc_hop_stop_pace = {
 	if (_next == 0) then { 0.08 * (_paces select _k) } else { ((_paces select _k) + 2 * _next) / 3 }
 };
 
-// The end of the ground past _spotASL that a late stop out of a run from _fromASL may carry _unit over, [] if it is not
-// free. Two stops in a hundred take one step more than the others and carry him up to 1.28 m past the spot, 0.79 m crouched.
+// The end of the ground _metres past _spotASL, which a late stop out of a run from _fromASL may carry _unit over, [] if it
+// is not free. Two stops in a hundred take one step more than the others and carry him up to 1.28 m past the spot, 0.79 m crouched.
 bcombat_fnc_hop_past_spot = {
-	params ["_unit", "_fromASL", "_spotASL", "_upright", "_heights", "_boxes"];
+	params ["_unit", "_fromASL", "_spotASL", "_metres", "_heights", "_boxes"];
 
 	private _dir = _fromASL getDir _spotASL;
-	private _metres = [0.8, 1.3] select _upright;
 	private _past = _spotASL vectorAdd [_metres * sin _dir, _metres * cos _dir, 0];
 	_past set [2, getTerrainHeightASL _past];
 	if (
@@ -461,7 +460,7 @@ bcombat_fnc_hop_run_ground = {
 	private _dir = _fromASL getDir _spotASL;
 	private _why = "";
 	if ((_legs findIf { (_x select 0) isEqualTo _spotASL && { cos ((_spotASL getDir (_x select 1)) - _dir) > 0.99 } }) < 0) then {
-		private _past = [_unit, _fromASL, _spotASL, _upright, _heights, _boxes] call bcombat_fnc_hop_past_spot;
+		private _past = [_unit, _fromASL, _spotASL, [0.8, 1.3] select _upright, _heights, _boxes] call bcombat_fnc_hop_past_spot;
 		if (_past isEqualTo []) exitWith { _why = "not clear past the spot"; };
 		_legs pushBack [_spotASL, _past];
 	};
@@ -612,7 +611,7 @@ bcombat_fnc_hop_probe = {
 			};
 		};
 		if (_geo != "") exitWith { _geo };
-		if (_upright && { ([_unit, _fromASL, _toASL, true, _heights, _boxes] call bcombat_fnc_hop_past_spot) isEqualTo [] }) exitWith { "not clear past the spot" };
+		if (_upright && { ([_unit, _fromASL, _toASL, 1.3, _heights, _boxes] call bcombat_fnc_hop_past_spot) isEqualTo [] }) exitWith { "not clear past the spot" };
 
 		private _legMoves = [_df];
 		private _moveOff = 0;

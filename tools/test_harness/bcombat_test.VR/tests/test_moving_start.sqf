@@ -28,60 +28,7 @@ bcombat_allowed_sides = [west];
 private _cleanup = [];
 private _base = [6440, 1560, 0];
 private _log = { params ["_s"]; _s getVariable ["bcombat_owner_log", []] };
-private _notes = { params ["_s"]; (([_s] call BCT_ownerEntries) select { (_x select 2) == "moving" }) apply { [_x select 4, _x select 5] } };
 
-BCT_msAskCover = {
-	params ["_u", "_rec"];
-	[_u] call BCT_msFree;
-	if ("stanceOrder" in _rec) then { _u setUnitPos (_rec get "stanceOrder"); };
-	private _dir = getDir _u + (_rec get "bearing");
-	private _goal = (getPosATL _u) vectorAdd [(_rec get "dist") * sin _dir, (_rec get "dist") * cos _dir, 0];
-	_goal set [2, 0];
-	_rec set ["goal", _goal];
-	_rec set ["asked", time];
-	_u setVariable ["bcombat_owner_log", []];
-	_u setVariable ["bcombat_move_to_cover_checktime", time + 60];
-	_rec set ["accepted", [_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_goal, objNull, 2, createHashMap], objNull, "incoming fire"]] call bcombat_fnc_task_set];
-};
-
-// Runs a batch side by side: each soldier is asked once he is steady and followed for _seconds after it.
-private _runBatch = {
-	params ["_recs", "_seconds"];
-	{ [_x get "unit"] call BCT_msRun; _x set ["phase", 0]; _x set ["born", time]; } forEach _recs;
-	BCT_msBatch = [_recs, _seconds];
-	private _eh = addMissionEventHandler ["EachFrame", {
-		BCT_msBatch params ["_recs", "_seconds"];
-		{
-			private _rec = _x;
-			private _u = _rec get "unit";
-			switch (_rec get "phase") do {
-				case 0: {
-					if ([_u, true] call BCT_msSteady) then { [_u, _rec] call BCT_msAskCover; _rec set ["phase", 1]; };
-					if (time - (_rec get "born") > 20) then { _rec set ["phase", 2]; };
-				};
-				case 1: {
-					// Under fire until he is there, so that he does not get up at once.
-					_u setVariable ["bcombat_suppression_time", time];
-					[_u, _rec] call BCT_msSample;
-					private _hop = _rec get "hop";
-					if (!isNil "_hop") then {
-						if ("act" in _rec && { !("acted" in _rec) } && { time - (_hop get "start") >= 0.2 }) then { [_u, _rec] call (_rec get "act"); _rec set ["acted", time]; };
-						if ((_hop get "result") != "") then {
-							if !("ended" in _rec) then { _rec set ["ended", time]; };
-							if (stance _u == "CROUCH") then { _rec set ["low", true]; };
-							if !("miss" in _rec) then { if (time - (_rec get "ended") > 0.2) then { _rec set ["miss", _u distance2D (_rec get "goal")]; }; };
-						};
-					};
-					if (time - (_rec get "asked") >= _seconds) then { _rec set ["phase", 2]; };
-				};
-			};
-		} forEach _recs;
-	}];
-	[{ (_recs findIf { (_x get "phase") < 2 }) < 0 }, 45, 0.1] call BCT_waitUntil;
-	removeMissionEventHandler ["EachFrame", _eh];
-	{ [("asked" in _x) && { _x get "accepted" }, format ["%1: a steady run and an accepted cover move (asked=%2 accepted=%3 speed=%4 anim=%5 body=%6 course=%7 steady=%8)", _x get "label", "asked" in _x, _x getOrDefault ["accepted", false],
-		vectorMagnitude velocity (_x get "unit"), animationState (_x get "unit"), getDir (_x get "unit"), [0, 0, 0] getDir velocity (_x get "unit"), (_x get "unit") getVariable "BCT_msSteady"]] call BCT_assertTrue; } forEach _recs;
-};
 private _new = {
 	params ["_label", "_gait", "_bearing", "_dist", ["_more", []]];
 	private _u = [_base vectorAdd [12 * count _cleanup, 0, 0], _gait] call BCT_msRunner;
@@ -136,8 +83,8 @@ private _askedDown = ["M6 going down", "run", 135, 6] call _new;
 // M1: off
 // ============================================================================
 bcombat_dev_body = false;
-[[_off], 1.5] call _runBatch;
-private _first = ([_off get "unit"] call _notes) param [0, ["", ""]];
+[[_off], 1.5] call BCT_msRunBatch;
+private _first = ([_off get "unit"] call BCT_msNotes) param [0, ["", ""]];
 [_first select 0 == "doMove" && { "no room to blend" in (_first select 1) }, format ["M1: with the dev feature off he is given a doMove that says why (log=%1)", [_off get "unit"] call _log]] call BCT_assertTrue;
 ["hop" in _off, "M1: no hop may run"] call BCT_assertFalse;
 
@@ -146,12 +93,12 @@ private _first = ([_off get "unit"] call _notes) param [0, ["", ""]];
 // ============================================================================
 bcombat_dev_body = true;
 { [(_arrive select _x) get "unit", 0.7] call _wound; } forEach [6, 7];
-[_arrive, 7] call _runBatch;
+[_arrive, 7] call BCT_msRunBatch;
 {
 	private _rec = _x;
 	private _u = _rec get "unit";
 	private _label = _rec get "label";
-	private _first = ([_u] call _notes) param [0, ["", ""]];
+	private _first = ([_u] call BCT_msNotes) param [0, ["", ""]];
 	[_first select 0 == "direct hop" && { "from motion" in (_first select 1) }, format ["%1: taken over in his run (log=%2)", _label, [_u] call _log]] call BCT_assertTrue;
 	private _hop = _rec getOrDefault ["hop", createHashMap];
 	if (count _hop > 0) then {
@@ -179,13 +126,13 @@ sleep 0.2;
 // ============================================================================
 // M5: ended early
 // ============================================================================
-[_cut, 5] call _runBatch;
+[_cut, 5] call BCT_msRunBatch;
 {
 	private _rec = _x;
 	private _u = _rec get "unit";
 	private _label = _rec get "label";
 	private _hop = _rec getOrDefault ["hop", createHashMap];
-	diag_log text format ["[BCOMBAT_TEST] INFO test_moving_start %1: result=%2 jump=%3 off=%4 log=%5", _label, _hop getOrDefault ["result", "none"], (_rec getOrDefault ["jump", 0]) toFixed 2, (_rec getOrDefault ["off", 0]) toFixed 2, [_u] call _notes];
+	diag_log text format ["[BCOMBAT_TEST] INFO test_moving_start %1: result=%2 jump=%3 off=%4 log=%5", _label, _hop getOrDefault ["result", "none"], (_rec getOrDefault ["jump", 0]) toFixed 2, (_rec getOrDefault ["off", 0]) toFixed 2, [_u] call BCT_msNotes];
 	["acted" in _rec && { "takeover" in _hop } && { (_hop get "runAt") < 0 }, format ["%1: it comes while he is being stopped", _label]] call BCT_assertTrue;
 	[_hop getOrDefault ["result", ""], _rec get "why", format ["%1: the hop ends for that reason", _label]] call BCT_assertEqual;
 	[(_rec getOrDefault ["jump", 0]) <= 0.5, format ["%1: no jump back onto his old way (%2 m)", _label, (_rec getOrDefault ["jump", 0]) toFixed 2]] call BCT_assertTrue;

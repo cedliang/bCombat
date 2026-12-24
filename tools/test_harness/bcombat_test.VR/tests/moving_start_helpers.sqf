@@ -130,3 +130,60 @@ BCT_msRestored = {
 		&& { getForcedSpeed _u == -1 }
 		&& { isNil { _u getVariable "bcombat_hop" } } && { isNil { _u getVariable "bcombat_hop_ai_state" } }
 };
+
+// The orders of a soldier's cover moves: how, and why so.
+BCT_msNotes = { params ["_u"]; (([_u] call BCT_ownerEntries) select { (_x select 2) == "moving" }) apply { [_x select 4, _x select 5] } };
+
+BCT_msAskCover = {
+	params ["_u", "_rec"];
+	[_u] call BCT_msFree;
+	if ("stanceOrder" in _rec) then { _u setUnitPos (_rec get "stanceOrder"); };
+	private _dir = getDir _u + (_rec get "bearing");
+	private _goal = (getPosATL _u) vectorAdd [(_rec get "dist") * sin _dir, (_rec get "dist") * cos _dir, 0];
+	_goal set [2, 0];
+	_rec set ["goal", _goal];
+	_rec set ["asked", time];
+	_u setVariable ["bcombat_owner_log", []];
+	_u setVariable ["bcombat_move_to_cover_checktime", time + 60];
+	_rec set ["accepted", [_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_goal, objNull, 2, createHashMap], objNull, "incoming fire"]] call bcombat_fnc_task_set];
+};
+
+// Runs a batch side by side: each soldier is asked once he is steady and followed for _seconds after it. "act" is done to
+// him 0.2 s after the start of his hop, or after its first stride where "actFrom" is "runAt".
+BCT_msRunBatch = {
+	params ["_recs", "_seconds"];
+	{ [_x get "unit"] call BCT_msRun; _x set ["phase", 0]; _x set ["born", time]; } forEach _recs;
+	BCT_msBatch = [_recs, _seconds];
+	private _eh = addMissionEventHandler ["EachFrame", {
+		BCT_msBatch params ["_recs", "_seconds"];
+		{
+			private _rec = _x;
+			private _u = _rec get "unit";
+			switch (_rec get "phase") do {
+				case 0: {
+					if ([_u, true] call BCT_msSteady) then { [_u, _rec] call BCT_msAskCover; _rec set ["phase", 1]; };
+					if (time - (_rec get "born") > 20) then { _rec set ["phase", 2]; };
+				};
+				case 1: {
+					// Under fire until he is there, so that he does not get up at once.
+					_u setVariable ["bcombat_suppression_time", time];
+					[_u, _rec] call BCT_msSample;
+					private _hop = _rec get "hop";
+					if (!isNil "_hop") then {
+						if ("act" in _rec && { !("acted" in _rec) } && { (_hop get (_rec getOrDefault ["actFrom", "start"])) >= 0 } && { time - (_hop get (_rec getOrDefault ["actFrom", "start"])) >= 0.2 }) then { [_u, _rec] call (_rec get "act"); _rec set ["acted", time]; };
+						if ((_hop get "result") != "") then {
+							if !("ended" in _rec) then { _rec set ["ended", time]; };
+							if (stance _u == "CROUCH") then { _rec set ["low", true]; };
+							if !("miss" in _rec) then { if (time - (_rec get "ended") > 0.2) then { _rec set ["miss", _u distance2D (_rec get "goal")]; }; };
+						};
+					};
+					if (time - (_rec get "asked") >= _seconds) then { _rec set ["phase", 2]; };
+				};
+			};
+		} forEach _recs;
+	}];
+	[{ (_recs findIf { (_x get "phase") < 2 }) < 0 }, 45, 0.1] call BCT_waitUntil;
+	removeMissionEventHandler ["EachFrame", _eh];
+	{ [("asked" in _x) && { _x get "accepted" }, format ["%1: a steady run and an accepted cover move (asked=%2 accepted=%3 speed=%4 anim=%5 body=%6 course=%7 steady=%8)", _x get "label", "asked" in _x, _x getOrDefault ["accepted", false],
+		vectorMagnitude velocity (_x get "unit"), animationState (_x get "unit"), getDir (_x get "unit"), [0, 0, 0] getDir velocity (_x get "unit"), (_x get "unit") getVariable "BCT_msSteady"]] call BCT_assertTrue; } forEach _recs;
+};
