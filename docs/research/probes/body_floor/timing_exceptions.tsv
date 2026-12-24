@@ -1,0 +1,95 @@
+part	action	arm	stance	method	server fps	machine	valid	attempted	median s	min s	max s	fresh valid	fresh attempted	fresh median s	fresh min s	fresh max s	verdict
+B	first non-aidl after reveal	arma	standing	AWARE open	30	headless client	16	16	1.0250	0.6280	1.9840	16	16	1.2280	0.6330	1.4260	not reproduced
+B	first non-aidl after reveal	arma	standing	AWARE screened	30	headless client	16	16	1.3390	0.6280	1.5540	16	16	1.0620	0.6990	1.3600	not reproduced
+B	ready start 0.5 m	arma	standing	crouched doMove 0 deg	30	headless client	24	24	0.5455	0.2980	2.2180	24	24	2.0210	0.2330	2.2210	not reproduced
+B	ready start 2 m	arma	standing	crouched doMove 0 deg	30	headless client	24	24	1.1405	0.7280	2.6140	24	24	2.4200	0.6310	2.6210	not reproduced
+B	idle start 0.5 m	floor	standing	upright direct 0 deg	60	headless client	24	24	1.2860	1.1570	1.3510	24	24	1.1640	1.0920	1.2850	not reproduced
+B	idle start 2 m	floor	standing	upright direct 0 deg	60	headless client	24	24	1.6900	1.5610	1.7540	24	24	1.5670	1.4940	1.6890	not reproduced
+B	idle start 0.5 m	arma	standing	upright doMove 0 deg	60	headless client	24	24	1.2780	1.1570	1.3510	24	24	1.1720	1.0920	1.2530	not reproduced
+B	idle start 2 m	arma	standing	upright doMove 0 deg	60	headless client	24	24	1.6820	1.5610	1.7540	24	24	1.5750	1.4940	1.6570	not reproduced
+B	first non-aidl after reveal	bcombat	standing	AWARE open	30	server	16	16	1.2650	0.6320	1.6290	16	16	1.0265	0.5940	1.4890	not reproduced
+B	first non-aidl after reveal	bcombat	standing	AWARE screened	60	server	16	16	1.1870	0.7280	1.7450	16	16	0.8490	0.6000	1.4680	not reproduced
+C	rise run state	floor	prone to crouch	playMoveNow run, 0 deg	30	server	18	18	1.0280	0.8950	1.1600	18	18	0.9650	0.8300	1.1260	median differs
+C	rise 0.5 m	floor	prone to crouch	playMoveNow run, 0 deg	30	server	18	18	1.4250	1.2930	1.5580	18	18	1.3640	1.2270	1.5260	median differs
+C	rise 2 m	floor	prone to crouch	playMoveNow run, 0 deg	30	server	18	18	1.8260	1.6920	1.9590	18	18	1.7630	1.6260	1.9250	median differs
+C	rise run state	floor	prone to upright	playMoveNow run, 0 deg	30	server	18	18	1.3920	1.2260	1.5920	18	18	1.4615	1.2940	1.5310	median differs
+C	rise 0.5 m	floor	prone to upright	playMoveNow run, 0 deg	30	server	18	18	1.7920	1.6250	1.9920	18	18	1.8610	1.6940	1.9300	median differs
+C	rise 2 m	floor	prone to upright	playMoveNow run, 0 deg	30	server	18	18	1.9920	1.8230	2.1920	18	18	2.0610	1.8920	2.1300	median differs
+C	rise run state	arma	prone to crouch	setUnitPos + doMove, 0 deg	30	server	18	18	1.3755	1.2590	1.5920	18	18	1.4445	1.2600	1.6970	median differs
+C	rise 0.5 m	arma	prone to crouch	setUnitPos + doMove, 0 deg	30	server	18	18	1.5750	1.4590	1.7900	18	18	1.6445	1.4590	1.8960	median differs
+C	rise 2 m	arma	prone to crouch	setUnitPos + doMove, 0 deg	30	server	18	18	2.1875	2.0550	2.3860	18	18	2.2570	2.0580	2.4930	median differs
+C	rise run state	floor	prone to crouch	switchMove rise + playMove, 0 deg	30	headless client	18	18	0.8960	0.8290	0.9640	18	18	0.9625	0.8070	1.0290	median differs
+C	rise 0.5 m	floor	prone to crouch	switchMove rise + playMove, 0 deg	30	headless client	18	18	1.2960	1.2290	1.3640	18	18	1.3600	1.2030	1.4270	median differs
+C	rise 2 m	floor	prone to crouch	switchMove rise + playMove, 0 deg	30	headless client	18	18	1.6940	1.6280	1.7600	18	18	1.7585	1.6340	1.8260	median differs
+C	rise run state	floor	prone to sprint	switchMove rise + playMove, 0 deg	30	headless client	18	18	1.3300	1.2280	1.3940	18	18	1.2690	1.2270	1.3940	median differs
+C	rise run state	arma	prone to upright	setUnitPos + doMove, 0 deg	30	headless client	18	18	1.8580	1.7600	1.9890	18	18	1.9295	1.6580	2.1980	median differs
+C	rise 2 m	arma	prone to upright	setUnitPos + doMove, 0 deg	30	headless client	18	18	2.2585	2.1590	2.3880	18	18	2.3300	2.0590	2.5980	median differs
+C	rise 0.5 m	arma	prone to crouch	setUnitPos + doMove, 0 deg	60	server	18	18	1.5985	1.4790	1.9540	18	18	1.6710	1.5190	1.8870	median differs
+C	rise run state	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	60	server	18	18	0.8740	0.8370	0.9540	18	18	0.9390	0.8710	0.9990	median differs
+C	rise 0.5 m	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	60	server	18	18	1.2770	1.2220	1.3590	18	18	1.3400	1.2730	1.4050	median differs
+C	rise run state	bcombat	prone to upright	hop_start, 0 deg	30	server	18	18	1.3290	1.2290	1.5290	18	18	1.3920	1.2590	1.5260	median differs
+C	rise 0.5 m	bcombat	prone to upright	hop_start, 0 deg	30	server	18	18	1.7290	1.6260	1.9290	18	18	1.7910	1.6580	1.9250	median differs
+C	rise 2 m	bcombat	prone to upright	hop_start, 0 deg	30	server	18	18	1.9425	1.8240	2.1280	18	18	2.0070	1.8570	2.1240	median differs
+C	rise run state	bcombat	prone to crouch	hop_start, 0 deg	30	headless client	18	18	1.0795	0.9960	1.1920	18	18	1.0020	0.9010	1.1270	median differs
+C	rise 0.5 m	bcombat	prone to crouch	hop_start, 0 deg	30	headless client	18	18	1.4755	1.3930	1.5910	18	18	1.4000	1.3010	1.5270	median differs
+C	rise 2 m	bcombat	prone to crouch	hop_start, 0 deg	30	headless client	18	18	1.8890	1.7900	1.9890	18	18	1.7990	1.6990	1.9580	median differs
+D	0.5 m closer	arma	upright	doMove 14m 90deg	60	server	20	20	1.0555	0.7070	1.3540	20	20	0.9405	0.7130	1.2430	not reproduced
+D	0.5 m displacement	arma	crouch	moveTo 14m under STOP 90deg	60	server	20	20	1.5855	0.6450	1.9180	20	20	1.2965	0.6290	1.9950	not reproduced
+D	0.5 m closer	arma	crouch	moveTo 14m under STOP 180deg	60	server	20	20	2.2280	1.6570	2.5150	20	20	1.9830	1.7720	2.3970	not reproduced
+D	2 m displacement	arma	upright	doMove 14m 90deg	60	headless client	20	20	1.5760	1.1730	1.8790	20	20	1.4080	1.1750	2.0460	not reproduced
+D	0.5 m displacement	arma	prone	doMove 14m 0deg	60	headless client	20	20	0.8615	0.7230	2.1230	20	20	1.6510	0.6280	2.2710	not reproduced
+D	0.5 m closer	arma	prone	doMove 14m 0deg	60	headless client	20	20	0.8615	0.7230	2.1230	20	20	1.6510	0.7080	2.2710	not reproduced
+D	2 m displacement	bcombat	crouch	doMove 14m 180deg	60	server	20	20	2.8210	2.2680	3.2980	20	20	3.1100	2.4240	3.3760	not reproduced
+D	0.5 m closer	bcombat	crouch	doMove 14m 180deg	60	server	20	20	2.0265	1.7840	2.4920	20	20	2.3370	1.8150	2.5690	not reproduced
+D	0.5 m displacement	bcombat	prone	launch 8m toward 14m 180deg	30	server	20	20	2.4390	1.8920	2.7630	20	20	2.1435	1.9370	2.7870	not reproduced
+D	0.5 m closer	bcombat	prone	launch 8m toward 14m 180deg	30	server	20	20	2.4390	1.8920	2.7630	20	20	2.1435	1.9370	2.7870	not reproduced
+D	0.5 m displacement	bcombat	upright	repeat doMove 14m 0deg	60	headless client	20	20	0.5520	0.2840	1.5890	20	20	1.3860	0.4080	1.5900	not reproduced
+D	2 m displacement	bcombat	upright	repeat doMove 14m 0deg	60	headless client	20	20	0.9560	0.6880	1.9910	20	20	1.7875	0.7970	1.9940	not reproduced
+D	0.5 m closer	bcombat	upright	repeat doMove 14m 0deg	60	headless client	20	20	0.5520	0.2840	1.5890	20	20	1.3860	0.4080	1.5900	not reproduced
+D	2 m closer	bcombat	upright	repeat doMove 14m 0deg	60	headless client	20	20	0.9560	0.6880	1.9910	20	20	1.7875	0.7970	1.9940	not reproduced
+D	2 m displacement	bcombat	upright	doMove 14m 90deg	60	headless client	20	20	1.7940	1.2980	2.1360	20	20	1.4430	1.1960	2.1960	not reproduced
+D	0.5 m closer	bcombat	upright	doMove 14m 90deg	60	headless client	20	20	1.0850	0.7370	1.8310	20	20	0.9735	0.6720	1.7950	not reproduced
+D	2 m closer	bcombat	upright	doMove 14m 90deg	60	headless client	20	20	1.7940	1.2980	2.2340	20	20	1.5205	1.1960	2.1960	not reproduced
+D	0.5 m displacement	bcombat	crouch	hop 5m 0deg	60	headless client	20	20	0.6500	0.4600	0.7740	20	20	0.5400	0.4250	0.7650	not reproduced
+D	0.5 m closer	bcombat	crouch	hop 5m 0deg	60	headless client	20	20	0.6500	0.4600	0.7740	20	20	0.5400	0.4250	0.7650	not reproduced
+D	0.5 m displacement	bcombat	prone	doMove 14m 0deg	60	headless client	20	20	1.6620	0.7330	2.2880	20	20	1.3755	0.7320	2.2030	not reproduced
+D	0.5 m closer	bcombat	prone	doMove 14m 0deg	60	headless client	20	20	1.6620	0.7330	2.2880	20	20	1.3755	0.7320	2.2030	not reproduced
+E	Wounded 0.5 m	floor	STAND	cut 0deg amovpercmlmpsraswrfldf	60	server	20	20	0.854	0.643	0.953	20	20	0.7955	0.612	0.898	not reproduced
+E	Wounded 0.5 m	bcombat	STAND	both 0deg cover doMove	60	server	20	20	0.843	0.691	1.963	20	20	0.781	0.676	1.995	not reproduced
+E	Wounded 0.5 m	bcombat	STAND	body 0deg cover doMove	60	server	19	20	0.677	0.5	1.801	20	20	0.619	0.455	1.776	not reproduced
+E	Wounded 2 m	bcombat	STAND	body 0deg cover doMove	60	server	19	20	1.079	0.901	2.204	20	20	1.0155	0.857	2.177	not reproduced
+E	Wounded 0.5 m	bcombat	CROUCH	leg 0deg cover doMove	30	server	18	20	0.68	0.429	1.786	17	20	0.597	0.432	1.794	not reproduced
+E	Wounded 0.5 m	bcombat	STAND	both 0deg cover doMove	30	server	16	20	1.3425	0.695	1.957	20	20	0.81	0.696	1.924	not reproduced
+E	Wounded 2 m	bcombat	STAND	both 0deg cover doMove	30	server	16	20	2.77	2.094	3.358	20	20	2.2035	2.12	3.353	not reproduced
+F	first matching state	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.232	0.033	0.397	16	16	0.1165	0.033	0.266	outside
+F	first matching state	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.225	0.033	0.322	16	16	0.152	0.032	0.338	outside
+F	first 2m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.869	0.772	0.935	16	16	0.91	0.79	1.016	outside
+F	first 0.5m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.547	0.402	0.595	16	16	0.597	0.42	0.678	outside
+F	first matching state	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.775	0.08	1.015	16	16	0.4765	0.098	0.872	outside
+F	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.836	0.626	0.998	16	16	0.731	0.659	0.868	outside
+F	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.128	0.048	0.224	16	16	0.081	0.033	0.241	outside
+F	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.17	0.032	0.227	16	16	0.112	0.048	0.192	outside
+F	first matching state	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	0.184	0.032	0.24	16	16	0.113	0.016	0.226	outside
+F	first 0.5m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.5	0.433	0.635	16	16	0.6135	0.464	0.73	outside
+F	issue to rest	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	3.3095	3.259	3.427	16	16	3.4055	3.289	3.523	outside
+F	first matching state	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.097	0.032	0.242	16	16	0.163	0.051	0.227	outside
+G	body turns 3 deg	arma	standing	doWatch east 90 deg	30	server	16	16	0.267	0.0669999	0.366	16	16	0.2	0.0339999	0.365	not reproduced
+G	time in first state	floor	standing	switchMove amovpercmstpsraswrfldnon_turnr	60	server	16	16	0.232	0.096	0.352	16	16	0.193	0.0810001	0.356	not reproduced
+G	eyes within 10 deg	arma	standing	doWatch 90 deg empty	30	server	13	16	1.028	0.433	2.953	12	16	2.1285	0.367	3.026	not reproduced
+G	personal sight sample to first shot	arma	standing	doWatch 0 deg at 80 m	30	server	18	18	0.033	0	0.167	18	18	0.1	0	0.165	not reproduced
+G	personal sight sample to first shot	arma	standing	doWatch 90 deg at 80 m	30	server	18	18	0.2645	0.199	0.827	18	18	0.381	0.199	0.965	not reproduced
+G	personal sight sample to first shot	arma	standing	doWatch 180 deg at 80 m	30	server	18	18	0.281	0.198	0.897	18	18	0.367	0.2	0.992	not reproduced
+G	eyes within 10 deg	arma	standing	doWatch 90 deg empty	60	server	11	16	1.593	0.356	2.559	12	16	1.937	0.307	2.855	not reproduced
+G	eyes within 10 deg	arma	standing	doWatch 180 deg empty	60	server	10	16	1.7055	1.464	2.704	8	16	2.17	1.518	2.935	not reproduced
+G	body turns 3 deg	arma	standing	doWatch 90 deg at 80 m	60	server	18	18	0.162	0.0170002	0.292002	18	18	0.209502	0.0480003	0.368	not reproduced
+G	personal sight sample to first shot	arma	standing	doWatch 90 deg at 80 m	60	server	18	18	0.54	0.195	0.873	18	18	0.637	0.209	0.887	not reproduced
+G	personal sight sample to first shot	arma	standing	doWatch 180 deg at 80 m	60	server	18	18	0.4595	0.241	0.839	18	18	0.323	0.193	0.677	not reproduced
+G	eyes within 10 deg	bcombat	standing	doWatch 90 deg empty	30	server	10	16	1.032	0.332	2.33	12	16	0.883	0.367	2.268	not reproduced
+G	personal sight sample to first shot	bcombat	standing	doWatch 90 deg at 80 m	30	server	18	18	0.2825	0.198	0.799	18	18	0.5305	0.198	0.902	not reproduced
+G	eyes within 10 deg	bcombat	standing	doWatch 90 deg empty	60	server	8	16	1.6155	0.224	2.556	13	16	1.895	0.453	2.927	not reproduced
+G	eyes within 10 deg	bcombat	standing	doWatch 180 deg empty	60	server	9	16	2.008	1.302	2.732	14	16	2.1365	1.491	2.78	not reproduced
+G	personal sight sample to first shot	bcombat	standing	doWatch 0 deg at 80 m	60	server	18	18	0.096	0.016	0.161	18	18	0.057	0	0.177	not reproduced
+G	personal sight sample to first shot	bcombat	standing	doWatch 90 deg at 80 m	60	server	18	18	0.482	0.225	0.85	18	18	0.604	0.194	0.853	not reproduced
+G	body turns 3 deg	bcombat	standing	doWatch 180 deg at 80 m	60	server	18	18	0.154001	0.0480003	0.324	18	18	0.212002	0.0319996	0.291	not reproduced
+H	cue to first shot anywhere	floor	crouched	Mrun auto 0deg	30	server	16	16	3.6965	3.5230	3.9160	16	16	3.8000	3.5190	3.9160	not reproduced
+H	cue to first shot in Mwlk	arma	crouched	doMove auto 0deg	30	server	7	16	3.2460	3.0280	4.0870	7	16	3.4210	3.0320	3.9360	not reproduced

@@ -1,0 +1,81 @@
+build	server fps	machine	scene	attempts	qualified	idle at reveal	idle 3-7 s	raised throughout 3-7 s	end prone	end screened	first upright	first crouched	hop arrived	still at end	AI restored
+2.22.154089 plain	30	server	AWARE open	16	16	16	0	7	14	0	-	-	-	-	-
+2.22.154089 plain	30	server	SAFE open	16	16	0	0	12	13	0	-	-	-	-	-
+2.22.154089 plain	30	server	AWARE screened	16	16	16	0	6	13	16	-	-	-	-	-
+2.22.154089 plain	30	server	AWARE screened + one raised stop	16	16	16	0	4	13	16	-	-	-	-	-
+2.22.154089 plain	30	server	idle upright direct 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 plain	30	server	idle crouched direct 0 deg	24	24	-	-	-	-	-	0	24	-	24	24
+2.22.154089 plain	30	server	ready upright direct 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 plain	30	server	ready crouched direct 0 deg	24	24	-	-	-	-	-	0	24	-	24	24
+2.22.154089 plain	30	server	idle upright doMove 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 plain	30	server	idle crouched doMove 0 deg	24	24	-	-	-	-	-	0	24	-	24	24
+2.22.154089 plain	30	server	ready upright doMove 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 plain	30	server	ready crouched doMove 0 deg	24	24	-	-	-	-	-	21	3	-	24	24
+2.22.154089 plain	60	server	AWARE open	16	16	16	0	9	13	0	-	-	-	-	-
+2.22.154089 plain	60	server	SAFE open	16	16	0	0	9	13	0	-	-	-	-	-
+2.22.154089 plain	60	server	AWARE screened	16	16	16	0	7	13	16	-	-	-	-	-
+2.22.154089 plain	60	server	AWARE screened + one raised stop	16	16	16	0	7	13	16	-	-	-	-	-
+2.22.154089 plain	60	server	idle upright direct 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 plain	60	server	idle crouched direct 0 deg	24	24	-	-	-	-	-	0	24	-	24	24
+2.22.154089 plain	60	server	ready upright direct 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 plain	60	server	ready crouched direct 0 deg	24	24	-	-	-	-	-	0	24	-	24	24
+2.22.154089 plain	60	server	idle upright doMove 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 plain	60	server	idle crouched doMove 0 deg	24	24	-	-	-	-	-	0	24	-	24	24
+2.22.154089 plain	60	server	ready upright doMove 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 plain	60	server	ready crouched doMove 0 deg	24	24	-	-	-	-	-	23	1	-	24	24
+2.22.154089 plain	30	headless client	AWARE open	16	16	16	0	8	13	0	-	-	-	-	-
+2.22.154089 plain	30	headless client	SAFE open	16	16	0	0	8	12	0	-	-	-	-	-
+2.22.154089 plain	30	headless client	AWARE screened	16	16	16	0	8	13	16	-	-	-	-	-
+2.22.154089 plain	30	headless client	AWARE screened + one raised stop	16	16	16	0	3	13	16	-	-	-	-	-
+2.22.154089 plain	30	headless client	idle upright direct 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 plain	30	headless client	idle crouched direct 0 deg	24	24	-	-	-	-	-	0	24	-	24	24
+2.22.154089 plain	30	headless client	ready upright direct 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 plain	30	headless client	ready crouched direct 0 deg	24	24	-	-	-	-	-	0	24	-	24	24
+2.22.154089 plain	30	headless client	idle upright doMove 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 plain	30	headless client	idle crouched doMove 0 deg	24	24	-	-	-	-	-	0	24	-	24	24
+2.22.154089 plain	30	headless client	ready upright doMove 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 plain	30	headless client	ready crouched doMove 0 deg	24	24	-	-	-	-	-	13	11	-	24	24
+2.22.154089 plain	60	headless client	AWARE open	16	16	16	0	9	13	0	-	-	-	-	-
+2.22.154089 plain	60	headless client	SAFE open	16	16	0	0	9	13	0	-	-	-	-	-
+2.22.154089 plain	60	headless client	AWARE screened	16	16	16	0	8	14	16	-	-	-	-	-
+2.22.154089 plain	60	headless client	AWARE screened + one raised stop	16	16	16	0	6	13	16	-	-	-	-	-
+2.22.154089 plain	60	headless client	idle upright direct 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 plain	60	headless client	idle crouched direct 0 deg	24	24	-	-	-	-	-	0	24	-	24	24
+2.22.154089 plain	60	headless client	ready upright direct 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 plain	60	headless client	ready crouched direct 0 deg	24	24	-	-	-	-	-	0	24	-	24	24
+2.22.154089 plain	60	headless client	idle upright doMove 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 plain	60	headless client	idle crouched doMove 0 deg	24	24	-	-	-	-	-	0	24	-	24	24
+2.22.154089 plain	60	headless client	ready upright doMove 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 plain	60	headless client	ready crouched doMove 0 deg	24	24	-	-	-	-	-	24	0	-	24	24
+2.22.154089 CBA + 58724f7	30	server	AWARE open	16	16	16	0	6	12	0	-	-	-	-	-
+2.22.154089 CBA + 58724f7	30	server	SAFE open	16	16	0	0	9	13	0	-	-	-	-	-
+2.22.154089 CBA + 58724f7	30	server	AWARE screened	16	16	16	0	8	12	16	-	-	-	-	-
+2.22.154089 CBA + 58724f7	30	server	AWARE screened + one raised stop	16	16	16	0	5	12	16	-	-	-	-	-
+2.22.154089 CBA + 58724f7	30	server	idle upright hop 0 deg	24	24	-	-	-	-	-	24	0	24	24	24
+2.22.154089 CBA + 58724f7	30	server	idle crouched hop 0 deg	24	24	-	-	-	-	-	0	24	24	24	24
+2.22.154089 CBA + 58724f7	30	server	ready upright hop 0 deg	24	24	-	-	-	-	-	24	0	24	24	24
+2.22.154089 CBA + 58724f7	30	server	ready crouched hop 0 deg	24	24	-	-	-	-	-	0	24	24	24	24
+2.22.154089 CBA + 58724f7	60	server	AWARE open	16	16	16	0	6	13	0	-	-	-	-	-
+2.22.154089 CBA + 58724f7	60	server	SAFE open	16	16	0	0	12	12	0	-	-	-	-	-
+2.22.154089 CBA + 58724f7	60	server	AWARE screened	16	16	16	0	9	13	16	-	-	-	-	-
+2.22.154089 CBA + 58724f7	60	server	AWARE screened + one raised stop	16	16	16	0	7	11	16	-	-	-	-	-
+2.22.154089 CBA + 58724f7	60	server	idle upright hop 0 deg	24	24	-	-	-	-	-	24	0	24	24	24
+2.22.154089 CBA + 58724f7	60	server	idle crouched hop 0 deg	24	24	-	-	-	-	-	0	24	24	24	24
+2.22.154089 CBA + 58724f7	60	server	ready upright hop 0 deg	24	24	-	-	-	-	-	24	0	24	24	24
+2.22.154089 CBA + 58724f7	60	server	ready crouched hop 0 deg	24	24	-	-	-	-	-	0	24	24	24	24
+2.22.154089 CBA + 58724f7	30	headless client	AWARE open	16	16	16	0	5	13	0	-	-	-	-	-
+2.22.154089 CBA + 58724f7	30	headless client	SAFE open	16	16	0	0	6	13	0	-	-	-	-	-
+2.22.154089 CBA + 58724f7	30	headless client	AWARE screened	16	16	16	0	8	13	16	-	-	-	-	-
+2.22.154089 CBA + 58724f7	30	headless client	AWARE screened + one raised stop	16	16	16	0	5	12	16	-	-	-	-	-
+2.22.154089 CBA + 58724f7	30	headless client	idle upright hop 0 deg	24	24	-	-	-	-	-	24	0	24	24	24
+2.22.154089 CBA + 58724f7	30	headless client	idle crouched hop 0 deg	24	24	-	-	-	-	-	0	24	24	24	24
+2.22.154089 CBA + 58724f7	30	headless client	ready upright hop 0 deg	24	24	-	-	-	-	-	24	0	24	24	24
+2.22.154089 CBA + 58724f7	30	headless client	ready crouched hop 0 deg	24	24	-	-	-	-	-	0	24	24	24	24
+2.22.154089 CBA + 58724f7	60	headless client	AWARE open	16	16	16	0	5	13	0	-	-	-	-	-
+2.22.154089 CBA + 58724f7	60	headless client	SAFE open	16	16	0	0	7	13	0	-	-	-	-	-
+2.22.154089 CBA + 58724f7	60	headless client	AWARE screened	16	16	16	0	7	13	16	-	-	-	-	-
+2.22.154089 CBA + 58724f7	60	headless client	AWARE screened + one raised stop	16	16	16	0	8	13	16	-	-	-	-	-
+2.22.154089 CBA + 58724f7	60	headless client	idle upright hop 0 deg	24	24	-	-	-	-	-	24	0	24	24	24
+2.22.154089 CBA + 58724f7	60	headless client	idle crouched hop 0 deg	24	24	-	-	-	-	-	0	24	24	24	24
+2.22.154089 CBA + 58724f7	60	headless client	ready upright hop 0 deg	24	24	-	-	-	-	-	24	0	24	24	24
+2.22.154089 CBA + 58724f7	60	headless client	ready crouched hop 0 deg	24	24	-	-	-	-	-	0	24	24	24	24

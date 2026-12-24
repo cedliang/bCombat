@@ -1,0 +1,235 @@
+source	arm	fps	method	action	unit	original_valid	original_attempted	original_median	original_min	original_max	fresh_valid	fresh_attempted	fresh_median	fresh_min	fresh_max	median_tolerance	verdict	exception
+cell	floor	30	switchMove amovpercmstpsraswrfldnon_turnl	body turns 3 deg	s	0	16				0	16					reproduced	none
+cell	floor	30	switchMove amovpercmstpsraswrfldnon_turnl	body within 35 deg	s	0	16				0	16					reproduced	none
+cell	floor	30	switchMove amovpercmstpsraswrfldnon_turnl	state observed	s	16	16	0	0	0	16	16	0	0	0	0.0666667	reproduced	none
+cell	floor	30	switchMove amovpercmstpsraswrfldnon_turnl	state duration field	s	16	16	0.833333	0.833333	0.833333	16	16	0.833333	0.833333	0.833333	0.0833333	reproduced	none
+cell	floor	30	switchMove amovpercmstpsraswrfldnon_turnl	time in first state	s	16	16	0.1835	0.0339999	0.3	16	16	0.2165	0.101	0.332	0.0666667	reproduced	none
+cell	floor	30	switchMove amovpercmstpsraswrfldnon_turnr	body turns 3 deg	s	0	16				0	16					reproduced	none
+cell	floor	30	switchMove amovpercmstpsraswrfldnon_turnr	body within 35 deg	s	0	16				0	16					reproduced	none
+cell	floor	30	switchMove amovpercmstpsraswrfldnon_turnr	state observed	s	16	16	0	0	0	16	16	0	0	0	0.0666667	reproduced	none
+cell	floor	30	switchMove amovpercmstpsraswrfldnon_turnr	state duration field	s	16	16	0.588235	0.588235	0.588235	16	16	0.588235	0.588235	0.588235	0.0666667	reproduced	none
+cell	floor	30	switchMove amovpercmstpsraswrfldnon_turnr	time in first state	s	16	16	0.217	0.0669999	0.333	16	16	0.167	0.101	0.365	0.0666667	reproduced	none
+cell	floor	30	switchMove amovpercmstpsraswrfldnon	body turns 3 deg	s	0	16				0	16					reproduced	none
+cell	floor	30	switchMove amovpercmstpsraswrfldnon	body within 35 deg	s	0	16				0	16					reproduced	none
+cell	floor	30	switchMove amovpercmstpsraswrfldnon	state observed	s	16	16	0	0	0	16	16	0	0	0	0.0666667	reproduced	none
+cell	floor	30	switchMove amovpercmstpsraswrfldnon	state duration field	s	16	16	1e-10	1e-10	1e-10	16	16	1e-10	1e-10	1e-10	0.0666667	reproduced	none
+cell	floor	30	switchMove amovpercmstpsraswrfldnon	time in first state	s	0	16				0	16					reproduced	none
+cell	arma	30	doWatch east 90 deg	body turns 3 deg	s	16	16	0.267	0.0669999	0.366	16	16	0.2	0.0339999	0.365	0.0666667	not reproduced	median
+cell	arma	30	doWatch east 90 deg	body within 35 deg	s	16	16	0.863	0.499	0.963	16	16	0.815	0.532	0.964	0.0863	reproduced	none
+cell	floor	60	switchMove amovpercmstpsraswrfldnon_turnl	body turns 3 deg	s	0	16				0	16					reproduced	none
+cell	floor	60	switchMove amovpercmstpsraswrfldnon_turnl	body within 35 deg	s	0	16				0	16					reproduced	none
+cell	floor	60	switchMove amovpercmstpsraswrfldnon_turnl	state observed	s	16	16	0	0	0	16	16	0	0	0	0.0333333	reproduced	none
+cell	floor	60	switchMove amovpercmstpsraswrfldnon_turnl	state duration field	s	16	16	0.833333	0.833333	0.833333	16	16	0.833333	0.833333	0.833333	0.0833333	reproduced	none
+cell	floor	60	switchMove amovpercmstpsraswrfldnon_turnl	time in first state	s	16	16	0.192	0.0799999	0.32	16	16	0.217	0.017	0.324	0.0333333	reproduced	none
+cell	floor	60	switchMove amovpercmstpsraswrfldnon_turnr	body turns 3 deg	s	0	16				0	16					reproduced	none
+cell	floor	60	switchMove amovpercmstpsraswrfldnon_turnr	body within 35 deg	s	0	16				0	16					reproduced	none
+cell	floor	60	switchMove amovpercmstpsraswrfldnon_turnr	state observed	s	16	16	0	0	0	16	16	0	0	0	0.0333333	reproduced	none
+cell	floor	60	switchMove amovpercmstpsraswrfldnon_turnr	state duration field	s	16	16	0.588235	0.588235	0.588235	16	16	0.588235	0.588235	0.588235	0.0588235	reproduced	none
+cell	floor	60	switchMove amovpercmstpsraswrfldnon_turnr	time in first state	s	16	16	0.232	0.096	0.352	16	16	0.193	0.0810001	0.356	0.0333333	not reproduced	median
+cell	floor	60	switchMove amovpercmstpsraswrfldnon	body turns 3 deg	s	0	16				0	16					reproduced	none
+cell	floor	60	switchMove amovpercmstpsraswrfldnon	body within 35 deg	s	0	16				0	16					reproduced	none
+cell	floor	60	switchMove amovpercmstpsraswrfldnon	state observed	s	16	16	0	0	0	16	16	0	0	0	0.0333333	reproduced	none
+cell	floor	60	switchMove amovpercmstpsraswrfldnon	state duration field	s	16	16	1e-10	1e-10	1e-10	16	16	1e-10	1e-10	1e-10	0.0333333	reproduced	none
+cell	floor	60	switchMove amovpercmstpsraswrfldnon	time in first state	s	0	16				0	16					reproduced	none
+cell	arma	60	doWatch east 90 deg	body turns 3 deg	s	16	16	0.2	0.0320001	0.384	16	16	0.185	0.049	0.324	0.0333333	reproduced	none
+cell	arma	60	doWatch east 90 deg	body within 35 deg	s	16	16	0.7965	0.498	0.982	16	16	0.781	0.645	0.918	0.07965	reproduced	none
+cell	arma	30	doWatch 0 deg empty	body within 35 deg	s	16	16	0	0	0	16	16	0	0	0	0.0666667	reproduced	none
+cell	arma	30	doWatch 0 deg empty	body within 10 deg	s	16	16	0	0	0	16	16	0	0	0	0.0666667	reproduced	none
+cell	arma	30	doWatch 0 deg empty	eyes within 10 deg	s	16	16	0	0	0	16	16	0	0	0	0.0666667	reproduced	none
+cell	arma	30	doWatch 90 deg empty	body within 35 deg	s	16	16	0.8125	0.499	0.961	16	16	0.7845	0.702	0.9	0.08125	reproduced	none
+cell	arma	30	doWatch 90 deg empty	body within 10 deg	s	0	16				0	16					reproduced	none
+cell	arma	30	doWatch 90 deg empty	eyes within 10 deg	s	13	16	1.028	0.433	2.953	12	16	2.1285	0.367	3.026	0.1028	not reproduced	median
+cell	arma	30	doWatch 90 deg empty	body turns 3 deg	s	16	16	0.2165	0.033	0.334	16	16	0.1815	0.132	0.299	0.0666667	reproduced	none
+cell	arma	30	doWatch 180 deg empty	body within 35 deg	s	16	16	2.191	2.059	2.257	16	16	2.2465	1.93	2.362	0.2191	reproduced	none
+cell	arma	30	doWatch 180 deg empty	body within 10 deg	s	0	16				0	16					reproduced	none
+cell	arma	30	doWatch 180 deg empty	eyes within 10 deg	s	9	16	1.857	1.593	2.323	7	16	1.73	1.466	2.461	0.1857	reproduced	none
+cell	arma	30	doWatch 180 deg empty	body turns 3 deg	s	16	16	0.2	0.066	0.267	16	16	0.249	0.066	0.367	0.0666667	reproduced	none
+cell	arma	30	no order 90 deg empty	body within 35 deg	s	0	16				0	16					reproduced	none
+cell	arma	30	no order 90 deg empty	body within 10 deg	s	0	16				0	16					reproduced	none
+cell	arma	30	no order 90 deg empty	eyes within 10 deg	s	0	16				0	16					reproduced	none
+cell	arma	30	no order 90 deg empty	body turns 3 deg	s	0	16				0	16					reproduced	none
+cell	arma	30	doWatch 0 deg at 80 m	body within 35 deg	s	18	18	0	0	0	18	18	0	0	0	0.0666667	reproduced	none
+cell	arma	30	doWatch 0 deg at 80 m	body within 10 deg	s	18	18	0	0	0	18	18	0	0	0	0.0666667	reproduced	none
+cell	arma	30	doWatch 0 deg at 80 m	eyes within 10 deg	s	18	18	0	0	0	18	18	0	0	0	0.0666667	reproduced	none
+cell	arma	30	doWatch 0 deg at 80 m	watch to first personal sight sample	s	18	18	1.7915	1.788	1.801	18	18	1.7915	1.789	1.797	0.17915	reproduced	none
+cell	arma	30	doWatch 0 deg at 80 m	body within 35 deg to sight sample	s	18	18	1.7915	1.788	1.801	18	18	1.7915	1.789	1.797	0.17915	reproduced	none
+cell	arma	30	doWatch 0 deg at 80 m	watch to first shot	s	18	18	1.826	1.79	1.955	18	18	1.8925	1.791	1.959	0.1826	reproduced	none
+cell	arma	30	doWatch 0 deg at 80 m	body within 35 deg to first shot	s	18	18	1.826	1.79	1.955	18	18	1.8925	1.791	1.959	0.1826	reproduced	none
+cell	arma	30	doWatch 0 deg at 80 m	personal sight sample to first shot	s	18	18	0.033	0	0.167	18	18	0.1	0	0.165	0.0666667	not reproduced	median
+cell	arma	30	doWatch 90 deg at 80 m	body within 35 deg	s	18	18	0.783	0.368	0.863	18	18	0.8105	0.497	0.966	0.0783	reproduced	none
+cell	arma	30	doWatch 90 deg at 80 m	body within 10 deg	s	0	18				0	18					reproduced	none
+cell	arma	30	doWatch 90 deg at 80 m	eyes within 10 deg	s	18	18	0.9465	0.231001	1.26	18	18	0.991	0.497997	1.165	0.09465	reproduced	none
+cell	arma	30	doWatch 90 deg at 80 m	body turns 3 deg	s	18	18	0.1825	0.033	0.265001	18	18	0.215499	0.0329971	0.362999	0.0666667	reproduced	none
+cell	arma	30	doWatch 90 deg at 80 m	watch to first personal sight sample	s	18	18	3.439	2.72	3.551	18	18	3.476	2.791	3.657	0.3439	reproduced	none
+cell	arma	30	doWatch 90 deg at 80 m	body within 35 deg to sight sample	s	18	18	2.688	2.019	2.698	18	18	2.691	1.894	2.704	0.2688	reproduced	none
+cell	arma	30	doWatch 90 deg at 80 m	watch to first shot	s	18	18	3.723	3.022	4.378	18	18	3.781	3.091	4.528	0.3723	reproduced	none
+cell	arma	30	doWatch 90 deg at 80 m	body within 35 deg to first shot	s	18	18	2.9175	2.283	3.518	18	18	3.0745	2.194	3.668	0.29175	reproduced	none
+cell	arma	30	doWatch 90 deg at 80 m	personal sight sample to first shot	s	18	18	0.2645	0.199	0.827	18	18	0.381	0.199	0.965	0.0666667	not reproduced	median
+cell	arma	30	doWatch 180 deg at 80 m	body within 35 deg	s	18	18	2.1775	1.757	2.32	18	18	2.188	1.731	2.325	0.21775	reproduced	none
+cell	arma	30	doWatch 180 deg at 80 m	body within 10 deg	s	0	18				0	18					reproduced	none
+cell	arma	30	doWatch 180 deg at 80 m	eyes within 10 deg	s	18	18	2.1435	1.594	2.32	18	18	2.172	1.496	2.325	0.21435	reproduced	none
+cell	arma	30	doWatch 180 deg at 80 m	body turns 3 deg	s	18	18	0.182	0.033	0.298	18	18	0.198497	0.032999	0.331	0.0666667	reproduced	none
+cell	arma	30	doWatch 180 deg at 80 m	watch to first personal sight sample	s	18	18	4.623	3.875	4.776	18	18	4.6585	3.887	4.818	0.4623	reproduced	none
+cell	arma	30	doWatch 180 deg at 80 m	body within 35 deg to sight sample	s	18	18	2.4855	1.686	2.512	18	18	2.493	1.696	2.514	0.24855	reproduced	none
+cell	arma	30	doWatch 180 deg at 80 m	watch to first shot	s	18	18	4.933	4.139	5.446	18	18	4.927	4.36	5.776	0.4933	reproduced	none
+cell	arma	30	doWatch 180 deg at 80 m	body within 35 deg to first shot	s	18	18	2.7485	1.95	3.226	18	18	2.751	2.169	3.485	0.27485	reproduced	none
+cell	arma	30	doWatch 180 deg at 80 m	personal sight sample to first shot	s	18	18	0.281	0.198	0.897	18	18	0.367	0.2	0.992	0.0666667	not reproduced	median
+cell	arma	60	doWatch 0 deg empty	body within 35 deg	s	16	16	0	0	0	16	16	0	0	0	0.0333333	reproduced	none
+cell	arma	60	doWatch 0 deg empty	body within 10 deg	s	16	16	0	0	0	16	16	0	0	0	0.0333333	reproduced	none
+cell	arma	60	doWatch 0 deg empty	eyes within 10 deg	s	16	16	0	0	0	16	16	0	0	0	0.0333333	reproduced	none
+cell	arma	60	doWatch 90 deg empty	body within 35 deg	s	16	16	0.796	0.708	0.948	16	16	0.815	0.661	0.969	0.0796	reproduced	none
+cell	arma	60	doWatch 90 deg empty	body within 10 deg	s	0	16				0	16					reproduced	none
+cell	arma	60	doWatch 90 deg empty	eyes within 10 deg	s	11	16	1.593	0.356	2.559	12	16	1.937	0.307	2.855	0.1593	not reproduced	median
+cell	arma	60	doWatch 90 deg empty	body turns 3 deg	s	16	16	0.195	0.114	0.356	16	16	0.218	0.0649998	0.371	0.0333333	reproduced	none
+cell	arma	60	doWatch 180 deg empty	body within 35 deg	s	16	16	2.213	1.914	2.383	16	16	2.2035	1.921	2.373	0.2213	reproduced	none
+cell	arma	60	doWatch 180 deg empty	body within 10 deg	s	0	16				0	16					reproduced	none
+cell	arma	60	doWatch 180 deg empty	eyes within 10 deg	s	10	16	1.7055	1.464	2.704	8	16	2.17	1.518	2.935	0.17055	not reproduced	median
+cell	arma	60	doWatch 180 deg empty	body turns 3 deg	s	16	16	0.211	0.0479999	0.372	16	16	0.21	0.0489998	0.371	0.0333333	reproduced	none
+cell	arma	60	no order 90 deg empty	body within 35 deg	s	0	16				0	16					reproduced	none
+cell	arma	60	no order 90 deg empty	body within 10 deg	s	0	16				0	16					reproduced	none
+cell	arma	60	no order 90 deg empty	eyes within 10 deg	s	0	16				0	16					reproduced	none
+cell	arma	60	no order 90 deg empty	body turns 3 deg	s	0	16				0	16					reproduced	none
+cell	arma	60	doWatch 0 deg at 80 m	body within 35 deg	s	18	18	0	0	0	18	18	0	0	0	0.0333333	reproduced	none
+cell	arma	60	doWatch 0 deg at 80 m	body within 10 deg	s	18	18	0	0	0	18	18	0	0	0	0.0333333	reproduced	none
+cell	arma	60	doWatch 0 deg at 80 m	eyes within 10 deg	s	18	18	0	0	0	18	18	0	0	0	0.0333333	reproduced	none
+cell	arma	60	doWatch 0 deg at 80 m	watch to first personal sight sample	s	18	18	1.7965	1.788	1.82	18	18	1.803	1.787	1.819	0.17965	reproduced	none
+cell	arma	60	doWatch 0 deg at 80 m	body within 35 deg to sight sample	s	18	18	1.7965	1.788	1.82	18	18	1.803	1.787	1.819	0.17965	reproduced	none
+cell	arma	60	doWatch 0 deg at 80 m	watch to first shot	s	18	18	1.902	1.807	2.01	18	18	1.8975	1.803	1.978	0.1902	reproduced	none
+cell	arma	60	doWatch 0 deg at 80 m	body within 35 deg to first shot	s	18	18	1.902	1.807	2.01	18	18	1.8975	1.803	1.978	0.1902	reproduced	none
+cell	arma	60	doWatch 0 deg at 80 m	personal sight sample to first shot	s	18	18	0.0965	0.016	0.192	18	18	0.0965	0.016	0.179	0.0333333	reproduced	none
+cell	arma	60	doWatch 90 deg at 80 m	body within 35 deg	s	18	18	0.7595	0.483	0.888	18	18	0.808002	0.549999	0.962	0.07595	reproduced	none
+cell	arma	60	doWatch 90 deg at 80 m	body within 10 deg	s	0	18				0	18					reproduced	none
+cell	arma	60	doWatch 90 deg at 80 m	eyes within 10 deg	s	18	18	0.9605	0.693001	1.097	18	18	1.032	0.759003	1.229	0.09605	reproduced	none
+cell	arma	60	doWatch 90 deg at 80 m	body turns 3 deg	s	18	18	0.162	0.0170002	0.292002	18	18	0.209502	0.0480003	0.368	0.0333333	not reproduced	median
+cell	arma	60	doWatch 90 deg at 80 m	watch to first personal sight sample	s	18	18	3.4585	3.185	3.583	18	18	3.509	3.243	3.675	0.34585	reproduced	none
+cell	arma	60	doWatch 90 deg at 80 m	body within 35 deg to sight sample	s	18	18	2.694	2.685	2.713	18	18	2.7005	2.688	2.713	0.2694	reproduced	none
+cell	arma	60	doWatch 90 deg at 80 m	watch to first shot	s	18	18	3.9575	3.426	4.305	18	18	4.0685	3.469	4.562	0.39575	reproduced	none
+cell	arma	60	doWatch 90 deg at 80 m	body within 35 deg to first shot	s	18	18	3.228	2.887	3.581	18	18	3.343	2.915	3.6	0.3228	reproduced	none
+cell	arma	60	doWatch 90 deg at 80 m	personal sight sample to first shot	s	18	18	0.54	0.195	0.873	18	18	0.637	0.209	0.887	0.054	not reproduced	median
+cell	arma	60	doWatch 180 deg at 80 m	body within 35 deg	s	18	18	2.211	1.882	2.332	18	18	2.207	1.899	2.385	0.2211	reproduced	none
+cell	arma	60	doWatch 180 deg at 80 m	body within 10 deg	s	0	18				0	18					reproduced	none
+cell	arma	60	doWatch 180 deg at 80 m	eyes within 10 deg	s	18	18	2.1365	1.547	2.332	18	18	2.1185	1.516	2.292	0.21365	reproduced	none
+cell	arma	60	doWatch 180 deg at 80 m	body turns 3 deg	s	18	18	0.211001	0.0170002	0.323	18	18	0.209999	0.0330009	0.372	0.0333333	reproduced	none
+cell	arma	60	doWatch 180 deg at 80 m	watch to first personal sight sample	s	18	18	4.675	3.4	4.831	18	18	4.6115	2.966	4.804	0.4675	reproduced	none
+cell	arma	60	doWatch 180 deg at 80 m	body within 35 deg to sight sample	s	18	18	2.49	1.258	2.516	18	18	2.4925	0.743	2.521	0.249	reproduced	none
+cell	arma	60	doWatch 180 deg at 80 m	watch to first shot	s	18	18	5.0865	3.886	5.537	18	18	5.0115	3.256	5.287	0.50865	reproduced	none
+cell	arma	60	doWatch 180 deg at 80 m	body within 35 deg to first shot	s	18	18	2.9385	1.744	3.318	18	18	2.799	1.033	3.084	0.29385	reproduced	none
+cell	arma	60	doWatch 180 deg at 80 m	personal sight sample to first shot	s	18	18	0.4595	0.241	0.839	18	18	0.323	0.193	0.677	0.04595	not reproduced	median
+cell	bcombat	30	doWatch 0 deg empty	body within 35 deg	s	16	16	0	0	0	16	16	0	0	0	0.0666667	reproduced	none
+cell	bcombat	30	doWatch 0 deg empty	body within 10 deg	s	16	16	0	0	0	16	16	0	0	0	0.0666667	reproduced	none
+cell	bcombat	30	doWatch 0 deg empty	eyes within 10 deg	s	16	16	0	0	0	16	16	0	0	0	0.0666667	reproduced	none
+cell	bcombat	30	doWatch 90 deg empty	body within 35 deg	s	16	16	0.798	0.531	0.965	16	16	0.801	0.5	0.901	0.0798	reproduced	none
+cell	bcombat	30	doWatch 90 deg empty	body within 10 deg	s	0	16				0	16					reproduced	none
+cell	bcombat	30	doWatch 90 deg empty	eyes within 10 deg	s	10	16	1.032	0.332	2.33	12	16	0.883	0.367	2.268	0.1032	not reproduced	median
+cell	bcombat	30	doWatch 90 deg empty	body turns 3 deg	s	16	16	0.198	0.066	0.366	16	16	0.2	0.033	0.3	0.0666667	reproduced	none
+cell	bcombat	30	doWatch 180 deg empty	body within 35 deg	s	16	16	2.212	1.929	2.363	16	16	2.2185	2.035	2.301	0.2212	reproduced	none
+cell	bcombat	30	doWatch 180 deg empty	body within 10 deg	s	0	16				0	16					reproduced	none
+cell	bcombat	30	doWatch 180 deg empty	eyes within 10 deg	s	8	16	1.88	1.332	2.958	9	16	1.869	1.569	2.467	0.188	reproduced	none
+cell	bcombat	30	doWatch 180 deg empty	body turns 3 deg	s	16	16	0.215	0.066	0.366	16	16	0.2165	0.033	0.3	0.0666667	reproduced	none
+cell	bcombat	30	no order 90 deg empty	body within 35 deg	s	0	16				0	16					reproduced	none
+cell	bcombat	30	no order 90 deg empty	body within 10 deg	s	0	16				0	16					reproduced	none
+cell	bcombat	30	no order 90 deg empty	eyes within 10 deg	s	0	16				0	16					reproduced	none
+cell	bcombat	30	no order 90 deg empty	body turns 3 deg	s	0	16				0	16					reproduced	none
+cell	bcombat	30	doWatch 0 deg at 80 m	body within 35 deg	s	18	18	0	0	0	18	18	0	0	0	0.0666667	reproduced	none
+cell	bcombat	30	doWatch 0 deg at 80 m	body within 10 deg	s	18	18	0	0	0	18	18	0	0	0	0.0666667	reproduced	none
+cell	bcombat	30	doWatch 0 deg at 80 m	eyes within 10 deg	s	18	18	0	0	0	18	18	0	0	0	0.0666667	reproduced	none
+cell	bcombat	30	doWatch 0 deg at 80 m	watch to first personal sight sample	s	18	18	1.795	1.787	1.82	18	18	1.799	1.789	1.804	0.1795	reproduced	none
+cell	bcombat	30	doWatch 0 deg at 80 m	body within 35 deg to sight sample	s	18	18	1.795	1.787	1.82	18	18	1.799	1.789	1.804	0.1795	reproduced	none
+cell	bcombat	30	doWatch 0 deg at 80 m	watch to first shot	s	18	18	1.865	1.788	1.985	18	18	1.8925	1.797	1.968	0.1865	reproduced	none
+cell	bcombat	30	doWatch 0 deg at 80 m	body within 35 deg to first shot	s	18	18	1.865	1.788	1.985	18	18	1.8925	1.797	1.968	0.1865	reproduced	none
+cell	bcombat	30	doWatch 0 deg at 80 m	personal sight sample to first shot	s	18	18	0.067	0	0.166	18	18	0.099	0	0.167	0.0666667	reproduced	none
+cell	bcombat	30	doWatch 90 deg at 80 m	body within 35 deg	s	18	18	0.798001	0.599	0.895	18	18	0.797998	0.5	0.964	0.0798001	reproduced	none
+cell	bcombat	30	doWatch 90 deg at 80 m	body within 10 deg	s	0	18				0	18					reproduced	none
+cell	bcombat	30	doWatch 90 deg at 80 m	eyes within 10 deg	s	18	18	0.982	0.464001	1.131	18	18	0.996501	0.496002	1.363	0.0982	reproduced	none
+cell	bcombat	30	doWatch 90 deg at 80 m	body turns 3 deg	s	18	18	0.198	0.032999	0.298	18	18	0.200001	0.0340004	0.367	0.0666667	reproduced	none
+cell	bcombat	30	doWatch 90 deg at 80 m	watch to first personal sight sample	s	18	18	3.4575	2.789	3.609	18	18	3.478	2.889	3.666	0.34575	reproduced	none
+cell	bcombat	30	doWatch 90 deg at 80 m	body within 35 deg to sight sample	s	18	18	2.691	1.926	2.714	18	18	2.698	1.993	2.71	0.2691	reproduced	none
+cell	bcombat	30	doWatch 90 deg at 80 m	watch to first shot	s	18	18	3.72	3.055	4.306	18	18	3.8705	3.41	4.501	0.372	reproduced	none
+cell	bcombat	30	doWatch 90 deg at 80 m	body within 35 deg to first shot	s	18	18	2.9685	2.192	3.493	18	18	3.1095	2.698	3.604	0.29685	reproduced	none
+cell	bcombat	30	doWatch 90 deg at 80 m	personal sight sample to first shot	s	18	18	0.2825	0.198	0.799	18	18	0.5305	0.198	0.902	0.0666667	not reproduced	median
+cell	bcombat	30	doWatch 180 deg at 80 m	body within 35 deg	s	18	18	2.142	1.887	2.349	18	18	2.199	1.897	2.3	0.2142	reproduced	none
+cell	bcombat	30	doWatch 180 deg at 80 m	body within 10 deg	s	0	18				0	18					reproduced	none
+cell	bcombat	30	doWatch 180 deg at 80 m	eyes within 10 deg	s	18	18	2.107	1.49	2.349	18	18	2.1755	1.539	2.3	0.2107	reproduced	none
+cell	bcombat	30	doWatch 180 deg at 80 m	body turns 3 deg	s	18	18	0.149501	0.032999	0.368	18	18	0.200001	0.0330009	0.301	0.0666667	reproduced	none
+cell	bcombat	30	doWatch 180 deg at 80 m	watch to first personal sight sample	s	18	18	4.582	2.957	4.836	18	18	4.6265	3.812	4.76	0.4582	reproduced	none
+cell	bcombat	30	doWatch 180 deg at 80 m	body within 35 deg to sight sample	s	18	18	2.487	0.796	2.494	18	18	2.492	1.673	2.508	0.2487	reproduced	none
+cell	bcombat	30	doWatch 180 deg at 80 m	watch to first shot	s	18	18	5.0075	3.421	5.62	18	18	5.068	4.281	5.725	0.50075	reproduced	none
+cell	bcombat	30	doWatch 180 deg at 80 m	body within 35 deg to first shot	s	18	18	2.8025	1.329	3.446	18	18	2.888	2.142	3.463	0.28025	reproduced	none
+cell	bcombat	30	doWatch 180 deg at 80 m	personal sight sample to first shot	s	18	18	0.545	0.198	0.959	18	18	0.516	0.198	0.965	0.0666667	reproduced	none
+cell	bcombat	60	doWatch 0 deg empty	body within 35 deg	s	16	16	0	0	0	16	16	0	0	0	0.0333333	reproduced	none
+cell	bcombat	60	doWatch 0 deg empty	body within 10 deg	s	16	16	0	0	0	16	16	0	0	0	0.0333333	reproduced	none
+cell	bcombat	60	doWatch 0 deg empty	eyes within 10 deg	s	16	16	0	0	0	16	16	0	0	0	0.0333333	reproduced	none
+cell	bcombat	60	doWatch 90 deg empty	body within 35 deg	s	16	16	0.795	0.625	0.996	16	16	0.809	0.696	0.972	0.0795	reproduced	none
+cell	bcombat	60	doWatch 90 deg empty	body within 10 deg	s	0	16				0	16					reproduced	none
+cell	bcombat	60	doWatch 90 deg empty	eyes within 10 deg	s	8	16	1.6155	0.224	2.556	13	16	1.895	0.453	2.927	0.16155	not reproduced	count, median
+cell	bcombat	60	doWatch 90 deg empty	body turns 3 deg	s	16	16	0.2	0.0159998	0.401	16	16	0.195	0.0979998	0.373	0.0333333	reproduced	none
+cell	bcombat	60	doWatch 180 deg empty	body within 35 deg	s	16	16	2.21	1.896	2.362	16	16	2.2095	2.071	2.378	0.221	reproduced	none
+cell	bcombat	60	doWatch 180 deg empty	body within 10 deg	s	0	16				0	16					reproduced	none
+cell	bcombat	60	doWatch 180 deg empty	eyes within 10 deg	s	9	16	2.008	1.302	2.732	14	16	2.1365	1.491	2.78	0.2008	not reproduced	count
+cell	bcombat	60	doWatch 180 deg empty	body turns 3 deg	s	16	16	0.208	0.0319998	0.369	16	16	0.211	0.066	0.389	0.0333333	reproduced	none
+cell	bcombat	60	no order 90 deg empty	body within 35 deg	s	0	16				0	16					reproduced	none
+cell	bcombat	60	no order 90 deg empty	body within 10 deg	s	0	16				0	16					reproduced	none
+cell	bcombat	60	no order 90 deg empty	eyes within 10 deg	s	0	16				0	16					reproduced	none
+cell	bcombat	60	no order 90 deg empty	body turns 3 deg	s	0	16				0	16					reproduced	none
+cell	bcombat	60	doWatch 0 deg at 80 m	body within 35 deg	s	18	18	0	0	0	18	18	0	0	0	0.0333333	reproduced	none
+cell	bcombat	60	doWatch 0 deg at 80 m	body within 10 deg	s	18	18	0	0	0	18	18	0	0	0	0.0333333	reproduced	none
+cell	bcombat	60	doWatch 0 deg at 80 m	eyes within 10 deg	s	18	18	0	0	0	18	18	0	0	0	0.0333333	reproduced	none
+cell	bcombat	60	doWatch 0 deg at 80 m	watch to first personal sight sample	s	18	18	1.809	1.787	1.818	18	18	1.8035	1.788	1.819	0.1809	reproduced	none
+cell	bcombat	60	doWatch 0 deg at 80 m	body within 35 deg to sight sample	s	18	18	1.809	1.787	1.818	18	18	1.8035	1.788	1.819	0.1809	reproduced	none
+cell	bcombat	60	doWatch 0 deg at 80 m	watch to first shot	s	18	18	1.8985	1.815	1.978	18	18	1.86	1.794	1.99	0.18985	reproduced	none
+cell	bcombat	60	doWatch 0 deg at 80 m	body within 35 deg to first shot	s	18	18	1.8985	1.815	1.978	18	18	1.86	1.794	1.99	0.18985	reproduced	none
+cell	bcombat	60	doWatch 0 deg at 80 m	personal sight sample to first shot	s	18	18	0.096	0.016	0.161	18	18	0.057	0	0.177	0.0333333	not reproduced	median
+cell	bcombat	60	doWatch 90 deg at 80 m	body within 35 deg	s	18	18	0.763999	0.368999	0.949001	18	18	0.768501	0.483	0.852	0.0763999	reproduced	none
+cell	bcombat	60	doWatch 90 deg at 80 m	body within 10 deg	s	0	18				0	18					reproduced	none
+cell	bcombat	60	doWatch 90 deg at 80 m	eyes within 10 deg	s	18	18	0.973501	0.562	1.142	18	18	0.947501	0.259	1.045	0.0973501	reproduced	none
+cell	bcombat	60	doWatch 90 deg at 80 m	body turns 3 deg	s	18	18	0.17	0.0320005	0.338001	18	18	0.170001	0.0160007	0.24	0.0333333	reproduced	none
+cell	bcombat	60	doWatch 90 deg at 80 m	watch to first personal sight sample	s	18	18	3.456	3.068	3.648	18	18	3.448	2.75	3.547	0.3456	reproduced	none
+cell	bcombat	60	doWatch 90 deg at 80 m	body within 35 deg to sight sample	s	18	18	2.6985	2.683	2.705	18	18	2.6945	2.08	2.713	0.26985	reproduced	none
+cell	bcombat	60	doWatch 90 deg at 80 m	watch to first shot	s	18	18	4.0115	3.421	4.303	18	18	3.8015	3.391	4.325	0.40115	reproduced	none
+cell	bcombat	60	doWatch 90 deg at 80 m	body within 35 deg to first shot	s	18	18	3.175	2.912	3.549	18	18	3.2845	2.582	3.548	0.3175	reproduced	none
+cell	bcombat	60	doWatch 90 deg at 80 m	personal sight sample to first shot	s	18	18	0.482	0.225	0.85	18	18	0.604	0.194	0.853	0.0482	not reproduced	median
+cell	bcombat	60	doWatch 180 deg at 80 m	body within 35 deg	s	18	18	2.1555	1.912	2.319	18	18	2.2135	1.901	2.283	0.21555	reproduced	none
+cell	bcombat	60	doWatch 180 deg at 80 m	body within 10 deg	s	0	18				0	18					reproduced	none
+cell	bcombat	60	doWatch 180 deg at 80 m	eyes within 10 deg	s	18	18	2.1555	1.61	2.333	18	18	2.21	1.692	2.283	0.21555	reproduced	none
+cell	bcombat	60	doWatch 180 deg at 80 m	body turns 3 deg	s	18	18	0.154001	0.0480003	0.324	18	18	0.212002	0.0319996	0.291	0.0333333	not reproduced	median
+cell	bcombat	60	doWatch 180 deg at 80 m	watch to first personal sight sample	s	18	18	4.639	4.053	4.809	18	18	4.7195	4.296	4.776	0.4639	reproduced	none
+cell	bcombat	60	doWatch 180 deg at 80 m	body within 35 deg to sight sample	s	18	18	2.504	1.831	2.52	18	18	2.502	2.018	2.518	0.2504	reproduced	none
+cell	bcombat	60	doWatch 180 deg at 80 m	watch to first shot	s	18	18	5.065	4.629	5.558	18	18	5.091	4.628	5.467	0.5065	reproduced	none
+cell	bcombat	60	doWatch 180 deg at 80 m	body within 35 deg to first shot	s	18	18	2.942	2.712	3.371	18	18	2.9335	2.677	3.354	0.2942	reproduced	none
+cell	bcombat	60	doWatch 180 deg at 80 m	personal sight sample to first shot	s	18	18	0.4575	0.192	0.9	18	18	0.436	0.21	0.873	0.04575	reproduced	none
+other	floor	30	switchMove amovpercmstpsraswrfldnon_turnl	zero rotation	count	16	16				16	16					reproduced	none
+other	floor	30	switchMove amovpercmstpsraswrfldnon_turnl	ready before release	count	16	16				16	16					reproduced	none
+other	floor	30	switchMove amovpercmstpsraswrfldnon_turnl	ready after release	count	16	16				16	16					reproduced	none
+other	floor	30	switchMove amovpercmstpsraswrfldnon_turnr	zero rotation	count	16	16				16	16					reproduced	none
+other	floor	30	switchMove amovpercmstpsraswrfldnon_turnr	ready before release	count	16	16				16	16					reproduced	none
+other	floor	30	switchMove amovpercmstpsraswrfldnon_turnr	ready after release	count	16	16				16	16					reproduced	none
+other	floor	30	switchMove amovpercmstpsraswrfldnon	zero rotation	count	16	16				16	16					reproduced	none
+other	floor	30	switchMove amovpercmstpsraswrfldnon	ready before release	count	16	16				16	16					reproduced	none
+other	floor	30	switchMove amovpercmstpsraswrfldnon	ready after release	count	16	16				16	16					reproduced	none
+other	arma	30	doWatch east 90 deg	ready after release	count	8	16				7	16					reproduced	none
+other	floor	60	switchMove amovpercmstpsraswrfldnon_turnl	zero rotation	count	16	16				16	16					reproduced	none
+other	floor	60	switchMove amovpercmstpsraswrfldnon_turnl	ready before release	count	16	16				16	16					reproduced	none
+other	floor	60	switchMove amovpercmstpsraswrfldnon_turnl	ready after release	count	16	16				16	16					reproduced	none
+other	floor	60	switchMove amovpercmstpsraswrfldnon_turnr	zero rotation	count	16	16				16	16					reproduced	none
+other	floor	60	switchMove amovpercmstpsraswrfldnon_turnr	ready before release	count	16	16				16	16					reproduced	none
+other	floor	60	switchMove amovpercmstpsraswrfldnon_turnr	ready after release	count	16	16				16	16					reproduced	none
+other	floor	60	switchMove amovpercmstpsraswrfldnon	zero rotation	count	16	16				16	16					reproduced	none
+other	floor	60	switchMove amovpercmstpsraswrfldnon	ready before release	count	16	16				16	16					reproduced	none
+other	floor	60	switchMove amovpercmstpsraswrfldnon	ready after release	count	16	16				16	16					reproduced	none
+other	arma	60	doWatch east 90 deg	ready after release	count	8	16				9	16					reproduced	none
+other	arma	30	doWatch 90 deg empty	observed angular speed	deg/s	16	16	72.5	68.9	92.7	16	16	71.7013	71.6418	75.7895	7.25	reproduced	none
+other	arma	30	doWatch 180 deg empty	observed angular speed	deg/s	16	16	68.2	67.0	68.3	16	16	68.0057	67.9843	72.8458	6.82	reproduced	none
+other	arma	30	doWatch 0 deg at 80 m	round within 5 deg	count	18	18				18	18					reproduced	none
+other	arma	30	doWatch 90 deg at 80 m	round within 5 deg	count	7	18				11	18					not reproduced	count
+other	arma	30	doWatch 180 deg at 80 m	round within 5 deg	count	6	18				10	18					not reproduced	count
+other	arma	60	doWatch 90 deg empty	observed angular speed	deg/s	16	16	70.9	70.8	73.0	16	16	72.3618	70.4731	72.605	7.09	reproduced	none
+other	arma	60	doWatch 180 deg empty	observed angular speed	deg/s	16	16	68.1	67.5	72.8	16	16	67.8824	67.8372	73.1862	6.81	reproduced	none
+other	arma	60	doWatch 0 deg at 80 m	round within 5 deg	count	18	18				18	18					reproduced	none
+other	arma	60	doWatch 90 deg at 80 m	round within 5 deg	count	10	18				13	18					not reproduced	count
+other	arma	60	doWatch 180 deg at 80 m	round within 5 deg	count	13	18				10	18					not reproduced	count
+other	bcombat	30	doWatch 0 deg at 80 m	round within 5 deg	count	18	18				18	18					reproduced	none
+other	bcombat	30	doWatch 90 deg at 80 m	round within 5 deg	count	9	18				12	18					not reproduced	count
+other	bcombat	30	doWatch 180 deg at 80 m	round within 5 deg	count	12	18				12	18					reproduced	none
+other	bcombat	60	doWatch 0 deg at 80 m	round within 5 deg	count	18	18				18	18					reproduced	none
+other	bcombat	60	doWatch 90 deg at 80 m	round within 5 deg	count	11	18				14	18					not reproduced	count
+other	bcombat	60	doWatch 180 deg at 80 m	round within 5 deg	count	16	18				13	18					not reproduced	count

@@ -1,0 +1,13 @@
+machine	server fps	method	original conditional s	original weighted s	fresh conditional s	fresh weighted s	conditional verdict	weighted verdict
+server	60	doMove	0.88644	0.34579	0.87156	0.33999	reproduced	reproduced
+server	60	hop	0.14506	0.05043	0.12661	0.04402	reproduced	reproduced
+server	60	launch	0.80628	0.28033	0.78506	0.27296	reproduced	reproduced
+server	30	doMove	0.92456	0.36066	0.92778	0.36192	reproduced	reproduced
+server	30	hop	0.15478	0.05381	0.14572	0.05067	reproduced	reproduced
+server	30	launch	0.82567	0.28708	0.80300	0.27920	reproduced	reproduced
+headless client	60	doMove	0.92261	0.35990	0.87433	0.34107	reproduced	reproduced
+headless client	60	hop	0.18394	0.06396	0.12839	0.04464	reproduced	reproduced
+headless client	60	launch	0.86428	0.30050	0.81672	0.28397	reproduced	reproduced
+headless client	30	doMove	0.90456	0.35286	0.94428	0.36835	reproduced	reproduced
+headless client	30	hop	0.13206	0.04591	0.16944	0.05891	reproduced	reproduced
+headless client	30	launch	0.77200	0.26842	0.83378	0.28990	reproduced	reproduced
