@@ -44,7 +44,7 @@ No new command, claim or setting. `bcombat_route` gets one more entry, `planner`
 - *Two planners in parallel, the first answer wins.* The same run gives the same frame count each time, so a second planner that starts later cannot win.
 - *Only the first change.* It removes the loss at 20 and 25 in the open, and nothing in dense ground at 30 and 60, where the planner is deleted too early.
 
-**With `claude/route_planner_agent`** (held for a playtest). That branch replaces the `calculatePath` line by `createAgent` and `setDestination` and keeps the deletion line below it. This change edits the test for reuse above and the deletion line below. The merge keeps that branch's creation and this branch's `planner` entry, reuse test and deletion. That branch adds the handler before it sends the planner off, so change 4 falls away there. Its planner is no civilian, so the price above falls away with it.
+**With `claude/route_planner_agent`** (held for a playtest). That branch replaces the `calculatePath` line by `createAgent` and `setDestination` and keeps the deletion line below it. This change edits the test for reuse above and the deletion line below. The merge keeps that branch's creation and this branch's `planner` entry, reuse test and deletion. That branch adds the handler before it sends the planner off, so change 4 falls away there. Its planner is no civilian, so the price above falls away with it. *Done on that branch on 24 December, with one difference:* change 4 stays, because a scheduler that stops the script half way leaves the planner standing there unhidden ([merge](steady_travel.md#merged-with-the-longer-life-of-a-planner)).
 
 ## Implementation and verification
 

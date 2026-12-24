@@ -23,7 +23,7 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | `lib/grenade_evade.sqf` | Temporary release of bCombat restrictions for native grenade evasion |
 | `lib/stride.sqf` | Long strides: a stopped soldier on the squad's MOVE route plans his next stretch in AWARE, without an order |
 | `lib/hop.sqf` | Direct cover hops, clearance and return to normal movement |
-| `lib/route.sqf` | The way round obstacles that a hop follows to cover, from a clear lane or `calculatePath` |
+| `lib/route.sqf` | The way round obstacles that a hop follows to cover, from a clear lane or a hidden planning agent |
 | `lib/suppression.sqf` | Incoming-fire reactions, suppression PFH, recovery, stance resolver |
 | `lib/fsm.sqf` | Danger-queue processing, suppression accumulate/react |
 | `lib/task.sqf` | Task registry (`fire`, `move_to_cover`, `throw`, `peek`), priorities, cleanup, rejoin |
@@ -67,6 +67,14 @@ Keep candidate evaluation free of commands, new claims, reservations and action 
    - **A cover hold outlives its task.** After `task_move_to_cover` ends, bCombat still owns the soldier's `STOP` through the `"move"` claim in the owner record (`lib/owner.sqf`) until `bcombat_fnc_task_rejoin` releases it, or until someone else gives the soldier an order: the group's `CommandChanged` handler then releases the claim at once, without commands. The handler knows bCombat's own commands only through the claim, and the event can fire inside the command. So a bCombat command to a soldier whose claim records a `STOP` must re-take the claim first (`cover_claim_move`) or release it first (`task_rejoin`). `has_task` is false during the hold, so anything that moves or stops a soldier outside a task asks `owner_may_act` with `"move"`, which checks it. Read and write the record only through `owner.sqf`'s functions, never with `getVariable "bcombat_owner"` (tests excepted). Log every transition of an activity on the record with `bcombat_fnc_owner_log`, with the reason taken from the decision itself, so the decision log can answer "why did he do that?".
 5. **Perceived knowledge only.** Threat positions come from `bcombat_fnc_get_threat_anchor`, `bcombat_fnc_get_target_knowledge` or `getHideFrom`; for a shooter the soldier cannot place, a direction and a rough range come from `bcombat_fnc_get_fire_bearing` (the reversed velocity of its rounds and a noisy crack-thump range), for cover tests only. `getPos` of an enemy is allowed only after a visibility or knowledge check justifies it.
 6. **Mission settings are read-only.** Never write group speed mode, attack enabled state, formation, skills (other than bCombat's own suppression skill composition from the snapshot baseline), loadouts or fatigue.
+
+## Driving the body
+
+bCombat may start, steer, turn and change the posture of a soldier itself where a player's soldier could do the same at normal speed ([charter](../../AGENTS.md#1-charter-what-bcombat-is-and-is-not)). `lib/hop.sqf` is the pattern: one owner, a cleared lane, mission locks respected, a brake and a clean hand-back.
+
+- **Turn a body that is drawn with `setVectorDir`, never with `setDir`.** Arma moves a soldier on only 5 to 10 times a second and draws him in between. `setDir` drops the drawn frames in between, so he stutters on every machine. `setVectorDir`, given once right after each of his own steps, keeps them ([study](../../docs/research/movement_execution.md#turning-on-the-run), `bcombat_fnc_hop_steer`). `setDir` is for placing a soldier nobody is watching, as tests do.
+- **Playing a turn animation turns nobody.** The body study played them 64 times with no change of heading ([part G](../../docs/research/body_floor.md)).
+- **Keep to normal speed.** A turn rate, a gait and a transition are those of the animation. `setAnimSpeedCoef` stays out.
 
 ## Concurrency patterns
 

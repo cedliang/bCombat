@@ -40,6 +40,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Firing range](skill_hit_curve/README.md): hits and spotting by sub-skill, difficulty and the engine's own suppression, and every round of the fire-effect lanes, with its own launchers
 - [What ends a fire order](fire_order_release/README.md): `doFire` against `doTarget` under hold fire, ways to take an order back, and fire delivered in whole fights
 - [Arms that are truly Arma's](true_arma_arms/README.md): benchmark scenes on several builds, with bCombat off and without mods, at the same moment, one fresh mission a scene
+- [Who reaches the danger FSM's fallback](danger_fallback/README.md): captives, fleeing soldiers, passengers and others, and whether a soldier under remote control runs the danger FSM
 - [Used ground](used_ground/README.md): soldiers walking over ground where an earlier scene ended in different ways, and benchmark scenes chained against fresh
 - [What a soldier keeps when he changes machine](locality_audit/README.md): orders, locks, stance, watch and the danger FSM, on both machines
 - [Firing range](skill_hit_curve/README.md): hits and spotting by sub-skill, difficulty and the engine's own suppression, with its own launcher
@@ -48,6 +49,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Late pose after a claim](framework_compatibility/README.md), for the framework guards
 - [Frame rate and clocks](clock_margins/README.md): long frames, the two cover timers and the route planner's answers, for the ordinary test runner
 - [Maintenance sweep and route answers](sweep_and_routes/README.md): the length of a sweep and what waits for it, lost planner answers, orders under a dead leader, and the turn before a hop
+- [The first seconds of contact](../first_contact.md#how-the-review-measured-it): `arms/run.py` fights the same ambush with one arm per squad side by side (no mod, mod off, left out, bCombat, bCombat with one thing taken out) at the shipped settings, with three readers. [Trace reader](../first_contact.md#reproduce-the-study) for `bench_first_contact`, and a per-scene server-load reader from its sampler
 
 ## Reproduction
 

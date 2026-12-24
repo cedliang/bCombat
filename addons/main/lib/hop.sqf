@@ -100,7 +100,8 @@ bcombat_fnc_hop_men_in_lane = {
 	private _mid = [((_fromASL select 0) + (_toASL select 0)) / 2, ((_fromASL select 1) + (_toASL select 1)) / 2];
 	private _men = _mid nearEntities [["CAManBase"], _len / 2 + _halfWidth * 2];
 	_men select {
-		if (_x == _unit || { !alive _x } || { !isNil { _x getVariable "bcombat_route_agent" } }) then { false } else {
+		// A route planner (lib/route.sqf), his own machine's or another's, is a VirtualMan_F and no man in the way.
+		if (_x == _unit || { !alive _x } || { _x isKindOf "VirtualMan_F" }) then { false } else {
 			private _rel = (getPosASL _x) vectorDiff _fromASL;
 			private _along = (_rel select 0) * (_fwd select 0) + (_rel select 1) * (_fwd select 1);
 			private _lat = (_rel select 0) * (_fwd select 1) - (_rel select 1) * (_fwd select 0);
@@ -307,7 +308,7 @@ bcombat_fnc_hop_path_clear = {
 	if (_groundWhy != "") exitWith { _groundWhy };
 
 	// The stop slides on a little, and an animation passes through a man standing there.
-	if (_final && { ((nearestObjects [ASLToAGL _toASL, ["CAManBase"], 0.8]) findIf { _x != _unit && { alive _x } && { isNil { _x getVariable "bcombat_route_agent" } } }) >= 0 }) exitWith { "destination occupied" };
+	if (_final && { ((nearestObjects [ASLToAGL _toASL, ["CAManBase"], 0.8]) findIf { _x != _unit && { alive _x } && { !(_x isKindOf "VirtualMan_F") } }) >= 0 }) exitWith { "destination occupied" };
 	if ([_unit, _fromASL, _toASL] call bcombat_fnc_hop_man_in_lane) exitWith { "man in the way" };
 
 	if !([_unit, _fromASL, _toASL, _heights, _boxes, _hasBoxes] call bcombat_fnc_hop_capsule_clear) exitWith { "obstacle" };
@@ -465,7 +466,7 @@ bcombat_fnc_hop_probe = {
 			_points set [0, _fromASL];
 			_path = _points select [1, count _points - 1];
 			if (_moved > 0.3 && { !([_unit, _fromASL, _path select 0, _boxes] call bcombat_fnc_route_lane_clear) }) exitWith { "off the route" };
-			if (((nearestObjects [_destAGL, ["CAManBase"], 0.8]) findIf { _x != _unit && { alive _x } && { isNil { _x getVariable "bcombat_route_agent" } } }) >= 0) exitWith { "destination occupied" };
+			if (((nearestObjects [_destAGL, ["CAManBase"], 0.8]) findIf { _x != _unit && { alive _x } && { !(_x isKindOf "VirtualMan_F") } }) >= 0) exitWith { "destination occupied" };
 			// The first strides, as the checks of the running hop will see them.
 			private _start = createHashMapFromArray [["route", _points], ["leg", 0], ["boxes", _boxes]];
 			[_unit, _start] call bcombat_fnc_route_aim;
@@ -726,7 +727,8 @@ bcombat_fnc_hop_start = {
 	// MOVE off is what frees the soldier from the planner. PATH stays on: the run needs no more (VR probe), and a
 	// mission that locks him with it, as garrison scripts do, stops the hop. TARGET and AUTOTARGET off keep standalone hops
 	// from fighting engine target turns mid-run (already off for task_move_to_cover, so save_ai_state won't duplicate).
-	// Speed 20 keeps the vanilla danger fallback's Stop_to_fire from pinning him, as it does for the cover doMove.
+	// Speed 20 is above every gait, so it slows nobody. It marks the speed as bCombat's: contact cover accepts 20 during
+	// a hop, and the restore leaves the speed alone if a mission has set another one meanwhile.
 	[_unit, "bcombat_hop_ai_state", ["MOVE", "TARGET", "AUTOTARGET"], _speedCap < 0, 20] call bcombat_fnc_save_ai_state;
 	if (_speedCap < 0) then { _unit forceSpeed 20; };
 	_unit setUnitPosWeak (_plan get "stance");

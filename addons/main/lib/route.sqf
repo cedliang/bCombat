@@ -6,8 +6,8 @@
 // A direct hop (lib/hop.sqf) moves him by animation, which nothing holds, but sees no further than two straight legs.
 // This file finds the whole way, so that a hop can follow it.
 //
-// The way is the straight line where a man's width of it is clear, else a route from calculatePath, which plans on a
-// hidden agent that knows no enemy and vanishes within a second.
+// The way is the straight line where a man's width of it is clear, else a route planned by a hidden agent that knows no
+// enemy and vanishes within a few frames.
 //
 // Pushing the engine's own movement along the route instead (setDestination every frame) works only on a slow server:
 // at 60 frames a second and more the running order overwrites every write and the soldier stutters (VR probes at 30 to
@@ -37,9 +37,9 @@ bcombat_route_see = 3.5;
 bcombat_route_shorten_checks = 32;
 // Within this distance of the leg he is on, a point further along the same leg needs no check.
 bcombat_route_lane = 0.5;
-// calculatePath takes frames, not seconds, to answer: 2 as a rule and up to 20 among houses, at 20 to 60 frames a second
-// (VR probes), or now and then never. So a planner lives this many seconds and this many frames, and the soldier stops
-// waiting for him after answer_time seconds.
+// The planning agent takes frames, not seconds, to answer: 2 to 4 as a rule and up to 20 among houses, at 20 to 60 frames
+// a second (VR and Altis probes), or now and then never. So he lives this many seconds and this many frames, and the
+// soldier stops waiting for him after answer_time seconds.
 bcombat_route_planner_life = [0.15, 20];
 bcombat_route_answer_time = 0.4;
 // Held: no headway for this long, before his first step and after it. Getting up and turning takes the engine up to
@@ -106,7 +106,7 @@ bcombat_fnc_route_on_path = {
 	params ["_agent", "_path"];
 
 	(_agent getVariable ["bcombat_route_for", []]) params [["_unit", objNull], "_request"];
-	// The engine calls back twice, once without a route.
+	// The engine can also call back without a route.
 	if (isNull _unit || { count _path < 2 }) exitWith {};
 	_agent setVariable ["bcombat_route_for", nil];
 	deleteVehicle _agent;
@@ -152,21 +152,30 @@ bcombat_fnc_route_request = {
 	private _boxes = [_unit, ASLToAGL ((_from vectorAdd _to) vectorMultiply 0.5), _dist / 2 + 8] call bcombat_fnc_hop_boxes_collect;
 	_request set ["boxes", _boxes];
 	if ([_unit, _from, _to, _boxes] call bcombat_fnc_route_lane_clear) exitWith { _request set ["points", [_from, _to]]; _request };
-	private _agent = objNull;
-	// In one go: a busy scheduler can stop the asking script at any line, and the answer may come two frames later.
+	// The planner is an agent of the Zeus entity's class, VirtualMan_F: side LOGIC, which no side's presence trigger
+	// counts and nobody fights. He plans from where he stands, so he stands exactly where the soldier does. calculatePath
+	// plans on a hidden civilian instead, whom a Civilian present trigger sees, and who is moved onto the cover with the
+	// answer. That civilian lives on one machine. This agent is created on every machine for a few frames. An enemy there
+	// learns nothing from him about the soldier, out of sight or not (VR probes, December 2026).
+	// In one go: a busy scheduler can stop the asking script at any line, and he then stood there unhidden and idle for up
+	// to 9 frames (VR probe). His deletion is arranged in the same go, as the engine does not remove him and the end of the
+	// soldier's task terminates the script.
 	isNil {
-		_agent = calculatePath ["man", "CARELESS", ASLToATL _from, ASLToATL _to];
-		_agent addEventHandler ["PathCalculated", { _this call bcombat_fnc_route_on_path; }];
-		// It is a man to whoever looks for one in the way, stands on the spot, and stays until the frame after its deletion.
+		private _agent = createAgent ["VirtualMan_F", ASLToATL _from, [], 0, "CAN_COLLIDE"];
+		_agent setPosASL _from;
+		// Hidden, he neither blocks sight nor collides. Only the server can hide him everywhere.
+		if (isServer) then { hideObjectGlobal _agent } else { hideObject _agent };
+		_agent allowDamage false;
+		_agent setBehaviour "CARELESS";
+		// The checks for men in the way skip VirtualMan_F. The mark is for the tests, which look for him.
 		_agent setVariable ["bcombat_route_agent", true];
 		_agent setVariable ["bcombat_route_for", [_unit, _request]];
 		_request set ["planner", _agent];
-		// It is a civilian standing on the cover, whom a mission's trigger can see. Without an answer the engine would leave
-		// him there a while. He cannot wait elsewhere: the route starts from where he is.
-		_agent allowDamage false;
+		_agent addEventHandler ["PathCalculated", { _this call bcombat_fnc_route_on_path; }];
+		_agent setDestination [ASLToATL _to, "LEADER PLANNED", true];
+		[{ isNull (_this select 0) || { time >= (_this select 1) && { diag_frameNo >= (_this select 2) } } }, { deleteVehicle (_this select 0); },
+			[_agent, time + (bcombat_route_planner_life select 0), diag_frameNo + (bcombat_route_planner_life select 1)]] call CBA_fnc_waitUntilAndExecute;
 	};
-	[{ isNull (_this select 0) || { time >= (_this select 1) && { diag_frameNo >= (_this select 2) } } }, { deleteVehicle (_this select 0); },
-		[_agent, time + (bcombat_route_planner_life select 0), diag_frameNo + (bcombat_route_planner_life select 1)]] call CBA_fnc_waitUntilAndExecute;
 	_request
 };
 

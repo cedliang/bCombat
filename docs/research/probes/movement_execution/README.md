@@ -21,6 +21,17 @@ python3 $P/run.py turn --window 5 --case near,far --rotations 1 --fps 144 --out 
 python3 $P/run.py task --mode normal --window 12 --case arrive-block-drawn --rotations 2 --fps 60 --out $O/drawn && python3 $P/drawn.py now=$O/drawn
 ```
 
+Who plans a route, and what planning costs where it is crowded. What is still open is in the [handoff](HANDOFF.md). `--world Altis` packs the mission for Altis with [world_Altis.sqm](world_Altis.sqm) and mounts it under that name, which the harness itself cannot do. It needs an absolute `--out`.
+
+```sh
+python3 $P/run.py planner --mode normal --case wall,long,clutter,enemy --fps 60 --rotations 1 --param "cp,virt,virtshow,own|20" --out $O/planner
+python3 $P/run.py planner_hc --mode normal --case wall,long --fps 60 --rotations 1 --param "cp,virt|15" --out $O/planner_hc
+python3 $P/run.py route_cost --mode normal --world Altis --case kavala,pyrgos,athira,sofia --fps 60 --rotations 1 --param 40 --timeout 900 --out $PWD/$O/cost
+python3 $P/run.py planner_reveal --mode normal --case fence,aside --fps 60 --rotations 2 --param "none,cp,virt,virt1s,virtout,virthide,own,man4s|4" --timeout 1200 --out $O/reveal && python3 $P/reveal.py $O/reveal
+python3 $P/run.py shorten_walk --mode normal --world Altis --case towns --rotations 1 --timeout 1500 --out $PWD/$O/walks && python3 $P/shorten.py $O/walks
+python3 $P/run.py zeus --mode normal --case wall --fps 60 --rotations 1 --param "cp,virt|20" --timeout 600 --out $O/zeus
+```
+
 **`--fps` matters.** It connects a headless client and caps the server at that rate. Without a client an empty dedicated server runs at 30 frames a second whatever the cap.
 
 | Probe | Question |
@@ -37,5 +48,13 @@ python3 $P/run.py task --mode normal --window 12 --case arrive-block-drawn --rot
 | [probe_turn.sqf](probe_turn.sqf), read by [turns.py](turns.py) | Which way of turning a runner keeps him smooth on screen, for his owner and for a client? |
 | [probe_snap.sqf](probe_snap.sqf) | Does a soldier jump back onto an old path after a hop under an `ATTACK`? |
 | [probe_lock.sqf](probe_lock.sqf) | `disableAI "PATH"` and `"MOVE"` during the run |
+| [probe_planner.sqf](probe_planner.sqf) | Which carrier plans a route without showing a mission a man who is not there? Triggers, lists, init handlers and the other machine |
+| [probe_planner_hc.sqf](probe_planner_hc.sqf) | The same for a soldier of the headless client, as the server sees it |
+| [probe_route_cost.sqf](probe_route_cost.sqf) | Milliseconds per route request and per shortening in Altis towns or dense VR clutter, and how long each carrier takes to answer |
+| [probe_cpclass.sqf](probe_cpclass.sqf) | What `calculatePath` given an exact class creates, and what its init handlers run on |
+| [probe_route_rate.sqf](probe_route_rate.sqf) | How many planners the squad ambush of `bench_steady_travel` makes |
+| [probe_zeus.sqf](probe_zeus.sqf) | Would a curator with the usual automatic additions, or an ACE-style init handler, meet a planner? |
+| [probe_planner_reveal.sqf](probe_planner_reveal.sqf), read by [reveal.py](reveal.py) | Does a headless client's planner teach an enemy of the server where an unseen soldier is? Also `combat` and `close` as cases |
+| [probe_shorten_walk.sqf](probe_shorten_walk.sqf), read by [shorten.py](shorten.py) | Do soldiers arrive as well along a route whose shortening was stopped at the bound? `towns` on Altis, `fields` on VR |
 
 In the rows the arm with route hops is called `steer`, after the prototype it replaced. The steering prototype itself and the probes for its first step, crouch and write order are at `ed39973`.

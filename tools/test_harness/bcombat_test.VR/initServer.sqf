@@ -148,6 +148,7 @@ private _bench = [
 	["bench_waypoint", "bench\bench_waypoint.sqf"],
 	["bench_formation", "bench\bench_formation.sqf"],
 	["bench_stride", "bench\bench_stride.sqf"],
+	["bench_first_contact", "bench\bench_first_contact.sqf"],
 	["bench_night", "bench\bench_night.sqf"],
 	["bench_prefire", "bench\bench_prefire.sqf"],
 	["bench_contact", "bench\bench_contact.sqf"],

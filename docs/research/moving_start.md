@@ -1,0 +1,89 @@
+# The soldier who is already moving when he needs cover
+
+[Research queue](README.md) · Brief written 24 December 2026 by the coordinator · Tested ref: *not started* · Branch for the work: `claude/moving_start` from `origin/master`
+
+## Answer
+
+**Untested.** This page is a brief. Whoever takes it replaces this section with the answer.
+
+## Question and scope
+
+**Why this.** The [body study](body_floor.md) measured starts from rest. In the fights of the [close-contact study](close_contact.md#the-still-second-of-a-run), 2,483 of 4,481 cover requests came from a soldier who was already moving, and a direct hop was the first order for 17% of them, against 62% of the 1,711 who stood still. 1,620 moving soldiers, 1,443 of them upright, were refused a hop for "no room to blend" and given `doMove` ([the coordinator's reading](../workpad/body_round.md#the-body-study-reviewed)). The rule that refuses them, `bcombat_fnc_hop_can_join` in [`predicates.sqf`](../../addons/main/lib/predicates.sqf), protects the cleared lane: a moving man carries his stride into the new animation. It refuses any sideways or backward gait, any goal nearer than one second of travel, and any goal more than about 43° off his heading at a run. From rest `doMove` gains 2 m toward a goal ahead in 0.9 s, beside in 1.7 to 2.5 s and behind in 3.1 to 3.4 s, and a hop takes 1.0 to 1.6 s in any direction. **From a moving start nothing is measured.**
+
+**The decision this feeds.** Whether the cover executor should take over a moving soldier, how, and under which guards. And what a move to cover costs from motion, so that the cover decision can price it. Nothing is built into the mod here: `addons/` stays as it is, and a prototype lives in the probe's own mission.
+
+**The line** ([charter](../../AGENTS.md#1-charter-what-bcombat-is-and-is-not), [code guide](../../addons/main/AGENTS.md#driving-the-body)). Normal animation speed, nothing a player's soldier could not do, never aim for him. A body that is drawn is turned with `setVectorDir` right after each of his own steps, never with `setDir`.
+
+### Part 1: what a moving soldier's request looks like in a fight
+
+Observe shipped bCombat in fights, at normal speed. The [arms probe](probes/first_contact/arms/run.py) on master already wraps the cover functions and runs nine squads a mission; extend a copy of it or write a reader beside it. Scenes at 80 m and at 200 m, with low cover, with walls that hide a standing man, and with none.
+
+For every cover request record, at the request: the soldier's speed, the heading of his motion and of his body, stance, animation state, overall damage and leg damage; the bearing of the chosen cover from his motion and from his facing, and its distance; what the dry run of the hop answered, with its reason for a refusal; and the first order he was given. Then, until he arrives, is called off or dies: the time to be 0.5 m and 2 m nearer the cover, the time he spends below 0.5 m/s and when, the time to arrive, the hits he takes, and how it ended.
+
+Report the requests by motion, by first order, by the bearing and distance of the cover, and by stance. For the moving soldiers who were refused, show where the time goes after the order. Say how much of the "walk ordered, body not yet moving" of the close-contact study this accounts for.
+
+Three side counts from the same records:
+
+- **The wounded.** How many requests refused as wounded had leg damage below 0.5? A soldier with overall damage of 0.7 and sound legs runs at full speed, and the hop refuses him.
+- **A leader moving to cover.** 304 requests were refused for it. What follows for those soldiers, and why does the rule exist? Read the code and its history, and say what is inferred.
+- **The crouch.** How many hops start from an upright soldier, still or moving?
+
+### Part 2: three ways to start from motion
+
+A controlled probe on the VR map, at normal speed. A soldier moves along a clear lane at a steady gait: an upright walk, an upright run and a crouched run. A cover point is then named at 0°, 45°, 90°, 135° and 180° from his motion, at 3, 6 and 10 m. Compare:
+
+1. **bCombat today:** what the cover move does with that request, hop or `doMove` as it decides.
+2. **Arma's soldier:** plain `doMove`, with no mod.
+3. **Brake, then hop:** stop him, then hop from rest. `claude/leaderless_cover` already does this for a squad without a leader ([the coordinator's review](../workpad/evening_round.md#the-soldier-without-a-leader-the-prototype-under-review); its own plan is `docs/plans/leaderless_cover.md` on that branch). Read how it brakes, and what it found about a man set back onto his old path.
+4. **Carry the stride:** start the hop from motion, where a check of the ground he would actually sweep, from his speed and the hop's turn rate, finds it clear. Use the diagonal gaits where they fit.
+
+And for a soldier who is upright: the hop as it is, which puts him into the crouched run, against an upright run that crouches on arrival.
+
+Measure, for each cell: time to be 0.5 m and 2 m nearer; time to stand at the cover; the farthest he strays from the straight line and from the ground the method checked; how far he slides at the stop; the largest change of position in one frame, which shows a man set back onto an old path; whether he then accepts a fresh order and has his AI features back; and how evenly he turns, as frames with a change of heading and the largest change in one frame. Then repeat the cells that matter with a wall end or a squadmate inside the ground he would sweep: a method must refuse or brake there, and you must show that it does.
+
+A squad on a `MOVE` waypoint is the case that matters. Show for the methods that drive the body what the soldier does once the cover move ends: does he follow his waypoint again?
+
+### Out of scope
+
+Changing the mod. Changing which cover is chosen. Running any of it accelerated. Indoors, bridges and piers. Whether running upright costs more hits than it saves in time is a fight question: say what a fight panel for it would need, and do not run one.
+
+### When to stop
+
+When Part 1's tables are filled from at least 64 missions and Part 2 has a number, or the reason it could not be measured, in every cell. A method that cannot be made to hand back cleanly is recorded as that, with what went wrong.
+
+## Prior evidence
+
+- [The body study](body_floor.md), parts C, D and F, with its probes and its [timing helper](probes/body_floor/README.md).
+- [Close contact](close_contact.md): where 4,481 runs spent their time.
+- [Movement execution under fire](movement_execution.md) and [Keep Moving Under Fire](../plans/steady_travel.md): how hops run, turn and hand back, and what was seen and left alone.
+- [`hop.sqf`](../../addons/main/lib/hop.sqf), [`predicates.sqf`](../../addons/main/lib/predicates.sqf) and `bcombat_fnc_task_move_to_cover` in [`task.sqf`](../../addons/main/lib/task.sqf).
+- [Command ownership](../command_ownership.md) for who may move a soldier and how it is given back.
+
+## Method
+
+- **Follow the [research workflow](README.md#run-one-investigation)** and load the [testing skill](../../.agents/skills/bcombat-testing/SKILL.md) before any run. Probes are opt-in, live under `docs/research/probes/moving_start/`, and each figure replays by one command given in a README there.
+- **Write the criteria before the runs** and commit them: what gain in seconds, over which share of Part 1's moving requests, at what straying and with how many clean hand-backs, would make a method worth building. Adjust them only before the runs.
+- **Calibrate.** Show that the soldier really moves at the stated gait when the cover is named, and that the measurement tells a method that works from one that does not.
+- **Denominators.** At least 16 trials a cell in Part 2, more where the spread is wide. Attempted, valid and excluded, with the reason for each exclusion. A missing crossing is missing, never zero.
+- **Frame rate and machine.** Part 2 at 30 and at 60 server frames a second, and its main cells once with the soldier on a Headless Client.
+- **Compare what ran at the same moment.** The host is shared.
+- **Ground.** Follow the [rule for test ground](../../tools/AGENTS.md).
+- **Engine facts are verified, not remembered** ([how](../../AGENTS.md#4-engine-facts-verify-dont-guess)).
+
+## What to hand back
+
+In this page, in place of the brief's "Answer":
+
+1. **The answer:** is a moving takeover worth building, which method, for which requests, and what it would gain a cover run, with the share of requests it reaches.
+2. **Part 1's tables**, and the three side counts.
+3. **Part 2's table:** gait, bearing, distance and method, with the times, the straying, the slide and the hand-back.
+4. **For the method you recommend:** the sequence of commands that started and ended it cleanly, the guards it needs, and every case where it had to refuse.
+5. **Costs from a moving start** in the form the [decision model](../decision_roadmap.md#what-the-body-can-deliver) can use.
+6. **What could not be measured**, with the smallest next check.
+7. A results file with one line a measured cell and its replay command.
+
+Separate what was run from what was read. Commit to `claude/moving_start` and push that branch. No merge into `master` and no pull request: the coordinator reviews and recounts the hand-back.
+
+## Resume
+
+Not started.

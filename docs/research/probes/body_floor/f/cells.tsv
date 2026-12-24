@@ -1,0 +1,231 @@
+part	action	arm	stance	method	server fps	machine	valid	attempted	median s	min s	max s	build	replay command
+F	first matching state	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.166	0.033	0.364	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.364	0.232	0.564	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.7785	0.63	0.96	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.597	0.596	0.631	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	2.787	2.655	2.952	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.199	0.033	0.298	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.415	0.331	0.498	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.795	0.696	0.894	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.596	0.596	0.629	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	2.4055	2.29	2.522	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.7125	0.597	1.727	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.5145	0.398	1.527	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.9105	0.795	1.925	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.598	0.596	0.829	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	2.8365	2.488	3.714	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.132	0.033	0.364	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.597	0.432	0.762	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	1.128	0.894	1.262	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.597	0.594	0.795	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	3.531	3.381	3.747	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.828	0.63	0.927	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.498	0.331	0.531	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	1.027	0.828	1.128	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.994	0.994	1.027	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	3.084	2.952	3.15	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.232	0.033	0.397	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	1.2415	1.092	1.39	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	3.6425	3.476	3.808	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.597	0.597	0.796	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	5.83	5.697	6.128	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.1155	0.033	0.364	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	1.125	0.993	1.191	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	3.112	3.012	3.178	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.596	0.596	0.795	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	4.934	4.802	5.366	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.149	0.066	0.331	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.86	0.728	0.926	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	2.052	1.919	2.118	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.598	0.597	0.599	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	3.311	3.112	3.443	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.298	0.066	0.893	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.9425	0.695	1.291	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	2.085	1.919	2.283	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.598	0.597	0.631	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	3.4265	3.277	3.709	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.216	0.033	0.3	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.8505	0.665	0.933	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	2.0115	1.829	2.095	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	2.0115	1.829	2.095	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.132	0.033	0.366	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.8505	0.699	1.033	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	1.995	1.863	2.161	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	1.995	1.863	2.161	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0.132	0.033	0.333	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0.801	0.632	1.066	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	1.995	1.896	2.128	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	1.995	1.896	2.128	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0.132	0.033	0.233	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0.2485	0.199	0.365	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0.8455	0.796	0.962	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	2.056	1.989	2.156	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	2.056	1.989	2.156	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0.166	0.033	0.365	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0.1825	0.066	0.332	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0.8455	0.63	0.995	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	2.056	1.923	2.156	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	2.056	1.923	2.156	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0.1165	0.033	0.265	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0.199	0.066	0.332	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0.861	0.728	0.927	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	2.0025	1.886	2.119	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	2.0025	1.886	2.119	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0.166	0.033	0.332	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0.1495	0.1	0.398	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0.828	0.662	0.993	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	2.036	1.953	2.186	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0.1495	0.033	0.232	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0.234	0.033	0.366	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0.8485	0.731	0.965	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	2.027	1.861	2.159	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0.133	0.033	0.3	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	16	16	0.15	0.033	0.234	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	16	16	0.498	0.333	0.698	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	16	16	1.099	0.932	1.298	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.225	0.033	0.322	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.466	0.37	0.547	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.869	0.772	0.935	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.597	0.596	0.613	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	2.851	2.683	2.907	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.129	0.033	0.354	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.547	0.402	0.595	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.8285	0.708	0.984	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.598	0.597	0.615	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	2.4335	2.215	2.586	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.732	0.595	0.935	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.523	0.386	0.628	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.9265	0.788	1.033	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.598	0.596	0.806	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	2.626	2.458	2.94	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.137	0.049	0.354	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.579	0.483	0.756	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	1.122	0.951	1.243	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.599	0.599	0.615	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	3.531	3.362	3.636	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0.804	0.644	0.951	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0.426	0.306	0.644	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	1.009	0.853	1.146	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	1	0.999	1.001	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	3.021	2.907	3.183	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.08	0.032	0.371	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	1.1995	1.127	1.372	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	3.593	3.529	3.772	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.596	0.595	0.79	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	5.793	5.736	6.172	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.144	0.032	0.322	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	1.159	0.999	1.273	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	3.16	2.999	3.272	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.596	0.595	0.612	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	5.019	4.802	5.124	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.112	0.048	0.371	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.815	0.695	0.999	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	1.977	1.76	2.178	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.5955	0.595	0.611	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	3.248	3.095	3.401	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.775	0.08	1.015	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.991	0.727	1.208	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	2.161	1.776	2.404	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.595	0.594	0.612	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	3.561	3.176	3.804	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.128	0.064	0.321	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.869	0.723	1.014	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	2.005	1.901	2.112	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	2.005	1.901	2.112	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.104	0.032	0.24	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.779	0.61	1.03	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	2.013	1.869	2.079	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	2.013	1.869	2.079	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.152	0.048	0.386	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.836	0.626	0.998	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	2.046	1.901	2.192	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	2.046	1.901	2.192	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.128	0.048	0.224	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0.161	0.064	0.355	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0.888	0.725	1	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	2.006	1.884	2.158	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	2.006	1.884	2.158	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0.121	0.032	0.355	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0.121	0.032	0.355	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0.789	0.613	1.032	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	2.022	1.932	2.158	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	2.022	1.932	2.158	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0.145	0.048	0.242	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.17	0.032	0.227	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.878	0.614	1	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	2.007	1.934	2.111	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	2.007	1.934	2.111	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.089	0.016	0.243	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0.154	0.032	0.211	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0.766	0.694	0.984	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	2.039	1.901	2.161	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0.138	0.032	0.243	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0.16	0.048	0.24	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0.835	0.69	1.029	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	2.016	1.887	2.096	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0.12	0.032	0.368	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	0.184	0.032	0.24	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	0.529	0.32	0.706	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	land beyond slab	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	1.134	0.932	1.303	plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	both foot points above slab	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	0	16				plain 2.22.154089	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.1	0.033	0.333	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.5	0.366	0.668	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.899	0.767	1.064	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.6	0.569	0.63	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	2.696	2.564	2.861	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.1	0.033	0.201	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.5	0.433	0.635	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	1.064	0.866	1.231	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.597	0.596	0.797	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	3.3095	3.259	3.427	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.145	0.049	0.226	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.5395	0.435	0.628	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.9425	0.837	1.032	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.597	0.595	0.613	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	2.713	2.497	2.836	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	first matching state	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.097	0.032	0.242	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	first 0.5m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.531	0.451	0.724	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	first 2m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	1.056	0.87	1.304	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	brake to rest	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.597	0.596	0.613	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py
+F	issue to rest	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	3.335	3.254	3.528	2.22.154089 CBA 3.20.0.261124 bCombat 58724f7	python3 docs/research/probes/body_floor/f/run.py

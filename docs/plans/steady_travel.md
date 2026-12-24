@@ -1,12 +1,12 @@
 # Keep moving to cover under fire
 
-[Roadmap](../decision_roadmap.md#mission-compatibility-and-reliability) · Merged in `9dedbdf` on 23 December 2026, unreleased · [Integration](#integration-on-master) · Base `9c64f6f` (`codex/voluntary_positioning_synthesis`), merged with master `b77d682` · Work `claude/movement_execution` at `3763ed8`
+[Roadmap](../decision_roadmap.md#mission-compatibility-and-reliability) · Merged in `9dedbdf` on 23 December 2026, unreleased · [Integration](#integration-on-master) · Base `9c64f6f` (`codex/voluntary_positioning_synthesis`), merged with master `b77d682` · Work `claude/movement_execution` at `3763ed8` · Follow-up `claude/route_planner_agent` on master `c95a855`, [who plans a route](#follow-up-who-plans-a-route)
 
 ## Decision and scope
 
 A soldier on the way to cover often stops upright in the open for several seconds when a new enemy opens fire. The task then times out and he has spent the most dangerous seconds of the fight standing still. Earlier work put this down to the engine and left it there.
 
-The [movement execution study](../research/movement_execution.md) agrees on the cause and finds a way past it. **A direct hop can follow a planned route of any shape.** The engine cannot hold a hop, and `calculatePath` supplies the way round walls. This change uses such hops in two places in the existing cover task. It decides nothing new about when or where to take cover.
+The [movement execution study](../research/movement_execution.md) agrees on the cause and finds a way past it. **A direct hop can follow a planned route of any shape.** The engine cannot hold a hop, and the engine's planner supplies the way round walls. This change uses such hops in two places in the existing cover task. It decides nothing new about when or where to take cover.
 
 Unchanged: the choice of cover, admission, priorities, the ordinary hop of up to 12 m, voluntary positioning except when the engine holds the walk, Contact Cover, group waypoints, and every walk indoors, off the terrain or beyond 60 m.
 
@@ -29,9 +29,9 @@ Unchanged: the choice of cover, admission, priorities, the ordinary hop of up to
 | New order, waypoint edit, `disableAI "PATH"`, captive or bCombat disabled during the hop | The hop ends and the order stands | Orders come first |
 | `disableAI "MOVE"` during the hop | Not noticed. He runs on to the cover and the lock is lifted | Existing limit of hops, see below |
 
-The way is the straight line where a man's width of level ground is clear, otherwise the route from `calculatePath`, shortened where he can cut across. He runs to a point 1.5–5 m ahead on the route, chosen so that the line to it is clear of walls. Runs longer than 12 m are upright.
+The way is the straight line where a man's width of level ground is clear, otherwise a route planned by a hidden agent, shortened where he can cut across. He runs to a point 1.5–5 m ahead on the route, chosen so that the line to it is clear of walls. Runs longer than 12 m are upright.
 
-**Ownership.** The cover task owns the hop and its `"move"` claim. The first stride passes the same unscheduled `cover_launch` check as every other launch. A takeover ends when the walk's own `doMove` disappears before arrival, which is how a `doFollow` shows while `MOVE` is off. Cleanup, hand-back and locality loss go through the existing `hop_end` and `hop_stop`. The route record and the agent are local to the machine. See [command ownership](../command_ownership.md).
+**Ownership.** The cover task owns the hop and its `"move"` claim. The first stride passes the same unscheduled `cover_launch` check as every other launch. A takeover ends when the walk's own `doMove` disappears before arrival, which is how a `doFollow` shows while `MOVE` is off. Cleanup, hand-back and locality loss go through the existing `hop_end` and `hop_stop`. The route record is local to the machine. The planning agent is created by the soldier's machine, which deletes it. See [command ownership](../command_ownership.md).
 
 **Rejected.** Each was measured in the [study](../research/movement_execution.md#what-was-tried).
 
@@ -166,7 +166,7 @@ The maintainer played `7198291` on 22 December in a hosted game with Zeus. Movem
 ### Remaining limits
 
 - `disableAI "MOVE"` during a run is not seen, and is lifted at the end.
-- Planning a route puts a hidden civilian into the mission for a few frames, which a presence trigger can see. See [integration](#integration-on-master). Open before a release.
+- Planning a route puts a hidden Game Logic agent on the soldier's spot for a few frames, on every machine. Side triggers do not count him. **Anybody** and **Game Logic present** triggers over the soldier count one more, and `EntityCreated` handlers see him. See the [follow-up](#follow-up-who-plans-a-route).
 - Getting up from prone and turning still takes up to 1.9 s.
 - Indoors, on bridges and beyond 60 m the engine walks.
 - Under an `ATTACK` the engine can also run a soldier away from his cover. He makes headway, so nothing takes over, and the walk times out as before.
@@ -207,11 +207,121 @@ An **Anybody present** trigger over a soldier is already on because of him. A **
 
 **Not checked.** Nobody has watched the turning fix. Towns, slopes and a client's view on a dedicated server are unseen. The first playtest was a hosted game with Zeus.
 
+## Follow-up: who plans a route
+
+*23 December 2026 · `claude/route_planner_agent` from master `c95a855` · contributor's delivery, not yet reviewed.*
+
+### Recommendation
+
+When a wall stands between a soldier and his cover, bCombat asks Arma for a way round it. Arma needs somebody to plan the way for. For a few frames a hidden helper stands on the soldier's spot and is then deleted. The question is who that helper is.
+
+**Use this branch's helper for every soldier, and merge the [bound on shortening](#after-the-merge-a-bound-on-shortening-a-route) first.** It removes the one fault a mission is likely to notice, and an enemy learns nothing from it.
+
+| | Today on master: a hidden civilian | This branch: a hidden helper of side Game Logic |
+| --- | --- | --- |
+| **What a mission maker would notice** | A **Civilian present** trigger over a fight can fire with no civilian there. It happened on about one planned run in eleven with a trigger's normal settings. Twelve soldiers in a fight plan 8–14 such runs a minute, so within a minute it is more likely than not (*calculated*). If no answer comes, the civilian also stands on the cover for up to 0.2 s | Triggers for civilians or for either side never count the helper. **Anybody present** lists one more, but it is on already because of the soldier. **Game Logic present** can fire, which few missions use on foot soldiers (*inferred*) |
+| **What an enemy could learn** | Nothing | Nothing. In 128 trials with a soldier hidden behind sandbags, no enemy came to know him, turned to him, aimed or fired. When a real soldier stood up in the same place, 120 of 128 did |
+| **What it costs** | No network traffic. Planning takes 5 ms, 14 at worst, in towns | One object created and deleted on every machine per planned run, about one a minute for each soldier in a fight. Its size on the network is not measured. Planning takes 2 ms, 9 at worst |
+| **With other mods** | Nothing runs for him | ACE's start-up code for new soldiers runs for him on one machine. With **Auto Add Objects** of ACE or Zeus Enhanced on (off by default in both), Zeus lists him for a few frames when the server controls the soldier, and an empty entry stays behind |
+
+**What I would do.** Merge the bound now, as it helps with either helper. Then play a hosted fight round walls with Zeus and ACE loaded and **Keep Moving Under Fire** on. If the RPT stays free of errors that name `VirtualMan_F` and Zeus shows no flicker beside running soldiers, merge this branch. If Zeus does flicker with **Auto Add Objects** on, two lines keep the helper off its list (see [Zeus and ACE](#what-was-measured)).
+
+**What would change my mind.** An error from a mod you use, or a server with several hundred soldiers in contact where the extra objects show in the network load. Then go back to the civilian. The third way, the new helper for the server's own soldiers and the civilian for the rest, keeps the false trigger for every soldier on a headless client and needs both sets of code and tests.
+
+### What changed
+
+`bcombat_fnc_route_request` creates a `VirtualMan_F`, the class of Zeus's own entity, with `createAgent` on the soldier's exact spot. He is hidden, with `hideObjectGlobal` on the server and `hideObject` elsewhere, cannot be hurt, is CARELESS and is asked `setDestination [cover, "LEADER PLANNED", true]`. `PathCalculated` brings the route to the same handler as before. Giving up after 0.4 s and locality are unchanged. How long he lives and when a soldier asks again are master's since the [merge](#merged-with-the-longer-life-of-a-planner). The checks for men in the way in `lib/hop.sqf` skip `VirtualMan_F`, so a planner of another machine never blocks a hop. The line-of-fire check already skipped that class. The other checks for people nearby may count him, but only on the spot of a soldier they count anyway (*read in code*).
+
+### What was measured
+
+Details are in the study: [thirteen carriers](../research/movement_execution.md#who-plans-the-route), [the second round](../research/movement_execution.md#second-round-an-exact-class-the-servers-view-the-traffic-zeus-and-ace), [the enemy](../research/movement_execution.md#third-round-what-an-enemy-learns-from-a-planner) and [cost](../research/movement_execution.md#cost). VR at 62 frames a second unless stated. Triggers were evaluated every frame / on the default 0.5 s.
+
+| | `calculatePath` | `VirtualMan_F` |
+| --- | --- | --- |
+| Answers, 104 requests round a wall, a barrier and clutter | 104, in 1–4 frames | 104, in the same frames, the same route |
+| **Civilian present** over the soldier | 78 of 78 / 5 of 78 | **0** |
+| His own side's trigger, counting anyone but him | 0 | 0 |
+| **Anybody present**, counting anyone but him | 78 of 78 / 6 of 78 | 78 of 78 / 8 of 78 |
+| **Game Logic present** over him | 0 | 78 of 78 / 6 of 78 |
+| On the cover | When no answer came | Never |
+| Other machines | Nothing | Created on each, 1.5–7 frames a request. Hidden there only when the server makes him |
+| `EntityCreated`, extended init handlers | Owner, no init | Every machine. `Init` and `InitPost` on the owner only, except where handlers exclude `VirtualMan_F`, as bCombat's do |
+| `allUnits`, `units` | Not listed | Not listed |
+| Answers later than 0.15 s, asked once more undeleted in Altis towns | 33 of 507 | 7 of 507 |
+
+**The enemy.** A headless client's planner is unhidden on the server for his 3–7 frames. `probe_planner_reveal` put an enemy of the server opposite a soldier he had never seen, 1,024 trials in eight arms:
+
+- The helper changed nothing in what the enemy knew of the soldier, where he aimed, whom he targeted or whether he fired, in 0 of 128 trials each. Even one that stood for a second changed nothing.
+- `knowsAbout` gives 4 for the helper from the first frame. It does so for one behind a concrete wall, for one hidden on every machine, and for the sandbag fence. It is no sign that he was seen, and he never counts among the enemies.
+- After his deletion one empty entry stays in `targets` for up to 1.1 s, without a place or a class.
+
+**A choice that does not exist.** `calculatePath` given an exact class still plans on the civilian. Triggers saw him on 60 of 60 requests each with `VirtualMan_F` and the soldier's own class, and the class's `Init` handlers run on him besides.
+
+**Rejected carriers.** An agent of the soldier's own class answers as well but counts for his side's trigger. One kept agent per machine kept the triggers at his parking spot on all mission long. Hiding the planner on every machine from `EntityCreated` works and is not needed.
+
+**Zeus and ACE.** `probe_zeus`, and read from the sources of ACE and Zeus Enhanced, which were not run.
+
+- Plain Zeus never receives the agent. A mission script that hands `allMissionObjects` to Zeus on every frame catches both kinds of helper.
+- **Auto Add Objects** in ACE and Zeus Enhanced (off by default) hands Zeus each new object one frame after its `InitPost`. A handler of that pattern on the server missed a planner who answered in the next frame (0 of 35). It caught one kept for his full 0.15 s and five frames (15 of 15), who was listed for 8 frames and left an empty entry. In towns the median answer takes three frames, so expect some there. A headless client's planner runs no init on the server and is never added. Both mods skip an object whose variable `ace_zeus_addObject` or `zen_common_autoAddObject` is `false` (read from source), so two lines at the planner's creation would end it. Not done, since both options are off by default.
+- ACE's medical, fire, name, captives and hearing init handlers run for him on his owner. One of them sets public name variables, which adds to the network cost.
+- ACE Headless (off by default) asks for a rebalance on every server `InitPost`, so a fight of server soldiers keeps one pending every 15 s. An agent has no group, so none is moved.
+
+### Lost answers
+
+*Before the merge below.* A request is lost when the planner takes longer than its life: 5 of 348 in towns and 4 of 120 in dense VR at 62 frames a second, 9 of 120 at 30. The life is unchanged. A longer minimum in frames is the remedy if play shows soldiers waiting at a low frame rate.
+
+### Checks
+
+- `test_steady_travel` has a new case. Three triggers are evaluated every frame: **Civilian present** over the soldier and on the cover, and his own side's over him counting anyone but him. Eight planned requests round a wall must leave all three off. It passes on the branch (“8 of 8 planned, triggers []”). With master's `route.sqf` and `hop.sqf` it fails, the civilian trigger set off by `C_man_1` on 8 of 8.
+- The full suite with a headless client at `7539dbc` passed 90 of 91 with no script errors. `test_hc_locality` failed in “stationary actors personally acquired their contacts”. Repeated alone, it passed 9 of 10 here and 7 of 9 on the base, whose tenth copy did not finish in the time allowed.
+- `-k steady_travel --repeat 10` with a headless client: `test_steady_travel` 10 of 10, `test_hc_steady_travel` 9 of 10. Repeated alone beside the base at the same load, it passed 10 of 10 here and 9 of 9 on the base. The failure was a run across open ground that did not become a route hop within 10 s. That run has a clear lane and plans nothing.
+- `ab --base c95a855 --head 4fd2c15 -k bench_steady_travel --repeat 5` (`ab1-b43eba147f6a`), no fixture failures or script errors. In the ambush 97% against 99% of walks reached cover, and timed-out walks were 1.5% against none. Base against base (`ab1-a344fc27500b`) gave 98% against 95%, and none against 2%, so nothing here is a change.
+- After `4fd2c15` only comments and one setting's description changed in `addons/`. HEMTT check, build and self-test pass on the final tree.
+- The full suite on that build passed 88 of 91 with no script errors. `test_steady_travel` and `test_hc_steady_travel` passed. The three failures also happen on master's mod:
+  - `test_attack_cover` and `test_hc_locality`, eight fresh missions with both tests on each build, side by side. `test_attack_cover` failed 2 of 8 here and 2 of 8 on the base, `test_hc_locality` 3 of 8 here and 3 of 8 on the base.
+  - `test_halt_position`, “the wall should screen the actual torso”. Alone it passed 6 of 6 here. Two other sessions saw the same failure on master's `addons/` on the same day, one of them in 1 of 3 replays of a shard. The check comes before the soldier moves.
+
+### Merged with the longer life of a planner
+
+*24 December 2026 · master `ea2cb9d`, then `cdf7d47`, merged into this branch · contributor's delivery, not yet reviewed.*
+
+Both sides had changed `bcombat_fnc_route_request`. This branch changed who plans. Master changed how long he lives and when a soldier asks again ([route answers](route_answers.md)). The merge keeps the `VirtualMan_F` of this branch and master's rules: he lives at least 0.15 s and 20 frames, a soldier has one planner at a time and asks again only when that one is gone.
+
+**20 frames fit this planner too.** 120 walks a scene with [routes.sqf](../research/probes/sweep_and_routes/routes.sqf), master and merge at the same moment:
+
+| Walks without an answer in 0.4 s, of 120 | Master | Merge |
+| --- | --- | --- |
+| Open and crowd, 30 and 60 fps | 0 | 0 |
+| Dense, 30 fps | 11 | 10 |
+| Dense, 60 fps | 1 | 1 |
+| Dense, Headless Client at 50 fps | – | 2 |
+| Median wait in the open, 30 and 60 fps | 100 and 48 ms | 67 and 32 ms |
+
+Left alone in dense ground, he answered 9 in 10 requests within 11 to 14 frames. The slowest answers took 20, 39 and 21 frames in the three runs, and 2 of 360 never came. With a life of five frames `test_steady_travel` fails 3 of 3.
+
+**The planner still comes about in one unscheduled go.** The plan had been to drop that, because his handler is set before he is sent off. No answer is lost without it (0 of 40 in each of three missions with ten busy scripts beside it). But the scheduler then stops the script half way, and he stands there unhidden or without a goal: 73 frames over 120 requests, and 12 answers up to 9 frames later. In one go it was no frame and no late answer. His deletion is arranged in the same go. The engine does not remove him, so a script that ends in between could leave him behind (*inferred*, not seen in 65 terminated scripts).
+
+**What it costs.** A planner whose answer is slow or never comes stands on the soldier's spot for up to 20 frames, 0.7 s at 30 frames a second, where this branch had five. **Game Logic present** triggers and **Auto Add Objects** see him for as long. Dense ground took 110 ms of planner a walk at 30 and 57 at 60, the same as master's civilian.
+
+**Tests.** `test_steady_travel` holds the trigger case of this branch and master's slow answer, one planner and busy scheduler cases. It passed 10 of 10 at 30 frames a second and 5 of 5 with a Headless Client. Master's mod fails the trigger case 3 of 3, this branch before the merge the other cases 3 of 3. The eleven tests of hops, route hops and cover routes passed 3 of 3 with a Headless Client. HEMTT check, build and self-test pass.
+
+**Full suite** with a Headless Client: 98 of 99, no script errors, `test_hc_locality` passed. `test_attack_cover` failed in K2o, a mission's order hidden by an `ATTACK`. The same test in the same mission order, both builds side by side, failed that assertion in 1 of 32 missions on master and 2 of 32 here. The cover move there ends two frames after it is requested, before a route could be asked for. Master then moved to `cdf7d47`, which removes the danger FSM's fallback. It merged without conflicts, and the full suite on that merge, `75ac3c5`, passed 99 of 99 with no script errors.
+
+### Not checked
+
+- No playtest, and no human client's view. The helper's model is the engine's invisible man, so a player should see nothing (*inferred*).
+- Two headless clients, and an enemy who is a player's subordinate.
+- The bytes on the network, and ACE and Zeus Enhanced themselves.
+- A headless client that crashes during a request. The helper's machine deletes him, so one could be left on the server (*inferred*).
+
 ## Remaining work
 
 - [x] First playtest and the turning fix. See [after the first playtest](#after-the-first-playtest).
 - [x] Delete an unanswered planning agent.
-- [ ] Before a release, the hidden civilian during planning: try an agent of the soldier's own class, or keep the stated limit.
+- [ ] The hidden civilian during planning. `claude/route_planner_agent` replaces him with a Game Logic helper that teaches an enemy nothing. Recommended for merge after a playtest with Zeus and ACE, see the [recommendation](#recommendation).
+- [ ] Merge the [bound on shortening](#after-the-merge-a-bound-on-shortening-a-route), `claude/route_shorten_cap`, on its own first.
+- [ ] Hops along long routes in towns mostly end as “blocked”, and the engine walks on. The routes seem to lead through houses. Look at it if play shows soldiers stopping at house walls.
+- [x] Lost planning answers at a low frame rate. The planner lives for 20 frames now, see the [merge](#merged-with-the-longer-life-of-a-planner).
 - [ ] Watch the turns after the fix and the list under [what to watch in play](#what-to-watch-in-play).
 - [ ] The slide of 1.4–2.2 m after a hop under an `ATTACK`. It is older than this work.
 - [ ] `disableAI "MOVE"` given during a run is lost. Documented, no fix known.

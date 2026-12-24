@@ -18,8 +18,10 @@
 //   alarm           like "held", but only Arma's own alarm puts him in COMBAT: his orders say AWARE
 //   quiet           no enemy about, and he has to turn right round first: the engine keeps its walk
 //   disable         bCombat switched off (last, on its own)
-// At the end, a planning agent whose request gets no answer has to be gone within 22 frames or 0.2 s, and an answer that
-// takes a dozen frames, as among houses, has to reach the request he waits for, with one agent planning at a time.
+// At the end, a way round a wall is planned eight times, and no presence trigger for civilians over him or on the cover,
+// or for his own side counting anyone but him, is set off. A planning agent whose request gets no answer has to be gone
+// within 22 frames or 0.2 s. An answer that takes a dozen frames, as among houses, has to reach the request he waits for,
+// with one agent planning at a time. No question of a busy machine's scheduled script goes without an answer.
 private _oldAllow = bcombat_allow_steady_travel;
 private _oldSmoke = bcombat_allow_smoke_grenades;
 bcombat_allow_steady_travel = true;
@@ -288,6 +290,39 @@ BCT_reach = nil;
 private _screen = createVehicle ["Land_CncWall4_F", [2406, 3000, 0], [], 0, "CAN_COLLIDE"];
 _screen setDir 90;
 private _planners = { (agents apply { agent _x }) select { !isNil { _x getVariable "bcombat_route_agent" } } };
+// What a mission's presence triggers, evaluated on every frame, see of repeated planning round the wall: one for
+// civilians over him and one on the cover, and one for his own side over him that counts anyone but him.
+BCT_asker = _asker;
+BCT_seen = [];
+private _watchers = [];
+{
+	_x params ["_who", "_at", "_cond"];
+	private _t = createTrigger ["EmptyDetector", _at, false];
+	_t setTriggerArea [6, 6, 0, false];
+	_t setTriggerActivation [_who, "PRESENT", true];
+	_t setTriggerInterval 0;
+	_t setTriggerStatements [_cond, format ["BCT_seen pushBack ['%1', thisList apply { typeOf _x }]", _who], ""];
+	_watchers pushBack _t;
+} forEach [["CIV", [2400, 3000, 0], "this"], ["CIV", [2414, 3000, 0], "this"], ["WEST", [2400, 3000, 0], "this && { (thisList - [BCT_asker]) isNotEqualTo [] }"]];
+sleep 0.5;
+private _planned = 0;
+for "_i" from 1 to 8 do {
+	private _req = createHashMap;
+	isNil {
+		_asker setVariable ["bcombat_route", nil];
+		_req = [_asker, [2414, 3000, 0]] call bcombat_fnc_route_request;
+	};
+	[{ (_req get "points") isNotEqualTo [] || { (_req get "why") != "" } }, 1, 0.02] call BCT_waitUntil;
+	if (count (_req get "points") > 2) then { _planned = _planned + 1 };
+	sleep 0.4;
+};
+_asker setVariable ["bcombat_route", nil];
+diag_log format ["[BCOMBAT_TEST] INFO planning round a wall: %1 of 8 planned, triggers %2", _planned, BCT_seen];
+[_planned >= 7, format ["the way round the wall was planned (%1 of 8)", _planned]] call BCT_assertTrue;
+[BCT_seen, [], "no presence trigger for civilians or his own side saw the planning"] call BCT_assertEqual;
+{ deleteVehicle _x } forEach _watchers;
+BCT_asker = nil;
+BCT_seen = nil;
 isNil {
 	[_asker, [2414, 3000, 0]] call bcombat_fnc_route_request;
 	{ _x removeAllEventHandlers "PathCalculated" } forEach (call _planners);

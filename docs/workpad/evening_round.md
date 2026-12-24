@@ -87,7 +87,7 @@ Ten branches went into master as true merges, in this order, at about 13:45. Non
 - **Fight From Cover**, an experimental setting on `claude/contact_posture`, default off: a soldier in a hold under moderate fire rises to shoot. [Review](#two-contact-postures-one-earns-a-playtest-one-stops). On clean one-wave missions it wins back +0.31 ±0.08 of three kills at 200 m, just under its own mark, saves 0.04 ±0.02 of a life there, and shows nothing at 80 m. Its merge must be a squash. The second prototype on the branch, Look Before Lying Down, stops.
 - **`claude/leaderless_cover`**, a script switch: a soldier whose squad leader has just fallen stays in the cover he reached and does not walk to the dead man. It changes how a close fight looks and is not shown to change who lives. [Review](#the-soldier-without-a-leader-the-prototype-under-review).
 - **`claude/combat_handback_playtest`**: bCombat gives its COMBAT order back once Arma's alarm has lapsed. [Figures against Arma's own soldier](#the-combat-hand-back-against-armas-own-soldier).
-- **`claude/route_planner_agent`**, held since the successor round.
+- **`claude/route_planner_agent`**, held since the successor round. *Merged on the afternoon of 24 December: [record](body_round.md#the-route-planner-on-master).*
 
 **Every branch above was cut before these merges.** Each needs master merged in and its suite run again before it can go in.
 

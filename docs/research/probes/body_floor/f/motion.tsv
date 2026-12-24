@@ -1,0 +1,413 @@
+measure	arm	stance	method	server fps	machine	valid	attempted	median	min	max
+final north m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	8.46399	8.46399	8.46399
+max lateral m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0	0	0
+max reverse m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0	0	0
+starting stamina	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	31.59	31.44	31.68
+north at 2m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	2.11011	2.11011	2.11011
+forward m/s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	3.90904	3.86664	3.95165
+slide m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.84924	0.84924	0.84924
+peak stamina spent	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.22001	0.22001	0.22001
+peak fatigue	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.00696	0.00694	0.007
+stamina spent +1s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0	0	0
+fatigue +1s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0	0	0
+stamina spent +3s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0	0	0
+fatigue +3s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0	0	0
+final north m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	8.67004	8.27954	8.67004
+max lateral m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0	0	0
+max reverse m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0	0	0
+starting stamina	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	31.65	31.44	31.68
+north at 2m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	2.52625	2.13574	2.52625
+forward m/s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	5.06939	4.93327	5.07363
+slide m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	1.0913	1.0913	1.09131
+peak stamina spent	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	1.80001	1.72001	1.80001
+peak fatigue	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.05687	0.05429	0.05725
+stamina spent +1s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.745	0.664	0.75201
+fatigue +1s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.02354	0.02096	0.02392
+stamina spent +3s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0	0	0
+fatigue +3s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0	0	0
+final north m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	8.50031	7.98877	9.28455
+max lateral m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.89172	0.81372	0.94019
+max reverse m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0	0	0
+starting stamina	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	31.56	31.44	31.68
+north at 2m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	2.17932	2.13977	2.62378
+forward m/s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	4.32308	4.22319	4.42746
+slide m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	1.0741	1.06335	1.94922
+peak stamina spent	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	1.10001	0.91201	1.12001
+peak fatigue	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.03492	0.02879	0.03562
+stamina spent +1s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.05001	0	0.2816
+fatigue +1s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.00159	0	0.00896
+stamina spent +3s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0	0	0
+fatigue +3s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0	0	0
+final north m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	8.29413	8.07446	8.66113
+max lateral m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0	0	0
+max reverse m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0	0	0
+starting stamina	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	31.56	31.44	31.68
+north at 2m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	2.33569	2.06531	2.52026
+forward m/s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	2.94674	2.89714	2.94674
+slide m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.63355	0.63354	1.22021
+peak stamina spent	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.28601	0.27801	0.30001
+peak fatigue	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.00906	0.00879	0.00954
+stamina spent +1s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0	0	0
+fatigue +1s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0	0	0
+stamina spent +3s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0	0	0
+fatigue +3s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0	0	0
+final north m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	9.28845	9.10925	9.83228
+max lateral m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.01733	0.01392	0.01758
+max reverse m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0	0	0
+starting stamina	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	31.62	31.44	31.68
+north at 2m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	2.60486	2.29895	2.69446
+forward m/s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	4.32001	4.22011	4.56984
+slide m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	1.91931	1.91931	1.91932
+peak stamina spent	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	1.49201	1.48601	1.67801
+peak fatigue	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.04726	0.04691	0.05317
+stamina spent +1s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.85961	0.85241	1.04681
+fatigue +1s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.02726	0.02691	0.03317
+stamina spent +3s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0	0	0
+fatigue +3s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0	0	0
+final north m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	3.24341	3.19531	3.36816
+max lateral m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+max reverse m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+starting stamina	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	31.56	31.44	31.68
+north at 2m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	2.05835	2.01025	2.05835
+forward m/s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.62106	0.62087	0.62751
+slide m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.18701	0.18701	0.31176
+peak stamina spent	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.52001	0.51201	0.54001
+peak fatigue	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.01646	0.01616	0.01711
+stamina spent +1s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+fatigue +1s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+stamina spent +3s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+fatigue +3s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+final north m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	3.27319	3.24414	3.50391
+max lateral m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+max reverse m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+starting stamina	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	31.62	31.44	31.68
+north at 2m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	2.10156	2.05664	2.1499
+forward m/s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.76614	0.75619	0.76614
+slide m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.22852	0.22851	0.38086
+peak stamina spent	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.42901	0.42401	0.46001
+peak fatigue	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.01359	0.01341	0.01463
+stamina spent +1s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+fatigue +1s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+stamina spent +3s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+fatigue +3s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+final north m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	3.46289	3.40088	3.62622
+max lateral m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+max reverse m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+starting stamina	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	31.56	31.44	31.68
+north at 2m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	2.23047	2.07617	2.26416
+forward m/s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	1.34209	1.3121	1.3433
+slide m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.39966	0.39966	0.39966
+peak stamina spent	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	2.60001	2.50001	2.72001
+peak fatigue	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.08207	0.07891	0.08651
+stamina spent +1s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	1.54401	1.444	1.67201
+fatigue +1s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.04874	0.04558	0.05318
+stamina spent +3s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+fatigue +3s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+final north m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	3.51404	3.40527	3.62378
+max lateral m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.47205	0.4436	0.54346
+max reverse m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+starting stamina	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	31.59	31.44	31.68
+north at 2m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	2.13488	2.03223	2.21973
+forward m/s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	1.30515	1.28406	1.33224
+slide m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.39941	0.39916	0.39965
+peak stamina spent	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	2.58001	2.44401	2.72001
+peak fatigue	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.08159	0.07759	0.08651
+stamina spent +1s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	1.52601	1.39601	1.67201
+fatigue +1s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.04826	0.04426	0.05318
+stamina spent +3s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+fatigue +3s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0	0	0
+final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	1.32129	1.32129	1.42944
+max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.04211	0.04126	0.04468
+max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0	0	0
+lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.91201	0.88969	0.92984
+largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.33447	0.18555	0.34888
+final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	1.40844	1.32129	1.42944
+max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.04407	0.04126	0.04468
+max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0	0	0
+lower foot m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.91175	0.88437	0.94016
+largest foot step m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.3252	0.18018	0.36719
+final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	1.42932	1.32129	1.42944
+max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0.04468	0.04126	0.04468
+max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0	0	0
+lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0.90684	0.8871	0.93934
+largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0.31055	0.17896	0.36377
+final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0	0	0
+max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0	0	0
+max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0	0	0
+final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	1.32129	1.32129	1.32129
+max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0.04126	0.04126	0.04211
+max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0	0	0
+lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0.92097	0.90294	0.92624
+largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0.34375	0.33008	0.35376
+final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0	0	0
+max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0	0	0
+max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0	0	0
+final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	1.42932	1.32129	1.42944
+max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0.04468	0.04126	0.04468
+max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0	0	0
+lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0.90933	0.8874	0.93967
+largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0.3158	0.18188	0.36426
+final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0	0	0
+max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0	0	0
+max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0	0	0
+final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	1.32129	1.32129	1.42944
+max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0.04169	0.04126	0.04541
+max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0	0	0
+lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0.91229	0.8958	0.92456
+largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0.33154	0.1792	0.35156
+final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0	0	0
+max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0	0	0
+max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0	0	0
+final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	1.42944	1.32129	1.42944
+max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0.04468	0.04126	0.04468
+max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0	0	0
+lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0.91167	0.89123	0.9339
+largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0.32373	0.18579	0.36499
+final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0	0	0
+max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0	0	0
+max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0	0	0
+final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	1.32129	1.32129	1.42944
+max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0.04169	0.04126	0.04468
+max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0	0	0
+lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0.90853	0.89718	0.92234
+largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0.33081	0.18457	0.34814
+final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0	0	0
+max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0	0	0
+max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0	0	0
+final north m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	16	16	1.74097	1.38794	2.04443
+max lateral m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	16	16	0	0	0
+max reverse m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	16	16	0	0	0
+lower foot m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	16	16	-0.0075	-0.00893	0.0171
+largest foot step m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	16	16	0.93042	0.70337	1.00366
+final north m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	8.46399	8.15894	8.69824
+max lateral m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0	0	0
+max reverse m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0	0	0
+starting stamina	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	31.59	31.44	31.68
+north at 2m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	2.11011	2.11011	2.59143
+forward m/s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	3.92453	3.92452	3.9641
+slide m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.84924	0.84924	0.84925
+peak stamina spent	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.22001	0.21201	0.22601
+peak fatigue	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.00696	0.00669	0.00719
+stamina spent +1s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0	0	0
+fatigue +1s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0	0	0
+stamina spent +3s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0	0	0
+fatigue +3s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0	0	0
+final north m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	8.65949	8.02246	8.96802
+max lateral m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0	0	0
+max reverse m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0	0	0
+starting stamina	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	31.65	31.44	31.68
+north at 2m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	2.52625	2.13574	2.88916
+forward m/s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	5.05249	4.99012	5.06093
+slide m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	1.09131	1.0913	1.09131
+peak stamina spent	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	1.79001	1.64	1.86001
+peak fatigue	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.0565	0.05196	0.05916
+stamina spent +1s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.734	0.588	0.812
+fatigue +1s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.02317	0.01863	0.02583
+stamina spent +3s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0	0	0
+fatigue +3s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0	0	0
+final north m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	8.55078	7.98792	9.28442
+max lateral m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.81567	0.75269	0.95337
+max reverse m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0	0	0
+starting stamina	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	31.56	31.44	31.68
+north at 2m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	2.38397	2.06665	2.8009
+forward m/s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	4.31651	4.10563	4.91486
+slide m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	1.07068	1.06335	1.94922
+peak stamina spent	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.93301	0.91201	1.45001
+peak fatigue	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.02959	0.02884	0.04594
+stamina spent +1s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.0484	0	0.39801
+fatigue +1s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.00153	0	0.01261
+stamina spent +3s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0	0	0
+fatigue +3s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0	0	0
+final north m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	8.24927	8.07446	8.56555
+max lateral m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0	0	0
+max reverse m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0	0	0
+starting stamina	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	31.56	31.44	31.68
+north at 2m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	2.24878	2.06531	2.52026
+forward m/s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	2.93335	2.92311	2.94957
+slide m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.63355	0.63354	0.63355
+peak stamina spent	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.28401	0.27801	0.29201
+peak fatigue	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.00898	0.00878	0.00929
+stamina spent +1s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0	0	0
+fatigue +1s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0	0	0
+stamina spent +3s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0	0	0
+fatigue +3s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0	0	0
+final north m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	9.28845	8.93372	9.83228
+max lateral m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0.01733	0.01416	0.01758
+max reverse m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0	0	0
+starting stamina	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	31.62	31.44	31.68
+north at 2m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	2.51526	2.30334	2.7074
+forward m/s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	4.32001	4.27099	4.52952
+slide m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	1.91931	1.91931	1.91932
+peak stamina spent	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	1.49101	1.48001	1.67801
+peak fatigue	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0.04714	0.04684	0.05307
+stamina spent +1s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0.85841	0.84881	1.04561
+fatigue +1s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0.02714	0.02684	0.03307
+stamina spent +3s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0	0	0
+fatigue +3s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0	0	0
+final north m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	3.24097	3.19531	3.36816
+max lateral m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+max reverse m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+starting stamina	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	31.56	31.44	31.68
+north at 2m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	2.05591	2.01025	2.10327
+forward m/s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.62319	0.6228	0.62632
+slide m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.18701	0.18701	0.31176
+peak stamina spent	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.51801	0.51201	0.54001
+peak fatigue	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.01646	0.01616	0.01718
+stamina spent +1s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+fatigue +1s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+stamina spent +3s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+fatigue +3s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+final north m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	3.29248	3.24414	3.35156
+max lateral m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+max reverse m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+starting stamina	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	31.62	31.44	31.68
+north at 2m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	2.11133	2.05347	2.1499
+forward m/s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.75982	0.75967	0.76437
+slide m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.22852	0.22851	0.22852
+peak stamina spent	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.43201	0.42401	0.44001
+peak fatigue	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.01366	0.01338	0.01393
+stamina spent +1s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+fatigue +1s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+stamina spent +3s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+fatigue +3s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+final north m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	3.46021	3.40088	3.62622
+max lateral m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+max reverse m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+starting stamina	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	31.56	31.44	31.68
+north at 2m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	2.20215	2.03345	2.26416
+forward m/s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	1.32894	1.32705	1.34233
+slide m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.39966	0.39965	0.39966
+peak stamina spent	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	2.58001	2.50001	2.72001
+peak fatigue	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.08167	0.07891	0.08651
+stamina spent +1s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	1.52701	1.444	1.67201
+fatigue +1s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.04834	0.04558	0.05318
+stamina spent +3s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+fatigue +3s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+final north m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	3.58362	3.4541	3.625
+max lateral m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.48474	0.44702	0.50659
+max reverse m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+starting stamina	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	31.59	31.44	31.68
+north at 2m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	2.12024	1.99023	2.16113
+forward m/s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	1.32442	1.31326	1.32713
+slide m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.39941	0.39917	0.39966
+peak stamina spent	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	2.45701	2.44401	2.70001
+peak fatigue	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.07783	0.07715	0.08588
+stamina spent +1s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	1.40301	1.38801	1.652
+fatigue +1s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.0445	0.04381	0.05254
+stamina spent +3s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+fatigue +3s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0	0	0
+final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	1.40844	1.32129	1.42944
+max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.04443	0.04126	0.04541
+max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0	0	0
+lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.9218	0.9027	0.93829
+largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.24756	0.08984	0.26929
+final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	1.42944	1.38745	1.42944
+max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.04468	0.04346	0.04468
+max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0	0	0
+lower foot m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.92338	0.85124	0.94102
+largest foot step m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.24438	0.08984	0.27539
+final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	1.4292	1.32129	1.42944
+max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.04468	0.04126	0.04468
+max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0	0	0
+lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.91013	0.86534	0.94106
+largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.24438	0.08984	0.27197
+final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0	0	0
+max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0	0	0
+max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0	0	0
+final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	1.38745	1.32129	1.42944
+max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0.04382	0.04126	0.04468
+max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0	0	0
+lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0.9184	0.90203	0.93774
+largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0.24316	0.08984	0.2561
+final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0	0	0
+max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0	0	0
+max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0	0	0
+final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	1.4292	1.32129	1.42944
+max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0.04468	0.04126	0.04468
+max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0	0	0
+lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0.92101	0.87106	0.9459
+largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0.2478	0.0896	0.27051
+final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0	0	0
+max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0	0	0
+max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0	0	0
+final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	1.42944	1.38745	1.42944
+max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.04468	0.04346	0.04541
+max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0	0	0
+lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.9228	0.87066	0.9375
+largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.24731	0.09009	0.27441
+final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0	0	0
+max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0	0	0
+max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0	0	0
+final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	1.4292	1.38745	1.42944
+max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0.04468	0.04346	0.04468
+max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0	0	0
+lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0.90342	0.8574	0.94461
+largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0.22449	0.08984	0.27051
+final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0	0	0
+max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0	0	0
+max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0	0	0
+final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	1.42944	1.38745	1.42944
+max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0.04468	0.04346	0.04541
+max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0	0	0
+lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0.92163	0.85374	0.93998
+largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0.24402	0.09033	0.26953
+final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0	0	0
+max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0	0	0
+max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0	0	0
+final north m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	1.80456	1.38794	2.04443
+max lateral m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	0	0	0
+max reverse m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	0	0	0
+lower foot m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	-0.00751	-0.00881	-0.00284
+largest foot step m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	0.79199	0.73438	0.90112
+final north m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	7.91187	7.67761	8.15894
+max lateral m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0	0	0
+max reverse m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0	0	0
+starting stamina	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	31.59	31.44	31.68
+north at 2m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	2.34436	2.11011	2.59143
+forward m/s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	3.94244	3.85209	3.94881
+slide m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.84925	0.84924	0.84925
+peak stamina spent	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.20501	0.19801	0.21201
+peak fatigue	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.0065	0.00625	0.00674
+stamina spent +1s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0	0	0
+fatigue +1s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0	0	0
+stamina spent +3s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0	0	0
+fatigue +3s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0	0	0
+final north m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	7.79974	7.6626	8.33899
+max lateral m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0	0	0
+max reverse m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0	0	0
+starting stamina	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	31.65	31.44	31.68
+north at 2m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	2.42542	2.06531	2.52026
+forward m/s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	2.9407	2.89142	2.9407
+slide m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.63355	0.63354	1.22022
+peak stamina spent	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.26801	0.26401	0.28401
+peak fatigue	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.00846	0.00833	0.00898
+stamina spent +1s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0	0	0
+fatigue +1s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0	0	0
+stamina spent +3s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0	0	0
+fatigue +3s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0	0	0
+final north m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	7.79529	7.54919	8.15894
+max lateral m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0	0	0
+max reverse m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0	0	0
+starting stamina	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	31.59	31.44	31.68
+north at 2m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	2.52795	2.11121	2.76807
+forward m/s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	3.92908	3.90261	3.94421
+slide m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.84924	0.84924	0.84925
+peak stamina spent	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.20101	0.19001	0.21201
+peak fatigue	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.00639	0.006	0.00674
+stamina spent +1s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0	0	0
+fatigue +1s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0	0	0
+stamina spent +3s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0	0	0
+fatigue +3s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0	0	0
+final north m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	7.91303	7.75232	8.16077
+max lateral m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0	0	0
+max reverse m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0	0	0
+starting stamina	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	31.65	31.44	31.68
+north at 2m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	2.3363	2.06531	2.52026
+forward m/s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	2.93555	2.91295	2.94406
+slide m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.63355	0.63354	0.63355
+peak stamina spent	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.27101	0.26401	0.27801
+peak fatigue	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.00856	0.00833	0.00884
+stamina spent +1s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0	0	0
+fatigue +1s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0	0	0
+stamina spent +3s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0	0	0
+fatigue +3s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0	0	0

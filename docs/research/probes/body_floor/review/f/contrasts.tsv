@@ -1,0 +1,39 @@
+figure	server fps	stance	left	right	original difference	fresh difference	original illustrative s per cover run	fresh illustrative s per cover run	tolerance	verdict
+first 2m	30	STAND	bcombat mrun	floor meva	0.104	0.0815	0.03616	0.02834	0.0666667	reproduced
+first 2m	30	STAND	bcombat mrun	floor mrun	0.1205	0.1145			0.0666667	reproduced
+first 2m	30	STAND	floor mrun	floor meva	-0.0165	-0.033			0.0666667	reproduced
+forward m/s	30	STAND	floor meva	floor mrun	1.16035	1.12412			0.05	reproduced
+slide m	30	STAND	floor meva	floor mrun	0.24206	0.24206			0.05	reproduced
+peak stamina spent	30	STAND	floor meva	floor mrun	1.58	1.58			0.05	reproduced
+stamina spent +1s	30	STAND	floor meva	floor mrun	0.745	0.74701			0.05	reproduced
+first 2m	30	CROUCH	bcombat mrun	floor meva	0.037	0.096	0.01286	0.03338	0.0666667	reproduced
+first 2m	30	CROUCH	bcombat mrun	floor mrun	-0.064	-0.0365			0.0666667	reproduced
+first 2m	30	CROUCH	floor mrun	floor meva	0.101	0.1325			0.0666667	reproduced
+forward m/s	30	CROUCH	floor meva	floor mrun	1.37327	1.49021			0.05	magnitude changed
+slide m	30	CROUCH	floor meva	floor mrun	1.28576	1.28576			0.05	reproduced
+peak stamina spent	30	CROUCH	floor meva	floor mrun	1.206	1.201			0.05	reproduced
+stamina spent +1s	30	CROUCH	floor meva	floor mrun	0.85961	0.86321			0.05	reproduced
+first 2m	30	STAND	arma meva	floor meva	0.1155	0.0825			0.0666667	reproduced
+first 2m	30	PRONE	arma meva	floor meva	0.033	0.0495			0.0666667	reproduced
+first 2m	30	PRONE	floor mrun	floor meva	1.5905	1.627			0.0666667	reproduced
+first 2m	30	PRONE	floor mspr	floor meva	1.06	1.095			0.0666667	reproduced
+land beyond slab	30	STAND	arma wall 0m	floor wall 0m	-0.0165	-0.066			0.0666667	reproduced
+first 2m	60	STAND	bcombat mrun	floor meva	0.114	0.13	0.03964	0.0452	0.05	reproduced
+first 2m	60	STAND	bcombat mrun	floor mrun	0.0735	0.01			0.05	magnitude changed
+first 2m	60	STAND	floor mrun	floor meva	0.0405	0.12			0.05	magnitude changed
+forward m/s	60	STAND	floor meva	floor mrun	1.12796	1.1377			0.05	reproduced
+slide m	60	STAND	floor meva	floor mrun	0.24207	0.24207			0.05	reproduced
+peak stamina spent	60	STAND	floor meva	floor mrun	1.57	1.5			0.05	magnitude changed
+stamina spent +1s	60	STAND	floor meva	floor mrun	0.734	0.67			0.05	magnitude changed
+first 2m	60	CROUCH	bcombat mrun	floor meva	0.047	0.057	0.01634	0.01982	0.05	reproduced
+first 2m	60	CROUCH	bcombat mrun	floor mrun	-0.066	-0.096			0.05	reproduced
+first 2m	60	CROUCH	floor mrun	floor meva	0.113	0.153			0.05	reproduced
+forward m/s	60	CROUCH	floor meva	floor mrun	1.38666	1.35571			0.05	reproduced
+slide m	60	CROUCH	floor meva	floor mrun	1.28576	1.28576			0.05	reproduced
+peak stamina spent	60	CROUCH	floor meva	floor mrun	1.207	1.205			0.05	reproduced
+stamina spent +1s	60	CROUCH	floor meva	floor mrun	0.85841	0.85781			0.05	reproduced
+first 2m	60	STAND	arma meva	floor meva	0.098	0.144			0.05	reproduced
+first 2m	60	PRONE	arma meva	floor meva	0.184	0.104			0.05	magnitude changed
+first 2m	60	PRONE	floor mrun	floor meva	1.616	1.658			0.05	reproduced
+first 2m	60	PRONE	floor mspr	floor meva	1.183	1.165			0.05	reproduced
+land beyond slab	60	STAND	arma wall 0m	floor wall 0m	0.008	-0.032			0.05	reproduced
