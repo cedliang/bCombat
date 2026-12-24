@@ -48,8 +48,10 @@ bcombat_corner_heights = [0.35, 0.75, 1.1];
 // How near cover must be to be his, and how much covered ground there must be inside the edge.
 bcombat_corner_reach = 3;
 bcombat_corner_room = 0.6;
-// One step on arrival seats him from as far as this.
+// One step on arrival seats him from as far as this. A run to cover, which goes to the middle of a face as a rule, is
+// turned to a corner of it from farther off.
 bcombat_corner_catchment = 1.5;
+bcombat_corner_aim_catchment = 3;
 
 // --- The turn ---
 // s from the word to the first round, cells of 63 he shows while out, share of the turns that brought a round.
@@ -144,10 +146,10 @@ bcombat_fnc_corner_ahead = {
 //   "why" "" if all is there, else what is missing     "side" "R" or "L", the open side     "anchor" where he hides
 //   "out" where a step out ends    "facing" towards the point    "lean" whether a lean has the room and reaches the point
 //   "reach" metres from _place to the anchor
-// First the places across the line to the point, 0.2 m apart to 1.6 m on either side: "B" a body there is covered, "O" it is
-// not, "X" he cannot get there. An edge is where "B" meets "O".
+// First the places across the line to the point, eight on either side, _apart metres from each other: "B" a body there is
+// covered, "O" it is not, "X" he cannot get there. An edge is where "B" meets "O".
 bcombat_fnc_corner_find = {
-	params ["_unit", "_place", "_point"];
+	params ["_unit", "_place", "_point", ["_apart", 0.2]];
 	private _foot = +_place;
 	_foot set [2, getTerrainHeightASL _foot];
 	private _fwd = _point vectorDiff _foot;
@@ -162,7 +164,7 @@ bcombat_fnc_corner_find = {
 		private _shut = false;
 		private _before = _foot;
 		for "_i" from (parseNumber (_side > 0)) to _count do {
-			private _at = _foot vectorAdd (_right vectorMultiply (_side * _i * 0.2));
+			private _at = _foot vectorAdd (_right vectorMultiply (_side * _i * _apart));
 			_at set [2, getTerrainHeightASL _at];
 			if (!_shut && { _i > 0 }) then { _shut = [_before, _at, _unit] call bcombat_fnc_corner_shut; };
 			_before = _at;
@@ -181,24 +183,24 @@ bcombat_fnc_corner_find = {
 			if (_j >= 0 && { _j <= 2 * _count } && { (_states select _i) == "B" } && { (_states select _j) == "O" }) exitWith { _edgeAt = _i; };
 		};
 		if (_edgeAt < 0) then { continue };
-		private _corner = [_unit, _foot, _point, _fwd, _right, _side, (_edgeAt - _count) * 0.2] call bcombat_fnc_corner_at_edge;
+		private _corner = [_unit, _foot, _point, _fwd, _right, _side, (_edgeAt - _count) * _apart, _apart] call bcombat_fnc_corner_at_edge;
 		_found pushBack [_corner getOrDefault ["reach", 99], _forEachIndex, _corner];
 	} forEach [1, -1];
 	_found sort true;
 	_found apply { _x select 2 }
 };
 
-// One edge, looked at closely. _in is how far to the right of _foot the last covered place lies.
+// One edge, looked at closely. _in is how far to the right of _foot the last covered place lies, _apart how far off the next.
 bcombat_fnc_corner_at_edge = {
-	params ["_unit", "_foot", "_point", "_fwd", "_right", "_side", "_in"];
+	params ["_unit", "_foot", "_point", "_fwd", "_right", "_side", "_in", "_apart"];
 	private _name = ["L", "R"] select (_side > 0);
 	private _corner = createHashMapFromArray [["side", _name], ["why", ""]];
 	private _fail = { if ((_corner get "why") == "") then { _corner set ["why", _this]; }; };
 	(bcombat_corner_spots get _name) params ["_inside", "_past"];
 	private _covered = { [_this select 0, _point, _unit] call bcombat_fnc_corner_covered };
 	// The edge between the last covered place and the next, to 2 cm.
-	private _out = _in + _side * 0.2;
-	for "_i" from 1 to 4 do {
+	private _out = _in + _side * _apart;
+	for "_i" from 1 to 5 do {
 		private _mid = (_in + _out) / 2;
 		if ([_foot vectorAdd (_right vectorMultiply _mid)] call _covered) then { _in = _mid; } else { _out = _mid; };
 	};
@@ -262,9 +264,9 @@ bcombat_fnc_corner_at_edge = {
 	_corner
 };
 
-// The corner to use near _place, or why there is none: [HashMap, why]. Both places must be free of other men and their claims.
+// The corner to use near _place, or why there is none: [HashMap, why]. _run: for a run that is only now to begin. Both places must be free of other men and their claims.
 bcombat_fnc_corner_offer = {
-	params ["_unit", "_place", "_point"];
+	params ["_unit", "_place", "_point", ["_run", false]];
 	if (abs ((_place select 2) - (getTerrainHeightASL _place)) > 0.35) exitWith { [createHashMap, "off terrain"] };
 	private _taken = ([_unit] call bcombat_fnc_cover_blacklist_purge) select { (_x param [2, objNull]) != _unit };
 	private _why = "no edge";
@@ -272,13 +274,13 @@ bcombat_fnc_corner_offer = {
 	{
 		private _corner = _x;
 		private _is = _corner get "why";
-		if (_is == "" && { (_corner get "reach") > bcombat_corner_catchment }) then { _is = "too far"; };
+		if (_is == "" && { (_corner get "reach") > ([bcombat_corner_catchment, bcombat_corner_aim_catchment] select _run) }) then { _is = "too far"; };
 		if (_is == "" && { [_corner get "anchor", _corner get "out"] findIf {
 			[grpNull, _x, _taken] call bcombat_fnc_cover_is_reserved || { [_x, _unit] call bcombat_fnc_cover_is_occupied }
 		} >= 0 }) then { _is = "taken"; };
 		if (_is == "") exitWith { _offer = _corner; _why = ""; };
 		_why = _is;
-	} forEach ([_unit, _place, _point] call bcombat_fnc_corner_find);
+	} forEach ([_unit, _place, _point, [0.2, 0.4] select _run] call bcombat_fnc_corner_find);
 	[_offer, _why]
 };
 
@@ -311,8 +313,8 @@ bcombat_fnc_corner_enemies = {
 
 // --- The cover move ---
 
-// A cover move aims at the spot itself where a corner is recognised within a step of the cover chosen, so that he arrives
-// where he is to fight. Called by task_set before the move takes its place. The other end of the choice, the comparison
+// A cover move aims at the spot itself where a corner is recognised beside the cover chosen, so that he arrives where he is
+// to fight. Called by task_set before the move takes its place. The other end of the choice, the comparison
 // that found the cover, is not touched. Voluntary walks are checked against their own place on the way and keep it. They
 // are seated on arrival.
 bcombat_fnc_corner_aim = {
@@ -327,7 +329,7 @@ bcombat_fnc_corner_aim = {
 	if (_threat isNotEqualTo []) then {
 		if (bcombat_corner_frame == diag_frameNo) exitWith { _why = "one a frame"; };
 		bcombat_corner_frame = diag_frameNo;
-		([_unit, AGLToASL (_cover select 0), _threat select 1] call bcombat_fnc_corner_offer) params ["_found", "_is"];
+		([_unit, AGLToASL (_cover select 0), _threat select 1, true] call bcombat_fnc_corner_offer) params ["_found", "_is"];
 		_offer = _found;
 		_why = _is;
 	};
@@ -339,6 +341,11 @@ bcombat_fnc_corner_aim = {
 	_cover set [0, _spot];
 	_args = [] + _args;
 	_args set [0, _cover];
+	// Whoever asked for the move reserves the place he chose, after this, and in place of all else of this soldier's.
+	[{
+		params ["_unit", "_spot"];
+		if (local _unit && { ([_unit] call bcombat_fnc_cover_target) isEqualTo _spot }) then { [_unit, _spot, 25, true] call bcombat_fnc_cover_blacklist_add; };
+	}, [_unit, _spot]] call CBA_fnc_execNextFrame;
 	_args
 };
 
@@ -558,13 +565,18 @@ bcombat_fnc_corner_act_leg = {
 
 // The options of a man seated behind a corner, on the scale of the voluntary look (bcombat_fnc_opening_choice): staying down
 // against a lean or a step out. _seen is the age of his own sighting, -1 for a report. A pure function.
+// Two things differ from a rise. A rise gives up the recovery for good, a turn only for the part of the time he is out. And he
+// comes out to look over a sector, not to shoot at a point, so an old sighting loses half its worth and not all.
+bcombat_corner_out_share = 0.45;
 bcombat_fnc_corner_choice = {
 	params ["_level", "_bold", "_seen", "_dry", "_side", "_lean"];
-	private _options = [["wait", 2 + _level * (0.4 - 0.2 * _bold)]];
+	private _recover = _level * (0.4 - 0.2 * _bold);
+	private _options = [["wait", 2 + _recover]];
 	private _age = ([_seen, 15] select (_seen < 0)) min bcombat_initiative_memory_seconds;
 	{
 		(bcombat_corner_worth get (_x + " " + _side)) params ["", "_cells", "_share"];
-		_options pushBack [_x, bcombat_cover_fight_engage_bonus * _share * (1 - _age / bcombat_initiative_memory_seconds) - 3 - 0.2 * _cells - 2 * _dry];
+		_options pushBack [_x, bcombat_cover_fight_engage_bonus * _share * (1 - 0.5 * _age / bcombat_initiative_memory_seconds)
+			- 3 - 0.2 * _cells - 2 * _dry + _recover * (1 - bcombat_corner_out_share)];
 	} forEach (["step", "lean"] select [0, [1, 2] select _lean]);
 	[([_options] call bcombat_fnc_utility_best) select 0, _options]
 };
