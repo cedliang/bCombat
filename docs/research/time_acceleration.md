@@ -132,6 +132,8 @@ This changed mission history, boot competition and the number of processes. The 
 
 ## Integration recommendation
 
+> **Since built and measured.** The opt-in comparison of point 2 exists as `ab --time-scale 2`, with each build's own timers corrected at run time. [Which scenes may use it](benchmark_acceleration.md) was settled by an experiment: one qualifies for the economical mode, one needs the client, the 24 against 24 fight stays at normal speed, and so does everything not measured.
+
 For the suite, first trial [two or three HC workers](../../tools/run_tests.py) inside the normal scheduler. Budget two processes per pair, verify HC readiness on every worker, require the full selected roster with zero skipped HC checks, and keep the locality test mandatory for the full run. Balance using observed durations and repeat cold full runs before adopting it. Compare both elapsed time and failure patterns, with particular attention to mission order. Keep existing focused and warm iteration for fast feedback.
 
 1. **Keep 1× authoritative.** Use ordinary fresh servers for regression verdicts, releases, acceptance, timing, safety, locality, hosted and player observations. Measure costs and per-frame work at their actual workload and cadence. The 1.5× compromise still changed callback, monitor and turn timing. Use 4× only for exploratory stress or to find examples worth replaying.

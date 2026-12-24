@@ -2914,6 +2914,17 @@ def _run_parser_unit_tests() -> None:
     small, large = Capacity(32, 31*gib, 22*gib), Capacity(32, 62*gib, 50*gib)
     assert (small.reserve, small.automatic, small.live) == (31*gib//5, 11, 18), small
     assert (large.reserve, large.automatic) == (8*gib, 31), large
+    # A run with a benchmark clock: a client is a second process, and at twice the speed a process has a logical CPU.
+    fast, slow = dict(time_scale=2, idle_client=False), dict(time_scale=1, idle_client=False)
+    assert (large.live, clock_width(slow, large), clock_width(fast, large)) == (40, 40, 32), large
+    assert (clock_width(slow | {"idle_client": True}, large), clock_width(fast | {"idle_client": True}, large)) == (20, 16)
+    one = Capacity(1, 62*gib, 50*gib)
+    assert clock_width(fast, one) == 1
+    try:
+        clock_width(fast | {"idle_client": True}, one)
+        raise AssertionError("a server and its client at twice the speed fitted one CPU")
+    except RuntimeError:
+        pass
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
         cache = root / "weights.json"

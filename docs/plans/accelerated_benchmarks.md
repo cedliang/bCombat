@@ -1,6 +1,6 @@
 # Accelerated benchmark screening
 
-24 December 2026 · Contributor branch `codex/accelerated_benchmarks` from `origin/master` at `ee20d0a`. Tooling and measurement only. No gameplay, suite speed, roadmap, workpad or release change. Only normal speed may inform a merge or release.
+24 December 2026 · Contributor branch `codex/accelerated_benchmarks` from `origin/master` at `ee20d0a`, delivered at `3193868`. [Combined with the run queue](#combined-with-the-run-queue) by the coordinator on `claude/accelerated_benchmarks_combined`. Tooling and measurement only. No gameplay, suite speed, roadmap, workpad or release change. Only normal speed may inform a merge or release.
 
 ## Question and prior evidence
 
@@ -61,6 +61,30 @@ All three independent recounts confirmed the figures at reported precision. The 
 - The mission work is `codex/accelerated_benchmarks_mission` at `c197f90`, analyst work `codex/accelerated_benchmarks_analysis` at `7d97ddd`, scheduler `codex/accelerated_benchmarks_scheduler` at `ea45d84`. The runner and mission implementation tested together since `0b9ee76` are unchanged by the later collector and record commits.
 - **Integration caution.** The upstream reference moved during the study. At `992cbd17` the ground map changes overlap the runner, condition sampler and tools guide. The research index also changed. A read-only three-way check found no textual conflict. The newer version and mission fixtures have different inputs. Recheck hooks and default digests on any combined revision. Nothing was integrated into master and no review or release was opened.
 
+## Combined with the run queue
+
+Coordinator, 24 December 2026. Between the cut of this branch and its delivery, master replaced the scheduler that requirement 6 extends with the [run queue](run_queue.md). The delivery no longer merges: five conflicts in the scheduler and one in its tests. On `claude/accelerated_benchmarks_combined` the runner, the clock, the readers, the experiment and its record are the delivery's, and admission is the queue's.
+
+- **Left out:** the shared ceiling of one process a logical CPU while a fast worker lives (the `slot-cpu-N` ticket, which older checkouts read as held places) and its six tests. The queue's files are master's, unchanged.
+- **In its place:** a run at 2× takes the queue's quiet mode, so while it is up every session of the machine starts servers only below 40% of the CPUs and 5% CPU pressure, as for `arma_queue.py run --quiet`. The run itself never plans more processes than logical CPUs, a client counted as a second one. What a mission takes at 2× is logged and learned under a kind of its own, so the queue does not expect it of the same mission at normal speed.
+- **Weaker than the delivery in two respects.** A checkout from before the queue does not know the quiet mode and is not held back. And on a machine made busy by something else, the first server still starts after three seconds where the delivery gave up with an error. In both cases the clock check is what protects a result: a mission that loses time is excluded with its partner.
+- **Costs.** `cpu_s` in a run's manifest now comes from the queue's meter, rounded to a tenth of a second. `peak_bytes` is read as before.
+- **The experiment was not repeated.** Its panels were collected under the ceiling, not under the quiet mode, and the [collector](../research/probes/benchmark_acceleration/collect.py) was adapted to the queue without being run. Its figures describe the host under the rule of the time.
+
+Checked on the combined revision `4de8845e` on dev2, beside eight to twenty server processes of other sessions:
+
+| Check | Result |
+| --- | --- |
+| `hemtt check`, `hemtt build --no-bin`, self-test | Pass, with the queue's 39 tests and the clock's 2 |
+| Readers offline | 63 standard, 12 teamfight (1 skipped for want of Node), 14 ground map |
+| The mission table from copies of the raw bundles, with this revision's readers | Byte for byte the tracked table. A second reader, written by the coordinator, gives every figure of the report from it |
+| Live rewrite on five builds | Pass in 58 s, the steering difference between `72629aa` and `6eb6de8` kept |
+| Default `ab` of `bench_steady_travel`, master against itself, from a clean master checkout and from this one | Same mission, configuration, plan, addon and unpacked worker bytes (`ab1-76c3fbaf3959`, `ab1-1b061af3537f`) |
+| `bench_hop/long_turn` at 2× and 120 | Client connected, 1 of 1 pairs kept, a turn in 23 frames as at normal speed and 60 (`fast1-4c35acd57b3f`) |
+| The same at 2× and a cap of 15 | 1.51× and 66 steps at the ceiling, both missions excluded, six raw rows kept, no comparison offered (`fast1-1038abb7c0a4`) |
+| The same at 2× and 60, watching the queue | Its tickets carry the quiet mark and the limits in force are 40% and 5% |
+| Full suite with a Headless Client, `-j auto` | 99 of 99 in 189 s, no script errors, locality test passed |
+
 ## Resume note
 
 | Work | State | Next check |
@@ -69,4 +93,5 @@ All three independent recounts confirmed the figures at reported precision. The 
 | Route answers | Recount confirmed E only. A/B/C/D/E unanswered 11/1/1/10/1 in each copy of 120. No exclusions | [Report](../research/benchmark_acceleration.md#route-answers) and [replay](../research/probes/benchmark_acceleration/README.md) |
 | Ambush | Recount confirmed D and E passed, D at exclusion limit. All 200 costs retained | [Report](../research/benchmark_acceleration.md#ambush) |
 | 24v24 | Recount confirmed normal only. B 10/10, D 2/10 and E 0/10 valid pairs for both A/B and A/A | [Report](../research/benchmark_acceleration.md#broken-ground-24v24) |
-| Delivery | Complete on `codex/accelerated_benchmarks`. All 330 mission rows reproduced and three recounts done | Coordinator handoff only. No merge or release decision |
+| Delivery | Complete on `codex/accelerated_benchmarks`. All 330 mission rows reproduced and three recounts done | Reviewed and [combined with the run queue](#combined-with-the-run-queue). The merge is the maintainer's decision |
+| On the queue | The mode runs under the queue's quiet mode. No panel was collected that way | A panel under the queue before a fourth scene is cleared for 2× |
