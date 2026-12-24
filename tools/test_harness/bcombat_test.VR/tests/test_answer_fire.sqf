@@ -30,9 +30,9 @@ bcombat_allow_prone_rolls = false;
 bcombat_stance_prone_min_distance = 50;
 bcombat_cover_radius = [25, 25];
 
-// Own ground in the east of the map, more than 700 m from any other test and clear of the band that belongs to the
-// attack-order test (see the ground rule in tools/AGENTS.md).
-private _base = [9200, 6800, 0];
+// Own ground inside the map, about 700 m from any other test and clear of the band that belongs to the attack-order
+// test (see the ground rule in tools/AGENTS.md). Beyond the map's edge the soldier found no cover to run to.
+private _base = [2950, 3900, 0];
 private _barrier = createVehicle ["Land_CncBarrier_F", _base vectorAdd [0, -6, 0], [], 0, "CAN_COLLIDE"];
 _barrier setDir 0;
 private _u = [west, _base] call BCT_spawnUnit;
