@@ -10,7 +10,7 @@ LAUNCH is what the server starts with, N how many missions:
   mixed    CBA and bCombat at the shipped defaults; the arms of --set share every mission
 Each mission fights --waves waves of nine squads. arms.sqf describes the scene and the arms. The bCombat build is that
 of --ref, unmodified; the probe's own addon (addon_config.cpp) sits next to it and only adds soldier classes.
-Start it through the shared queue. Read the logs with read_arms.py.
+It queues itself (tools/arma_queue.py status). Read the logs with read_arms.py.
 """
 import argparse
 import hashlib
@@ -68,13 +68,6 @@ def main():
     assert script.count(mods) == 1
     harness.CONTAINER_LAUNCH_SCRIPT = script.replace(
         mods, 'if [ -d mods/@bcombat/addons ]; then ' + mods + '; else MODS=""; fi')
-    # dispatch() starts as many servers as the host holds. The queue ticket allows --jobs.
-    capacity = harness.Capacity
-
-    class Limited(capacity):
-        live = property(lambda self: min(args.jobs, capacity.live.fget(self)))
-
-    harness.Capacity = Limited
 
     desc = (harness.MISSION_SRC_DIR / "description.ext").read_bytes().split(b"class Extended_InitPost_EventHandlers")[0]
     with tempfile.TemporaryDirectory(prefix="bcombat-fca-") as temp:
@@ -113,7 +106,7 @@ def main():
                                   checkout=harness._git("rev-parse", "HEAD")))
                 number += 1
         ns = argparse.Namespace(image=harness.DEFAULT_IMAGE, volume=harness.DEFAULT_VOLUME, verbose=False, timeout=900, jobs=str(args.jobs))
-        results = harness.dispatch(ns, run_id, tasks, server_cfg=cfg)
+        results = harness.dispatch(ns, run_id, tasks, server_cfg=cfg, max_live=args.jobs)
         bad = 0
         for (spec, *_), meta, result in zip(tasks, metas, results):
             report = harness.merge_reports([result], expected_tests=spec.tests)

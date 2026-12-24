@@ -8,19 +8,12 @@ else
   W=$ROOT/${HS_WORKTREE:-.claude/worktrees/agent-a12b3f0a2bfc5afdd}; L=$W/${HS_DIR:-tmp/hs2}/logs; F=$W/${HS_DIR:-tmp/hs2}/timings_frozen.json
 fi
 note() { echo "$(date +%FT%T) [$TAG] $*" | tee -a "$L/$TAG.notes"; }
-# Which other runs were on the machine (the queue's start lines without an end), for the record.
-sharing() { python3 -I - "$ROOT/tmp/overnight/runs.log" <<'PY'
-import sys
-live = {}
-for line in open(sys.argv[1]):
-    parts = line.split(None, 3)
-    if len(parts) < 4: continue
-    stamp, event, mode, rest = parts
-    key = (mode, rest.strip())
-    if event == "start": live[key] = live.get(key, 0) + 1
-    elif event.startswith("end:") and live.get(key): live[key] -= 1
-print("; ".join(f"{m} {r.split('/worktrees/')[-1][:60]}" for (m, r), n in live.items() if n > 0) or "none")
-PY
+# Which other runs were on the machine, for the record.
+sharing() { python3 "$ROOT/tools/arma_queue.py" status --json | python3 -I -c '
+import collections, json, sys
+held = collections.Counter()
+for t in json.load(sys.stdin)["held"]: held[(t["label"] or "?")[:60]] += t["processes"] * (not t["inside"])
+print("; ".join(f"{n} {label}" for label, n in held.items() if n) or "none")'
 }
 # One-minute check that the step observer works in Arma before a run relies on it. Runs once; later runs read the marker.
 trace_flag() {

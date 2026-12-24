@@ -56,6 +56,7 @@ Work as a contributor unless the maintainer explicitly designates you as bCombat
 | `addons/main/fsm/danger.fsm` | Thin danger FSM that delegates to `lib/fsm.sqf` |
 | `tools/run_tests.py`, `tools/test_harness/` | Docker dedicated-server + HC test harness |
 | `.agents/skills/bcombat-testing/SKILL.md` | **Load this before verifying anything** |
+| `.agents/skills/arma-queue/SKILL.md`, `tools/arma_queue.py` | The queue every Arma run on a machine goes through: who runs, who waits, how to hold a place |
 | `docs/` | Active decision roadmap, implementation records in `plans/`, investigations in `research/`, command inventory and historical references |
 
 Build: `hemtt check && hemtt build --no-bin` (HEMTT ≥ 1.22; PBO prefix `x\bcombat\addons\main`).

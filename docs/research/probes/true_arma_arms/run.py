@@ -11,7 +11,7 @@ same-build control: the second is labelled ARM#2. Each server is a fresh mission
 Nothing under tools/ is changed. The benchmark files are those of this checkout, except bench_combat_order, which is
 read from the hand-back's branch. observer.sqf is added to every arm, plain.sqf to the arms where nobody runs bCombat.
 The settings file is empty, so bCombat runs its shipped defaults, unless --burst or an -off arm says otherwise.
-Start it through the shared queue. Read the logs with read_arms.py.
+It queues itself (tools/arma_queue.py status). Read the logs with read_arms.py.
 """
 import argparse
 import hashlib

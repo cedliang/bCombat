@@ -1,7 +1,6 @@
-"""One disposable VR mission. Use the main checkout's small queue when present."""
+"""One disposable VR mission. It queues itself (tools/arma_queue.py status)."""
 import argparse
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import uuid
@@ -21,12 +20,7 @@ def main():
     p.add_argument("--hc", action="store_true")
     p.add_argument("--mod", action="store_true")
     p.add_argument("--timeout", type=int, default=180)
-    p.add_argument("--queued", action="store_true", help=argparse.SUPPRESS)
     args = p.parse_args()
-    main_git = Path(harness._git("rev-parse", "--path-format=absolute", "--git-common-dir"))
-    queue = main_git.parent / "tmp/overnight/arma_run.sh"
-    if queue.is_file() and not args.queued:
-        return subprocess.call([queue, "small", sys.executable, *sys.argv, "--queued"])
     source = harness.MISSION_SRC_DIR
     files = {
         "initServer.sqf": (HERE / "mission.sqf").read_bytes(),

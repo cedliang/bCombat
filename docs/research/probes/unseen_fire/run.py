@@ -8,7 +8,7 @@ The mission is the test harness's VR mission with its initServer replaced by ser
 runs the probe. --params is an SQF array literal handed to the probe as `UF_params`. With --hc a Headless Client joins
 and runs the probe itself, so every soldier is local to it.
 
-Run every launch through the shared queue: tmp/overnight/arma_run.sh small python3 ... (one container).
+Each launch waits for its place among all Arma runs of the machine by itself (tools/arma_queue.py status).
 """
 import argparse
 import hashlib

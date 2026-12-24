@@ -60,12 +60,12 @@ The evening's runs are in the [run table](README.md#runs-of-this-study). The fir
 | `ab1-cfaf130d8e2b` | `tmp/runner/.hemttout/test/ab/` | master vs advance under contact `707a734` | 10 | 20261227 | shared (heavy) |
 | `ab1-6011643155d6` | `tmp/runner/.hemttout/test/ab/` | master vs formation-refresh control `5e0656f` | 6 | 20261228 | shared (heavy) |
 
-Each panel ran from `tmp/runner` as one `heavy` run (13–15 min for 10 pairs, ~8–10 min for 6):
+Each panel ran from `tmp/runner` as one `heavy` run of the queue of that time (13–15 min for 10 pairs, ~8–10 min for 6). With today's [run queue](../../../../.agents/skills/arma-queue/SKILL.md):
 
 ```sh
 cd tmp/runner   # detached checkout of 6f3fa60; same mission as the runs above
 SC=broken_ground_24v24_w,broken_ground_24v24_e
-<main checkout>/tmp/overnight/arma_run.sh heavy \
+python3 <a current checkout>/tools/arma_queue.py run -- \
   python3 tools/run_tests.py ab --base <base> --head <head> -k bench_teamfight --scenario $SC \
   --repeat 5 -j 4 --fresh-missions --randomize-order --order-seed <seed>
 ```

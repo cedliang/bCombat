@@ -10,7 +10,7 @@ labelled ARM#2. Each server is a fresh mission with one scenario.
 The scenes run in full detail unless the arm says `far`. The settings file holds what the arm forces and nothing else, so
 everything else is a shipped default. The server logs what it ran with, and a mission that ran with anything else fails.
 off.sqf switches off what has no setting of its own, observer.sqf logs. Nothing under tools/ or addons/ is changed.
-Start it through the shared queue. Read the logs with read.py.
+It queues itself (tools/arma_queue.py status). Read the logs with read.py.
 """
 import argparse
 import hashlib

@@ -9,7 +9,7 @@ p=docs/research/probes/body_floor
 python3 "$p/launch.py" "$p/a/probe.sqf" .hemttout/test/body-a.rpt --fps 60
 ```
 
-[launch.py](launch.py) enters the main checkout's `tmp/overnight/arma_run.sh small` queue automatically when present. Do not wrap it twice. Each invocation starts one fresh server. Add `--hc` to run the same scheduled script on the connected headless client. Both processes get the requested cap. Run plain first (no mods), then add `--mod` for CBA and bCombat at `58724f7` with shipped settings. Override `--timeout 180` in seconds if needed. Keep the logs ignored.
+[launch.py](launch.py) waits for its place in the [run queue](../../../../.agents/skills/arma-queue/SKILL.md) by itself. Each invocation starts one fresh server. Add `--hc` to run the same scheduled script on the connected headless client. Both processes get the requested cap. Run plain first (no mods), then add `--mod` for CBA and bCombat at `58724f7` with shipped settings. Override `--timeout 180` in seconds if needed. Keep the logs ignored.
 
 ## Wiring and removal
 

@@ -5,7 +5,7 @@
 A repeat is one mission with every scene of the benchmark in registration order, as `ab` runs them, and one mission for each scene.
 The first scene of a chained mission has seen no fight and is the control. Arm `reset` is `chained` with reset.sqf between scenes.
 Arm `late` is `fresh` after 60 s in which nothing happens (`late20` after 20 s), for what comes from a mission's age and not from an earlier scene.
-routes.sqf is added to every mission and only reads. Start it through the shared queue. Read the logs with read_bench.py.
+routes.sqf is added to every mission and only reads. It queues itself (tools/arma_queue.py status). Read the logs with read_bench.py.
 """
 import argparse
 import json
