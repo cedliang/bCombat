@@ -46,6 +46,11 @@ bcombat_hop_upright_start = true;
 bcombat_hop_stop_screened = true;
 // And for every other hop that ends at the cover (bcombat_fnc_hop_screen_wanted).
 bcombat_hop_stop_screened_any = true;
+// Dev feature Body: a walk to cover that comes within a metre of the spot and is still open goes on until the cover hides
+// him (bcombat_fnc_cover_step_on). A part of its own. Seconds it may take in all, and without coming nearer.
+bcombat_cover_step_on = true;
+bcombat_cover_step_time = 2;
+bcombat_cover_step_stall = 1;
 // The run must begin within this many seconds of the start. Leaving an AI idle animation takes ~1.8-2.3 s (probe),
 // stretching past 3 s under heavy server load.
 bcombat_hop_start_time = 3.5;
@@ -462,6 +467,41 @@ bcombat_fnc_hop_screen_wanted = {
 	bcombat_dev_body && { bcombat_hop_stop_screened_any }
 };
 
+// Would both shoulders of _unit, 0.6 m up, be hidden from _threatASL if he stood at _atASL? _facing: the place from which
+// the line to the threat is taken, so that places close together are compared across the same line.
+bcombat_fnc_cover_shoulders_hidden = {
+	params ["_unit", "_atASL", "_threatASL", "_threat", ["_facing", _this select 1]];
+
+	private _dir = _facing getDir _threatASL;
+	private _across = [cos _dir, -(sin _dir), 0];
+	([0.2, -0.2] findIf { !(([_atASL vectorAdd (_across vectorMultiply _x), 0.6, _threatASL, _unit, _threat] call bcombat_fnc_close_cover_probe) select 0) }) < 0
+};
+
+// Dev feature Body: the last metre of a walk to cover. Arma ends a doMove up to 1 m before its goal, and bCombat stopped him
+// there too, beside the cover rather than behind it. Returns where to send a soldier within a metre of _pos who is still open
+// to the threat his cover was chosen for although the spot is hidden from it, or [] if he shall stop where he is. The goal
+// lies past the spot on his way: a doMove that ends less than 1.8 m from where he is ends at once, and one 1.2 m past the
+// spot ends 0.2 to 0.8 m past it if nobody stops him (VR probe, 60 of 60). All of that ground must be free. And as nobody
+// can stop him to the decimetre, the cover must hide him some way past the spot too: a runner slides up to 1.7 m past it.
+bcombat_fnc_cover_step_on = {
+	params ["_unit", "_pos", "_threatASL", "_threat"];
+
+	if (!bcombat_dev_body || { !bcombat_cover_step_on } || { _threatASL isEqualTo [] }) exitWith { [] };
+	private _from = getPosASL _unit;
+	private _spot = AGLToASL _pos;
+	private _left = _from distance2D _spot;
+	if (
+		_left < 0.2 || { _left > 1 } || { [_unit, _from, _threatASL, _threat, _spot] call bcombat_fnc_cover_shoulders_hidden }
+		|| { !([_unit, _spot, _threatASL, _threat] call bcombat_fnc_cover_shoulders_hidden) }
+	) exitWith { [] };
+	private _dir = _from getDir _spot;
+	private _slide = [0.6, 1.2] select (vectorMagnitude velocity _unit > 2.5);
+	if !([_unit, _spot vectorAdd [_slide * sin _dir, _slide * cos _dir, 0], _threatASL, _threat, _spot] call bcombat_fnc_cover_shoulders_hidden) exitWith { [] };
+	private _boxes = [_unit, _pos, 3] call bcombat_fnc_hop_boxes_collect;
+	private _goal = [_unit, _from, _spot, 1.2 max (1.85 - _left), [0.3, 0.8, 1.3], _boxes] call bcombat_fnc_hop_past_spot;
+	if (_goal isEqualTo []) then { [] } else { ASLToAGL _goal }
+};
+
 // Whether _unit should take one more stride before he stops. A soldier whom Arma moves five times a second covers 0.76 m
 // upright in one stride, 0.57 m crouched, and can stop only between two. Where the nearest stop lies short of the spot and leaves him outside
 // the end of his cover, the next one may lie behind it. Compared are the two places he would come to stand on, both
@@ -476,11 +516,7 @@ bcombat_fnc_hop_run_on = {
 	private _spot = _hop get "dest";
 	private _dir = _from getDir _spot;
 	private _way = [sin _dir, cos _dir, 0];
-	private _across = [cos (_spot getDir _threatASL), -(sin (_spot getDir _threatASL)), 0];
-	private _screened = {
-		private _at = _spot vectorAdd (_way vectorMultiply _this);
-		([0.2, -0.2] findIf { !(([_at vectorAdd (_across vectorMultiply _x), 0.6, _threatASL, _unit, _threat] call bcombat_fnc_close_cover_probe) select 0) }) < 0
-	};
+	private _screened = { [_unit, _spot vectorAdd (_way vectorMultiply _this), _threatASL, _threat, _spot] call bcombat_fnc_cover_shoulders_hidden };
 	!((-_short) call _screened)
 		&& { (_stride - _short) call _screened }
 		&& { ([_unit, _from, _spot, _stride - _short, [0.3, 0.8, 1.3], _hop get "boxes"] call bcombat_fnc_hop_past_spot) isNotEqualTo [] }

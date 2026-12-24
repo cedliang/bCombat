@@ -2278,9 +2278,13 @@ bcombat_fnc_task_move_to_cover = {
 	// completes or stops short of its point (VR, December 2026: mostly 1.3-2.7 m, once 3.7 m), and nothing can
 	// carry the soldier the rest of the way, so completing or standing near the spot is an arrival.
 	private _startDist = _unit distance _pos;
+	// The last metre of a walk: empty until he comes within it, then [goal, end, least distance from the goal, when]. No
+	// goal: he stops where he is (bcombat_fnc_cover_step_on).
+	private _step = [];
 	private _isArrived = {
 		private _d = _unit distance _pos;
 		if (_position) exitWith { _d <= 1.0 };
+		if (count _step > 1 && { _d <= 1.5 }) exitWith { true };
 		if (
 			([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo"
 			&& {
@@ -2540,6 +2544,33 @@ bcombat_fnc_task_move_to_cover = {
 			};
 		};
 	};
+	// Whether he shall walk on although he has arrived. Asked once, and from then on until the cover hides him, he comes no
+	// nearer to the goal, or the time is up. Then he stops where he is, as he always did.
+	private _orderTook = false;
+	private _walkOn = {
+		if (_contact || { _position } || { ([_unit, "via", ""] call bcombat_fnc_cover_field) != "doMove" } || { [_unit] call bcombat_fnc_in_engine_attack }) exitWith { false };
+		if (_step isEqualTo []) then {
+			_step = [[]];
+			isNil {
+				if (
+					currentCommand _unit != "MOVE" || { !(call _isCurrentTask) } || { !([_unit] call bcombat_fnc_is_ai_unit) }
+					|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) } || { !([_unit, _pos] call bcombat_fnc_owner_move_intact) }
+				) exitWith {};
+				private _goal = [_unit, _pos, _threatASL, _threat] call bcombat_fnc_cover_step_on;
+				if (_goal isEqualTo []) exitWith {};
+				[_unit, _goal, "MOVE"] call bcombat_fnc_owner_move_order;
+				[_unit, "cover", "moving", "doMove", "last metre, still open"] call bcombat_fnc_owner_log;
+				_step = [_goal, time + bcombat_cover_step_time, _unit distance2D _goal, time];
+			};
+		};
+		if (count _step < 2) exitWith { false };
+		private _left = _unit distance2D (_step select 0);
+		if (_left <= (_step select 2) - 0.2) then { _step set [2, _left]; _step set [3, time]; };
+		// Arma ends its own move within 1 m of the goal. Gone before that, somebody took it, as a doFollow does.
+		if (currentCommand _unit == "") exitWith { _orderTook = _left > 1.3; false };
+		time < (_step select 1) && { time - (_step select 3) < bcombat_cover_step_stall }
+			&& { !([_unit, getPosASL _unit, _threatASL, _threat] call bcombat_fnc_cover_shoulders_hidden) }
+	};
 	if (!_reached && { _canFinish }) then {
 		_travelUntil = time + ([10, 20 + random 10] select ((_cover select 2) == 1));
 		if (_position) then {
@@ -2615,9 +2646,9 @@ bcombat_fnc_task_move_to_cover = {
 					|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
 					|| { !([_unit, _pos, !_contact] call bcombat_fnc_owner_move_intact) }
 					|| { _travelStarted && { currentCommand _unit == "STOP" } }
-					|| { _moveObserved && { currentCommand _unit == "" } }
+					|| { _moveObserved && { currentCommand _unit == "" } && { count _step < 2 } }
 					|| { time >= _travelUntil }
-					|| { call _isArrived };
+					|| { (count _step > 1 || { call _isArrived }) && { !(call _walkOn) } };
 				// A native path can go far sideways while still getting
 				// closer to the goal. Stop paying for a different crossing.
 				if (!_done && { _checkRoute } && { time - _issuedAt >= 1.5 }
@@ -2679,7 +2710,7 @@ bcombat_fnc_task_move_to_cover = {
 					};
 				};
 				if (
-					!_done && { !_snapUsed } && { time >= _snapNext }
+					!_done && { !_snapUsed } && { count _step < 2 } && { time >= _snapNext }
 					&& { time - _issuedAt >= _snapDelay }
 					&& { _unit distance2D _pos <= bcombat_hop_snap_dist }
 					&& {
@@ -2705,7 +2736,7 @@ bcombat_fnc_task_move_to_cover = {
 						};
 					};
 				};
-				if (!_done && { _routeTries > 0 } && { time >= _routeNext }) then {
+				if (!_done && { _routeTries > 0 } && { count _step < 2 } && { time >= _routeNext }) then {
 					private _wait = [bcombat_route_first_wait, bcombat_route_wait] select _stepped;
 					// "behaviour" also shows the alarm Arma itself raises for the squad. "combatBehaviour" on him shows only orders.
 					if (behaviour _unit != "COMBAT") then { _wait = bcombat_route_quiet_wait; };
@@ -2787,7 +2818,8 @@ bcombat_fnc_task_move_to_cover = {
 		if (
 			(_hopHandoff select 0) != "stop"
 			&& {
-				(_travelStarted && { currentCommand _unit == "STOP" })
+				_orderTook
+				|| { _travelStarted && { currentCommand _unit == "STOP" } }
 				|| { _moveObserved && { currentCommand _unit == "" } && { !(call _isArrived) } }
 			}
 		) then {
