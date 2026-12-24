@@ -28,20 +28,13 @@ Steady travel, ten pairs: every squad arrived in the four quiet scenes, and the 
 
 ### The two copies are not quite equal
 
-**The copy called head gained more ground than the copy called base, on the same build.** Over this run and the earlier one, 160 pairs of fights:
+**Chance, as far as 466 pairs can say** ([record](../research/pair_symmetry.md), 25 December). In this run and the earlier one the copy called head gained 5.7 m more ground than the copy called base, and the mission launched second 6.7 m more, over 160 pairs. A contributor then counted 316 other same-build pairs the machine already held: −1.7 m by name and +1.2 m by order, each ±1.4. Nothing differs between the copies in the harness.
 
-| | Ground gained, head minus base, m |
-| --- | ---: |
-| Broken ground, 60 frames | −0.1 and +10.3 |
-| Village, 60 frames | −2.3 and −3.6 |
-| Broken ground, 30 frames | +9.4 and +10.1 |
-| Village, 30 frames | +7.3 and +14.3 |
-
-- At 30 frames the head copy was ahead in 52 of 80 pairs, by 10.3 m on average with a standard error of 2.9 m.
-- **The mission launched second in a pair also gained more.** Fitted together over the 160 pairs: 5.7 m for being called head and 6.8 m for being launched second, each with a standard error of about 2 m.
-- In the village at 30 frames this run three intervals exclude zero on one build: short moves −0.085, ground gained +14.3 m, lagging +0.056.
-- **Not explained.** Frame rate, boot time and mission length are equal between the copies. Only ground gained was examined this way, and it was picked because it stood out, so some of this is the choosing. A cause is being looked for as a tooling task.
-- **Until it is, read ground gained with care:** a gain of ten metres for the head build at 30 frames is what one build shows against itself. Whether the other measures lean has not been checked over all 160 pairs.
+- **By name it was within chance even in the four runs,** once all 38 measures are allowed for.
+- **By order it was rarer,** between one panel in a hundred and one in twenty. Over 1,141 pairs of any builds it is +1.8 m ±0.75: if real, under 3 m in 58, and no cause is known. A change that balances the launch order within each scene waits on `claude/pair_symmetry`.
+- **Many measures lean together** because they follow one thing, how well the attack went. A difference that was not named beforehand needs three standard errors or a second panel.
+- **Steadier floors** than one shelf run gives are in the record, from all those pairs: for 20 pairs, ground gained ±11 to 12 m and sustained stops ±0.02.
+- **A pair's two missions are no more alike than any two of one scene.** So a control from the shelf loses no precision against one run beside the panel.
 
 ## Earlier: master `e7614233`, 24 to 25 December 2026
 

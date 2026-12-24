@@ -335,7 +335,7 @@ A first statement for the maintainer to correct, not a design.
 | Stream | Session | Branch | Work |
 | --- | --- | --- | --- |
 | B | New, high | `claude/blind_hold` | B2 behind `bcombat_dev_cover`: trace, squad's clock, comparison at the end of a blind hold. A handoff after each |
-| C | New, high | `claude/pair_symmetry` | The lean between copies of one build, then the queue's background class and limits by kind of run, then C3 |
+| C | New, high | `claude/pair_symmetry`, then `claude/queue_classes` | **The lean is chance** ([record](../research/pair_symmetry.md), merged as research): 316 other same-build pairs do not repeat it and nothing differs between the copies. One small change to the harness waits on the branch for the maintainer's word: the launch order balanced within each scene. Now: the queue's background class and limits by kind of run, then C3 |
 | A | Running | `claude/body_moving_start` | A2. Next in its order: A3, the upright first hop from standing |
 | A | The same session, resumed | `claude/corner_routine` | **The research is in and merged** ([report](../research/step_and_corner.md)). Now: the step as a tool of the mod and the corner routine on it, behind `bcombat_dev_body`. Before that, a small sizing of one fault the research met: a soldier 1.3 m behind a wall throws his grenade into it |
 
