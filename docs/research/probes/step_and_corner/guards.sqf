@@ -4,17 +4,20 @@
 //   mid <event>    a step of 1.5 m to his left, and half a second after the order: a lock, an order, a stop
 //   after <state>  a step of 1 m to his left out of that state, then ten seconds of his own: does anything pull him back?
 //   arms <weapon>  the stride played at a soldier with that weapon, and the tool's answer
+//   into <thing>   the stride played for three seconds towards a thing whose face is 0.8 m to his left: does it stop him?
+//                  And the tool's answer to a mark 1.5 m to his left, behind that face
 // Records:
 //   G <n> kind case stance rep | command before | result or - | moved m, of it after the hand-back m, first movement after it s | animations seen | weapon at the end, the tool's error m, s to rest after the event
 call compile preprocessFileLineNumbers "sc_tool.sqf";
 if (isNil "SC_reps") then { SC_reps = 3; };
-if (isNil "SC_kinds") then { SC_kinds = ["raw", "tool", "mid", "after", "arms"]; };
+if (isNil "SC_kinds") then { SC_kinds = ["raw", "tool", "mid", "after", "arms", "into"]; };
 private _cases = createHashMapFromArray [
 	["raw", ["none", "ANIM", "MOVE", "PATH", "speed0", "captive", "limp", "careless", "all"]],
 	["tool", ["none", "ANIM", "MOVE", "PATH", "speed0", "captive", "limp", "careless", "stance", "moving"]],
 	["mid", ["none", "stop", "PATH", "ANIM", "captive", "move", "follow", "dead"]],
 	["after", ["stop", "follower", "followerStop", "moved", "hold", "leader"]],
-	["arms", ["rifle", "mg", "at", "marksman", "pistol", "launcher", "none", "binoculars"]]
+	["arms", ["rifle", "mg", "at", "marksman", "pistol", "launcher", "none", "binoculars"]],
+	["into", ["nothing", "block", "container", "wall", "cncwall", "tin", "crate", "bags", "man"]]
 ];
 private _cells = [];
 {
@@ -46,7 +49,7 @@ private _make = {
 				SC_units pushBack _lead;
 				[_u] joinSilent (group _lead);
 				(group _lead) selectLeader _lead;
-				_u doFollow _lead;
+				_rec set ["follow", true];
 				_rec set ["settle", 4];
 			};
 			// He has walked to where he was sent and stands there.
@@ -60,9 +63,29 @@ private _make = {
 	if (_kind == "arms") then {
 		switch (_case) do {
 			case "pistol": { _u selectWeapon (handgunWeapon _u); _rec set ["stop", "?"]; };
-			case "launcher": { _u selectWeapon (secondaryWeapon _u); _rec set ["stop", "?"]; };
+			case "launcher": { _u removeWeapon (primaryWeapon _u); _u selectWeapon (secondaryWeapon _u); _rec set ["stop", "?"]; };
 			case "none": { removeAllWeapons _u; _rec set ["stop", "?"]; };
 			case "binoculars": { _u addWeapon "Binocular"; _u selectWeapon "Binocular"; _rec set ["stop", "?"]; };
+		};
+	};
+	if (_kind == "into") then {
+		// The thing's near face 0.8 m to his left: he faces north, so it lies to the west.
+		private _class = ["", "Land_VR_Block_05_F", "Land_Cargo20_grey_F", "Land_Wall_IndCnc_4_F", "Land_CncWall4_F", "Land_Wall_Tin_4", "CargoNet_01_box_F", "Land_BagFence_Long_F", ""]
+			select (["nothing", "block", "container", "wall", "cncwall", "tin", "crate", "bags", "man"] find _case);
+		if (_class != "") then {
+			private _t = createVehicle [_class, _at, [], 0, "CAN_COLLIDE"];
+			// Long things are turned so that their long face looks at him.
+			_t setDir 90;
+			_t setPosATL _at;
+			(boundingBoxReal [_t, "Geometry"]) params ["_mn", "_mx"];
+			// Turned by 90 degrees the thing's own y runs east to west: half its depth there is its reach towards him.
+			private _half = ((_mx select 1) - (_mn select 1)) / 2;
+			_t setPosATL (_at vectorAdd [-0.8 - _half, 0, 0]);
+			SC_things pushBack _t;
+		};
+		if (_case == "man") then {
+			private _other = [_at vectorAdd [-0.8, 0, 0], 0, _stance] call SC_soldier;
+			SC_units pushBack _other;
 		};
 	};
 	if (_case == "careless") then { (group _u) setBehaviourStrong "CARELESS"; _rec set ["stop", "?"]; };
@@ -91,6 +114,8 @@ private _tick = {
 	if (alive _u) then { (_rec get "anims") pushBackUnique (toLowerANSI (animationState _u)); };
 	switch (_rec get "phase") do {
 		case 0: {
+			// The follower is told to keep his place once he is of the squad: told in the frame he joins, he stays stopped.
+			if (_rec getOrDefault ["follow", false] && { time - (_rec get "born") > 1.5 }) then { _rec set ["follow", false]; _u doFollow (leader _u); _rec set ["since", time]; };
 			// Settled: in his stance's stop where one is expected, and still, for the lane's time.
 			private _still = vectorMagnitude velocity _u < 0.01 && { (_rec get "stop") == "?" || { toLowerANSI (animationState _u) == (_rec get "stop") } };
 			if (_case == "moving") then { _still = time - (_rec get "born") > 3; _rec set ["since", time - 99]; };
@@ -114,7 +139,9 @@ private _tick = {
 			private _reach = [0.8, 1.5] select (_kind == "mid");
 			if (_kind == "after") then { _reach = 1; };
 			private _mark = (getPosASL _u) vectorAdd [_reach * sin _left, _reach * cos _left, 0];
-			if (_kind == "raw" || { _kind == "arms" }) then {
+			if (_kind == "arms") then { _rec set ["result", "tool: " + ([_u] call SCT_locked)]; };
+			if (_kind == "into") then { _rec set ["result", "tool: " + (([_u, _mark vectorAdd [-0.7 * cos (getDir _u), 0.7 * sin (getDir _u), 0], getDir _u] call SCT_step_plan) get "why")]; };
+			if (_kind in ["raw", "arms", "into"]) then {
 				_rec set ["moveWas", _u checkAIFeature "MOVE"];
 				_u disableAI "MOVE";
 				_u playMoveNow (SC_strideOf get _stance);
@@ -128,7 +155,7 @@ private _tick = {
 		};
 		// The stride for a second, then its stop.
 		case 1: {
-			if (time - (_rec get "t0") < 1) exitWith {};
+			if (time - (_rec get "t0") < ([1, 3] select (_kind == "into"))) exitWith {};
 			_u playMoveNow (SCT_stops get _stance);
 			_rec set ["phase", 3];
 			_rec set ["freed", time + 1];

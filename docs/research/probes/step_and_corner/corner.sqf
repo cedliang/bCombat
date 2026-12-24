@@ -33,6 +33,23 @@ SCL_build = {
 	};
 	_lane
 };
+// Walls 8 m high round a lane whose enemy stands to the north, so that its soldier sees his own enemy and no other
+// lane's: twenty metres apart to the sides, from 20 m behind him to 17 m behind the enemy.
+SCL_screen = {
+	params ["_lane", "_range"];
+	private _o = _lane get "o";
+	private _walls = [[0, -16, 90], [0, _range + 12, 90]];
+	for "_i" from 0 to ((ceil ((_range + 40) / 20)) - 1) do { _walls pushBack [-15, -10 + 20 * _i, 0]; _walls pushBack [15, -10 + 20 * _i, 0]; };
+	{
+		_x params ["_dx", "_dy", "_dir"];
+		private _at = [(_o select 0) + _dx, (_o select 1) + _dy, 0];
+		private _t = createVehicle ["Land_VR_Block_01_F", _at, [], 0, "CAN_COLLIDE"];
+		_t setDir _dir;
+		_t setPosATL _at;
+		_t enableSimulationGlobal false;
+		(_lane get "things") pushBack _t;
+	} forEach _walls;
+};
 // A place of the lane's frame in the world (ASL, on the ground).
 SCL_at = {
 	params ["_lane", "_lx", "_ly"];
@@ -58,24 +75,26 @@ SCL_threat = {
 };
 
 // --- what an enemy can hit ---------------------------------------------------------------------------------------------------
-// Rays from an eye through a grid a body wide and high round the soldier, 0.15 m by 0.25 m: how many of the 88 strike him
+// Rays from an eye through a grid a body wide and high round the soldier, 0.15 m by 0.275 m: how many of the 63 strike him
 // first, in the detail bullets use. The top two rows are his head when he stands, and counted apart.
 SCO_cells = {
 	params ["_unit", "_eye", ["_ignore", objNull]];
 	private _c = getPosASL _unit;
 	private _los = [(_c select 0) - (_eye select 0), (_c select 1) - (_eye select 1), 0];
 	private _len = vectorMagnitude _los;
-	if (_len < 1) exitWith { [0, 0] };
+	if (_len < 7) exitWith { [0, 0] };
 	_los = _los vectorMultiply (1 / _len);
 	private _right = [_los select 1, -(_los select 0), 0];
 	private _n = 0;
 	private _high = 0;
-	for "_i" from -5 to 5 do {
+	// The rays begin six metres short of him: what lies nearer to the eye than that is not his cover.
+	for "_i" from -4 to 4 do {
 		private _base = _c vectorAdd (_right vectorMultiply (_i * 0.15));
-		for "_j" from 0 to 7 do {
-			private _p = _base vectorAdd [0, 0, 0.1 + 0.25 * _j];
-			private _hits = lineIntersectsSurfaces [_eye, _p vectorAdd (_los vectorMultiply 1.2), _ignore, objNull, true, 1, "FIRE", "NONE"];
-			if (_hits isNotEqualTo [] && { ((_hits select 0) select 2) == _unit }) then { _n = _n + 1; if (_j >= 6) then { _high = _high + 1; }; };
+		for "_j" from 0 to 6 do {
+			private _p = _base vectorAdd [0, 0, 0.15 + 0.275 * _j];
+			private _from = _eye vectorAdd ((_p vectorDiff _eye) vectorMultiply (1 - (6 / _len)));
+			private _hits = lineIntersectsSurfaces [_from, _p vectorAdd (_los vectorMultiply 1.2), _ignore, objNull, true, 1, "FIRE", "NONE"];
+			if (_hits isNotEqualTo [] && { ((_hits select 0) select 2) == _unit }) then { _n = _n + 1; if (_j >= 5) then { _high = _high + 1; }; };
 		};
 	};
 	[_n, _high]
@@ -129,7 +148,7 @@ SCC_clear = {
 // The states of the places across the line to the threat at the depth of _foot, from 1.6 m on the left to 1.6 m on the
 // right: "B" a body there is covered, "O" an eye and muzzle there reach the threat, "P" neither, "X" he cannot get there.
 SCC_profile = {
-	params ["_foot", "_threat", "_stance", "_unit", ["_step", 0.1], ["_span", 1.6]];
+	params ["_foot", "_threat", "_stance", "_unit", ["_step", 0.2], ["_span", 1.6]];
 	(SCC_body get _stance) params ["_heights", "_eye", "_muzzle"];
 	private _fwd = _threat vectorDiff _foot;
 	_fwd set [2, 0];
@@ -190,7 +209,7 @@ SCC_find = {
 		// The edge between the last covered place and the next, to 2 cm.
 		private _in = (_edgeAt - _count) * _step;
 		private _outS = _in + _side * _step;
-		for "_b" from 1 to 3 do {
+		for "_b" from 1 to 4 do {
 			private _mid = (_in + _outS) / 2;
 			private _q = _foot vectorAdd (_right vectorMultiply _mid);
 			if ([_q, _threat, _heights, _unit] call SCC_covered) then { _in = _mid; } else { _outS = _mid; };
@@ -227,7 +246,7 @@ SCC_find = {
 		_cand set ["reach", _foot distance2D _anchor];
 		// Room to be hidden: covered ground, where a body can be, from the edge inwards.
 		private _room = 0;
-		for "_i" from 1 to 12 do {
+		for "_i" from 1 to 8 do {
 			private _q = _foot2 vectorAdd (_right vectorMultiply (_edge2 - _side * 0.1 * _i));
 			private _p = _foot2 vectorAdd (_right vectorMultiply (_edge2 - _side * 0.1 * (_i - 1)));
 			if (([0.35, 1.0] findIf { ([_p vectorAdd [0, 0, _x], _q vectorAdd [0, 0, _x], _unit, "GEOM", "FIRE"] call SCC_hit) isNotEqualTo [] }) >= 0) exitWith {};
@@ -296,4 +315,205 @@ SCC_check = {
 	private _out = _cand getOrDefault ["out", []];
 	private _line = _out isNotEqualTo [] && { [_out, _threat, _eye, _muzzle, _unit] call SCC_clear };
 	[_seen, _line]
+};
+
+// --- the routine: fighting from a corner ----------------------------------------------------------------------------------------
+// A routine is how the body fights from one kind of place. It decides nothing: something above it says where the threat is
+// believed to be, when to take a turn and when to stop. It answers four questions.
+//   SCR_offer [unit, threat ASL, stance, place ASL or []]   does it apply here? The corner to use (SCC_find's record), or an
+//                                                           empty HashMap
+//   SCR_worth [offer, "lean" or "step"]                     what one turn would give, from the lanes: [s to the first round,
+//                                                           cells of 88 shown, s from the word to go back to being hidden]
+//   SCR_begin [unit, offer, options]                        takes him to the anchor and holds the routine's record
+//   SCR_turn  [unit, "lean" or "step", window s]            one turn: out, fire, back. True if it was begun
+//   SCR_stop  [unit, why]                                   now: back behind cover, and the routine is over
+// The record's "funnel" holds what happened and when: seated, begun, out, fired, back ordered, back, ended and why.
+SCR_catchment = 1.5;
+// He takes no turn, and breaks one off, while he is suppressed by more than this (getSuppression).
+SCR_suppressed = 0.5;
+// A turn goes back after this many rounds once it has been out for a second, or when no round has come in this many seconds.
+SCR_burst = 4;
+SCR_patience = 3.5;
+SCR_all = [];
+SCR_eh = -1;
+// From the lanes at 40 m, kneeling, by method: s to the first round, cells shown, s to be hidden again.
+SCR_figures = createHashMapFromArray [["lean", [1.2, 3, 0.6]], ["step", [1.4, 12, 1.2]]];
+
+SCR_note = { params ["_r", "_what"]; (_r get "funnel") pushBack [time - (_r get "t0"), _what]; };
+
+SCR_offer = {
+	params ["_unit", "_threat", "_stance", ["_place", []]];
+	if (_place isEqualTo []) then { _place = getPosASL _unit; };
+	private _found = ([_unit, _place, _threat, _stance] call SCC_find) select { (_x get "why") == "" && { (_x get "reach") <= SCR_catchment } };
+	if (_found isEqualTo []) exitWith { createHashMap };
+	_found select 0
+};
+
+SCR_worth = {
+	params ["_offer", "_method"];
+	if (count _offer == 0) exitWith { [] };
+	+(SCR_figures get _method)
+};
+
+SCR_begin = {
+	params ["_unit", "_offer", ["_options", createHashMap]];
+	private _r = createHashMapFromArray [["unit", _unit], ["offer", _offer], ["state", "seat"], ["t0", time], ["funnel", []], ["result", ""], ["turns", 0], ["begun", 0],
+		["command", _options getOrDefault ["command", "STOP"]], ["stance", _offer get "stance"], ["rounds", 0], ["shots", 0], ["want", []], ["stop", ""],
+		["side", ["L", "R"] select ((_offer get "side") > 0)]];
+	_unit setVariable ["SCR", _r];
+	_r set ["step", [_unit, _offer get "anchor", _offer get "facing", createHashMapFromArray [["command", _r get "command"], ["boxes", false]]] call SCT_step_start];
+	_r set ["fired", _unit addEventHandler ["Fired", {
+		private _r = (_this select 0) getVariable "SCR";
+		if (!isNil "_r" && { (_r get "state") in ["out", "fire", "back"] }) then {
+			if ((_r get "rounds") == 0) then { [_r, "fired"] call SCR_note; };
+			_r set ["rounds", (_r get "rounds") + 1];
+			_r set ["shots", (_r get "shots") + 1];
+		};
+	}]];
+	SCR_all pushBack _r;
+	if (SCR_eh < 0) then { SCR_eh = addMissionEventHandler ["EachFrame", { call SCR_tick; }]; };
+	_r
+};
+
+SCR_turn = {
+	params ["_unit", ["_method", "lean"], ["_window", 5]];
+	private _r = _unit getVariable "SCR";
+	if (isNil "_r" || { (_r get "state") != "hold" } || { (_r get "want") isNotEqualTo [] }) exitWith { false };
+	if (_method == "lean" && { !((_r get "stance") in SCT_leans) }) exitWith { false };
+	_r set ["want", [_method, _window]];
+	true
+};
+
+SCR_stop = {
+	params ["_unit", ["_why", "stopped"]];
+	private _r = _unit getVariable "SCR";
+	if (isNil "_r" || { (_r get "result") != "" } || { (_r get "stop") != "" }) exitWith {};
+	_r set ["stop", _why];
+	_r set ["stopAt", time];
+};
+
+SCR_end = {
+	params ["_r", "_why"];
+	private _unit = _r get "unit";
+	_r set ["result", _why];
+	_r set ["end", time];
+	[_r, "ended: " + _why] call SCR_note;
+	if (!isNull _unit) then { _unit removeEventHandler ["Fired", _r get "fired"]; _unit setVariable ["SCR", nil]; };
+};
+
+// Back behind cover from wherever the turn stands. A lean is left by one command; a step goes back by the tool.
+SCR_back = {
+	params ["_r", "_unit"];
+	[_r, "back ordered"] call SCR_note;
+	_r set ["backAt", time];
+	if ((_r get "method") == "lean") then {
+		[_unit, "action"] call SCT_lean_out;
+		_r set ["state", "back"];
+	} else {
+		[_unit, "back"] call SCT_step_stop;
+		_r set ["state", "back"];
+		_r set ["step", createHashMap];
+	};
+};
+
+SCR_tick = {
+	{
+		private _r = _x;
+		private _unit = _r get "unit";
+		if (isNull _unit || { !alive _unit } || { !local _unit }) then { [_r, "lost"] call SCR_end; continue; };
+		private _state = _r get "state";
+		private _offer = _r get "offer";
+		// While a step of the tool runs MOVE is off by its own hand, and it reads the locks and orders itself.
+		private _lock = if (isNil { _unit getVariable "SCT_step" }) then { [_unit, _r get "command"] call SCT_locked } else { "" };
+		private _options = createHashMapFromArray [["command", _r get "command"], ["boxes", false]];
+		switch (_state) do {
+			case "seat": {
+				private _step = _r get "step";
+				if ((_r get "stop") != "" && { (_step get "result") == "" }) then { [_unit, _r get "stop"] call SCT_step_stop; };
+				if ((_step get "result") == "") exitWith {};
+				if ((_r get "stop") != "") exitWith { [_r, _r get "stop"] call SCR_end; };
+				if !((_step get "result") in ["arrived", "there"]) exitWith { [_r, "not seated: " + (_step get "result")] call SCR_end; };
+				_r set ["seatError", (getPosASL _unit) distance2D (_offer get "anchor")];
+				[_r, "seated"] call SCR_note;
+				_r set ["state", "hold"];
+			};
+			case "hold": {
+				if ((_r get "stop") != "") exitWith { [_r, _r get "stop"] call SCR_end; };
+				if (_lock != "") exitWith { [_r, _lock] call SCR_end; };
+				private _want = _r get "want";
+				if (_want isEqualTo []) exitWith {};
+				_r set ["want", []];
+				if ((getSuppression _unit) > SCR_suppressed) exitWith { [_r, "no turn: suppressed"] call SCR_note; };
+				if (([_unit] call SCT_stance) != (_r get "stance")) exitWith { [_r, "no turn: pose"] call SCR_note; };
+				_want params ["_method", "_window"];
+				_r set ["method", _method];
+				_r set ["window", _window];
+				_r set ["rounds", 0];
+				_r set ["begun", (_r get "begun") + 1];
+				_r set ["outAt", time];
+				[_r, "begun"] call SCR_note;
+				if (_method == "lean") then {
+					if !([_unit, _r get "side", _r get "command"] call SCT_lean_in) exitWith { [_r, "no turn: lean refused"] call SCR_note; };
+					_r set ["state", "out"];
+				} else {
+					private _step = [_unit, _offer get "out", _offer get "facing", _options] call SCT_step_start;
+					if !((_step get "result") in ["", "there"]) exitWith { [_r, "no turn: " + (_step get "result")] call SCR_note; };
+					_r set ["step", _step];
+					_r set ["state", "out"];
+				};
+			};
+			case "out": {
+				// An order, a lock, the word to stop or suppression: back at once.
+				if (_lock != "" || { (_r get "stop") != "" } || { (getSuppression _unit) > SCR_suppressed }) exitWith {
+					if ((_r get "stop") == "") then { _r set ["stop", [_lock, "suppressed"] select (_lock == "")]; _r set ["stopAt", time]; };
+					[_r, _unit] call SCR_back;
+				};
+				private _is = if ((_r get "method") == "lean") then { toLowerANSI (animationState _unit) == (((SCT_leans get (_r get "stance")) get (_r get "side")) select 1) } else { ((_r get "step") get "result") != "" };
+				if (_is) exitWith { [_r, "out"] call SCR_note; _r set ["state", "fire"]; _r set ["fireAt", time]; };
+				if (time - (_r get "outAt") > 4) then { [_r, _unit] call SCR_back; };
+			};
+			case "fire": {
+				private _since = time - (_r get "fireAt");
+				private _why = switch (true) do {
+					case ((_r get "stop") != ""): { _r get "stop" };
+					case (_lock != ""): { _lock };
+					case ((getSuppression _unit) > SCR_suppressed): { "suppressed" };
+					case (_since > (_r get "window")): { "window" };
+					case ((_r get "rounds") >= SCR_burst && { _since > 1 }): { "burst" };
+					case ((_r get "rounds") == 0 && { _since > SCR_patience }): { "no round" };
+					default { "" };
+				};
+				if (_why == "") exitWith {};
+				_r set ["backWhy", _why];
+				// What ends the routine as well as the turn.
+				if (_why in [_r get "stop", _lock] && { (_r get "stop") == "" }) then { _r set ["stop", _why]; _r set ["stopAt", time]; };
+				if (_why == "suppressed" && { (_r get "stop") == "" }) then { _r set ["stop", _why]; _r set ["stopAt", time]; };
+				[_r, _unit] call SCR_back;
+			};
+			case "back": {
+				// Under a lock on animation nothing more is asked of his body.
+				if (_lock in ["ANIM locked", "not ours", "player"]) exitWith { [_r, _lock] call SCR_end; };
+				if (([_unit] call SCT_stance) != (_r get "stance")) exitWith {
+					if (time - (_r get "backAt") > 5) then { [_r, "not back in his stance"] call SCR_end; };
+				};
+				if (!isNil { _unit getVariable "SCT_step" }) exitWith {};
+				// An order that came is obeyed from where he stands; otherwise the tool takes him to the anchor.
+				if (_lock != "") exitWith { [_r, _lock] call SCR_end; };
+				private _step = [_unit, _offer get "anchor", _offer get "facing", _options] call SCT_step_start;
+				_r set ["step", _step];
+				_r set ["state", "fix"];
+			};
+			case "fix": {
+				private _step = _r get "step";
+				if ((_step get "result") == "") exitWith {};
+				[_r, "back"] call SCR_note;
+				_r set ["turns", (_r get "turns") + 1];
+				_r set ["anchorError", (getPosASL _unit) distance2D (_offer get "anchor")];
+				if ((_r get "stop") != "") exitWith { [_r, _r get "stop"] call SCR_end; };
+				_r set ["state", "hold"];
+			};
+		};
+	} forEach SCR_all;
+	SCR_all = SCR_all select { (_x get "result") == "" };
+	if (SCR_all isEqualTo [] && { SCR_eh >= 0 }) then { removeMissionEventHandler ["EachFrame", SCR_eh]; SCR_eh = -1; };
 };

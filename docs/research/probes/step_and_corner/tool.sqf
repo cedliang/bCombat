@@ -341,7 +341,7 @@ SCT_steps_tick = {
 		switch (_state) do {
 			// Turned at rest until the stride points at the mark, then the stride is asked for.
 			case "turn": {
-				if !(isNil { _rec get "abort" }) exitWith { [_rec, _rec get "abort"] call SCT_step_end; };
+				if !(isNil { _rec get "abort" }) exitWith { _rec set ["state", "face"]; };
 				if ([_unit, _rec, _plan get "heading"] call SCT_turn_toward) then {
 					if (_unit checkAIFeature "MOVE") then { _unit disableAI "MOVE"; _rec set ["moveOff", true]; };
 					_unit playMoveNow (_plan get "anim");
@@ -368,7 +368,13 @@ SCT_steps_tick = {
 					};
 				};
 				if (_now - (_rec get "orderAt") > 0.8) then {
-					if ((_rec get "orders") >= 2 || { !isNil { _rec get "abort" } }) exitWith { [_rec, _rec getOrDefault ["abort", "no start"]] call SCT_step_end; };
+					// Whatever ends a step, he is turned back to the way he faced before it is handed back.
+					if ((_rec get "orders") >= 2 || { !isNil { _rec get "abort" } }) exitWith {
+						if (isNil { _rec get "abort" }) then { _rec set ["abort", "no start"]; };
+						_unit playMoveNow (_plan get "stop");
+						_rec set ["state", "face"];
+						_rec set ["turnAt", _now];
+					};
 					_unit playMoveNow (_plan get "anim");
 					_rec set ["orderAt", _now];
 					_rec set ["orders", (_rec get "orders") + 1];
@@ -420,7 +426,7 @@ SCT_steps_tick = {
 						_rec set ["state", "face"];
 						_rec set ["turnAt", _now];
 					};
-					if (_now - _stopAt > 3) then { [_rec, "no stop"] call SCT_step_end; };
+					if (_now - _stopAt > 3) then { _rec set ["abort", "no stop"]; _rec set ["state", "face"]; _rec set ["turnAt", _now]; };
 				};
 			};
 			// At rest: turned to the way he is to face, and handed back. A step that ended more than six tenths of a jump

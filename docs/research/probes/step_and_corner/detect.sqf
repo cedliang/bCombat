@@ -26,7 +26,7 @@ private _n = 0;
 	_x params ["_kind", "_threats"];
 	{
 		private _mirror = _x;
-		private _lane = [_kind, [1000 + 40 * _n, 1000, 0], _mirror] call SCL_build;
+		private _lane = [_kind, [1000 + 150 * _n, 1000, 0], _mirror] call SCL_build;
 		_n = _n + 1;
 		SC_things append (_lane get "things");
 		sleep 0.2;
@@ -35,13 +35,15 @@ private _n = 0;
 			private _threat = [_lane, _name, SC_range] call SCL_threat;
 			{
 				private _stance = _x;
+				// Unscheduled, a stance at a time: a scheduled script is given three milliseconds of a frame.
+				isNil {
 				{
 					private _lx = _x;
 					{
 						private _ly = _x;
 						// The grid is laid out for a threat to the north; for the others it is turned with the threat.
 						private _place = switch (_name) do {
-							case "E": { [_lane, -0.6 - _ly * -1 - 1.4, -2.5 + _lx * -1] call SCL_at };
+							case "E": { [_lane, 0.1 + _ly, -2.5 - _lx] call SCL_at };
 							case "W": { [_lane, 0.6 - _ly, -0.3 - _lx - 0.6] call SCL_at };
 							default { [_lane, _lx, _ly] call SCL_at };
 						};
@@ -57,6 +59,7 @@ private _n = 0;
 						["C %1 %2 %3 %4 | %5 | %6 | %7 | %8", _kind, _mirror, _name, _stance, [_lane, _place] call _fmt, count _found, _rows joinString " ; ", _ms toFixed 2] call SC_log;
 					} forEach [-0.5, -0.9, -1.5, -2.2];
 				} forEach [-1.5, -1.0, -0.6, -0.3, 0.0, 0.3];
+				};
 			} forEach ["kneel", "stand"];
 		} forEach _threats;
 	} forEach [1, -1];
@@ -92,6 +95,7 @@ private _n = 0;
 		private _bad = [0, 0];
 		private _times = [];
 		private _costs = [];
+		isNil {
 		{
 			private _place = _o modelToWorldWorld [_x select 0, _x select 1, 0];
 			_place set [2, getTerrainHeightASL _place];
@@ -115,6 +119,7 @@ private _n = 0;
 				};
 			} forEach _found;
 		} forEach _ring;
+		};
 		_times sort true;
 		_costs sort true;
 		["B %1 | %2 | %3 | %4 | %5 | %6 | %7 | %8 | %9 %10 | %11", _class, _bearing, count _ring, _with, count _anchors, _kinds joinString " ", _angles joinString " ", _bad joinString " ",

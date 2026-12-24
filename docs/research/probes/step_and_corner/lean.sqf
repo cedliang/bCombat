@@ -8,7 +8,7 @@
 //   L <n> stance side exit variant rep | turns made | where he stands at the end: right, ahead, turn | anim
 //   K <n> the turns: s to the leaned state, s from the exit to the stop, eye to the right and up while leaned, his place to the right
 //             while leaned, his place after the restore to the right and ahead of where the turn began, the fix's error or -1,
-//             s for the whole turn
+//             s for the whole turn, how the fix ended (0 arrived, 1 he was there already, 2 no fix, -1 it failed)
 //   P <n> the trace of the first two turns
 call compile preprocessFileLineNumbers "sc_tool.sqf";
 if (isNil "SC_reps") then { SC_reps = 3; };
@@ -112,7 +112,8 @@ private _tick = {
 		case 5: {
 			(_rec get "turns") pushBack (format ["%1,%2,%3,%4,%5,%6,%7,%8,%9", ((_rec get "shown") - (_rec get "t1")) toFixed 2, ((_rec get "back") - (_rec get "t2")) toFixed 2,
 				((_rec get "eye") select 0) toFixed 3, ((_rec get "eye") select 2) toFixed 3, ((_rec get "leaned") select 0) toFixed 3,
-				((_rec get "residual") select 0) toFixed 3, ((_rec get "residual") select 1) toFixed 3, (_rec get "fixErr") toFixed 3, (time - (_rec get "t1")) toFixed 2]);
+				((_rec get "residual") select 0) toFixed 3, ((_rec get "residual") select 1) toFixed 3, (_rec get "fixErr") toFixed 3, (time - (_rec get "t1")) toFixed 2]
+				+ format [",%1", ["arrived", "there", "-"] find (_rec getOrDefault ["fixWhy", "-"])]);
 			_rec set ["turn", (_rec get "turn") + 1];
 			if ((_rec get "turn") >= SC_turns) then { _rec set ["done", true]; } else { _rec set ["phase", 6]; _rec set ["since", time]; };
 		};

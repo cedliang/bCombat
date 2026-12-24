@@ -3,7 +3,9 @@
     python3 -I docs/research/probes/step_and_corner/read.py survey DIR [DIR ...] [--tsv FILE]
     python3 -I docs/research/probes/step_and_corner/read.py fire DIR [DIR ...] [--tsv FILE]
     python3 -I docs/research/probes/step_and_corner/read.py step DIR [DIR ...] [--by dist|bearing|stance] [--min-dist M] [--max-dist M]
+    python3 -I docs/research/probes/step_and_corner/read.py guards DIR [DIR ...]
     python3 -I docs/research/probes/step_and_corner/read.py lean DIR [DIR ...]
+    python3 -I docs/research/probes/step_and_corner/read.py resight DIR [DIR ...] [--by method,aid,hide,enemy]
     python3 -I docs/research/probes/step_and_corner/read.py clock DIR [DIR ...]
 
 Each DIR holds the .rpt files run.py wrote: a first line of JSON about the mission, then the server's log.
@@ -341,6 +343,111 @@ def lean(args):
                          fmt(max(abs(t["turn"]) for t in ts), 1)]))
 
 
+# --- out again after a time behind cover -------------------------------------------------------------------------------------
+
+def resight_trials(dirs):
+    for meta, rows in missions(dirs):
+        ck = clock(meta, rows)
+        shots, seen, marks = paths(rows, "R"), paths(rows, "E"), {}
+        for kind, rest in rows:
+            if kind == "M":
+                n, _, body = rest.partition(" ")
+                marks[int(n)] = [float(v) for v in body.split(",")]
+        for kind, rest in rows:
+            if kind == "NOT":
+                yield dict(meta=meta, clock=ck, ok=False, why=rest)
+            if kind != "X":
+                continue
+            parts = [p.strip() for p in rest.split("|")]
+            n, lane, stance, method, aid, hide, enemy, rep, *more = parts[0].split()
+            n = int(n)
+            inside, face, mirror = (float(more[0]), float(more[1]), int(more[2])) if len(more) >= 3 else (None, None, 1)
+            lst = lambda text: [v.strip().strip('"') for v in text.strip("[]").split(",")]
+            know = lst(parts[3])
+            back = lst(parts[5])
+            t_hidden, t_out, t_reached, t_back, t_done = marks.get(n, [-1] * 5)
+            mine, cells = shots.get(n, []), seen.get(n, [])
+            t = dict(meta=meta, clock=ck, ok=True, n=n, lane=lane, stance=stance, method=method, aid=aid, hide=float(hide), enemy=enemy, why=parts[8],
+                     inside=inside, face=face, side="R" if mirror > 0 else "L",
+                     acquired=float(parts[1]), age=float(know[0]), believed=float(know[1]), target=know[2] == "true", knows=float(know[3]),
+                     command=know[4] if len(know) > 4 else "?", taken=int(parts[6]), cross=float(parts[7]), back_error=float(back[1]), back_s=float(back[0]),
+                     reach=float(parts[4]), came_out=t_out >= 0 and "no lean" not in parts[8] and "step in" not in parts[8])
+            if t_out >= 0:
+                end = t_back if t_back >= 0 else t_out + 7
+                window = [s for s in mine if t_out <= s[0] <= end]
+                t["blind"] = sum(1 for s in mine if t_hidden + 0.3 <= s[0] < t_out)
+                t["shots"], t["hits"] = len(window), sum(1 for s in window if s[1] > 0)
+                t["first_shot"] = min((s[0] - t_out for s in window), default=None)
+                t["first_hit"] = min((s[0] - t_out for s in window if s[1] > 0), default=None)
+                hidden = [c[1] for c in cells if t_hidden + 0.5 <= c[0] < t_out]
+                t["hidden_cells"] = median(hidden) if hidden else None
+                level = (max(hidden) if hidden else 0)
+                out = [c[1] for c in cells if (t_reached if t_reached >= 0 else t_out + 1) <= c[0] <= end]
+                t["out_cells"] = median(out) if out else None
+                t["exposed_s"] = sum(0.4 for c in cells if c[0] >= t_out and c[1] > level + 1)
+                t["first_exposed"] = min((c[0] - t_out for c in cells if c[0] >= t_out and c[1] > level + 1), default=None)
+                t["rehidden"] = min((c[0] - t_back for c in cells if t_back >= 0 and c[0] >= t_back and c[1] <= level), default=None) if t_back >= 0 else None
+            yield t
+
+
+def resight(args):
+    trials = list(resight_trials(args.dirs))
+    good = [t for t in trials if t["ok"]]
+    print(f"{len(trials)} lanes, {len(trials) - len(good)} never fired two rounds at the start; most a soldier knew of another lane's enemy: "
+          f"{max((t['cross'] for t in good), default=0):.2f}; missions that kept their clock: {sorted({t['clock']['ok'] for t in good if t['clock']})}")
+    keys = [k for k in args.by.split(",") if k]
+    cells = defaultdict(list)
+    for t in good:
+        cells[tuple(t[k] for k in keys)].append(t)
+    head = keys + ["lanes", "order at the time: STOP", "came out", "age of the sighting s", "rounds into the wall", "first round s", "lanes that fired", "first hit s", "lanes that hit",
+                   "rounds", "hits", "cells hidden", "cells out", "first shown s", "shown for s", "hidden again s", "hits taken", "back: error m", "what went wrong"]
+    print("\t".join(head))
+    for key, ts in sorted(cells.items(), key=lambda kv: [str(v) if isinstance(v, str) else f"{v:09.2f}" for v in kv[0]]):
+        out = [t for t in ts if t["came_out"]]
+        wrong = defaultdict(int)
+        for t in ts:
+            if t["why"] != "ok":
+                wrong[t["why"][:28]] += 1
+        print("\t".join([str(v) for v in key] + [str(len(ts)), str(sum(1 for t in ts if t["command"] == "STOP")), str(len(out)), med([t["age"] for t in ts]),
+                         med([t.get("blind") for t in out], 0), span([t.get("first_shot") for t in out]), f"{sum(1 for t in out if t.get('first_shot') is not None)}/{len(out)}",
+                         span([t.get("first_hit") for t in out]), f"{sum(1 for t in out if t.get('first_hit') is not None)}/{len(out)}",
+                         med([t.get("shots") for t in out], 0), med([t.get("hits") for t in out], 0), med([t.get("hidden_cells") for t in out], 0),
+                         med([t.get("out_cells") for t in out], 0), med([t.get("first_exposed") for t in out]), med([t.get("exposed_s") for t in out], 1),
+                         med([t.get("rehidden") for t in out]), med([t["taken"] for t in out], 0), span([t["back_error"] for t in out if t["back_error"] >= 0]),
+                         "; ".join(f"{k} {v}" for k, v in wrong.items())]))
+
+
+# --- what a driven step must read for itself ---------------------------------------------------------------------------------
+
+def guards(args):
+    cells = {}
+    for meta, rows in missions(args.dirs):
+        for kind, rest in rows:
+            if kind != "G":
+                continue
+            p = [x.strip() for x in rest.split("|")]
+            n, what, case, stance, rep = p[0].split()
+            moved, after, first = [float(v) for v in p[3].split()]
+            weapon, err, rest_s = p[5].split()
+            a = cells.setdefault((what, case, stance), dict(cmd=set(), res=defaultdict(int), moved=[], after=[], first=[], weapon=set(), err=[], rest=[]))
+            a["cmd"].add(p[1] or "none")
+            a["res"][p[2]] += 1
+            a["moved"].append(moved)
+            a["after"].append(after)
+            if first >= 0:
+                a["first"].append(first)
+            a["weapon"].add(weapon.split("_")[0])
+            if float(err) >= 0:
+                a["err"].append(float(err))
+            if float(rest_s) >= 0:
+                a["rest"].append(float(rest_s))
+    print("\t".join(["kind", "case", "stance", "lanes", "his order before", "the tool's answer", "moved m", "of it after the hand-back m: median", "worst", "began s after it",
+                     "the tool's error m", "at rest s after the event", "weapon in hand"]))
+    for (what, case, stance), a in cells.items():
+        print("\t".join([what, case, stance, str(len(a["moved"])), ",".join(sorted(a["cmd"])), "; ".join(f"{k} {v}" for k, v in a["res"].items()), med(a["moved"]),
+                         med(a["after"]), fmt(max(a["after"]), 2), med(a["first"]), med(a["err"]), med(a["rest"]), ",".join(sorted(a["weapon"]))]))
+
+
 def clocks(args):
     for meta, rows in missions(args.dirs):
         print(meta["file"], clock(meta, rows))
@@ -349,10 +456,12 @@ def clocks(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="what", required=True)
-    for name, fn in (("survey", survey), ("fire", fire), ("clock", clocks), ("step", step), ("lean", lean)):
+    for name, fn in (("survey", survey), ("fire", fire), ("clock", clocks), ("step", step), ("lean", lean), ("resight", resight), ("guards", guards)):
         p = sub.add_parser(name)
         p.add_argument("dirs", nargs="+")
         p.add_argument("--tsv")
+        if name == "resight":
+            p.add_argument("--by", default="method,aid,hide,enemy")
         if name == "step":
             p.add_argument("--by", choices=["dist", "bearing", "stance"], default="dist")
             p.add_argument("--min-dist", type=float, default=0)
