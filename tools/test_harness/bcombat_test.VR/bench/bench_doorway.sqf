@@ -5,8 +5,8 @@
 //   door_hold   he stands 2.5 m behind the open door and sees an enemy 60 m off who fires at him. What he does is his own. His leader
 //               stands behind the house and gives no attack orders
 // Three houses, each twice, the second time turned by a quarter: a stone shed, a small house and a stone house. Nobody can be hurt.
-// Take only houses that a plain doMove can enter and leave here. Land_i_House_Small_01_V1_F and Land_i_House_Big_01_V1_F, set up
-// on this map, mostly cannot be passed in either direction, though the ones that stand on Altis can.
+// Take only houses that a plain doMove can enter and leave here. Land_i_House_Small_01_V1_F can
+// hardly be passed in either direction on this map and Land_i_House_Big_01_V1_F hardly be entered, though those on Altis can.
 //
 // door_in, door_out: "first" seconds until he is 0.4 m away, "through" until he is past the door, "doorStop" his longest stop within
 // 1.5 m of it, "arrived" past it and within 2.5 m of the cover (the mod counts 2.2 m as there) or 3 m of the waypoint, "took" when,

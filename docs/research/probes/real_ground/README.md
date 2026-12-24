@@ -13,6 +13,8 @@ A dry run. One soldier is set down at 60 spots of each of six places on Altis an
 - **Houses.** In villages and the town 7 to 19% of the chosen covers are places in a building and 21 to 28% lie under some roof. **Of the next covers toward the enemy 43 to 50% lie under a roof.** So doorways are worth lanes of their own before moving from cover to cover is judged in a village.
 - Of the covers in villages and the town 82 to 85% hide him standing, against 46 to 47% in the forest and on rocks.
 
+- **Arma's own `doMove` gets a soldier through the doors of Altis.** Within a minute 29 of 31 reached a place in a house from 14 to 28 m outside, and 25 of 31 came out. **Two houses of the VR scenes are the exception there and only there:** set up on the VR map, `Land_i_House_Small_01_V1_F` was entered 2 times in 12 and left 0 in 12, `Land_i_House_Big_01_V1_F` entered 1 time in 12 and left 9 in 12, at any of four directions. On Altis they work: 7 of 8 in and 7 of 8 out for the small one in its variants, 4 of 4 and 3 of 4 for the big one. Three other houses passed 24 of 24 each on the VR map. Why is not known. They stand at the same height over the ground on both maps. Whether it is the map or that they were set up by a script is not known either. They are 8 of the 12 houses in the village of `bench_teamfight`, so covers in those can hardly be reached there.
+
 ## Table
 
 Median, and the middle half in brackets.
@@ -59,6 +61,8 @@ D=docs/research/probes/real_ground
 python3 $D/run.py scout.sqf --out OUT/scout          # what stands where on the map; how the places were picked
 python3 $D/run.py survey.sqf --place 0 --place 1 --place 2 --place 3 --place 4 --place 5 --out OUT/survey
 python3 $D/read.py OUT/survey
+python3 $D/run.py passable.sqf --out OUT/in_and_out                    # plain moves into and out of houses of the map
+python3 $D/run.py passable_vr.sqf --world VR --out OUT/in_and_out_vr
 ```
 
 `survey.sqf` names its places and the lines it writes. A run of all six takes a minute and 0.05 server hours. `--set "RG_spots=20;"` makes it shorter.
