@@ -114,6 +114,7 @@ bcombat_fnc_task_self_clear = {
 			[_unit, _task, false] call (_entry select 1);
 		};
 	};
+	if (bcombat_action_record > 0) then { [_unit, _task select 1] call bcombat_fnc_action_backstop; };
 	if (_rejoin) then { [_unit] call bcombat_fnc_task_rejoin; };
 };
 
@@ -147,6 +148,7 @@ bcombat_fnc_task_clear = {
 		} else {
 			[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
 		};
+		if (bcombat_action_record > 0) then { [_unit, _taskId] call bcombat_fnc_action_backstop; };
 	};
 
 	[_unit] call bcombat_fnc_stop_clear;
@@ -167,6 +169,7 @@ bcombat_fnc_task_adopt_cover = {
 	_args set [2, _trigger];
 	((_args select 0) select 3) set ["threatASL", _point];
 	[_unit, _trigger] call bcombat_fnc_cover_adopt;
+	if (bcombat_action_record > 0) then { [_unit, "taken over", _trigger] call bcombat_fnc_action_leg; };
 	// Continue can win before the voluntary walk has issued anything.
 	private _pending = _args select 7;
 	if (_pending isEqualTo []) then {
@@ -2926,6 +2929,8 @@ bcombat_fnc_task_move_to_cover = {
 	if (_arrived && { !_shouldHold }) then {
 		[_unit, "cover", "arrived", _stopOutcome, "nothing to return to"] call bcombat_fnc_owner_log;
 	};
+	// An arrival whose hold a newer order had already released has no line in the decision log.
+	if (bcombat_action_record > 0 && { _arrived }) then { [_unit, "arrived", "newer order holds him"] call bcombat_fnc_action_close; };
 	isNil {
 		if (call _isCurrentTask) then {
 			[_unit, _thisScript] call bcombat_fnc_task_self_clear;

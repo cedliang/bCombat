@@ -45,6 +45,7 @@ call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\geometry.sqf"
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\weapons.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\unit.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\owner.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\action.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\cover.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\utility.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\movement.sqf";

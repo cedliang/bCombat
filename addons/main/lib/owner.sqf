@@ -230,6 +230,7 @@ bcombat_fnc_owner_log = {
 	[{
 		format ["owner %1: %2 %3 [%4] %5%6", _unit, _activity, _phase, _trigger, _reason, ["", " -> " + _outcome] select (_outcome != "")]
 	}, 70] call bcombat_fnc_debug;
+	if (bcombat_action_record > 0) then { _this call bcombat_fnc_action_owner; };
 };
 
 // The newest decision-log entry, of _activity when given, else []. Activities share the log, so a reader that
