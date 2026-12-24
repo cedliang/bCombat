@@ -1,10 +1,10 @@
-# Four closed prototypes for movement and fire under contact
+# Five closed prototypes for movement and fire under contact
 
-[Research index](README.md) · [Roadmap: the advance that stalls during contact](../decision_roadmap.md#movement-fluidity) · Closed by the maintainer on 23 December 2026 · None merged · Summary written by the coordinator from each branch's own record
+[Research index](README.md) · [Roadmap: the advance that stalls during contact](../decision_roadmap.md#movement-fluidity) · Four closed by the maintainer on 23 December 2026, the fifth by the coordinator on 24 December on its contributor's recommendation · None merged · Summary written by the coordinator from each branch's own record
 
-Four prototypes tried to get a squad in contact moving, or to make its fire cover a man who moves. Each was built behind a setting, passed its guards and was measured. None helped enough to keep. This page records what each tried, what it showed and what would justify trying again, so that the next attempt starts from these results instead of repeating them.
+Five prototypes tried to get a squad in contact moving, or to make its fire cover a man who moves. Each was built behind a setting, passed its guards and was measured. None helped enough to keep. This page records what each tried, what it showed and what would justify trying again, so that the next attempt starts from these results instead of repeating them.
 
-The code and the full records stay on the branches. Read a record with `git show origin/<branch>:docs/plans/<name>.md`.
+The code and the full records stay on the branches. Read a record with `git show origin/<branch>:docs/plans/<name>.md`. The record and the readers of the fifth are on `master`.
 
 | Prototype | Branch and tip | The idea | What the measurement showed |
 | --- | --- | --- | --- |
@@ -12,22 +12,24 @@ The code and the full records stay on the branches. Read a record with `git show
 | [Cover ahead](#a-preference-for-cover-ahead) | `claude/cover_ahead` `8749645` | Progress along the route counts in the choice of reactive cover | Cover choices moved forward. The squad advanced no farther, because there is rarely protected ground near ahead |
 | [Covering fire](#covering-fire-from-individual-decisions) | `claude/covering_fire` `8273776` | A settled soldier chooses to fire on the enemy who can see a squadmate running to cover | Almost nobody to recruit. The enemy's fire at the runner did not follow the squad's fire at 170 m. A [second attempt](#second-attempt-fire-at-a-remembered-place) with fire that works without a view was never used in 20 whole fights |
 | [Long strides under the alarm](#long-strides-while-armas-alarm-is-up) | `claude/alarm_strides` `b7fd837` | A stopped leader plans a long stretch of his route even while Arma's alarm is up | The mechanism works. Strides are rare in a real fight, the stall hardly moves and the squad does not follow |
+| [Formation orders renewed under the alarm](#formation-orders-renewed-while-armas-alarm-is-up) | `claude/alarm_renewal` `366e34b` | A follower behind his place is told to follow his leader again while Arma's alarm keeps long strides away | Sustained stops did not fall in 40 pairs of 24 against 24 with either setting. Few standing men qualify for the order, and a walking man it reaches stops short first |
 
 ## How far these negatives reach
 
 Read each result as "this rule, in this scene, did not help", and no further.
 
-- **Review.** The first three were each built, measured and concluded by one contributor in a single unsupervised night, and no second contributor reviewed them. In the round that followed, every second review reproduced its predecessor's numbers and still changed the conclusion. The coordinator recomputed the headline rows of these three from the raw per-trial results on 23 December and they match the records (`gain`, `leadGain`, `standMove`, `bounds`, `sCover`, `cShots`, `sShots`, `eNear`, `coverFwd`, `coverGain`). The fourth was taken over, measured and concluded by a second contributor against criteria written down before the run.
+- **Review.** The first three were each built, measured and concluded by one contributor in a single unsupervised night, and no second contributor reviewed them. In the round that followed, every second review reproduced its predecessor's numbers and still changed the conclusion. The coordinator recomputed the headline rows of these three from the raw per-trial results on 23 December and they match the records (`gain`, `leadGain`, `standMove`, `bounds`, `sCover`, `cShots`, `sShots`, `eNear`, `coverFwd`, `coverGain`). The fourth was taken over, measured and concluded by a second contributor against criteria written down before the run. The fifth was built and measured by one contributor against criteria written before its first panel, and the coordinator recounted its fights from the per-mission tables.
 - **Power.** The bound and cover ahead were measured in a scene of twelve attackers against six, with eight trials a side. Two copies of the same build differed there by 21 to 26 m in mean ground gained. A gain of 6 to 10 m, which is what both prototypes showed, cannot be told from nothing, and a moderate real effect would not have been seen either.
 - **Scenes.** One or two synthetic scenes each, on a dedicated server, with nobody watching. No prototype was playtested.
 - **Scope.** Each tested one rule with one set of weights. None shows that its idea cannot work.
 
-## What the four say together
+## What the five say together
 
 - **The stall was not where the first two aimed.** They targeted a soldier standing on his MOVE route with no task, and above all the leader. Later work on [larger fights](larger_fights_baseline.md) found leaders to be about their share of the gap to v1.25, and the rest to be followers: in cover holds early, and standing in formation near their slots late.
 - **There is rarely protected ground near ahead.** In scenes with cover every 40 m, the nearest object ahead of a sideways or backward cover move was a median 40 m away. Where something lay within 25 m ahead, the move already went forward. A rule that prefers forward cover has little to prefer.
 - **At ordinary range the squad's fire does not change the enemy's.** At 170 m the enemy's fire at a runner was independent of the squad's fire at the enemy. Fire and movement can only emerge once incoming fire changes what the soldier receiving it does. That is a question about suppression, not about who decides to shoot.
 - **Moving the leader does not move the squad.** A leader given a long path gains 20 to 24 m in ten seconds while his followers gain 5 to 6 m. The same was found when the old recovery routine was restored for the leader alone.
+- **An order to the followers reaches few of those who stand.** Late in a fight the renewal's conditions hold for 9 to 12% of the time followers stand free. Most of the rest are within 8 m of a place that does not move because their leader stands, have just fired or have an enemy in view, or follow a team-mate and not the leader. Half of the men who did qualify set off within five seconds without any order.
 
 ## A bound to cover farther along the route
 
@@ -115,6 +117,20 @@ Read each result as "this rule, in this scene, did not help", and no further.
   - It never touched a mission's own `AUTOCOMBAT` lock, and it is safe across a change of machine.
 - **Found on the way.** A fault on master by which a soldier's skill can stay lowered after suppression, recorded in the [roadmap](../decision_roadmap.md).
 - **Try again if** a use is found for the path mechanism at a better moment, with a bound on where the stride ends. Do not tune the pause.
+
+## Formation orders renewed while Arma's alarm is up
+
+`claude/alarm_renewal` at `366e34b`, base `a8a0b54`. Brings the [formation refresh](../plans/movement_fluidity.md) back where [long strides](../plans/long_strides.md) cannot act. [Record](../plans/alarm_renewal.md) and [readers](probes/alarm_renewal/README.md) on `master`.
+
+- **What was built.** Every three seconds a follower with no other action is told to follow his leader again while the squad is under Arma's alarm, behind a setting with two forms: every follower behind his place, or only those standing still. Every guard of the refresh is kept and the leader gets no order.
+- **Measurement.** 24 against 24 on broken ground and in a village, ten mirrored pairs each at 30 and 60 frames a second for each setting and for the build against itself, with criteria written before the first panel. Each ask, refusal and order was logged, and what the man did next.
+- **Result.** Sustained stops +0.007 ± 0.008 and +0.011 ± 0.008 over 40 pairs, against −0.004 ± 0.008 for the same build. Ground and attackers alive lean down by 1.2 to 1.7 standard errors. On bare lanes where the enemy is gone after 24 s both settings gain 7 to 9 m before the turn.
+- **Why.** It fails at the first step of its funnel: 6 to 48 of 350 to 600 asks a mission found a man who qualified. The order does not move a standing man more often than no order does (0.49 against 0.45, and 0.47 against 0.57 with a same-build swing of 0.13). A walking man drops to a near halt within 1.5 s in 88% of cases against 39%, then walks on for longer.
+- **What outlives it, all measured.**
+  - Why followers who stand free late in a fight get no order, by share of that standing: the table of the [record](../plans/alarm_renewal.md#results-and-handoff).
+  - With only standing men ordered the squad keeps closer: fewer stragglers in all four panels and the leader 3.8 m less far ahead. It does not stand less.
+  - The lanes' gain lies in the 45 quiet seconds that the [COMBAT hand-back](../plans/combat_handback.md) waits after a contact. The base is older than the hand-back.
+- **Try again if** squads are seen to dawdle in the half minute after a won contact and a shorter wait of the hand-back does not answer it. Then the second form is a candidate for that scene, with marks of its own. Do not try it again for whole fights.
 
 ## Measurement pieces on the branches
 
