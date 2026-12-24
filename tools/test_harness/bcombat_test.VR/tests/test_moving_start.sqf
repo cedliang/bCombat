@@ -173,7 +173,8 @@ private _answerAt = {
 	};
 	_out
 };
-private _settled = { sleep 0.05; [{ [_u6, true] call BCT_msSteady }, 20, 0.02] call BCT_waitUntil; };
+// Not at the tactical pace, which a run passes through and nobody is taken over at.
+private _settled = { sleep 0.05; [{ [_u6, true] call BCT_msSteady && { (toLowerANSI animationState _u6) find "percmtac" < 0 } }, 20, 0.02] call BCT_waitUntil; };
 [[135] call _answer, "launch veto", "M6 fixture: nothing in the way"] call BCT_assertEqual;
 sleep 0.05;
 [[90.5] call _answer, "launch veto", "M6 cover square to his motion"] call BCT_assertEqual;
