@@ -335,7 +335,7 @@ A first statement for the maintainer to correct, not a design.
 | Stream | Session | Branch | Work |
 | --- | --- | --- | --- |
 | B | New, high | `claude/blind_hold` | B2 behind `bcombat_dev_cover`: trace, squad's clock, comparison at the end of a blind hold. A handoff after each |
-| C | New, high | `claude/pair_symmetry`, then `claude/queue_classes` | **The lean is chance** ([record](../research/pair_symmetry.md), merged as research): 316 other same-build pairs do not repeat it and nothing differs between the copies. One small change to the harness waits on the branch for the maintainer's word: the launch order balanced within each scene. Now: the queue's background class and limits by kind of run, then C3 |
+| C | New, high | `claude/pair_symmetry`, then `claude/queue_classes` | **The lean is chance** ([record](../research/pair_symmetry.md), merged as research): 316 other same-build pairs do not repeat it and nothing differs between the copies. One small change to the harness waits on the branch for the maintainer's word: the launch order balanced within each scene. **The queue additions are delivered** on `claude/queue_classes` `898cf1fc` and wait for the coordinator's review and the maintainer's word: a background class (`arma_queue.py run --background -- COMMAND`), admission by what each kind of run costs in place of a count of processes, compressed swap counted. Limits unchanged. Not run: the full suite, since no addon or mission file changed. Now: the plan for the scenes of C3, handed over before the build |
 | A | Running | `claude/body_moving_start` | A2. Next in its order: A3, the upright first hop from standing |
 | A | The same session, resumed | `claude/corner_routine` | **The research is in and merged** ([report](../research/step_and_corner.md)). Now: the step as a tool of the mod and the corner routine on it, behind `bcombat_dev_body`. Before that, a small sizing of one fault the research met: a soldier 1.3 m behind a wall throws his grenade into it |
 
@@ -353,7 +353,7 @@ A first statement for the maintainer to correct, not a design.
 
 **The [control on the shelf](shelf_control.md)** holds the same-build floors of the standard panel for master. Twenty pairs of a fight tell sustained stops apart at two to three points and attackers alive only at 8 to 14.
 
-**With four assignments running,** three hours on 24 to 25 December: 1,129 servers started, 45 at most at once, the CPUs 20% busy on average. 33 of 942 ran a test below 90% of their frame rate. Waits: median 1 s, one in ten over 26 s, the longest 11 minutes. The machine is now in use, and at its busiest it is past what the tests bear.
+**With four assignments running,** three hours on 24 to 25 December: 1,129 servers started, 45 at most at once, the CPUs 20% busy on average. 33 of 942 ran a test below 90% of their frame rate. Waits: median 1 s, one in ten over 26 s, the longest 11 minutes. **Corrected on 25 December by the contributor who rebuilt the queue's admission, not checked again by the coordinator:** all 33 were the Altis village fight at 60 frames, 33 of its 42 servers, and no suite shard was slow. That scene is nearly too much for one server by itself: 93 to 95% of its rate with the machine a third busy. So the reading "at its busiest the machine is past what the tests bear" does not stand; cheap runs were held back by the line and by CPU booking, hardly by memory.
 
 **What the queue shows.**
 
