@@ -25,7 +25,9 @@ Unreleased
 
 * A soldier who has just moved to a second position weighs it against others within a second, also right after a long server frame. Before, he could wait three more seconds or longer.
 
-* A soldier under fire whose way to cover is blocked gets his route sooner in large fights. The answer was sometimes lost, and he stood in the open for up to 0.4 s before he ran. The hidden civilian that Arma places where he stands while a route is planned can now stay up to 20 frames when the planning takes that long.
+* A soldier under fire whose way to cover is blocked gets his route sooner in large fights. The answer was sometimes lost, and he stood in the open for up to 0.4 s before he ran. The hidden helper that stands where he stands while a route is planned can now stay up to 20 frames when the planning takes that long.
+
+* Planning a soldier's run round an obstacle no longer sets off **Civilian present** triggers. v1.29 planned it with a hidden civilian. It is now a hidden helper of side Game Logic (`VirtualMan_F`), who stands where the soldier stands for a few frames. Enemies do not notice him, and side presence triggers do not count him. **Anybody present** and **Game Logic present** triggers over the soldier list him for those frames, and `EntityCreated` handlers see him on every machine.
 
 * In large fights a soldier no longer gives up good cover at its time limit only because bCombat came round to him a moment too late.
 

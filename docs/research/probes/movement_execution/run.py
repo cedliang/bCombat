@@ -32,6 +32,7 @@ def main():
     parser.add_argument("-j", "--jobs", default="8")
     parser.add_argument("--timeout", type=int, default=240)
     parser.add_argument("--build", type=Path, default=ROOT / ".hemttout" / "build", help="built mod to run")
+    parser.add_argument("--world", default="VR", help="terrain: VR, or a world with a world_<name>.sqm here, such as Altis")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     args.image, args.volume, args.verbose = harness.DEFAULT_IMAGE, harness.DEFAULT_VOLUME, False
@@ -42,6 +43,16 @@ def main():
         harness.CONTAINER_LAUNCH_SCRIPT = script.replace("-limitFPS=1000", f"-limitFPS={args.fps}")
     harness.check_docker_available()
     args.out.mkdir(parents=True, exist_ok=False)
+    server_cfg = harness.SERVER_CFG_PATH
+    if args.world != "VR":
+        # The harness mounts the mission as bcombat_test.VR, which loads VR whatever the mission says.
+        assert re.fullmatch(r"[A-Za-z0-9_]+", args.world)
+        mount = f"bcombat_test.{args.world}"
+        popen = harness.subprocess.Popen
+        harness.subprocess.Popen = lambda cmd, *a, **k: popen(
+            [x.replace("bcombat_test.VR.pbo", mount + ".pbo") if isinstance(x, str) else x for x in cmd], *a, **k)
+        server_cfg = args.out / "server.cfg"
+        server_cfg.write_bytes(harness.SERVER_CFG_PATH.read_bytes().replace(b"bcombat_test.VR", mount.encode()))
     desc = (harness.MISSION_SRC_DIR / "description.ext").read_bytes()
     base = {p.name: p.read_bytes() for p in HERE.glob("*.sqf")}
     base["initServer.sqf"] = (HERE / "server.sqf").read_bytes()
@@ -56,13 +67,15 @@ def main():
         for case in args.case.split(","):
             for rotation in range(args.first, args.first + args.rotations):
                 files = dict(base)
+                if args.world != "VR":
+                    files["mission.sqm"] = (HERE / f"world_{args.world}.sqm").read_bytes()
                 files["params.sqf"] = json.dumps(
                     [args.probe, args.mode, case, args.window, rotation, args.param, args.hc]).encode()
                 pbo = root / f"probe{len(work)}.VR.pbo"
                 harness.pack_pbo(harness.MISSION_SRC_DIR, pbo, overrides=files)
                 work.append((harness.ShardSpec(len(work) + 1, ["test_probe"], args.hc, 0), pbo, None, mod))
                 keys.append((case, rotation))
-        results = harness.dispatch(args, uuid.uuid4().hex[:8], work)
+        results = harness.dispatch(args, uuid.uuid4().hex[:8], work, server_cfg=server_cfg)
     rows, bad = [], 0
     for (case, rotation), result in zip(keys, results):
         text = "".join(result.captured_lines)
