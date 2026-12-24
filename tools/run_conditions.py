@@ -23,8 +23,10 @@ from pathlib import Path
 RE_PERF = re.compile(r'\[BCOMBAT_TEST\]\s+PERF\s+(\S+)\s+(.*?)"?\s*$')
 # Shared state a test left changed: bCombat globals, side relations, the date (initServer.sqf).
 RE_STATE = re.compile(r'\[BCOMBAT_TEST\]\s+STATE\s+(\S+)\s+left changed:\s*(.*?)"?\s*$')
-# The 250 m cells a test's soldiers stood on (initServer.sqf), as "x:y".
+# The cells a test's soldiers stood on (initServer.sqf), as "x:y": 250 m ones, or of the size a `cell=N` names.
 RE_GROUND = re.compile(r'\[BCOMBAT_TEST\]\s+GROUND\s+(\S+)\s+(.*?)"?\s*$')
+RE_GROUND_CELL = re.compile(r'\[BCOMBAT_TEST\]\s+GROUND\s+\S+\s+cell=(\d+)\s')
+GROUND_CELL = 250
 # Soldiers a test saw in the pose for dragging a wounded man (initServer.sqf). No test drags anyone: such a
 # soldier cannot walk forward, and the mission rather than the test has failed.
 RE_POSE = re.compile(r'\[BCOMBAT_TEST\]\s+POSE\s+(\S+)\s+drag=(\d+)\s+first=(\S+)')
@@ -49,6 +51,12 @@ def parse_ground_line(line: str) -> tuple[str, list[str]] | None:
     return match.group(1), [cell for cell in match.group(2).split() if re.fullmatch(r"-?\d+:-?\d+", cell)]
 
 
+def ground_cell_of(line: str) -> int:
+    """The cell size in metres of a GROUND line. Only a run with a finer grid writes it."""
+    match = RE_GROUND_CELL.search(line)
+    return int(match.group(1)) if match else GROUND_CELL
+
+
 def parse_pose_line(line: str) -> tuple[str, int, float] | None:
     match = RE_POSE.search(line.rstrip("\r\n"))
     if not match:
@@ -60,22 +68,25 @@ def parse_pose_line(line: str) -> tuple[str, int, float] | None:
     return match.group(1), int(match.group(2)), first
 
 
+def coarse_cells(rec: dict) -> set[tuple[int, int]]:
+    """A record's ground as 250 m cells, whatever size it was logged in (a divisor of 250)."""
+    per = GROUND_CELL // rec.get("ground_cell", GROUND_CELL)
+    out = set()
+    for cell in rec.get("ground", ()):
+        x, y = cell.split(":")
+        out.add((int(x) // per, int(y) // per))
+    return out
+
+
 def mark_shared_ground(tests: list[dict], reach: int = 1) -> None:
     """Note on each test the earlier tests of its mission whose soldiers stood within `reach` cells of its own.
 
     `tests` is one mission in order. The engine keeps some state tied to a place after the units that made it
     are gone, so a test on ground an earlier test used does not start clean.
     """
-    def cells(rec):
-        out = set()
-        for cell in rec.get("ground", ()):
-            x, y = cell.split(":")
-            out.add((int(x), int(y)))
-        return out
-
     seen = []
     for rec in tests:
-        mine = cells(rec)
+        mine = coarse_cells(rec)
         shared = {}
         for name, theirs in seen:
             near = sum(1 for (x, y) in mine

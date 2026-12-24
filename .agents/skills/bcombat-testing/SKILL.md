@@ -150,6 +150,7 @@ To add a new test:
 1. Create `tools/test_harness/bcombat_test.VR/tests/test_<feature>.sqf`.
 2. Register `["test_<feature>", "tests\\test_<feature>.sqf"]` in `_tests` inside `tools/test_harness/bcombat_test.VR/initServer.sqf`.
 3. Keep each test isolated: use distinct VR coordinates, restore any mutated `bcombat_*` globals, and clean up all spawned units/groups via `BCT_cleanup`.
+   Check the ground before committing: `python3 tools/ground_map.py --check <x,y> ... --radius <m>` (`--free 5` finds room; see the isolation rule in `tools/AGENTS.md`).
 4. Verify with `python3 tools/run_tests.py self-test` and `python3 tools/run_tests.py` (plus `--hc` for locality/HC tests).
 
 ## Pass Criteria & Diagnosing RPT Failures
