@@ -578,6 +578,26 @@ A mission of the ambush took 57.5 s against 96.3 s and three quarters of the CPU
 
 **Recommended to the maintainer, who agreed: merge the combined branch.** It is tooling that is off unless asked for, the default path is shown unchanged on today's master, the mode refuses where it cannot vouch for a clock, and the rule that only normal speed supports a merge or a release is written into `tools/AGENTS.md` with it. What the maintainer takes on with it: about 2,100 lines of tooling; a rewrite that must be taught every new timer the mod gains, or fast runs of that build stop with its name; and a fast run that slows every other session while it is up. Before a third scene is cleared for 2×, a panel should be collected under the queue. The contributor's worktree and raw bundles can go once the merge is decided.
 
+## Hosts and paths in what is published
+
+**Deferred by the maintainer on 24 December 2026: to be cleaned up before the mod is published on the Steam Workshop, and not now.** The repository is public already, and the maintainer accepts what its history holds until then. It stands in the roadmap's [deferred table](../decision_roadmap.md#5-deferred-opportunities).
+
+**What is known.**
+
+- **Master's files are clean** since `22722a2`. A search of the tree for home-directory paths, session scratch paths and the hosts' network names finds nothing. Nine older records had named a home directory or the second host's network name.
+- **Master's history is not.** Those nine records keep their old text in every commit before `22722a2`.
+- **Five pushed branches carry such lines in their history.** Commit `d2be75c5`, with a contributor's absolute paths, is on `claude/route_planner_agent` and `claude/combat_handback_playtest`. Both are on master as squashes, without that commit. `claude/contact_posture`, `claude/close_contact` and `claude/first_contact_review` each have one such line and are not merged with their history.
+- **Not audited:** the other branches on origin, the tags, commit messages and author fields, and anything that names the maintainer's server or community.
+
+**The cleanup, when it is due.**
+
+1. **Audit every ref on origin,** patches and messages: home-directory paths, scratch paths, host network names, user names, mail addresses other than the hosting service's no-reply ones, and the maintainer's server or community name.
+2. **Delete from origin the branches that are merged or closed.** Most can go for their own sake. Deleting a remote branch needs the maintainer's word each time.
+3. **Decide what happens to master's history.** Rewriting it moves every tag, orphans every open branch and breaks the commit ids that plans, reports and release records quote. Publishing from a fresh history that starts at the release, with this repository kept private as the archive, breaks none of that. The maintainer's decision.
+4. **Check the package itself.** The Workshop item is built from the tree, which is clean, so this is a search of the built archive and of the item's description, not a repair.
+
+**Until then.** Keep the tree clean. Read the history of every incoming branch, not only its diff, and bring in as a squash any branch whose history carries such a line. Write no absolute path and no host's network name into a record. The short name dev2 is accepted.
+
 ## What waits for the maintainer
 
 - **[Accelerated benchmarks](#the-mode-built-and-measured-review)** are merged in `7ab9e17` on the maintainer's word, as combined with the run queue. Open: a panel under the queue before a third scene is cleared for 2×, and the contributor's worktree with its raw bundles, which nothing needs any more.
@@ -587,7 +607,7 @@ A mission of the ambush took 57.5 s against 96.3 s and three quarters of the CPU
 - **[Distant and silenced fire](#fire-from-far-away-and-from-a-silenced-weapon):** whether to run its first probe, a patrol under a live rifle at 300 to 600 m with and without bCombat.
 - **[Keeping tests apart](#the-test-ground-is-nearly-full):** whether the six-hour comparison is worth the machine. The rule can go in without it, but then nobody should claim fewer failures.
 - **The [run queue](#the-queue-built-review)** is merged in `8c218f9` on the maintainer's word. A fresh clone queued and passed one test with no setup. The temporary script on this host was [replaced by the shim in place](#the-queue-built-review) the same evening. Open: removing its folder once nothing calls it, and the usage figure a day later.
-- **Absolute paths and a host's network name in what is published.** Master's files are clean of them since `22722a2`: nine older records named a home directory or the second host's network name. They remain in master's history, and one commit with a contributor's absolute paths is on the pushed branches `claude/route_planner_agent` and `claude/combat_handback_playtest`, both merged without their history. Taking them out of what is public means deleting those branches on origin and, for master, rewriting history. Both are the maintainer's to decide.
+- **[Hosts and paths in what is published](#hosts-and-paths-in-what-is-published):** deferred by the maintainer on 24 December until before the mod goes on the Steam Workshop. Nothing is deleted or rewritten now.
 - **[The moving start](#the-moving-start-measured-review)** is measured and merged as research. Open, in this order: whether to commission the prototype in fights (one research session, no change to the mod); whether an upright man keeps his upright run in the takeover, which I recommend; and a small branch that lets a wounded man with sound legs hop.
 - **[Formation renewal under the alarm](#formation-renewal-under-the-alarm-review-and-closing)** is closed, negative in whole fights. Open only if the stalled advance is pursued: one reading of its logs on men who follow a team-mate. The worktree on the second host can go.
 - **The combat hand-back** is [merged](#the-combat-hand-back-repaired-review) in `aa1a1ba` on the maintainer's decision of 24 December, without a dedicated playtest. Open from it: nobody has played it, so watch a squad that is caught again within a minute of standing up, and whether `bcombat_fnc_react_safe_ambush` ever runs in play.
