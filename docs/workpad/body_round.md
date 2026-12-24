@@ -4,9 +4,9 @@
 
 ## Where things stand
 
-- **Master is `58724f7`.** Since the [integration of the morning](evening_round.md#integrated-on-24-december) it gained the removal of the danger fallback (`cdf7d47`, a merge the maintainer decided), the maintainer's line on driving the body (`30ca605`) and the brief for the study that follows from it (`58724f7`).
+- **Master holds, since the [integration of the morning](evening_round.md#integrated-on-24-december):** the removal of the danger fallback (`cdf7d47`) and the route planner on a helper of bCombat's own (`ab5f758`), both merges the maintainer decided; the maintainer's line on driving the body (`30ca605`); the brief for the study that follows from it (`58724f7`); and the first-contact benchmark and close-contact probe as tools (`8e5a5d7`).
 - **The next work is the body, not another decision.** The maintainer made it first priority on 24 December. Stage 1, a measurement, is written as [a research brief](../research/body_floor.md) and goes to a Codex session the maintainer starts. Stage 2, building the two largest gaps, waits for it.
-- **Six branches hold today's master** and passed the full suite on it, apart from one test that fails by turns. Two more share one conflict and are with a contributor.
+- **Every waiting branch held master as of the early afternoon** and passed the full suite on it, apart from one test that fails by turns. Two of them are since merged in whole or in part: see below.
 - **Answer Close Fire is no longer a playtest candidate by itself.** See [below](#the-maintainers-two-objections-to-the-close-contact-result).
 
 ## The maintainer's direction
@@ -61,7 +61,28 @@ No run had a script error, and `test_hc_locality` passed in each.
 - **One merge commit names its model.** The contributor on `claude/wounded_cover_time` signed with a model name against its brief. It is pushed; changing it needs a forced push, which nobody has asked for.
 - **The branches are two documentation commits and one merge behind master again.** None of it conflicts with them.
 
-**The two that are blocked.** `claude/route_planner_agent` and `claude/combat_handback_playtest`, which contains it, conflict with master in the route planner itself: the branch plans on a hidden agent of its own class, master kept `calculatePath` and changed how long a planner lives and how a request stays open. [The route-answers plan](../plans/route_answers.md) records how the two were meant to combine. An Opus contributor is resolving both, with the suite. *Not back yet.*
+**The two that were blocked** conflicted with master in the route planner itself. An Opus contributor resolved both: `claude/route_planner_agent` to `b78c2b4` and `claude/combat_handback_playtest`, which contains it, to `f06a616` (full suite 100 of 101, the failure G9 of `test_c3_hop_guards`, which it then ran 40 times a build: 1 failure on master, 0 on the branch).
+
+### The route planner on master
+
+`claude/route_planner_agent` at `b78c2b4`, squashed into master as `ab5f758` on the maintainer's word. Squashed because one early commit carried a private path.
+
+- **What it is.** A soldier's route round an obstacle is planned on a hidden agent bCombat makes itself, of class `VirtualMan_F` and side Game Logic, on the soldier's own spot. `calculatePath` planned on a civilian of Arma's, whom a **Civilian present** trigger counts and whom Arma moves onto the cover with the answer.
+- **How the conflict was resolved.** The branch's helper under master's rules: a life of 0.15 s and 20 frames, one planner at a time, a request that stays open while he lives. With a life of five frames `test_steady_travel` fails 3 of 3. The helper answers sooner than the civilian: median wait in the open 67 ms against 100 ms at 30 frames a second, 32 against 48 at 60. Among houses nine answers in ten come within 11 to 14 frames.
+- **One departure from [the written plan](../plans/route_answers.md).** The plan let master's `isNil` wrapper go. It is kept: without it no answer was lost (0 of 40, three times), but a busy scheduler left the helper unhidden or without a goal for 73 frames over 120 requests. The deletion timer moved inside it.
+- **The maintainer asked whether the 20 frames are a step back.** Against master, no: the 20 frames came in with the route fix of the morning, for Arma's civilian. Against the branch as last reviewed, yes: a slow or unanswered helper stands 20 frames where he stood 5. A default trigger checks every half second, so a full stay of 0.67 s at 30 frames is always caught and one of 0.33 s at 60 about two times in three (*arithmetic, not measured*). So master before this merge was worse than v1.29 for **Civilian present** triggers in a town, and the merge ends that. The coordinator had not put the morning's cost plainly before the maintainer; it is recorded here.
+- **The maintainer asked whether `setDestination` makes the soldier walk.** It is given to the helper, never to the soldier. The handler that receives the route deletes the helper in its first lines; with no route he has no path, and the timer deletes him. *That he takes no step is read from the code and the contributor's statement, not measured as a displacement.*
+- **The coordinator's review.** The merged `route.sqf` and `hop.sqf` read against master: the helper is made, hidden, given handler, goal and deletion timer in one uninterrupted step, and `hop.sqf` knows a planner by his class. A changelog entry for the route cap came twice and was removed once. Replay on `b78c2b4`: `test_steady_travel` 6 of 6 with a Headless Client, full suite 99 of 99, no script errors. The contributor's suite: 99 of 99. The merged test fails 3 of 3 on the old master and 3 of 3 with the old branch's code.
+- **Open.** The playtest the successor asked for: a hosted fight round walls with Zeus and ACE, Keep Moving Under Fire on, a **Civilian present** trigger over it. No benchmark compares fights before and after; `bench_steady_travel` was level on the old branch.
+
+### The first-contact tools on master
+
+`8e5a5d7`, on the maintainer's word: `bench_first_contact`, the arms probe with its readers, and the reports of both studies, taken from `claude/first_contact_review` and `claude/close_contact` as files, without their history and without a line under `addons/`. Stage 2 of the body work needs them to measure a run to cover before and after.
+
+- **Two fits to today's master.** The probe wrapped the fallback's stop function, which no longer exists, and failed outright when the fire task no longer said `doFire`. Both are now conditions: on builds from 24 December the arms `X` and `XB` are one arm and the suffix `order` changes nothing. The benchmark's `*_bare` scenes repeat `*_plain` there.
+- **Run on master by the coordinator, to see that they work.** The probe: two missions of nine squads at 80 m, both passed, no script error, 62 frames a second, and both readers print their tables. The benchmark against itself (`ab1-d97f92486902`, the `cover_80_lethal` scenes, one repeat): every container finished with no fixture failure and no script error. Neither is a measurement: two missions and one repeat.
+- **Arms for settings master does not have** (`look`, `fight`, `answer`) change nothing on master. The close-contact report says so at its head, with the maintainer's objections.
+
 
 ## The danger fallback is gone: review and merge
 
