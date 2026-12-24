@@ -10,7 +10,7 @@
 //   [MS] P  ten samples a second: t, x, y (from the field's origin), speed, motion heading, body heading, animation
 //   [MS] E  shots, close passes, hits taken and deaths of a man, times from the ambush
 params ["_mission", "_scene"];
-_scene params ["_kind", "_range", "_window", "_mode", "_bearing", "_mood"];
+_scene params ["_kind", "_range", "_window", "_mode", "_bearing", "_mood", ["_halt", false]];
 private _lanes = 9;
 private _foes = 3;
 private _walk = 8;
@@ -169,7 +169,7 @@ for "_l" from 0 to (_lanes - 1) do {
 sleep 1.5;
 { [[(_x get "team") select 0] call bcombat_fnc_is_active, "the squad must be bCombat's"] call BCT_assertTrue; } forEach _fields;
 private _start = time;
-{ ((_x get "g") addWaypoint [(_x get "pos0") vectorAdd [0, 1400, 0], 0]) setWaypointType "MOVE"; } forEach _fields;
+if (!_halt) then { { ((_x get "g") addWaypoint [(_x get "pos0") vectorAdd [0, 1400, 0], 0]) setWaypointType "MOVE"; } forEach _fields; };
 sleep (_walk - 5);
 { _x set ["spot", (leader (_x get "g")) getPos [_range, _bearing]]; } forEach _fields;
 sleep (_start + _walk - time);
