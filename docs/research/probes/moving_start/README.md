@@ -34,7 +34,7 @@ python3 docs/research/probes/moving_start/fights/run.py 8 --kind cover --range 8
   docs/research/probes/moving_start/start/arc.sqf docs/research/probes/moving_start/fights/reach.sqf --out REACH
 ```
 
-The report's 44 missions are 8 a scene and frame rate at 80 m and 6 at 200 m with low barriers, and 4 each with high walls.
+The report's 44 missions are 8 a scene and frame rate at 80 m and 6 at 200 m with low barriers, and 4 each with high walls. 16 more, low barriers at 80 m, `--first 16` at 60 and `--first 24` at 30 frames a second, 8 each, also note whether a man stands just past the spot.
 
 ## Lanes
 
@@ -48,10 +48,14 @@ python3 $P/run.py $P/start.sqf 2 --fps 60 --set 'MS_panel="blocked";MS_reps=18;'
 python3 $P/run.py $P/start.sqf 2 --fps 60 --hc --set 'MS_panel="client";MS_reps=18;' --out OUT
 python3 $P/run.py $P/start.sqf 4 --fps 60 --set 'MS_panel="raised";MS_reps=18;' --out OUT
 python3 $P/run.py $P/start.sqf 2 --fps 60 --set 'MS_panel="lowered";MS_reps=18;' --out AGAIN
+python3 $P/run.py $P/start.sqf 8 --fps 60 --jobs 2 --timeout 1500 --set 'MS_back=2.4;MS_panel="final";MS_reps=20;' --out OUT
+python3 $P/run.py $P/start.sqf 2 --fps 60 --hc --set 'MS_back=2.4;MS_panel="finalclient";MS_reps=20;' --out OUT
 python3 -I $P/read.py OUT --replace AGAIN --weights WEIGHTS --reach REACH_WEIGHTS --tsv results.tsv
 ```
 
-The other panels are `corner` and `squad`. `raised` holds the crouched gaits with the rifle up, as crouched men run in the fights, and is run with `--plain` as well. `lowered` is the second run of the crouched gaits with the rifle down, after the check of the ground had been extended: `--replace` puts its cells in the place of the first ones and may be given more than once. `clear` holds the recommended method in every cell of the fights, `past` puts a man or a wall just past the spot. `past` was run twice, and the second run, after its check had learned to refuse walls, takes the place of the first. `--plain` is Arma without the mod and `--hc` puts the soldiers on a Headless Client, which holds about 50 frames a second whatever the server is told. `WEIGHTS` and `REACH_WEIGHTS` come from `fights/read.py --weights`. A single line of [results.tsv](results.tsv) replays with the command in its last column.
+The other panels are `corner` and `squad`. `raised` holds the crouched gaits with the rifle up, as crouched men run in the fights, and is run with `--plain` as well. `lowered` is the second run of the crouched gaits with the rifle down, after the check of the ground had been extended: `--replace` puts its cells in the place of the first ones and may be given more than once. `clear` holds the recommended method in every cell of the fights, `past` puts a man or a wall just past the spot. `past` was run twice, and the second run, after its check had learned to refuse walls, takes the place of the first. `final` is the panel the verdict rests on, *today* and *clear* in every scene with the cover's wall 2.4 m behind the spot, and `finalclient` its cells for a Headless Client. `--plain` is Arma without the mod and `--hc` puts the soldiers on a Headless Client, which holds about 50 frames a second whatever the server is told. `WEIGHTS` and `REACH_WEIGHTS` come from `fights/read.py --weights`. A single line of [results.tsv](results.tsv) replays with the command in its last column. Its column `on` tells the machine and the scene: `server far` and `client far` have the wall at 2.4 m, the others at 1.45 m.
+
+**When he "stands at the cover".** From then on he moves less than 0.3 m for 1.5 s. He is within 2.2 m of the spot, at most 1.7 m to the side of it along the wall and at most 1.2 m beyond it towards the wall, and at least 1 s of his trace is left.
 
 Two scripts were used to design the prototype and are kept because the report quotes them: [blend.sqf](start/blend.sqf) asks a running man for one stride or stop after another and times what his legs do, and [gaits.sqf](start/gaits.sqf) finds the caps and stances that hold each gait.
 

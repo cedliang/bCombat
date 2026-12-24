@@ -7,12 +7,13 @@
 //                upright run if he is up, else the crouched one
 //   "clear"      the same, and only where the ground straight on past the spot is free: 1 m upright, 0.6 m crouched
 // "carry" and "upright" fall back to the stop of "turn" where the arc is refused or the way goes round a corner. Where that is refused too he is left to
-// the shipped code, and so is everyone else, and every later hop of the same soldier.
+// the shipped code, and so is everyone else. Every later hop of a soldier who was taken over is the shipped one. A refused
+// soldier's first hop from rest still kneels on arrival, looks farther ahead and runs upright if he is up.
 
 MS_active = { private _u = _this; (_u getVariable ["MS_method", ""]) in ["carry", "upright", "turn", "clear"] && { (_u getVariable ["MS_hops", []]) isEqualTo [] } };
 MS_upright = { private _u = _this; (_u getVariable ["MS_method", ""]) in ["upright", "turn", "clear"] && { (toLowerANSI animationState _u) find "amovpknl" != 0 } };
 
-// Two stops in a hundred take one step more than the others and carry him past the spot, 1.08 m at most upright and 0.78 m
+// Two stops in a hundred take one step more than the others and carry him past the spot, 1.28 m at most upright and 0.79 m
 // crouched. An animation passes through men and walls alike, so straight on from the last leg _from to _spot that ground
 // must be free of both, dry and without a step.
 MS_pastFree = {
