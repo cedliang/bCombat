@@ -7,7 +7,8 @@
 // command, rolls a die, waits, or writes a variable that a decision reads.
 //
 // bcombat_action_record is the level, a plain variable on each machine and no setting: 0 records nothing (shipped),
-// 1 writes every line but OPT, 2 also one OPT line for each option of each decision. At 0 each site that could write
+// 1 writes every line but OPT, HOLD and HTRY, 2 also one OPT line for each option of each decision and what a holder
+// could do (lib/blind_hold.sqf). At 0 each site that could write
 // costs one comparison of a number, and there is no handler and no variable on any soldier. A benchmark raises the
 // CBA event "bcombat_actionRecord" [level, label] on every machine and [0] at its end.
 //
@@ -22,6 +23,8 @@
 //   CLOSE  once for each id: how it ended and why, the body's times since OPEN, hits taken while it was open
 //   EFF    after an arrival: whether he is protected from the threat he fled, and whether he fired
 //   OPT    level 2: one option of a comparison
+//   HOLD   level 2: a look at a begun hold, with the rules that refuse a rise or a step to the edge (lib/blind_hold.sqf)
+//   HTRY   level 2: what a comparison for a holder offered, chose and did
 //   END    the flush: every open action was closed as "open at end", so opened equals closed
 // "na" means not measured or never reached, never zero.
 //
@@ -55,6 +58,12 @@ bcombat_action_fields = [
 	["CLOSE", ["id", "time", "result", "reason", "body", "left", "replacedBy", "hits"], ["any05", "near05", "near2", "slowBefore", "slowAfter"]],
 	["EFF", ["id", "after", "protectedLanding", "protectedAfter", "lastRound"]],
 	["OPT", ["id", "time", "soldier", "action", "option", "score", "terms"]],
+	["HOLD", ["machine", "time", "soldier", "moment", "policy", "body", "enemy", "others", "view", "rise", "edge"],
+		["trigger", "halt", "waypointless", "leader", "episode", "left", "gap"],
+		["stance", "level", "sinceShotAt", "sinceFired", "command", "task", "sinceView"],
+		["today", "todaySeen", "todayDanger", "threat", "ownSeen", "squadSeen", "listAge", "squadView", "error", "accepted", "distance"],
+		["freshest", "dated", "inView", "byRise", "byEdge"], ["place", "kneeling"], ["refused", "place", "kneeling"], ["refused", "place", "kneeling"]],
+	["HTRY", ["machine", "time", "soldier", "target", "release", "seen", "source", "options", "winner", "actual", "blind", "why"]],
 	["END", ["machine", "time", "opened", "closed"]]
 ];
 

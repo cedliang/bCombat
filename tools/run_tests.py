@@ -174,6 +174,8 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_hc_action_records": 20.0,
     "test_hc_corner": 45.0,
     "test_action_records": 30.0,
+    "test_blind_hold_trace": 12.0,
+    "test_blind_hold": 25.0,
     "test_hc_skill_baseline": 42.0,
     "test_hc_framework_guards": 45.0,
     "test_smoke_evidence": 7.0,
@@ -966,8 +968,11 @@ def parse_forced_settings(items: Sequence[str] | None, option: str = "--force-se
 def side_setups(args, forced: dict[str, str]) -> dict[str, dict] | None:
     """What each side of an `ab` run has to itself, or None when neither has anything, which leaves the run as it always was."""
     records = getattr(args, "action_records", None)
+    if getattr(args, "action_trace", False) and records in (None, "none"):
+        raise RuntimeError("--action-trace needs --action-records both, base or head")
+    on = "trace" if getattr(args, "action_trace", False) else "on"
     setups = {side: {"settings": parse_forced_settings(getattr(args, f"{side}_setting", None), f"--{side}-setting"),
-                     "records": records and ("on" if records in (side, "both") else "off")} for side in artifacts.SIDES}
+                     "records": records and (on if records in (side, "both") else "off")} for side in artifacts.SIDES}
     base, head = (setups[side]["settings"] for side in artifacts.SIDES)
     for name in sorted(base.keys() | head.keys()):
         if name in forced or (name in base and base[name] == head.get(name)):
@@ -1055,7 +1060,7 @@ def record_problems(lines: Iterable[str], records: str | None) -> list[str]:
     if records is None:
         return []
     written = any("[BC_ACT] " in line for line in lines)
-    if records == "on" and not written:
+    if records in ("on", "trace") and not written:
         return ["the action records were switched on and wrote nothing (a build without them?)"]
     return ["the action records were switched off and wrote lines"] if records == "off" and written else []
 
@@ -2709,7 +2714,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
                     pbo_path = out_dir / f"bench-{len(missions) + 1}.{world}.pbo"
                     manifest = json.dumps([[s.bench, s.name] for s in shard])
                     pack_pbo(side_missions[build.label], pbo_path, overrides={
-                        **frame_overrides(frame, spec.tests, action_records={"on": 1, "off": -1}.get(own["records"], 0)),
+                        **frame_overrides(frame, spec.tests, action_records={"on": 1, "trace": 2, "off": -1}.get(own["records"], 0)),
                         "bench_manifest.sqf": manifest.encode("utf-8"),
                     })
                     missions[assignment] = pbo_path
@@ -3419,7 +3424,8 @@ def _run_parser_unit_tests() -> None:
         "base": {"settings": {}, "records": "on"}, "head": {"settings": {"bcombat_a": "1"}, "records": "off"}}
     assert sides("--base-setting", "bcombat_a=1", "--head-setting", "bcombat_a=2")["head"]["settings"] == {"bcombat_a": "2"}
     assert [s["records"] for s in sides("--action-records", "both").values()] == ["on", "on"]
-    for bad in (("--head-setting", "bcombat_c=false"), ("--head-setting", "a=1"),
+    assert [s["records"] for s in sides("--action-records", "head", "--action-trace").values()] == ["off", "trace"]
+    for bad in (("--action-trace",), ("--head-setting", "bcombat_c=false"), ("--head-setting", "a=1"),
                 ("--base-setting", "bcombat_a=1", "--head-setting", "bcombat_a=1")):
         try:
             sides(*bad)
@@ -3875,6 +3881,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--action-records", choices=["both", "base", "head", "none"], default=None,
         help="Switch the mod's action records on for these sides and off for the others. Without it the scene decides: "
              "the fights record, nothing else does.",
+    )
+    p_ab.add_argument(
+        "--action-trace", action="store_true",
+        help="Record at level 2 on the sides --action-records names: every option of a comparison and every look at a "
+             "hold as well. tools/blind_holds.py reads the holds.",
     )
     p_ab.add_argument("--verbose", action="store_true", help="Stream all Arma 3 container output live.")
     p_ab.add_argument("--report", metavar="PATH", help="Also copy the markdown report to PATH.")

@@ -44,6 +44,8 @@ RE_META = re.compile(r'\[BTF_META\]\s+(\[.*\])(?:"\s*$|\s*$)')
 # Results in the order a table prints them.
 RESULTS = ("arrived", "called off", "refused", "replaced", "dead", "changed machine", "open at end")
 NOT_ADMITTING = {"taken over"}
+# Lines of level 2 that are no part of an action.
+LOOKS = ("HOLD", "HTRY")
 
 
 class RecordError(ValueError):
@@ -66,6 +68,8 @@ class Stretch:
         self.actions: dict[str, dict[str, Any]] = {}
         self.wins: dict[tuple[str, str, str, str], list] = {}
         self.table: dict[str, list] = {}
+        # Level 2: the looks at holds and the comparisons made for holders, read by tools/blind_holds.py.
+        self.looks: list[tuple[str, dict[str, Any]]] = []
         if self.version not in VERSIONS:
             raise RecordError(f"{where}: record format {self.version}, this reader knows {sorted(VERSIONS)}")
 
@@ -89,6 +93,14 @@ class Stretch:
                 had[2] = [a + b for a, b in zip(had[2], e["marginBuckets"])]
             return
         rec = self.named(line)
+        if kind in LOOKS:
+            nested = 1
+            for name, value in rec.items():
+                if isinstance(value, list) and nested < len(self.fields[kind]):
+                    rec[name] = self.named(line, nested, value)
+                    nested += 1
+            self.looks.append((kind, rec))
+            return
         ident = rec["id"]
         if kind == "OPEN":
             if ident in self.actions:
@@ -157,7 +169,7 @@ def parse_lines(lines: Iterable[str], where: str = "log") -> dict[str, Any]:
             continue
         if kind == "OPT":
             continue
-        machine = line[1] if kind in ("ACT", "FLD", "WIN", "END") else int(str(line[1]).split(":")[0])
+        machine = line[1] if kind in ("ACT", "FLD", "WIN", "END", *LOOKS) else int(str(line[1]).split(":")[0])
         stretch = live.get(machine)
         if stretch is None:
             raise RecordError(f"{here}: a {kind} line of machine {machine} outside any stretch")

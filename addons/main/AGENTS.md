@@ -15,6 +15,7 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | `lib/unit.sqf` | `save_ai_state` / `restore_ai_state`, skill snapshot, init and locality lifecycle |
 | `lib/owner.sqf` | The per-soldier owner record `bcombat_owner`: claims on engine resources, the admission rule every action asks (`owner_may_act`), the cover activity's move and hold, the hearing scout's hold, and the decision log (`bcombat_owner_log`, debug level 70) |
 | `lib/action.sqf` | Action records: one record per action from the choice to its effect, for benchmarks. Off unless `bcombat_action_record` is raised ([design and record](../../docs/plans/funnel_logging.md)) |
+| `lib/blind_hold.sqf` | A holder without a view of the enemy. Behind the dev feature `bcombat_dev_cover`: what his squad saw keeps the threat alive, and he weighs waiting, a look over or round his cover and going back to his duty in the common comparison. Another module adds an option through `bcombat_blind_offers`. Also the trace at level 2 of the action records, which changes nothing ([plan](../../docs/plans/blind_hold_return.md)) |
 | `lib/cover.sqf` | Cover solver, scoring, building slots, defilade, reservations, lateral peek spots |
 | `lib/utility.sqf` | Cover situation, eligible responses, score comparison, search bounds and decision diagnostics |
 | `lib/movement.sqf` | Stance helpers and measured stance heights, waypoint/leash queries (`leash_area`, `group_halt_state`), `can_move_to_cover`, team moves |

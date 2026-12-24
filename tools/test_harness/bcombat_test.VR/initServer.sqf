@@ -122,7 +122,9 @@ private _tests = [
 	["test_overlay_paths", "tests\test_overlay_paths.sqf"],
 	["test_long_frame_retry", "tests\test_long_frame_retry.sqf"],
 	["test_long_frame_landing", "tests\test_long_frame_landing.sqf"],
-	["test_action_records", "tests\test_action_records.sqf"]
+	["test_action_records", "tests\test_action_records.sqf"],
+	["test_blind_hold_trace", "tests\test_blind_hold_trace.sqf"],
+	["test_blind_hold", "tests\test_blind_hold.sqf"]
 ];
 
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the

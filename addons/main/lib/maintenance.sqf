@@ -171,8 +171,10 @@ bcombat_fnc_try_combat_actions = {
 
 	if (_throwGrenade) exitWith {};
 	private _action = "";
-	// A man seated at a corner takes his looks from there (lib/corner.sqf).
-	if (!_releasedNow && { !isNull _enemy || { !isNull getAttackTarget _unit } } && { !([_unit] call bcombat_fnc_corner_seated) }) then {
+	// A holder whose squad alone knows the enemy has none of his own to name (lib/blind_hold.sqf). A man seated at a corner takes
+	// his looks from there (lib/corner.sqf).
+	if (!_releasedNow && { !isNull _enemy || { !isNull getAttackTarget _unit } || { bcombat_dev_cover && { _holdingCover } } }
+		&& { !([_unit] call bcombat_fnc_corner_seated) }) then {
 		_action = [_unit,_enemy,_holdingCover,false,true] call bcombat_fnc_initiative_try;
 	};
 	if (_action == "" && { !_holdingCover }) then {

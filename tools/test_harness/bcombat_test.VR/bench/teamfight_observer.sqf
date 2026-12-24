@@ -489,7 +489,8 @@ BTF_runObservedFight = {
 		if (isNil "bcombat_version") then { "unknown" } else { bcombat_version call BTF_cleanStr }
 	];
 	// A build without the records runs as before, and its log says so here.
-	private _records = parseNumber (_isFull && { !isNil "bcombat_fnc_action_set" });
+	// `ab --action-trace` asks for level 2.
+	private _records = (parseNumber (_isFull && { !isNil "bcombat_fnc_action_set" })) * ((missionNamespace getVariable ["BCT_actionRecordsAsked", 1]) max 1);
 	["BTF_META", str [_scenario, _world, _orient, _mode, _window, [(_origin select 0) call BTF_round1, (_origin select 1) call BTF_round1], _obsFlags, BTF_observerVersion, _records]] call BTF_emitTag;
 	{
 		["BTF_SQMETA", str [_forEachIndex, _x]] call BTF_emitTag;
