@@ -38,7 +38,7 @@ All behind the dev feature **Body** (`bcombat_dev_body`). **Three lines:** the r
 | A2 | **The moving start:** the hop stops a moving soldier and turns him meanwhile; upright run, kneel on arrival; cover at 90° or more; 1.3 m and 0.8 m of free ground past the spot, or an earlier brake | 0.7 to 0.8 s in lanes, 18% of all requests, hand-back clean | **Build.** Its benchmark is the study's fight run: time to 2 m and to the hold, hits between request and hold. Taken out again if the gain does not appear in fights |
 | A3 | **Upright first hop from standing** | 0.4 to 0.6 s at the start, and a faster run. Whether he is hit more is not known | After A2, with the same fight run |
 | A4 | The wait before a walk; finishing a leg when an order replaces the run | Not examined. 23% of runs are called off | A reader over the fight logs already held, then decide |
-| A5 | **Fighting from cover: the lean, the stance and the sidestep.** A soldier at his cover gets a shot out and himself back by what his body can do there: lean round an end, the stance that just clears the top, a driven step sideways to the place where either works, and back | **Asked for by the maintainer on 24 December.** v1.28 ships a rise, one walk to the right-hand edge and a kneeling lean, the lean experimental and off. See [below](#a5-what-is-known) | **A measurement first, as for the run to cover:** what the body can do at a wall, how long each way out and back takes, how exactly a driven step places him and how much of him shows. Then the build |
+| A5 | **Fighting from cover, as routines by the kind of place.** A soldier at his cover gets a shot out and himself back by what his body can do there: lean round an end, the stance that just clears the top, a driven step sideways to the place where either works, and back. Each kind of place gets its own way of doing it, with today's behaviour as the fallback ([below](#a5-routines-by-the-kind-of-place)) | **Asked for by the maintainer on 24 December.** v1.28 ships a rise, one walk to the right-hand edge and a kneeling lean, the lean experimental and off. See [below](#a5-what-is-known) | **A measurement first, as for the run to cover:** what the body can do at a wall, how long each way out and back takes, how exactly a driven step places him and how much of him shows. Then the build |
 | A6 | **A toolkit for moving round structures and ground.** Driven moves a decision can choose from, each with a known cost, a check of its ground, one owner and a clean hand-back: the run to a spot, the stop with the turn in it, a step that ends where it was asked to, and on those a way round a corner, through a doorway, over a low wall and back from an edge | **Asked for by the maintainer on 24 December,** together with a second look at ways rejected before. See [below](#a6-a-toolkit-for-moving-round-structures-and-ground) | Starts inside A5's measurement, which becomes the first entries of its catalogue. Then one move at a time, each given to the maintainer as a small mission to watch before it is judged by numbers |
 
 `claude/leaderless_cover` also brakes a running man and hops him. Whatever is decided about it, the writer of A2 takes its hop code over.
@@ -51,6 +51,53 @@ All behind the dev feature **Body** (`bcombat_dev_body`). **Three lines:** the r
 - **Not known:** which sideways steps and stances the engine offers a rifleman and what each takes; whether a driven step can end within 0.1 m; the same for the top of a low wall, where the question is the stance and not the side; other weapons; how it looks.
 - **It serves B2.** B2 decides that he fights from here or steps to the edge. A5 is how his body does it. The measurement runs beside B2's groundwork and feeds B2's plan.
 - **At its end the lean stops being a setting of its own.** One option fewer.
+
+#### A5: routines by the kind of place
+
+**Proposed by the maintainer on 24 December, and taken as A5's shape.** Beside "holding cover" there is "fighting from this kind of cover": from the corner of a building, from behind a low wall or fence, from a window. These are the *how*. The decision is the *what*, and stays where it is.
+
+**Three layers, each asking only the one below.**
+
+| Layer | Answers | Where |
+| --- | --- | --- |
+| Decision | Fight from here, step to the edge, move, leave. Whom to fight. When to stop | Stream B |
+| **Routine** | How the body fights from this kind of place | A5 |
+| Tool | One driven move: a step, a lean, a change of stance, a turn | [A6](#a6-a-toolkit-for-moving-round-structures-and-ground) |
+
+**A routine answers four questions and nothing else.**
+
+1. **Does it apply here?** Read from the shape of the place when he arrives: where the end is, how high the top, whether there is an opening. By rays and not by the names of objects, so that it holds on any map and with any mod's buildings.
+2. **What would it give?** Time to the first shot, what of him shows meanwhile, time to be back. This is the price the decision compares.
+3. **Do one turn of it:** out, fire, back.
+4. **Stop now.** Back behind his cover, or handed over, within a bound of about a second.
+
+**Rules.**
+
+- **It never decides whether, whom or how long.** The hold stays the owner. An order, a grenade, suppression or a better choice ends the routine at its next safe point, and the bound in question 4 says how soon that is.
+- **Today's behaviour is the fallback,** wherever the place is not recognised or a routine gives up. At first that will be most places.
+- **A routine is built from tools and holds no way of moving of its own.** Otherwise each special case repeats the ground check and the hand-back, and one of them gets it wrong.
+- **No setting for each.** All behind the body dev feature. At release they are the mod's behaviour, and the lean's own experimental setting goes.
+
+**The first routines.**
+
+| Place | Today | The routine |
+| --- | --- | --- |
+| Anywhere (the fallback) | The rise and the peek of v1.28 | Unchanged |
+| **Behind a low top:** wall, fence, sandbags, a car | The same rise, whatever the height | The stance that just clears the top, and down again |
+| **At an end:** the corner of a building, the end of a wall | The kneeling lean, where he happens to stand in its band, which is almost never | The step into the band, the lean, the step back. Later the corner a slice at a time |
+| **At an opening:** a window, a gap | Arma's own behaviour at a building position | **Last.** Indoors the body is Arma's, and missions place soldiers at windows with their own locks. Where a mission has locked his path the routine takes no step |
+
+**What it should change in play.**
+
+- **A soldier whose place gives him shots stays there longer, with no timer added.** Staying is credited with what the routine delivers. A hold ends today as "threat lost" after ten seconds without a sighting of his own; a routine that gets him sightings keeps it alive by itself.
+- **It answers the earlier remark that soldiers in cover are too static.** Static meant blind and still. A man who comes out, fires and goes back is neither.
+- **Variation without dice,** as an idea to test: shot at while out at one end, he comes out next at the other height or the other end, where the place has one.
+
+**Cautions.**
+
+- **Recognising the place is the hard part, not the animation.** Real maps are rocks, wrecks and broken walls. A count comes first: at what kinds of place soldiers hold on a real map, and how many of those the first two routines would recognise.
+- **The decision must be able to tell what ran.** Each turn of a routine goes into the funnel: recognised, offered, begun, out, fired, back, and why it ended.
+- **Within the charter as it stands.** Posture and peeking at cover are in scope, a player does each of these with his own keys, and the routine is always under the decision.
 
 #### A6: a toolkit for moving round structures and ground
 
@@ -157,7 +204,7 @@ Four assignments, each a Claude session, on the maintainer's word. They touch di
 | 1 | **Body.** A1, then A2, behind `bcombat_dev_body` | The hop and the cover move. Starts with A1 while assignment 2 builds the records, takes A2 up when they are in | A handoff for each: tests, the fight run with the switch on against off, the funnel |
 | 2 | **Records.** C2, then C1 | Logging in the mod, `tools/` | Stage 1 merged, then the one-command comparison and the release guard |
 | 3 | **Blind holds.** B2's groundwork: the count and the engine probe | `docs/research/` only | A report that says where the chances are, and a draft plan for B2 |
-| 4 | **The body at his cover.** A5's measurement, taken as the first entries of [A6](#a6-a-toolkit-for-moving-round-structures-and-ground)'s catalogue: the driven step to the side and back in each stance | `docs/research/` only | A report with the times, whether he can fire during a step, the placement a driven step reaches and what shows in each pose, a mission in which the maintainer can watch each, and a method to build |
+| 4 | **The body at his cover.** A5's measurement, taken as the first entries of [A6](#a6-a-toolkit-for-moving-round-structures-and-ground)'s catalogue: the driven step to the side and back in each stance. And the count of the kinds of place soldiers hold at on a real map | `docs/research/` only | A report with the times, whether he can fire during a step, the placement a driven step reaches and what shows in each pose, a mission in which the maintainer can watch each, and a method to build, written as the first two [routines](#a5-routines-by-the-kind-of-place): behind a low top and at an end |
 
 - **Assignments 1 and 2 meet in the run to cover.** The records land first. A1 is small enough not to wait.
 - **The second implementer, for B2,** starts when assignments 3 and 4 have reported. B4's design follows. Who builds A5 is settled then: it sits in the hold, which is that implementer's module.
@@ -200,3 +247,4 @@ Each with where it stands: the [second version of the position comparison](body_
 - **24 December 2026, after the maintainer's answers.** Master played and accepted. Dev features replace "an experimental setting a feature". B1 set aside, B2 first, B4 added as the goal of the stream, B3 lowered. The waiting branches and the real-server checks deferred until after this round. The grid of odds is dropped with B1. Sessions are Claude's.
 - **24 December 2026, later.** A5 added at the maintainer's request: fighting from cover by lean, stance and a driven sidestep, with a measurement as its first step and a fourth assignment for it.
 - **24 December 2026, later still.** A6 added at the maintainer's request: a toolkit for moving a soldier round structures and ground, as a standing aim, with the ways rejected before read again. Rule 6 added: in the body line a benchmark that shows nothing, or a soldier who ended elsewhere, closes nothing by itself. Assignment 4 and C3 widened.
+- **24 December 2026, after that.** A5 takes the shape the maintainer proposed: a routine for each kind of place, as the how under the decision's what, built from A6's tools, with today's behaviour as the fallback. Assignment 4 adds the count of the kinds of place and writes its method as the first two routines.
