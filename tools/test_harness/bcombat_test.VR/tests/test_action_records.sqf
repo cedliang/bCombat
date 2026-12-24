@@ -153,6 +153,28 @@ private _track = addMissionEventHandler ["EachFrame", {
 	if (_two < 0 && { _gain >= 2 }) then { BCT_actTrack set [5, time - _t0]; };
 }];
 
+// What the records cost, measured here and logged, not judged: one check of a site at level 0, and one frame of the
+// watcher over the five open moves taken three times. Mission time stands still inside the block, so the extra
+// rounds change no record, and the block is kept well under one frame so no other test in the mission feels it.
+isNil {
+	private _rounds = 10000;
+	private _t0 = diag_tickTime;
+	for "_i" from 1 to _rounds do { };
+	private _t1 = diag_tickTime;
+	bcombat_action_record = 0;
+	for "_i" from 1 to _rounds do { if (bcombat_action_record > 0) then { [objNull] call bcombat_fnc_action_hit; }; };
+	bcombat_action_record = 1;
+	private _t2 = diag_tickTime;
+	private _moves = bcombat_action_moves;
+	bcombat_action_moves = _moves + _moves + _moves;
+	private _watched = count bcombat_action_moves;
+	for "_i" from 1 to 500 do { call bcombat_fnc_action_watch; };
+	private _t3 = diag_tickTime;
+	bcombat_action_moves = _moves;
+	diag_log format ["[BCOMBAT_TEST] INFO action records cost: a site at level 0 %1 us, the watcher over %2 open moves %3 us a frame",
+		((((_t2 - _t1) - (_t1 - _t0)) / _rounds * 1e6) max 0) toFixed 3, _watched, ((_t3 - _t2) / 500 * 1e6) toFixed 1];
+};
+
 // ---------------------------------------------------------------- R6, R7, R8, R2: decisions at the wall
 private _margin8 = -1;
 private _reserved = "";
