@@ -5,8 +5,7 @@
 // "covered" when a groupmate fires as it goes) or a lone leader's prior order resumes ("order resumed"). In RED an
 // engine ATTACK stacks on top of doStop without clearing it (VR probe, December 2026: killing the enemy uncovers STOP
 // again), so the hold stays owned across ATTACK until its normal hand-back (doFollow/doMove) clears the buried STOP
-// without interrupting the fight. These units are outside the detail range, so the vanilla danger-FSM fallback may add
-// its 4-8 s Stop_to_fire pause, which holds the release back.
+// without interrupting the fight.
 {
 	params ["_label", "_unit", "_enemyPos", "_mode", "_aim", "_handBack", "_onAttack"];
 

@@ -112,34 +112,9 @@ bcombat_danger_max_distance = -1;
 private _selectedFarUncapped = [_unit, [[4, _farPos, time + 5, objNull]]] call bcombat_fnc_process_danger_queue;
 [_selectedFarUncapped select 0, 4, "bcombat_danger_max_distance = -1 should disable distance cap"] call BCT_assertEqual;
 
-// 9. Thin danger.fsm handlers: verify bcombat_fnc_danger_handle_queue and bcombat_fnc_danger_signal_enemy exist and run cleanly.
+// 9. The danger FSM's handler runs cleanly on an empty queue.
 [!isNil "bcombat_fnc_danger_handle_queue", "bcombat_fnc_danger_handle_queue should be defined"] call BCT_assertTrue;
-[!isNil "bcombat_fnc_danger_signal_enemy", "bcombat_fnc_danger_signal_enemy should be defined"] call BCT_assertTrue;
 [_unit, []] call bcombat_fnc_danger_handle_queue;
-[_unit] call bcombat_fnc_danger_signal_enemy;
-
-// 10. The Cause-8 fallback (Stop_to_fire) never pauses an unconscious soldier: it cannot fire, and the pause
-// would outlive a revive and keep a cover hold's STOP (command_ownership.md §4.5, test_task_invariants Lead2b).
-(group _unit) setCombatMode "YELLOW";
-_unit setUnitCombatMode "YELLOW";
-_unit forceSpeed -1;
-[[_unit] call bcombat_fnc_danger_fallback_may_stop, format ["Cause-8 fallback should accept a conscious soldier in YELLOW (cm=%1/%2 speed=%3)", combatMode group _unit, unitCombatMode _unit, getForcedSpeed _unit]] call BCT_assertTrue;
-_unit setUnconscious true;
-[{ lifeState _unit == "INCAPACITATED" }, 3, 0.05] call BCT_waitUntil;
-[[_unit] call bcombat_fnc_danger_fallback_may_stop, format ["Cause-8 fallback must skip an unconscious soldier (lifeState=%1)", lifeState _unit]] call BCT_assertFalse;
-_unit setUnconscious false;
-[{ lifeState _unit != "INCAPACITATED" }, 3, 0.05] call BCT_waitUntil;
-[[_unit] call bcombat_fnc_danger_fallback_may_stop, format ["Cause-8 fallback should accept the revived soldier (lifeState=%1)", lifeState _unit]] call BCT_assertTrue;
-private _busy = [] spawn { sleep 10 };
-_unit setVariable ["bcombat_task", [_busy, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, []]];
-[[_unit] call bcombat_fnc_danger_fallback_may_stop, "Cause-8 fallback must not pause a soldier whose walk to cover is about to start"] call BCT_assertFalse;
-_unit setVariable ["bcombat_task", nil];
-terminate _busy;
-_unit forceSpeed 0;
-[[_unit] call bcombat_fnc_danger_fallback_may_stop, "Cause-8 fallback must leave a forced speed alone"] call BCT_assertFalse;
-_unit forceSpeed -1;
-_unit setUnitCombatMode "BLUE";
-(group _unit) setCombatMode "BLUE";
 
 // Restore global state and clean up.
 bcombat_danger_max_distance = _origDangerMaxDist;
