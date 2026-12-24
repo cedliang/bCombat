@@ -53,3 +53,16 @@ The reader joins each cover request to its first moving record before release, h
 S, C and P are standing, crouched and prone. Still means speed below 0.5 m/s. Ready requires the exact raised rifle stop state for one of those poses. Idle requires a state beginning with `aidl`. Missing recent samples stay unknown. Speed alone cannot distinguish a settled stance from a transition. These are opportunities in one archive. The goal direction, passable clearance and facing at the exact issue frame cannot be recovered from these counts.
 
 The hop column separates explicit launches, routes (including routes with corners), other corners and straight hops. The straight distances are the owner's rounded metres. A launch is the first leg of a longer move. Only three first orders were launches. Using all 1,558 first hops as the frequency for a long launch would greatly overstate its importance here.
+
+## Index and recount
+
+Read the [report](../../body_floor.md) for the endpoints and the separate verdicts. Run a part from the worktree root with `python3 docs/research/probes/body_floor/a/run.py`, substituting its lower-case letter. The eight commands are also in [results.tsv](results.tsv). They launch the respective experiments, so use only one command at a time in a checkout. Use `--read` to reprocess an existing set of that part's logs. The committed part tables hold the original measurements. Independent replays live under `review/`. Each reviewer started from the submitted revision, without the author's working logs.
+
+Two offline commands rebuild the joined table and [timing exceptions](timing_exceptions.tsv) from the committed summaries and print the weighting scenarios.
+
+```sh
+python3 docs/research/probes/body_floor/collect.py
+python3 docs/research/probes/body_floor/weight.py
+```
+
+The index holds 2,128 primary cells and the 12 loaded cover request delays in [E's details](e/details.tsv), separate from the common command clock. All 12 delays reproduced under [E's criterion](review/e/review.md). A valid metadata read is counted even when the duration is useless for timing an action. With no qualifying event, the success count is zero and the time fields are empty. The build, requested cap and actor machine identify each timing. For observed frame rates, other units, comparison criteria and disagreements about extrema, see each part's README and independent review.
