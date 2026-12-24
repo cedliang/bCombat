@@ -428,10 +428,26 @@ bcombat_fnc_hop_stop_pace = {
 	if (_next == 0) then { 0.08 * (_paces select _k) } else { ((_paces select _k) + 2 * _next) / 3 }
 };
 
+// The end of the ground past _spotASL that a late stop out of a run from _fromASL may carry _unit over, [] if it is not
+// free. Two stops in a hundred take one step more than the others and carry him up to 1.28 m past the spot, 0.79 m crouched.
+bcombat_fnc_hop_past_spot = {
+	params ["_unit", "_fromASL", "_spotASL", "_upright", "_heights", "_boxes"];
+
+	private _dir = _fromASL getDir _spotASL;
+	private _metres = [0.8, 1.3] select _upright;
+	private _past = _spotASL vectorAdd [_metres * sin _dir, _metres * cos _dir, 0];
+	_past set [2, getTerrainHeightASL _past];
+	if (
+		surfaceIsWater _past || { abs ((_past select 2) - (_spotASL select 2)) > 0.45 }
+		|| { [_unit, _spotASL, _past] call bcombat_fnc_hop_man_in_lane }
+		// Past soldiers with the rays: a rifle reaches a metre out from the man who holds it.
+		|| { !([_unit, _spotASL, _past, _heights, _boxes, true, false] call bcombat_fnc_hop_capsule_clear) }
+	) exitWith { [] };
+	_past
+};
+
 // May a hop run _unit from _fromASL straight to _spotASL, and on past it? Returns why not, or "", and adds what it found
 // free to _legs. A leg whose ends lie within a third of a metre of one in _legs is free.
-// Two stops in a hundred at the end of the run take one step more than the others and carry him up to 1.28 m past the
-// spot, 0.79 m crouched. That ground has to be free as well.
 bcombat_fnc_hop_run_ground = {
 	params ["_unit", "_fromASL", "_spotASL", "_upright", "_boxes", "_legs"];
 
@@ -442,15 +458,8 @@ bcombat_fnc_hop_run_ground = {
 	private _dir = _fromASL getDir _spotASL;
 	private _why = "";
 	if ((_legs findIf { (_x select 0) isEqualTo _spotASL && { cos ((_spotASL getDir (_x select 1)) - _dir) > 0.99 } }) < 0) then {
-		private _metres = [0.8, 1.3] select _upright;
-		private _past = _spotASL vectorAdd [_metres * sin _dir, _metres * cos _dir, 0];
-		_past set [2, getTerrainHeightASL _past];
-		if (
-			surfaceIsWater _past || { abs ((_past select 2) - (_spotASL select 2)) > 0.45 }
-			|| { [_unit, _spotASL, _past] call bcombat_fnc_hop_man_in_lane }
-			// Past soldiers with the rays: a rifle reaches a metre out from the man who holds it.
-			|| { !([_unit, _spotASL, _past, _heights, _boxes, true, false] call bcombat_fnc_hop_capsule_clear) }
-		) exitWith { _why = "not clear past the spot"; };
+		private _past = [_unit, _fromASL, _spotASL, _upright, _heights, _boxes] call bcombat_fnc_hop_past_spot;
+		if (_past isEqualTo []) exitWith { _why = "not clear past the spot"; };
 		_legs pushBack [_spotASL, _past];
 	};
 	if (_why == "") then { _legs pushBack [_fromASL, _spotASL]; };
