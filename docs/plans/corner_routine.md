@@ -20,7 +20,7 @@ The six choices of the research are answered for now by the coordinator on the m
 | Stop a step by `switchMove` | No, the stride plays out | `bcombat_step_stop_by = "switch"` |
 | Pulse his combat mode against an engine `ATTACK` in RED | Yes, for a seated soldier only | `bcombat_corner_pulse = false` |
 | Hold fire while hidden | Yes, inside the routine only | `bcombat_corner_hush = false` |
-| The cover move aims at the spot | Yes, for reactive and halt moves | `bcombat_corner_aim = false` |
+| The cover move aims at the spot | Built, tried, and off since: it cost men ([below](#results-and-handoff)) | `bcombat_corner_aim = true` |
 | The shipped lean | Left as it is | |
 | How long he is kept | The hold's rules, unchanged | |
 
@@ -35,7 +35,7 @@ The six choices of the research are answered for now by the coordinator on the m
 
 ## Proposed change
 
-**Trigger.** Whenever a hold begins, he asks once whether a corner lies within 1.5 m of him for the threat as he knows it. He asks again at most every 5 s and four times a hold, and only while he has nothing to shoot at. A run to cover asks when it begins, up to 3 m along the face, because cover is chosen at the middle of a face as a rule. Its end is then moved to the corner.
+**Trigger.** Whenever a hold begins, he asks whether a corner lies within 2.2 m of him for the threat as he knows it. He asks again at most every 5 s and four times a hold, and only while he has nothing to shoot at. If there is one he knows of it, and nothing about him changes. He goes there at the moment a turn out of it is worth taking, the walk included, and takes the turn at once. He does not hide at the corner beforehand: a place just inside an edge hides him from one enemy, the middle of a face from many. So he does not go either when it would bring him into the view of another enemy he knows of who cannot see him where he is.
 
 **The offer** needs a hostile he knows, placed to within 2 m or a fifth of the range, 10 m or more away and in range of his rifle, ground on which he can stand, and a spot and a way out that nobody has reserved or stands on.
 
@@ -49,6 +49,8 @@ The six choices of the research are answered for now by the coordinator on the m
 | A crate stands where he would come out, or a jog narrower than a man | No offer. The hold goes on as today | No room to come out, or to hide |
 | Something 0.9 m in front of him | Steps, no leans | A lean would only tip his head |
 | Suppressed above 0.5 while out, or hit | Back at once | |
+| Knows a corner, but is suppressed, has fired in the last 3 s, or a second enemy would see him there | Stays where he is, untouched | The corner is for coming out of |
+| Seated, and an enemy other than his own has him in view | Leave to fire from where he is | Hidden from one is not hidden |
 | Suppressed above 0.25 while hidden, hold fire, fire locked by the mission, a friend in the line | No turn | |
 | Less than 3 s of the hold left | No turn | A turn may not lengthen a hold |
 | A new order, a lock, captive, a grenade, another machine | Given over where he is, everything returned | Orders before initiative |
@@ -61,7 +63,7 @@ The six choices of the research are answered for now by the coordinator on the m
 | Command | When | Given back |
 | --- | --- | --- |
 | `disableAI "MOVE"` (`bcombat_step_ai_state`) | From the first frame of a stride until he stands, 1 to 2 s | At the end of the step, whatever ended it |
-| `disableAI "FIREWEAPON"` (`bcombat_corner_ai_state`) | While seated and hidden | When he is out, and at every end |
+| `disableAI "FIREWEAPON"` (`bcombat_corner_ai_state`) | While seated and hidden from every enemy he can place | When he is out, and at every end |
 | `playMoveNow`, `playMove`, `playActionNow` | The stride, its stop, the lean and its end | The rifle stop of his stance |
 | `setVectorDir` | Turning at rest at a man's rate, small corrections in the stride | |
 | `setUnitPosWeak "Middle"` | While seated, under bCombat's stance tag | `AUTO` at the end, if the tag is still the routine's |
@@ -85,10 +87,13 @@ The six choices of the research are answered for now by the coordinator on the m
 
 **What decides it, written down before the runs.** A whole fight shows little of a feature that few holds get and that helps whoever uses it. So the soldiers offered a corner are compared with each other within the same fights: a coin decides whether the routine takes him or he goes on as without it ([arms](../research/probes/corner_routine/README.md)).
 
+- The coin is tossed when he would go to the corner. (In the first run it was tossed when a corner was offered.) A first dozen fights is read for faults of the build alone, not for hits. It counts towards the 48 if nothing is changed after it.
 - 48 fights, 24 against 24: `close_free`, `close_attack` and `broken_ground`, from both ends, four of each on both sides of `ab`, the dev feature on everywhere.
 - Measured for 30 s from the toss: hits he deals, hits he takes, whether he is killed.
 - It passes if hits dealt rise with a 95% interval above nought and hits taken rise by less. It fails if hits taken or men lost rise with an interval above nought and hits dealt do not. Else 48 more fights, once, and then it is reported as it stands.
 - After that the coordinator's panel of whole fights, 20 pairs a scene, looks for harm: a loss counts if it was named beforehand (attackers' sustained stops, men alive on either side) and passes the [floors](../research/pair_symmetry.md).
+
+**The comparison of a blind hold.** Another line of work has a holder without a view weigh staying, looking and going back every few seconds, and lets a module add an option of its own (`bcombat_blind_offers`). The routine keeps its own trigger for now, shaped so that it can be handed over: `bcombat_fnc_corner_bid` says what going to the corner is worth, on the scale of that comparison and without a command or a claim, and `bcombat_fnc_corner_go` commits to it.
 
 **To watch in play:** whether the walk to the spot and the way back look like a soldier's own, whether he comes out in the right place, and whether two men at one house get in each other's way.
 

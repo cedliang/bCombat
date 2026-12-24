@@ -1,6 +1,6 @@
 // The corner routine (lib/corner.sqf), behind the dev feature Body. Each soldier holds cover near the corner of a house, the
 // enemy along its far face. He knows of him by a report only.
-//   C1: Seated just inside the edge, out for a burst and back, again and again, with the open side on either hand: he hits,
+//   C1: Goes to the edge when a turn is worth taking, out for a burst and back, again and again, with the open side on either hand: he hits,
 //       and fires nothing while hidden. The hold is as long as it was, and at its end everything is given back.
 //   C2: In RED Arma puts an ATTACK over his STOP. The pulse takes it off, he stays where he is, no more than two a second.
 //   C3: Given up at once, with everything returned: an order while he is hidden, an order while he is out, a PATH lock, captive,
@@ -10,11 +10,9 @@
 //   C5: A grenade near him: hidden or out, he is the engine's.
 //   C6: A mission that locks everything while he hides keeps it: FIREWEAPON comes back with ANIM and no sooner.
 //   C7: A report that is wrong: turns that find nobody are few and then end.
-//   C8: With the dev feature off nothing of this happens: no record, no lock, no command.
-//   C9: 60 m off, where Arma looks for a man again only now and then, and after a sighting of his own a moment before: he comes
-//       out when it is about to look, and the first turn brings a round.
+// test_corner_moment has the rest.
 
-private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades, bcombat_action_record];
+private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades];
 bcombat_dev_body = true;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
@@ -75,7 +73,7 @@ private _eye = [{
 	} forEach _lanes;
 }, 0, [_lanes, _watch]] call CBA_fnc_addPerFrameHandler;
 
-private _seated = [{ _lanes findIf { ((_x get "record") get "seats") == 0 || { ((_x get "record") get "state") in ["ask", "wait", "seat"] } } < 0 }, 12, 0.02] call BCT_waitUntil;
+private _seated = [{ _lanes findIf { ((_x get "record") get "seats") == 0 || { ((_x get "record") get "state") in ["ask", "watch", "wait", "seat"] } } < 0 }, 12, 0.02] call BCT_waitUntil;
 diag_log text format ["[BCT_CORNER] seated=%1 after %2 s", _seated, time - ((_lanes select 0) get "heldAt")];
 [_seated, format ["C1 every soldier is seated (%1)", (_lanes select { ((_x get "record") get "seats") == 0 }) apply { [_x] call BCT_cornerState }]] call BCT_assertTrue;
 
@@ -188,54 +186,6 @@ private _short = ["short"] call _of;
 { _all pushBack ((_x get "u") getVariable ["BCT_shell", objNull]); } forEach _lanes;
 [_all] call BCT_cleanup;
 [[{ bcombat_corners isEqualTo [] && { bcombat_corner_pfh == -1 } }, 2] call BCT_waitUntil, "no routine and no handler is left"] call BCT_assertTrue;
-
-// --- C8 ---
-bcombat_dev_body = false;
-_lanes = [[["off", "corner", 1, "YELLOW", 10], ["offLeft", "corner", -1, "YELLOW", 10]], [3200, 5200, 0]] call compile preprocessFileLineNumbers "tests\corner_fixture.sqf";
-_all = [];
-{ _all append ([_x get "u", _x get "e"] + (_x get "things")); } forEach _lanes;
-{ [[_x get "u", 8] call BCT_waitUnitInit, "unit init"] call BCT_assertTrue; } forEach _lanes;
-[{ _lanes findIf { currentCommand (_x get "u") != "STOP" || { ([_x get "u"] call bcombat_fnc_step_pose) != "Middle" } } < 0 }, 14] call BCT_waitUntil;
-isNil { { [_x] call BCT_cornerHold; } forEach _lanes; };
-private _touched = false;
-private _end = time + 6;
-while { time < _end } do {
-	{
-		private _u = _x get "u";
-		if (!isNil { _u getVariable "bcombat_corner" } || { !isNil { _u getVariable "bcombat_step" } } || { !isNil { _u getVariable "bcombat_corner_ai_state" } } || { !(_u checkAIFeature "MOVE") }) then { _touched = true; };
-	} forEach _lanes;
-	sleep 0.02;
-};
-[!_touched, "C8 with the dev feature off nothing happens"] call BCT_assertTrue;
-[_all] call BCT_cleanup;
-
-// --- C9 ---
-bcombat_dev_body = true;
-_lanes = [["near", 1], ["nearLeft", -1], ["again", 1], ["againLeft", -1]] apply { [_x select 0, "corner", _x select 1, "YELLOW", 24] };
-_lanes = [_lanes, [3200, 5200, 0], 60] call compile preprocessFileLineNumbers "tests\corner_fixture.sqf";
-_all = [];
-{ _all append ([_x get "u", _x get "e"] + (_x get "things")); } forEach _lanes;
-{ [[_x get "u", 8] call BCT_waitUnitInit, "unit init"] call BCT_assertTrue; } forEach _lanes;
-[{ _lanes findIf { currentCommand (_x get "u") != "STOP" || { ([_x get "u"] call bcombat_fnc_step_pose) != "Middle" } } < 0 }, 14] call BCT_waitUntil;
-isNil { {
-	(_x get "u") setPosASL ([_x get "origin", _x get "mirror", 2, -2.5] call BCT_cornerAt);
-	(_x get "u") reveal [_x get "e", 4];
-} forEach _lanes; };
-private _saw = [{ _lanes findIf { ((_x get "u") targetKnowledge (_x get "e")) select 2 < 0 } < 0 }, 10] call BCT_waitUntil;
-[_saw, "fixture: he has seen the enemy from the open"] call BCT_assertTrue;
-sleep 1;
-isNil { {
-	(_x get "u") setPosASL ([_x get "origin", _x get "mirror", -1.1, -1.7] call BCT_cornerAt);
-	(_x get "u") setDir 0;
-} forEach _lanes; };
-sleep 1;
-isNil { { [_x] call BCT_cornerHold; } forEach _lanes; };
-[{ _lanes findIf { ((_x get "record") get "turns") < 1 && { !("result" in (_x get "record")) } } < 0 }, 24, 0.02] call BCT_waitUntil;
-private _shot = _lanes select { (_x get "rounds") > 0 };
-{ diag_log text ("[BCT_CORNER] far: " + ([_x] call BCT_cornerState)); } forEach _lanes;
-[count _shot >= 3, format ["C9 the first turn brings a round (%1)", _lanes apply { [_x] call BCT_cornerState }]] call BCT_assertTrue;
-[_lanes findIf { (_x get "hidden") > 0 } < 0, "C9 no round while hidden"] call BCT_assertTrue;
-[_all] call BCT_cleanup;
 
 _saved params ["_dev", "_detail", "_initiative", "_grenades"];
 bcombat_dev_body = _dev;

@@ -3,7 +3,7 @@
 //       length and more from the face, and the way out ends past it.
 //   F2: The maintainer's cases. The same corner with a container where he would come out: refused. The container's own far
 //       corner, for an enemy on its other side: offered. A jog in a wall narrower than a man: refused.
-//   F3: Refused as well: open ground, a corner more than a step away, a spot where another man stands, or that a squadmate
+//   F3: Refused as well: open ground, a corner more than 2.2 m away, a spot where another man stands, or that a squadmate
 //       has reserved. His own reservation does not count against him.
 //   F4: What one look costs.
 
@@ -26,7 +26,7 @@ private _cases = [
 	["jog narrower than a man, right", "jog", 1, [0.6, -0.4], [-_range, -1], "", ["no room to hide", "no edge"]],
 	["jog narrower than a man, left", "jog", -1, [0.6, -0.4], [-_range, -1], "", ["no room to hide", "no edge"]],
 	["open ground", "open", 1, [0, 0], [0, _range], "", ["no edge"]],
-	["more than a step away", "corner", 1, [-1.7, -2.3], [2, _range], "", ["too far"]]
+	["too far along the face", "corner", 1, [-2.4, -2.6], [2, _range], "", ["too far"]]
 ];
 private _lanes = [];
 {

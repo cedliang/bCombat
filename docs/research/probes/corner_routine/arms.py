@@ -1,4 +1,4 @@
-"""Compares the two arms of arms.sqf: what a soldier who was offered a corner dealt and took afterwards.
+"""Compares the two arms of arms.sqf: what a soldier for whom a coin was tossed dealt and took afterwards.
 
     python3 -I docs/research/probes/corner_routine/arms.py .hemttout/test/ab/<run> [...] [--window 30]
 
@@ -83,7 +83,7 @@ def main():
     data = list(rows(options.runs, options.window))
     rng = Random(1)
     print("tosses", Counter((r["kind"], r["arm"]) for r in data))
-    parts = [("all", data)] + [(k, [r for r in data if r["kind"] == k]) for k in ("aim", "hold")]
+    parts = [("all", data)] + [(k, [r for r in data if r["kind"] == k]) for k in sorted({r["kind"] for r in data})]
     parts += [(s, [r for r in data if r["scene"] == s]) for s in sorted({r["scene"] for r in data})]
     for name, sample in parts:
         counts = Counter(r["arm"] for r in sample)
