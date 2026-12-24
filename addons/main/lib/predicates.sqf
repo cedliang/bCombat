@@ -393,37 +393,54 @@ bcombat_fnc_formation_engaged = {
 	!_known || { ([_unit, "VIEW", _target] checkVisibility [eyePos _unit, _point]) > bcombat_visibility_threshold }
 };
 
+// Arma's own alarm for the squad, whatever anybody ordered. While it is up a soldier reads COMBAT even when he is ordered
+// AWARE, so long strides cannot act, and only then may a formation renewal act beside them. Both ask here.
+bcombat_fnc_squad_alarmed = {
+	params [["_unit", objNull, [objNull]]];
+	combatBehaviour group _unit == "COMBAT"
+};
+
 // Renew only an existing native formation plan. A personal MOVE can have
 // the same command and endpoint, and a waypoint edit can precede replanning.
-bcombat_fnc_can_refresh_formation = {
+// Names the first check that refuses him, or "" when his order may be renewed.
+bcombat_fnc_refresh_refusal = {
 	params [["_unit", objNull, [objNull]]];
 
-	if (isNull _unit || { currentCommand _unit != "MOVE" }) exitWith { false };
+	if (isNull _unit || { currentCommand _unit != "MOVE" }) exitWith { "no move order" };
 	private _leader = leader _unit;
-	if (_unit == _leader || { isNull _leader } || { !local group _unit }
-		|| { formLeader _unit != _leader } || { formationLeader _unit != _leader }
-		|| { currentCommand _leader != "MOVE" }
-		|| { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 }) exitWith { false };
+	if (_unit == _leader) exitWith { "leads" };
+	if (isNull _leader || { !local group _unit }
+		|| { formLeader _unit != _leader } || { formationLeader _unit != _leader }) exitWith { "follows another" };
+	if (currentCommand _leader != "MOVE") exitWith { "leader not on the route" };
+	if ((_unit getVariable ["bcombat_suppression_level", 0]) > 25) exitWith { "suppressed" };
 
 	(expectedDestination _unit) params [["_slot", []], ["_mode", ""]];
-	if (_mode != "FORMATION PLANNED" || { count _slot < 2 } || { _unit distance2D _slot <= 8 }) exitWith { false };
+	if (_mode != "FORMATION PLANNED" || { count _slot < 2 }) exitWith { "no formation plan" };
+	if (_unit distance2D _slot <= 8) exitWith { "place is near" };
+	if ([_unit] call bcombat_fnc_is_player_led) exitWith { "player's squad" };
 	if (([_unit, _leader] findIf {
 		behaviour _x != "COMBAT" || { getForcedSpeed _x >= 0 } || { !(_x checkAIFeature "AUTOCOMBAT") }
 			|| { !([_x] call bcombat_fnc_is_ai_unit) } || { !([_x] call bcombat_fnc_can_reposition) }
-			|| { !([_x, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act) }
-	}) >= 0) exitWith { false };
+	}) >= 0) exitWith { "not ours to move" };
+	if (([_unit, _leader] findIf { !([_x, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act) }) >= 0) exitWith { "busy" };
 
 	private _plan = expectedDestination _leader;
-	if ((_plan param [1, ""]) != "LEADER PLANNED") exitWith { false };
+	if ((_plan param [1, ""]) != "LEADER PLANNED") exitWith { "leader without a route" };
 	(group _unit call bcombat_fnc_group_get_waypoint) params ["_goal", "_radius", "_kind"];
-	if (_kind != "MOVE" || { _goal distance2D (_plan select 0) >= 3 }
-		|| { _leader distance2D _goal <= (40 max _radius) }) exitWith { false };
+	if (_kind != "MOVE" || { _goal distance2D (_plan select 0) >= 3 }) exitWith { "leader without a route" };
+	if (_leader distance2D _goal <= (40 max _radius)) exitWith { "goal is near" };
 
 	// Keep the moving leader's long leg through a bend. During a pause
 	// or on a shorter leg require actual room ahead along this live route.
 	private _long = vectorMagnitude velocity _leader > 1 && { _unit distance2D _slot > 20 };
-	(_long || { (_unit distance2D _goal) - (_slot distance2D _goal) > 5 })
-		&& { !([_unit] call bcombat_fnc_formation_engaged) }
+	if (!_long && { (_unit distance2D _goal) - (_slot distance2D _goal) <= 5 }) exitWith { "no room ahead" };
+	if ([_unit] call bcombat_fnc_formation_engaged) exitWith { "engaged" };
+	""
+};
+
+bcombat_fnc_can_refresh_formation = {
+	params [["_unit", objNull, [objNull]]];
+	([_unit] call bcombat_fnc_refresh_refusal) == ""
 };
 
 bcombat_fnc_is_on_foot = {

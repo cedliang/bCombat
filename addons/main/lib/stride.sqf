@@ -32,7 +32,7 @@ bcombat_fnc_can_stride = {
 
 	if (!bcombat_allow_long_strides || { isNull _unit } || { currentCommand _unit != "MOVE" }
 		|| { vectorMagnitude velocity _unit > 0.3 } || { combatBehaviour _unit != "COMBAT" }
-		|| { combatBehaviour group _unit == "COMBAT" } || { !local group _unit }
+		|| { [_unit] call bcombat_fnc_squad_alarmed } || { !local group _unit }
 		|| { !(_unit checkAIFeature "AUTOCOMBAT") } || { getForcedSpeed _unit >= 0 }
 		|| { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 }
 		|| { !isNil { _unit getVariable "bcombat_stride" } }) exitWith { false };
