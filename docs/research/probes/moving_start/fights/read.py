@@ -43,7 +43,7 @@ def gait(r):
 
 def lane(r):
     """The gait of the controlled probe that stands for this one."""
-    return {"upright sprint": "sprint", "upright run": "run", "crouched run": "crouch", "crouched walk or slowing": "stalk", "crouched below 1.2 m/s": "stalk",
+    return {"upright sprint": "sprint", "upright run": "run", "crouched run": "crouchup", "crouched walk or slowing": "stalkup", "crouched below 1.2 m/s": "stalkup",
             "to or from prone": "dive"}.get(r["gait"], "walk" if r["speed"] < 2.2 else "tactical")
 
 

@@ -33,6 +33,10 @@ switch (MS_panel) do {
 		[["dive"], _bearings, [3, 6, 10], ["today", "brake", "turn"]] call _grid;
 		[["still"], _bearings, [3, 6, 10], ["today", "upright"]] call _grid;
 	};
+	// The crouched as the fights have them, with their rifles raised.
+	case "raised": { [["crouchup", "stalkup"], [0, 45, 90, 135, 180], [3, 6, 10], ["today", "brake", "carry", "turn"]] call _grid; };
+	// The crouched with their rifles lowered again, after the check was given their second way to stop.
+	case "lowered": { [["crouch", "stalk"], [0, 45, 90, 135, 180], [3, 6, 10], ["today", "turn"]] call _grid; };
 	// The cells that carry the answer, for the soldier on a Headless Client.
 	case "client": { [["run", "sprint"], [90, 135, 180], [3, 6], _all] call _grid; };
 };

@@ -1,7 +1,9 @@
 // Shared by the scenes of the moving start: a runner in a lane, and his trace.
 MS_log = { diag_log text ("[MS] " + format _this); };
 
-// Each gait: squad's speed mode, stance, speed cap, speed band in m/s. A soldier on a waypoint does the rest himself.
+// Each gait: squad's speed mode, stance, speed cap, speed band in m/s, behaviour. A soldier on a waypoint does the rest
+// himself. In AWARE a crouched man runs with his rifle lowered ("crouch", "stalk"), in COMBAT with it raised ("crouchup",
+// "stalkup"), as every crouched man of the fights does.
 MS_gaits = createHashMapFromArray [
 	["walk", ["NORMAL", "AUTO", 1.4, 1.2, 1.7]],
 	["tactical", ["NORMAL", "AUTO", 3, 2.7, 3.3]],
@@ -9,6 +11,8 @@ MS_gaits = createHashMapFromArray [
 	["sprint", ["FULL", "AUTO", -1, 4.7, 5.8]],
 	["crouch", ["NORMAL", "MIDDLE", -1, 2.7, 3.5]],
 	["stalk", ["NORMAL", "MIDDLE", 3, 2.0, 2.65]],
+	["crouchup", ["NORMAL", "MIDDLE", -1, 2.7, 3.1, "COMBAT"]],
+	["stalkup", ["NORMAL", "MIDDLE", 3, 2.0, 2.65, "COMBAT"]],
 	["dive", ["NORMAL", "AUTO", 4, 3.6, 4.3]],
 	["still", ["NORMAL", "AUTO", 0, -1, 0.1]]
 ];
@@ -16,12 +20,12 @@ MS_gaits = createHashMapFromArray [
 // One soldier, alone in his squad unless _group is given, on a MOVE waypoint north.
 MS_runner = {
 	params ["_start", "_gait", ["_way", 700]];
-	(MS_gaits get _gait) params ["_mode", "_stance", "_cap"];
+	(MS_gaits get _gait) params ["_mode", "_stance", "_cap", "", "", ["_mood", "AWARE"]];
 	private _u = [west, _start] call BCT_spawnUnit;
 	_u setPosATL _start;
 	_u setDir 0;
 	private _g = group _u;
-	_g setBehaviour "AWARE";
+	_g setBehaviour _mood;
 	_g setCombatMode "YELLOW";
 	_g setSpeedMode _mode;
 	_u allowFleeing 0;

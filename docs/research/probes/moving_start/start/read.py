@@ -14,7 +14,8 @@ from pathlib import Path
 import re
 from statistics import mean, median, quantiles
 
-GAITS = ["walk", "tactical", "run", "sprint", "crouch", "stalk", "dive", "still"]
+GAITS = ["walk", "tactical", "run", "sprint", "crouchup", "stalkup", "crouch", "stalk", "dive", "still"]
+CROUCHED = ("crouchup", "stalkup", "crouch", "stalk")
 METHODS = ["arma", "today", "brake", "carry", "upright", "turn"]
 AHEAD = 0.45
 CUT = 1.1
@@ -32,10 +33,11 @@ def to_path(p, points):
     return min(to_segment(p, a, b) for a, b in zip(points, points[1:]))
 
 
-def trials(paths):
+def trials(paths, again=None):
     for path in paths:
         lines = path.read_text(errors="replace").splitlines()
         meta = json.loads(lines[0])
+        meta["again"] = again is not None and again in path.parents
         names, rs, perf = {}, {}, None
         for line in lines[1:]:
             if "[MS] " not in line:
@@ -74,6 +76,8 @@ def trials(paths):
             r["path"] = [(float(t), float(x), float(y), float(v), float(d), names[a]) for t, x, y, v, d, a in r["path"]]
             r["wall"] = meta.get("wall")
             r["fps"], r["machine"], r["mission"] = meta["fps"], "client" if meta["hc"] else "server", meta["mission"]
+        # A fault of the test host puts every soldier of a mission into the drag pose (docs/research/suite_reliability.md).
+        meta["stuck"] = sum("acin" in r["raw"].lower() for r in rs.values()) > len(rs) / 2
         yield meta, perf, list(rs.values())
 
 
@@ -162,8 +166,9 @@ def measure(r):
     m["mode"] = r["hops"][0]["mode"] if r["hops"] and r["hops"][0]["mode"] != "-" else r["mode"] if r.get("mode") == "left" else "-"
     m["hopped"] = len(r["hops"])
     m["clean"] = bool(CLEAN.match(str(r.get("back", "")))) if "back" in r else None
-    m["obeyed"] = "obeyed" in r if "orderAt" in r else None
-    m["on"] = "onAt" in r if r["after"] == "waypoint" and "overAt" in r else None
+    # Phase 3 is a trial followed to its end. A wave can end before a late starter has shown what he does next.
+    m["obeyed"] = "obeyed" in r if "orderAt" in r and ("obeyed" in r or r["phase"] == 3) else None
+    m["on"] = "onAt" in r if r["after"] == "waypoint" and "overAt" in r and ("onAt" in r or r["phase"] == 3) else None
     frames = r["way"].strip("[]").split(",") if "way" in r else None
     m["frames"], m["turns"], m["maxTurn"] = map(float, frames[:3]) if frames else (None,) * 3
     m["checks"] = r.get("checks")
@@ -214,7 +219,7 @@ def gains(cells, weights, reach):
     for fps, on in sorted({k[:2] for k in cells}):
         def gain(g, b, d, method, name):
             # A crouched man keeps his crouched run. A man on his way down is left to Arma: nothing gained.
-            method = "carry" if method == "upright" and g in ("crouch", "stalk") else method
+            method = "carry" if method == "upright" and g in CROUCHED else method
             if g == "dive" and method != "brake":
                 return 0
             now, then = (middle(cells, (fps, on, g, b, d, "", m), name) for m in ("today", method))
@@ -258,11 +263,13 @@ def criteria(cells):
     for (fps, on, panel, method), all_ in sorted(groups.items(), key=lambda g: (*g[0][:3], METHODS.index(g[0][3]))):
         got = [(c[1], o) for c, o in all_ if c]
         ms = [m for m, _ in got]
-        col = lambda k: sorted(m[k] for m in ms if m.get(k) is not None)
+        # Ground and obstacles are judged where the method took him over. A man it left alone is moved by the shipped code.
+        mine = [(m, o) for m, o in got if panel == "still" or method not in ("carry", "upright", "turn") or m["mode"].startswith(("carry", "turn"))]
+        col = lambda k: sorted(m[k] for m in (ms if k in ("jump", "step", "maxTurn") else [m for m, _ in mine]) if m.get(k) is not None)
         high = lambda v, form="{:.2f}": f"{form.format(v[min(len(v) - 1, int(len(v) * 0.99))])} / {form.format(v[-1])}" if v else "-"
         limit = lambda o: 0.35 if o in ("man", "late") else 0.1
-        near = [sum(m[k] is not None and m[k] < limit(o) for m, o in got) for k in ("block", "blockAll")]
-        obstacles = [m for m, o in got if m["block"] is not None]
+        near = [sum(m[k] is not None and m[k] < limit(o) for m, o in mine) for k in ("block", "blockAll")]
+        obstacles = [m for m, o in mine if m["block"] is not None]
         print("| " + " | ".join(map(str, [fps, on, panel, method, len(all_), len(got), sum(m["mode"].startswith(("carry", "turn")) for m in ms), high(col("off")), f"{sum(v > 0.3 for v in col('off'))} of {len(col('off'))}", f"{col('aside')[-1]:.2f}" if col("aside") else "-", high(col("past")),
                                           f"{min(col('block')):.2f}" if col("block") else "-", f"{near[0]} / {near[1]} of {len(obstacles)}" if obstacles else "-", f"{col('jump')[-1]:.2f}", f"{col('step')[-1]:.2f}",
                                           high(col("maxTurn"), "{:.0f}°"), rate([m["clean"] for m in ms]), rate([m["obeyed"] for m in ms]), rate([m["on"] for m in ms])])) + " |")
@@ -336,7 +343,7 @@ def by_bearing(cells, weights):
                     for (g, b1, d), n in all_weights.items():
                         if b is not None and b1 != b:
                             continue
-                        use = "carry" if method == "upright" and g in ("crouch", "stalk") else "turn" if g == "dive" and method in ("carry", "upright") else method
+                        use = "carry" if method == "upright" and g in CROUCHED else "turn" if g == "dive" and method in ("carry", "upright") else method
                         v = middle(cells, (fps, "server", g, b1, d, "", use), name)
                         if v is not None:
                             got.append((v, n))
@@ -362,6 +369,7 @@ def write(cells, path, order):
             of = lambda k: f"{sum(col(k))}/{len(col(k))}" if col(k) else ""
             fps, on, gait, bearing, dist, obstacle, method = key
             panel = {"": "main", "squad": "squad", "corner": "corner"}.get(obstacle, "blocked") if on == "server" else "client"
+            panel = "raised" if gait in ("crouchup", "stalkup") else panel
             command = f"start/run.py start/start.sqf 1 --fps {fps}{' --plain' if method == 'arma' else ''}{' --hc' if on == 'client' else ''} --set 'MS_panel=\"{panel}\";MS_only=[\"{gait}\",{bearing},{dist},\"{method}\",\"{obstacle}\"];MS_reps=16;' --out OUT"
             w.writerow([fps, on, gait, bearing, dist, obstacle, method, len(cells[key]), len(got), len(cells[key]) - len(got), len(col("half")), med("half"), len(col("two")), med("two"), *quart("two"),
                         len(col("stand")), med("stand"), *quart("stand"), med("miss"), med("stray"), most("off"), most("aside"), most("past"), med("slide"), med("turns", "{:.0f}"), most("maxTurn"), most("step"), most("jump"),
@@ -373,14 +381,23 @@ def main():
     parser.add_argument("paths", type=Path, nargs="+")
     parser.add_argument("--weights", type=Path, help="refused requests by cell, written by ../fights/read.py --weights")
     parser.add_argument("--reach", type=Path, help="the same from missions with the dry run of the prototype")
+    parser.add_argument("--replace", type=Path, help="a folder whose cells take the place of the same cells elsewhere")
     parser.add_argument("--tsv", type=Path, help="write one line a cell")
     args = parser.parse_args()
-    files = [f for p in args.paths for f in (sorted(p.glob("start-*.rpt")) if p.is_dir() else [p])]
+    files = [f for p in args.paths + ([args.replace] if args.replace else []) for f in (sorted(p.glob("start-*.rpt")) if p.is_dir() else [p])]
     cells, out, whys, health = defaultdict(list), Counter(), defaultdict(Counter), []
-    for meta, perf, rs in trials(files):
+    replaced, stuck = set(), []
+    for meta, perf, rs in trials(sorted(files, key=lambda f: args.replace not in f.parents), args.replace):
+        if meta["stuck"]:
+            stuck.append((meta["fps"], meta["mission"], "without the mod" if not any("accepted" in r for r in rs) else "with it"))
+            continue
         health.append((meta["fps"], float(perf["fps"]), float(perf["simPerWall"]), meta["ok"]))
         for r in rs:
             key = (r["fps"], r["machine"], r["gait"], r["bearing"], r["dist"], r["obstacle"], r["method"])
+            if meta["again"]:
+                replaced.add(key)
+            elif key in replaced:
+                continue
             m = measure(r)
             if isinstance(m, str):
                 out[key[:3] + (r["method"], m)] += 1
@@ -390,6 +407,7 @@ def main():
                 if r.get("notCarried"):
                     whys[r["gait"], r["bearing"], r["dist"], r["obstacle"], r["method"]][r["notCarried"] + (" / " + r["left"] if "left" in r else "")] += 1
     print(len(health), "missions; frames a second", {cap: f"{min(h[1] for h in health if h[0] == cap)}" for cap in {h[0] for h in health}}, "passed", sum(h[3] for h in health))
+    print("left out, every soldier in the drag pose:", stuck or "none")
     print("excluded:", dict(out) or "none")
     order = lambda k: (k[0], k[1], GAITS.index(k[2]), k[3], k[4], k[5], METHODS.index(k[6]))
     print("\n| fps | on | gait | bearing | m | obstacle | method | n | 0.5 m, s | 2 m, s | stands, s | miss, m | stray, m | off checked, m | past the spot, m | slide, m | turns | max turn | max step | jump | started | nearest obstacle in the first hop, m | nearest at all, m | clean | obeys | goes on |")

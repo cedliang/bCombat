@@ -26,7 +26,7 @@ MS_legs = {
 // third of it with two thirds of the next for 0.2 s, then the next. From a sprint, a tactical pace or a walk the crouched
 // run is reached through the upright one. A stop leaves a twelfth of the pace in the middle stage. It takes hold 0.27 to
 // 0.37 s after it was asked for, so its last full step is counted up to 0.38 s. A man with his rifle lowered raises it
-// first, at nearly the old pace, and stands 0.4 s later.
+// first, at nearly the old pace, and stands 0.4 s later, now and then only 0.2 s.
 MS_paceAt = {
 	params ["_paces", "_t"];
 	private _i = floor ((_t - ([0.3, 0.38] select (_paces select -1 == 0))) / 0.2);
@@ -50,9 +50,10 @@ MS_paces = {
 // steering turns him on every frame up to the first step, by 17 degrees after it and by 34 after each later one. _wait is
 // the time to that first step, which nothing shows: 0 to 0.2 s. _offset is that of the stride he will run in, for the
 // diagonal first leg of a corner hop. _side 1 or -1 has him go round by the right or the left,
-// 0 by the shorter way. With a pace of 0 at the end he stops, turns on the spot and leaves in a straight line.
+// 0 by the shorter way. With a pace of 0 at the end he stops, turns on the spot and leaves in a straight line. _early is
+// how much sooner than usual the new pace takes hold.
 MS_way = {
-	params ["_unit", "_toASL", "_paces", "_side", "_wait", ["_offset", 0]];
+	params ["_unit", "_toASL", "_paces", "_side", "_wait", ["_offset", 0], ["_early", 0]];
 	(getPosASL _unit) params ["_x", "_y"];
 	private _dir = getDir _unit;
 	private _points = [getPosASL _unit];
@@ -60,7 +61,7 @@ MS_way = {
 	private _turn = MS_turn * _wait;
 	private _round = false;
 	for "_i" from 0 to 12 do {
-		private _pace = [_paces, _wait + 0.2 * _i] call MS_paceAt;
+		private _pace = [_paces, _wait + _early + 0.2 * _i] call MS_paceAt;
 		private _diff = [([_x, _y, 0] getDir _toASL) - _offset, _dir] call MS_angle;
 		if (_side != 0 && { abs _diff > 100 }) then { _diff = 180 * _side; };
 		if ([_i > 0 && { abs _diff <= 6 }, _pace == 0] select _stops) exitWith { _round = true; };
@@ -96,7 +97,8 @@ MS_takeover = {
 		private _bad = "";
 		private _ways = [];
 		{
-			private _way = [_unit, _toASL, _paces, _side, _x, _offset] call MS_way;
+			_x params ["_wait", ["_early", 0]];
+			private _way = [_unit, _toASL, _paces, _side, _wait, _offset, _early] call MS_way;
 			if (_way isEqualTo [] || { _way select 1 < _room }) exitWith { _bad = "too near"; };
 			private _points = _way select 0;
 			for "_i" from 1 to (count _points - 1) do {
@@ -113,7 +115,9 @@ MS_takeover = {
 	};
 	private _v = vectorMagnitude velocity _unit;
 	private _low = (toLowerANSI animationState _unit) find "slowwrfl" >= 0;
-	([[[_v, 0], [_v, 0.94 * _v, 0]] select _low, 0, 0.6, [0.01, 0.09, 0.17, 0.2]] call _check) params ["_whyStop", "_stops"];
+	private _waits = [[0.01], [0.09], [0.17], [0.2]];
+	if (_low) then { _waits append (_waits apply { [_x select 0, 0.2] }); };
+	([[[_v, 0], [_v, 0.94 * _v, 0]] select _low, 0, 0.6, _waits] call _check) params ["_whyStop", "_stops"];
 	private _whyStride = ["not asked", "not in a stride"] select (_legs != "stride");
 	private _ways = [];
 	private _side = 0;
@@ -121,7 +125,7 @@ MS_takeover = {
 		private _paces = [_unit, _upright] call MS_paces;
 		{
 			_side = _x;
-			([_paces, _side, [0.7, 0.9] select _upright, [0.01, 0.07, 0.13, 0.2]] call _check) params ["_bad", "_arcs"];
+			([_paces, _side, [0.7, 0.9] select _upright, [[0.01], [0.07], [0.13], [0.2]]] call _check) params ["_bad", "_arcs"];
 			_whyStride = _bad;
 			_ways = _arcs + _stops;
 			if (_bad == "") exitWith {};

@@ -160,6 +160,12 @@ A method that passes 3 to 5 and misses 1 or 2 is reported as clean and not worth
 - *A change of position in one frame* counts as a jump only for what exceeds his own pace: the engine moves a man far from players in steps of 0.2 s, and a sprinter's ordinary step is 1.01 m. The limit of 1 m applies to the excess.
 - *Blocked trials*: a method passes by refusing, by stopping, or by going round the other side, over ground it has checked. He counts as running through when his middle comes within 0.35 m of a squadmate's or within 0.1 m of the wall's face.
 
+**Added after the first read of the main panel, before the runs it asks for.** The read showed two faults of the probe, not of a method alone.
+
+- *The crouched lanes did not show the crouched men of the fights.* On his way in AWARE a crouched man runs with the rifle lowered. None of the 445 crouched men refused in the fights did: they run in combat mood with it raised. Two gaits are added, *crouchup* (2.9 m/s) and *stalkup* (2.3 m/s), and these carry the fights' weight now. The two with the rifle lowered stay as a case of their own.
+- *The check missed one way to stop.* In 5 of 3,012 takeovers by *turn*, all crouched with the rifle lowered, he stood one step sooner than the check had allowed for and then ran up to 0.45 m beside the checked ground. The check now covers that stop as well. *turn* and *today* are run again in all cells with the rifle lowered, and both results are reported.
+- One mission without the mod had every soldier in the drag pose from the start, the known fault of the test host, and is run again. Four cells of sprinters with 14 or 15 valid trials get six more each.
+
 ## Resume
 
 Part 1 is read. Part 2 is running.
