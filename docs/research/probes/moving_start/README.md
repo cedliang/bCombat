@@ -1,0 +1,65 @@
+# Moving starts
+
+[Question, criteria and answer](../../moving_start.md) · Load the [testing skill](../../../../.agents/skills/bcombat-testing/SKILL.md) first.
+
+Two probes. The first watches shipped bCombat in fights, the second compares ways to take a moving soldier to cover, one man a lane. Both enter the shared queue of the main checkout by themselves when there is one, run at normal speed, and change nothing under `addons/`. Raw logs stay in `.hemttout/`.
+
+## Fights
+
+[fights/run.py](fights/run.py) plays the ambush of the [first-contact arms](../first_contact/arms/arms.sqf) with a shipped squad in every field and follows each cover request frame by frame. [fight.sqf](fights/fight.sqf) names the records. The mission wraps `bcombat_fnc_owner_log` and `bcombat_fnc_hop_probe`, calls them as they are and reads what they return.
+
+```sh
+python3 docs/research/probes/moving_start/fights/run.py 16 --kind cover --range 80 --fps 60 --out OUT
+python3 -I docs/research/probes/moving_start/fights/read.py OUT
+```
+
+The panel of the report is these runs, by first mission number:
+
+| Scene | 60 frames a second | 30 frames a second |
+| --- | --- | --- |
+| Low barriers, 80 m | `--first 0` and `16`, 8 each | `--first 8` and `24`, 8 each |
+| Low barriers, 200 m | `--first 100`, 8, and `108`, 4 | `--first 112`, 8, and `120`, 4 |
+| High walls, 80 m | `--first 200`, 8 | `--first 208`, 8 |
+| High walls, 200 m | `--first 300`, 8 | `--first 308`, 8 |
+| No cover | `--kind open`: 80 m `--first 400`, 200 m `500`, 4 each | 80 m `404`, 200 m `504`, 4 each |
+| From the side, `--bearing 100` | `--first 600`, 8 | `608`, 8 |
+| On patrol, `--mood SAFE` | `--first 700`, 4 | `704`, 4 |
+
+Missions 17 (low barriers, 80 m, 60 frames) and 215 (high walls, 80 m, 30 frames) had soldiers stuck in the drag pose, a [known fault of the test host](../../suite_reliability.md). The reader finds such missions and leaves them out. `--first 32` with one mission and `--first 216` with one mission took their places.
+
+**Reach.** [reach.sqf](fights/reach.sqf) goes in front of the scene with the prototype's ground check. Wherever the shipped rule refuses a moving soldier, the check is asked too and its answer noted. Nobody acts on it.
+
+```sh
+python3 docs/research/probes/moving_start/fights/run.py 8 --kind cover --range 80 --fps 60 --extra \
+  docs/research/probes/moving_start/start/arc.sqf docs/research/probes/moving_start/fights/reach.sqf --out REACH
+```
+
+The report's 44 missions are 8 a scene and frame rate at 80 m and 6 at 200 m with low barriers, and 4 each with high walls. 16 more, low barriers at 80 m, `--first 16` at 60 and `--first 24` at 30 frames a second, 8 each, also note whether a man stands just past the spot.
+
+## Lanes
+
+[start/run.py](start/run.py) runs [start.sqf](start/start.sqf), 96 lanes a wave. [plans.sqf](start/plans.sqf) lists the panels, [prototype.sqf](start/prototype.sqf) holds the methods and [arc.sqf](start/arc.sqf) the check of the ground they need. A panel is spread over the missions of one call.
+
+```sh
+P=docs/research/probes/moving_start/start
+python3 $P/run.py $P/start.sqf 16 --fps 60 --jobs 2 --timeout 1500 --set 'MS_panel="main";MS_reps=18;' --out OUT
+python3 $P/run.py $P/start.sqf 4 --fps 60 --plain --set 'MS_panel="main";MS_reps=18;' --out OUT
+python3 $P/run.py $P/start.sqf 2 --fps 60 --set 'MS_panel="blocked";MS_reps=18;' --out OUT
+python3 $P/run.py $P/start.sqf 2 --fps 60 --hc --set 'MS_panel="client";MS_reps=18;' --out OUT
+python3 $P/run.py $P/start.sqf 4 --fps 60 --set 'MS_panel="raised";MS_reps=18;' --out OUT
+python3 $P/run.py $P/start.sqf 2 --fps 60 --set 'MS_panel="lowered";MS_reps=18;' --out AGAIN
+python3 $P/run.py $P/start.sqf 8 --fps 60 --jobs 2 --timeout 1500 --set 'MS_back=2.4;MS_panel="final";MS_reps=20;' --out OUT
+python3 $P/run.py $P/start.sqf 2 --fps 60 --hc --set 'MS_back=2.4;MS_panel="finalclient";MS_reps=20;' --out OUT
+python3 -I $P/read.py OUT --replace AGAIN --weights WEIGHTS --reach REACH_WEIGHTS --tsv results.tsv
+```
+
+The other panels are `corner` and `squad`. `raised` holds the crouched gaits with the rifle up, as crouched men run in the fights, and is run with `--plain` as well. `lowered` is the second run of the crouched gaits with the rifle down, after the check of the ground had been extended: `--replace` puts its cells in the place of the first ones and may be given more than once. `clear` holds the recommended method in every cell of the fights, `past` puts a man or a wall just past the spot. `past` was run twice, and the second run, after its check had learned to refuse walls, takes the place of the first. `final` is the panel the verdict rests on, *today* and *clear* in every scene with the cover's wall 2.4 m behind the spot, and `finalclient` its cells for a Headless Client. `--plain` is Arma without the mod and `--hc` puts the soldiers on a Headless Client, which holds about 50 frames a second whatever the server is told. `WEIGHTS` and `REACH_WEIGHTS` come from `fights/read.py --weights`. A single line of [results.tsv](results.tsv) replays with the command in its last column. Its column `on` tells the machine and the scene: `server far` and `client far` have the wall at 2.4 m, the others at 1.45 m.
+
+**When he "stands at the cover".** From then on he moves less than 0.3 m for 1.5 s. He is within 2.2 m of the spot, at most 1.7 m to the side of it along the wall and at most 1.2 m beyond it towards the wall, and at least 1 s of his trace is left.
+
+Two scripts were used to design the prototype and are kept because the report quotes them: [blend.sqf](start/blend.sqf) asks a running man for one stride or stop after another and times what his legs do, and [gaits.sqf](start/gaits.sqf) finds the caps and stances that hold each gait.
+
+```sh
+python3 $P/run.py $P/blend.sqf 1 --fps 60 --out OUT
+python3 $P/run.py $P/gaits.sqf 1 --fps 60 --out OUT
+```
