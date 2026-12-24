@@ -29,6 +29,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Movement authority](movement_authority/README.md), its [owner-side player and Zeus recorder](movement_authority/manual.md) and [uninterrupted ATTACK travel](attack_launch/README.md)
 - [Animation queues](animation_queue/README.md), [formation paths](formation_path/README.md) and [cover path handover](cover_path_handover/README.md)
 - [Movement execution under fire](movement_execution/README.md)
+- [Runs to cover that are called off](called_off/README.md): readers for logs already held, no game process
 - [Simulation speed, frame rate and an idle Headless Client](time_acceleration/README.md)
 - [Harness speed: frame cap, shard plan and launch pacing](harness_speed/HANDOFF.md)
 - [How long Arma's combat alarm lasts](combat_alarm/README.md)
