@@ -58,7 +58,7 @@ First look, 24 missions at 80 m on the seeds of the watching run: 1 open place i
 
 ### The panel: the upright start now gains in fights
 
-96 missions, 1,043 runs, addon `413e91b3`. Upright start with the change against crouched. For comparison the last panel, without the change. Intervals 95%.
+96 missions, 1,043 runs, addon `413e91be`. Upright start with the change against crouched. For comparison the last panel, without the change. Intervals 95%.
 
 | | Crouched, 511 | Upright, 532 | Difference | Last panel's difference |
 | --- | ---: | ---: | ---: | ---: |
