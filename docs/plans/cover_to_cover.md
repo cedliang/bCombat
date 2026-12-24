@@ -205,7 +205,7 @@ Built: `lib/places.sqf`, the worth of a place by the rule above, the search for 
 | --- | --- | --- | --- |
 | 2. Is the forecast worth anything? | A view within 12 s at least twice as often where his place should give one | 46% against 12%, 53% against 11%, 36% against 9% | Passed. The forecast is good and can be used by others |
 | 3. Does it settle? | No more than one trip in 20 s, under one in ten back | One in 163, 272 and 930 s, none back | Passed, and it says how little there was to do |
-| 4. What does it cost? | A search under 8 ms on Altis | 8.7 ms by the mean, 10.3 on Altis, up to 60, with 33 servers on the host. Collecting is 1.4 of it, judging the rest | **Failed.** Eight places against six enemies are too many questions for one frame |
+| 4. What does it cost? | A search under 8 ms on Altis | 8.7 ms by the mean, 10.3 on Altis, up to 60, on a host shared with other runs. Collecting is 1.4 of it, judging the rest | **Failed.** Eight places against six enemies are too many questions for one frame |
 
 **What the trace cannot say.** Places come from the collector in use, which puts a man behind the middle of a thing and 1.5 m inside the ends of a long one. A collector that offered ends would find the 33% of the dense scene. Enemies stand where his squad believes them to be. Nothing was driven, so nothing is said of what a trip would earn or cost.
 
@@ -226,5 +226,7 @@ The coordinator took the plan's six assumptions as answered, as they are written
 | **A. Recommended** | Stop here. The view is a matter of the end of his own cover: the corner routine's reach of 2.2 m covers steps of up to 2 m. Give it the forecast and the squad's sightings. Come back to trips between covers when it has shown that a turn out of an end earns more than it costs | Serves the larger share on every ground. No second builder on the same few metres | Trips wait on another branch |
 | B. Trips to the ends of other covers | A collector that offers ends, the trip as planned, the corner routine at its end | 33% of blind time in dense cover | 4% in the open. Rests on the corner routine, which found that ends of runs at a corner cost men |
 | C. RED closes from cover to cover for its own sake | The trip with "nearer" as its worth, no view promised | The aggression wanted in RED | No view when he arrives, by the same trace. It would have to prove itself in lost men |
+
+**Checked** — `hemtt check` and build without a warning, the self-test, and the suite with a Headless Client: 109 of 109, no script error, `test_hc_locality` passing, twice. `test_places` holds the cases above as numbers, the questions against real walls and that the trace changes nothing.
 
 **Next action** — the maintainer's choice above. Until then the coordinator can send the next item of the line. Keep `lib/places.sqf`: it is inert, and B or C would start from it.
