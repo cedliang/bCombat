@@ -1,6 +1,6 @@
 # Long strides in combat
 
-[Movement fluidity](../decision_roadmap.md#movement-fluidity) · [Merged, unreleased](#integration-on-master), 22 December 2026 · Base `f65a95a` · Work `claude/combat_strides`, gameplay `2e68e9e`, `6a40580`, `99febf8` and `e687c6a`
+[Movement fluidity](../decision_roadmap.md#movement-fluidity) · [Merged, released in v1.29](#integration-on-master), 22 December 2026 · Base `f65a95a` · Work `claude/combat_strides`, gameplay `2e68e9e`, `6a40580`, `99febf8` and `e687c6a`
 
 ## Decision and scope
 
