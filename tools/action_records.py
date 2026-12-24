@@ -477,10 +477,12 @@ def render(missions: Sequence[dict[str, Any]]) -> str:
             title = f"{key[0]} · {key[1]}" + (f" · {key[2]}" if key[2] else "")
             if any(c and c["unregistered"] for c in cols.values()):
                 title += " (unregistered)"
-            head = f"{title:<48}" + "".join(f"{b:>{width}}" for b in builds)
+            # A title with a split value is too long for the label column and gets a line of its own.
+            long_title = len(title) > 47
+            head = f"{'' if long_title else title:<48}" + "".join(f"{b:>{width}}" for b in builds)
             if len(builds) == 2:
                 head += "   paired difference, head − base"
-            lines += ["```text", head]
+            lines += ["```text"] + ([title] if long_title else []) + [head]
             lines.append(f"{'missions recorded':<48}" + "".join(
                 f"{(str(c['missions']) + ' of ' + str(c['of'])) if c else 'not recorded':>{width}}" for c in cols.values()))
             for name, label, before in COUNT_ROWS:
