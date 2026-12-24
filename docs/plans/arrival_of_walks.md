@@ -43,3 +43,32 @@ First look, 12 missions, 19 walks: a second after the hold a shoulder open in 7 
 - Both hold and hits count from the moment the mod is asked. The middle, the enemies who see him and the metres past the spot are reported beside them.
 
 **One block of 24 against 24:** 48 missions, both villages and broken ground, every squad draws its arm. Squads of one fight meet the same enemies, so a man saved in one could in principle change another's hits. With about one such walk a fight that is far below what can be seen. The open share must fall by half there too. Hits are reported and decide nothing: some 50 walks are too few.
+
+## First panel: it fails one of its conditions
+
+120 ambush missions, addon `b7b5f50e`, 235 walks asked, 119 in squads without the part and 116 with it.
+
+| | Stops, 119 | Is sent on, 116 | Difference |
+| --- | ---: | ---: | ---: |
+| a shoulder open at the hold | 1.00 | 0.33 | −0.67 [−0.76, −0.58] |
+| a shoulder open a second later | 0.84 | 0.29 | −0.54 [−0.65, −0.42] |
+| the middle open at the hold | 0.80 | 0.23 | −0.56 [−0.67, −0.45] |
+| the middle open a second later | 0.67 | 0.21 | −0.46 [−0.58, −0.34] |
+| an enemy who knows him sees 0.6 m a second later | 0.54 | 0.15 | −0.38 [−0.50, −0.26] |
+| hits in 20 s | 1.72 | 1.25 | −0.47 [−0.93, −0.02] |
+| dead after 20 s | 50% | 40% | −10 [−23, +3] |
+| rounds in 20 s | 6.46 | 6.40 | −0.06 [−2.22, +2.03] |
+| seconds from the request to the hold | 3.61 | 4.42 | +0.81 [+0.23, +1.40] |
+| **never hold** | **0%** | **19%** | **+19 [+12, +26]** |
+
+The share who never hold was allowed to be 10 points higher and is 19. By the rule this build goes out, whatever the hits say.
+
+**Why, looked at afterwards.** Of the 22 who never held, 8 died on the way, 0.1 to 1.1 s after the question. In the other squads nobody can: there the hold follows within 0.02 s. One slid 1.51 m past the spot and no longer counted as arrived. **13 lost the order:** the command was gone 0.03 to 0.8 s after it was given, still 2 m from the goal, and bCombat took that for somebody else's order and gave the walk up. Nobody else gives orders in this mission. And of the 31 who held in the open 29 had *stopped walking* as the order came and stood, mostly until the bound of 1 s ran out.
+
+Both have one cause: at 1 m Arma is already ending the old move, and an order given into that is lost or leaves him standing. The lanes had not shown it because nobody shot at those soldiers. Of the 74 who did not stand, 54 ended hidden.
+
+## The repair
+
+He is asked **2 m before the spot**, while he still walks, instead of at 1 m. What is compared is the place where the walk would end, 0.9 m before the spot. If he then gets no nearer for 1 s and is still farther than a metre from the spot, he is sent to the spot again and the walk goes on as if nobody had asked. The bound in all is 3 s.
+
+**Trial, rule written first:** 24 ambush missions, everybody sent on, against the 116 above. It goes to a fresh panel if at most 5% lose the order (11% above) and at most half as many as above hold with a shoulder open (17% or less). Otherwise the part is taken out.

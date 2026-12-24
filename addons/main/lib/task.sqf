@@ -2278,13 +2278,13 @@ bcombat_fnc_task_move_to_cover = {
 	// completes or stops short of its point (VR, December 2026: mostly 1.3-2.7 m, once 3.7 m), and nothing can
 	// carry the soldier the rest of the way, so completing or standing near the spot is an arrival.
 	private _startDist = _unit distance _pos;
-	// The last metre of a walk: empty until he comes within it, then [goal, end, least distance from the goal, when]. No
-	// goal: he stops where he is (bcombat_fnc_cover_step_on).
+	// The last metres of a walk: empty until he comes within them, then [goal, end, least distance from the goal, when]. No
+	// goal: the walk ends as it always did (bcombat_fnc_cover_step_on).
 	private _step = [];
 	private _isArrived = {
 		private _d = _unit distance _pos;
 		if (_position) exitWith { _d <= 1.0 };
-		if (count _step > 1 && { _d <= 1.5 }) exitWith { true };
+		if (count _step > 1 && { _d <= 2.2 }) exitWith { true };
 		if (
 			([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo"
 			&& {
@@ -2544,32 +2544,41 @@ bcombat_fnc_task_move_to_cover = {
 			};
 		};
 	};
-	// Whether he shall walk on although he has arrived. Asked once, and from then on until the cover hides him, he comes no
-	// nearer to the goal, or the time is up. Then he stops where he is, as he always did.
+	// The last metres, before Arma's own end of the move: whether he shall walk past the spot because he would stop short of
+	// it in the open. Asked once a walk.
 	private _orderTook = false;
-	private _walkOn = {
-		if (_contact || { _position } || { ([_unit, "via", ""] call bcombat_fnc_cover_field) != "doMove" } || { [_unit] call bcombat_fnc_in_engine_attack }) exitWith { false };
-		if (_step isEqualTo []) then {
-			_step = [[]];
-			isNil {
-				if (
-					currentCommand _unit != "MOVE" || { !(call _isCurrentTask) } || { !([_unit] call bcombat_fnc_is_ai_unit) }
-					|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) } || { !([_unit, _pos] call bcombat_fnc_owner_move_intact) }
-				) exitWith {};
-				private _goal = [_unit, _pos, _threatASL, _threat] call bcombat_fnc_cover_step_on;
-				if (_goal isEqualTo []) exitWith {};
-				[_unit, _goal, "MOVE"] call bcombat_fnc_owner_move_order;
-				[_unit, "cover", "moving", "doMove", "last metre, still open"] call bcombat_fnc_owner_log;
-				_step = [_goal, time + bcombat_cover_step_time, _unit distance2D _goal, time];
-			};
+	private _mayStep = {
+		currentCommand _unit == "MOVE" && { call _isCurrentTask } && { [_unit] call bcombat_fnc_is_ai_unit }
+			&& { [_unit, _pos] call bcombat_fnc_can_move_to_cover } && { [_unit, _pos] call bcombat_fnc_owner_move_intact }
+	};
+	private _sendOn = {
+		if (_contact || { _position } || { ([_unit, "via", ""] call bcombat_fnc_cover_field) != "doMove" } || { [_unit] call bcombat_fnc_in_engine_attack }) exitWith {};
+		// Farther than a metre he has arrived only if the cover hides him.
+		if (_unit distance2D _pos > 1 && { call _isArrived }) exitWith {};
+		_step = [[]];
+		isNil {
+			if !(call _mayStep) exitWith {};
+			private _goal = [_unit, _pos, _threatASL, _threat] call bcombat_fnc_cover_step_on;
+			if (_goal isEqualTo []) exitWith {};
+			[_unit, _goal, "MOVE"] call bcombat_fnc_owner_move_order;
+			[_unit, "cover", "moving", "doMove", "last metres, would stop in the open"] call bcombat_fnc_owner_log;
+			_step = [_goal, time + bcombat_cover_step_time, _unit distance2D _goal, time];
 		};
+	};
+	// Once sent on he walks until the cover hides him. Where he gets no nearer or the time is up he stops there, if he is
+	// within a metre of the spot. Farther off he is sent to the spot again, as if nobody had asked.
+	private _walkOn = {
 		if (count _step < 2) exitWith { false };
 		private _left = _unit distance2D (_step select 0);
 		if (_left <= (_step select 2) - 0.2) then { _step set [2, _left]; _step set [3, time]; };
 		// Arma ends its own move within 1 m of the goal. Gone before that, somebody took it, as a doFollow does.
 		if (currentCommand _unit == "") exitWith { _orderTook = _left > 1.3; false };
-		time < (_step select 1) && { time - (_step select 3) < bcombat_cover_step_stall }
-			&& { !([_unit, getPosASL _unit, _threatASL, _threat] call bcombat_fnc_cover_shoulders_hidden) }
+		if ([_unit, getPosASL _unit, _threatASL, _threat] call bcombat_fnc_cover_shoulders_hidden) exitWith { false };
+		if (time < (_step select 1) && { time - (_step select 3) < bcombat_cover_step_stall }) exitWith { true };
+		if (_unit distance2D _pos <= 1) exitWith { false };
+		_step = [[]];
+		isNil { if (call _mayStep) then { [_unit, _pos, "MOVE"] call bcombat_fnc_owner_move_order; }; };
+		true
 	};
 	if (!_reached && { _canFinish }) then {
 		_travelUntil = time + ([10, 20 + random 10] select ((_cover select 2) == 1));
@@ -2641,6 +2650,7 @@ bcombat_fnc_task_move_to_cover = {
 					_progPos = getPosASL _unit;
 					_progT = time;
 				};
+				if (_step isEqualTo [] && { currentCommand _unit == "MOVE" } && { _unit distance2D _pos <= bcombat_cover_step_from }) then { call _sendOn; };
 				private _done = !([_unit] call bcombat_fnc_is_ai_unit) || { !(call _carryOn) }
 					|| { _contact && { !([_unit, _threat, _pos, _anchor] call bcombat_fnc_contact_keep) } }
 					|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
