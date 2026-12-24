@@ -85,8 +85,8 @@ private _infDefault = (cba_settings_default getVariable ["bcombat_suppressive_fi
 [isNil "bcombat_fnc_fall_into_formation", "removed bcombat_fnc_fall_into_formation should be nil"] call BCT_assertTrue;
 [isNil "bcombat_slow_leaders", "deprecated bcombat_slow_leaders should be removed (nil)"] call BCT_assertTrue;
 
-// 4b. Addon Options menu: feature switches in "bCombat", tuning in "bCombat Advanced".
-// CBA keeps one entry per setting name, so each setting shows up exactly once, under
+// 4b. Addon Options menu: feature switches in "bCombat", tuning in "bCombat Advanced", and work in progress between
+// releases in "bCombat Dev". CBA keeps one entry per setting name, so each setting shows up exactly once, under
 // its category (index 4) and subcategory (index 9) of the cba_settings_default entry.
 private _mainExpected = [
 	"bcombat_enable", "bcombat_allow_combat_handback", "bcombat_allow_fire_back", "bcombat_allow_fire_back_group", "bcombat_allow_suppressive_fire",
@@ -100,12 +100,14 @@ private _mainExpected = [
 private _ours = cba_settings_allSettings select { (_x select [0, 8]) == "bcombat_" };
 private _main = [];
 private _advanced = [];
+private _dev = [];
 private _other = [];
 {
 	private _entry = cba_settings_default getVariable [_x, []];
 	switch (_entry param [4, ""]) do {
 		case "bCombat": { _main pushBack _x };
 		case "bCombat Advanced": { _advanced pushBack _x };
+		case "bCombat Dev": { _dev pushBack _x };
 		default { _other pushBack _x };
 	};
 	[(_entry param [9, ""]) != "", format ["%1 should have a subcategory", _x]] call BCT_assertTrue;
@@ -114,11 +116,26 @@ private _other = [];
 [bcombat_allow_contact_cover, false, "Contact cover defaults off"] call BCT_assertEqual;
 [bcombat_allow_lean, false, "Native lean defaults off"] call BCT_assertEqual;
 [bcombat_allow_steady_travel, true, "Keep Moving Under Fire defaults on"] call BCT_assertEqual;
-[count _ours, 87, "bCombat should register 87 settings"] call BCT_assertEqual;
-[_other, [], "every bCombat setting should be in bCombat or bCombat Advanced"] call BCT_assertEqual;
+[count _ours, 88, "bCombat should register 88 settings"] call BCT_assertEqual;
+[_other, [], "every bCombat setting should be in bCombat, bCombat Advanced or bCombat Dev"] call BCT_assertEqual;
 [_main - _mainExpected, [], "only feature switches should be in the bCombat category"] call BCT_assertEqual;
 [_mainExpected - _main, [], "every feature switch should be in the bCombat category"] call BCT_assertEqual;
-[count _advanced, 87 - count _mainExpected, "the rest should be in bCombat Advanced"] call BCT_assertEqual;
+[count _advanced, 88 - count _mainExpected - count _dev, "the rest should be in bCombat Advanced"] call BCT_assertEqual;
+
+// 4c. Dev features: work in progress, one switch a line of work, in a section of its own. Each is named
+// bcombat_dev_<line>, labelled "Dev:", a checkbox that is off by default and synchronised like any gameplay setting,
+// and nothing outside that section carries the prefix or the label.
+[_dev, ["bcombat_dev_body"], "the dev features of this build"] call BCT_assertEqual;
+{
+	private _entry = cba_settings_default getVariable [_x, []];
+	private _isDev = _x in _dev;
+	[(_x select [0, 12]) == "bcombat_dev_" && { _x != "bcombat_dev_mode" }, _isDev, format ["%1: the bcombat_dev_ prefix and the bCombat Dev section go together", _x]] call BCT_assertEqual;
+	[((_entry param [5, ""]) select [0, 4]) == "Dev:", _isDev, format ["%1: the Dev: label and the bCombat Dev section go together (%2)", _x, _entry param [5, ""]]] call BCT_assertEqual;
+	if (_isDev) then {
+		[[_entry param [0, 0], _entry param [2, ""], _entry param [7, -1]], [false, "CHECKBOX", 1], format ["%1 should be a global checkbox that is off by default", _x]] call BCT_assertEqual;
+		[missionNamespace getVariable [_x, true], false, format ["%1 should be off", _x]] call BCT_assertEqual;
+	};
+} forEach _ours;
 
 // 5. Mission-placed entity InitPost (runs BEFORE PostInit) must already see PreInit + CBA Settings.
 [BCT_bootSuppressionDuration, [0.2, 0.2], "mission force override should reach the scalar and backing array by InitPost"] call BCT_assertEqual;

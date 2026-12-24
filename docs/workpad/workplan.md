@@ -1,6 +1,6 @@
 # Work plan: from research to features
 
-[Coordinator index](README.md) · [Roadmap](../decision_roadmap.md) · Kept by the coordinator since 24 December 2026, at the maintainer's request · **Agreed in outline with the maintainer on 24 December. Nothing is commissioned until the maintainer gives the word for [the first four assignments](#ready-to-start).** The coordinator answers "where are we?" from this page. Changes are noted [at the end](#changes). Items keep their letters when the order changes.
+[Coordinator index](README.md) · [Roadmap](../decision_roadmap.md) · Kept by the coordinator since 24 December 2026, at the maintainer's request · **Agreed with the maintainer on 24 December, who gave the word to start that evening. [Four assignments are under way](#ready-to-start) from master `27917665`.** The coordinator answers "where are we?" from this page. Changes are noted [at the end](#changes). Items keep their letters when the order changes.
 
 ## Where we are
 
@@ -210,7 +210,9 @@ Assignment 3 counts with the same two tests how often a hold on a real map has a
 
 ### B. Decisions: fight from cover, and cover to cover
 
-One writer. **The order is B2, then B4.** B3 is welcome and not pressing. B1 is set aside.
+One writer. **The order is B2, then B4.** B3 is welcome and not pressing. B1 is set aside. All behind a second dev feature, **Cover** (`bcombat_dev_cover`), agreed by the maintainer on 25 December.
+
+**Settled for B2 by the maintainer on 25 December,** from the [holds research](../research/holds_and_places.md): a squadmate's own sight time may date his report, within the squad and no further; a heard shot keeps the threat alive and is not a view; staying in cover resists the formation no further than today's leash. Recorded with the [draft plan](../plans/blind_hold_return.md#decisions-for-the-maintainer).
 
 | | Feature | Where it stands | Next step |
 | --- | --- | --- | --- |
@@ -253,7 +255,32 @@ A first statement for the maintainer to correct, not a design.
 
 ## Ready to start
 
-Four assignments, each a Claude session, on the maintainer's word. They touch different things and can run together.
+**Under way since the evening of 24 December,** on the maintainer's word: four Claude sessions, each on a branch and worktree of its own from master `27917665`. The two builds run at high effort, the two research assignments at the highest, since their method is not known in advance. Since 25 December all run on Opus 5.6. They touch different things and run together.
+
+| | Branch | First delivery |
+| --- | --- | --- |
+| 1 | `claude/body_dev` | The dev feature `bcombat_dev_body`, A1 behind it, and the plan for A2 with no code for it yet. Resumed for A2's build once the records are merged |
+| 2 | `claude/funnel_records` | C2 alone. Resumed for C1 and the two additions to the queue |
+| 3 | `claude/holds_groundwork` | The whole of its row |
+| 4 | `claude/step_and_corner` | The whole of its row |
+
+**State on 25 December, early.** Assignments 1 and 2 have delivered their first parts, which are merged, and run on with their second: the build of A2 on `claude/body_moving_start`, and C1 with the release guard on `claude/dev_compare`. Assignment 3 has delivered a draft, which is merged as research. Assignment 4 runs on, taken over by a second contributor from the first one's handoff.
+
+- **Holds, delivered as a draft** ([report](../research/holds_and_places.md), [draft plan for B2](../plans/blind_hold_return.md), merged `5af8e71a`). The coordinator ran its readers over the raw records and got its headline figures: 2,105 of 4,126 holds blind on broken ground, 982 of them ended as "threat lost", a squadmate with a sighting of his own in the last 3 s for 788 of those; on Altis an edge to fight from at 240 of 2,138 holds.
+  - **Half to three quarters of all holds are blind,** a median of 10 s. A blind holder fires in 11 to 18% of them and stands up in 2%.
+  - **Nearly half of them end as "threat lost" while his squad still sees the enemy:** a squadmate had a sighting of his own within 3 s in 71 to 80% of those endings. Three in four then walk a few metres, and a quarter of those are back within 3 m inside 20 s.
+  - **Arma already tells his squad where the enemy is,** at once and to 0.1 m, and tells another squad nothing. It gives no time with it. A heard shot within about 50 m sets his sight time as a sighting would.
+  - **A corner toward the enemy's known place is there at half the holds on the VR maps and at one in ten in the village on Altis.** There something further off screens that place too. His cover ends within reach at half the holds on Altis as well. Where there is an edge it is within a metre of where he stopped, and a second face meets it at 70 to 110° in 71 to 92% of cases, as the maintainer's sketch supposed.
+  - **What it means for the plan.** On real ground the larger gain is in where he chooses to stand, not in what his body does where he stopped: the anchor has to be aimed at when the cover is chosen. The rise is a behaviour of low walls and is all but absent in a village.
+  - **Open:** all Altis figures are from one village. Which of today's rules refuses a blind holder's rise is not measured and is the draft plan's first step. Six decisions for the maintainer are listed in the draft plan.
+
+- **Body, first delivery** (`claude/body_dev` `e86955ea`): the section `bCombat Dev` with `bcombat_dev_body`, A1 behind it, and the [plan for A2](../plans/moving_start_build.md). The coordinator's replay: build, self-test, its two tests 6 of 6, the full suite, and one pass of its lanes with the same result as the contributor's. Off equals master: no wounded soldier hopped with the switch off, 18 of 18 hopped and arrived at every level of body damage with it on.
+- **What A1 turned out to be.** A body wound does slow him, by 12 to 19%, and it slows the hop's run and Arma's walk alike. The hop still has him 2 m nearer his cover 0.5 to 1.4 s sooner, at every level up to 0.97. No bound on body damage was kept. The gain is in the first 2 m, not at the hold. Of the 313 refused soldiers the count rested on, about a third can hop today; 124 were moving and wait for A2.
+- **Records, stage 1** (`claude/funnel_records` `e44ac8c8`): one record for a run to cover, a reader, and `--action-records` for the suite. Off unless a run raises it; nothing outside its module reads its state, and it gives no command. Read by the coordinator at every hook.
+- **Both are merged into master on the maintainer's word, 25 December:** `fdcd322a` and `5e032046`, with the shard plan written anew. Verified on a local branch of the same content before the merge: build, self-test, the tools' offline tests, the full suite with the records off and with them on, each 105 passed, no script error, locality test passed. Build and self-test again on master.
+- **The coordinator's answers to the open points of A2's plan:** no takeover in a squad whose leader is dead; refuse where the ground past the spot is not free; the limit at 90° with lanes at 60° and 75° to see where the gain begins; a body-wounded soldier is taken over if his lane cell keeps its ground; the upright run as decided, with the crouched one a script variable away and hits reported with their interval; the ground check may take 10 ms at the 99th percentile, and at most one soldier is checked in a frame; records first, then A2, the leaderless branch last.
+- **A test that is right about an unsteady fault.** `test_c3_hop_guards` fails about once in twelve on master (11 of 12, and 17 of 18 on the merged branch): after a hop that arrives under ATTACK the soldier is set back 1.2 to 2.2 m onto his old path. The merges do not change the rate. It is in the code A2 changes, and A2's writer takes it up.
+- **Other tests that failed once under load and pass alone:** `test_cover_intents`, `test_fallback_scope`, `test_hc_locality`. The last with 45 servers up and a frame of 659 ms.
 
 | | Assignment | Scope | Stops at |
 | --- | --- | --- | --- |
@@ -277,6 +304,10 @@ Four assignments, each a Claude session, on the maintainer's word. They touch di
 ## How experiments are run
 
 **Asked for by the maintainer on 24 December:** faster first answers, and a machine that is used.
+
+**The [control on the shelf](shelf_control.md)** holds the same-build floors of the standard panel for master. Twenty pairs of a fight tell sustained stops apart at two to three points and attackers alive only at 8 to 14.
+
+**With four assignments running,** three hours on 24 to 25 December: 1,129 servers started, 45 at most at once, the CPUs 20% busy on average. 33 of 942 ran a test below 90% of their frame rate. Waits: median 1 s, one in ten over 26 s, the longest 11 minutes. The machine is now in use, and at its busiest it is past what the tests bear.
 
 **What the queue shows.**
 
@@ -310,16 +341,17 @@ Four assignments, each a Claude session, on the maintainer's word. They touch di
 | | Question | Answer |
 | --- | --- | --- |
 | 1 | Merge work in progress behind a switch and play it on master? | **Yes, as dev features:** one a line of work, marked as such, none in a release |
-| 2 | A1, A2 and the funnel records? | **Yes.** To start on the maintainer's word once this planning is done |
+| 2 | A1, A2 and the funnel records? | **Yes.** Started on the maintainer's word, 24 December |
 | 3 | The first decision feature? | **B2.** B1 set aside, B3 low, B4 the goal |
 | 4 | The waiting branches and the real-server checks | **Deferred** until this round of feature work is done |
-| 5 | Who builds? | **Claude sessions,** unless the maintainer asks otherwise |
+| 5 | Who builds? | **Claude sessions on Opus 5.6,** unless the maintainer asks otherwise |
+| 6 | The dev feature for the decisions in and around cover? | **`bcombat_dev_cover`,** a second switch beside the body's |
+| 7 | What a soldier may use of his squad's knowledge at the end of a blind hold? | **A squadmate's place for the enemy and that squadmate's own sight time, within the squad.** A heard shot keeps the threat alive and is not a view |
 
 **Open, for the maintainer.**
 
-- The word to start the four assignments.
+- Whether work behind a dev feature that is off by default, passes all three tiers and the coordinator's review may be merged on a standing word, reported each time. Until answered, each merge is asked for.
 - Whether [B4 in a few lines](#b4-in-a-few-lines) says what is wanted, above all the part on YELLOW and RED.
-- The name and place of dev features in the menu. Taken here as a section of its own, `bCombat Dev`, with every entry labelled `Dev:`.
 - Which mods showed the behaviour the maintainer has in mind, if they are for Arma 3. How they drive the body is worth reading before assignment 4 measures.
 
 **A release to aim at,** the maintainer's to call: v1.30 when the body line is done and its dev feature is dissolved into the mod.
@@ -336,5 +368,10 @@ Each with where it stands: the [second version of the position comparison](body_
 - **24 December 2026, later still.** A6 added at the maintainer's request: a toolkit for moving a soldier round structures and ground, as a standing aim, with the ways rejected before read again. Rule 6 added: in the body line a benchmark that shows nothing, or a soldier who ended elsewhere, closes nothing by itself. Assignment 4 and C3 widened.
 - **24 December 2026, after that.** A5 takes the shape the maintainer proposed: a routine for each kind of place, as the how under the decision's what, built from A6's tools, with today's behaviour as the fallback. Assignment 4 adds the count of the kinds of place and writes its method as the first two routines.
 - **24 December 2026, before the word to start.** The corner is the first routine, on the maintainer's word. The count of the kinds of place moves to assignment 3, so that assignment 4 is the step and the corner. C4 added at the maintainer's request, with rules for how experiments are run: the cheap rung first, everything asked at once, lanes first at twice the speed, a control on the shelf, deciding panels that stop when decided.
+- **25 December 2026, B2's ground rules.** The maintainer's answers to the draft plan's questions recorded: squad knowledge with its sight time, the heard shot, the leash, and `bcombat_dev_cover`. The section `bCombat Dev` with `Dev:` labels is settled by the merge of the first switch.
+- **25 December 2026, the holds.** The research of assignment 3 merged as a draft with its probes. Assignment 3 is not restarted: what remains is review and the first step of B2's plan.
+- **25 December 2026, the first merges.** The body switch with A1 and the funnel records, stage 1, merged into master on the maintainer's word. **From here on every assignment runs on Opus 5.6,** at the effort agreed for it: the maintainer's word, for cost. The two research assignments were asked to write a handoff, commit and stop, and are restarted so.
+- **25 December 2026.** First deliveries of assignments 1 and 2 reviewed and merged on a local branch, waiting for the maintainer's word. The control on the shelf written. The coordinator's answers to the open points of A2's plan recorded.
+- **24 December 2026, the word to start.** The four assignments commissioned from master `27917665`.
 - **24 December 2026, the anchor.** Seating a soldier at a routine's standard starting point added under A5, on the maintainer's proposal: aimed at when the cover is chosen, seated by one driven step on arrival, returned to after every turn.
 - **24 December 2026, with the maintainer's sketch.** A first heuristic for recognising a corner added under A5: room to be hidden and room to come out, toward one threat, with the coordinator's reading of it for assignment 4.

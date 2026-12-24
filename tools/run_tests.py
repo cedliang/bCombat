@@ -101,6 +101,7 @@ HC_TESTS: tuple[str, ...] = (
     "test_hc_cover_convention",
     "test_hc_attack_codex",
     "test_hc_steady_travel",
+    "test_hc_action_records",
     "test_hc_skill_baseline",
     "test_hc_framework_guards",
     "test_mp_hearing",
@@ -169,6 +170,8 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_hc_cover_convention": 43.0,
     "test_hc_attack_codex": 30.0,
     "test_hc_steady_travel": 14.0,
+    "test_hc_action_records": 20.0,
+    "test_action_records": 30.0,
     "test_hc_skill_baseline": 42.0,
     "test_hc_framework_guards": 45.0,
     "test_smoke_evidence": 7.0,
@@ -181,6 +184,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_framework_guards": 45.0,
     "test_c3_hop_extensions": 60.0,
     "test_hop_motion": 14.0,
+    "test_wounded_hop": 25.0,
     "test_attack_cover": 55.0,
     "test_attack_codex": 16.0,
     "test_cover_decide": 12.0,
@@ -623,14 +627,17 @@ def fixed_shards(plan: dict, selected: Sequence[str], *, enable_hc: bool) -> lis
 
 
 def render_test_manifest(test_names: Sequence[str], *, step_trace: bool = False,
-                         ground_cell: int = conditions.GROUND_CELL) -> bytes:
+                         ground_cell: int = conditions.GROUND_CELL, action_records: int = 0) -> bytes:
     """Render SQF manifest array consumed by initServer.sqf. With `step_trace` it first installs the injected
     step observer (STEP_TRACE_SQF), which initServer reads before any test runs. A `ground_cell` other than 250 asks
-    the mission to log each test's ground in cells of that size."""
+    the mission to log each test's ground in cells of that size. `action_records` above 0 asks it to run every test
+    with the mod's action records at that level."""
     escaped = ", ".join(f'"{name}"' for name in test_names)
     install = 'call compile preprocessFileLineNumbers "frame_trace.sqf";\n' if step_trace else ""
     if ground_cell != conditions.GROUND_CELL:
         install += f"BCT_groundCellAsked = {ground_cell};\n"
+    if action_records:
+        install += f"BCT_actionRecordsAsked = {action_records};\n"
     return f"{install}[{escaped}]\n".encode("utf-8")
 
 
@@ -1430,10 +1437,10 @@ def frame_server_config(source: Path, idle_fps: int | None, out_dir: Path) -> Pa
 
 
 def frame_overrides(settings: dict, manifest_tests: Sequence[str],
-                    ground_cell: int = conditions.GROUND_CELL) -> dict[str, bytes]:
+                    ground_cell: int = conditions.GROUND_CELL, action_records: int = 0) -> dict[str, bytes]:
     """PBO overrides for one shard: its test manifest and, with --step-trace, the step observer."""
     overrides = {"test_manifest.sqf": render_test_manifest(manifest_tests, step_trace=settings["step_trace"],
-                                                          ground_cell=ground_cell)}
+                                                          ground_cell=ground_cell, action_records=action_records)}
     if settings["step_trace"]:
         overrides[STEP_TRACE_FILE] = STEP_TRACE_SQF.encode("utf-8")
     return overrides
@@ -2078,7 +2085,7 @@ def _run_repeats(
             digest = pack_pbo(
                 MISSION_SRC_DIR,
                 tmp_pbo,
-                overrides=frame_overrides(frame, shard.tests, args.ground_cell),
+                overrides=frame_overrides(frame, shard.tests, args.ground_cell, args.action_records),
             )
             hashed_pbo = run_dir / f"shard_{shard.index}_{digest[:8]}.VR.pbo"
             tmp_pbo.rename(hashed_pbo)
@@ -2184,6 +2191,8 @@ def cmd_run(args: argparse.Namespace) -> int:
                                    "Omit --pool.")
             if args.ground_cell != conditions.GROUND_CELL:
                 raise RuntimeError("--ground-cell needs fresh servers. Omit --pool.")
+            if args.action_records:
+                raise RuntimeError("--action-records needs fresh servers. Omit --pool.")
         else:
             args.mod_dir = snapshot_build(args.snapshot, args.no_build)
         check_docker_available()
@@ -2204,7 +2213,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     run_dir.mkdir(parents=True, exist_ok=True)
     multi_shard = len(shards) > 1
     need_manifest = (multi_shard or bool(args.filter) or frame["step_trace"]
-                     or args.ground_cell != conditions.GROUND_CELL)
+                     or args.ground_cell != conditions.GROUND_CELL or bool(args.action_records))
 
     shard_pbos: list[tuple[ShardSpec, Path]] = []
     try:
@@ -2232,7 +2241,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                 digest = pack_pbo(
                     MISSION_SRC_DIR,
                     tmp_pbo,
-                    overrides=frame_overrides(frame, shard.tests, args.ground_cell),
+                    overrides=frame_overrides(frame, shard.tests, args.ground_cell, args.action_records),
                 )
                 hashed_pbo = run_dir / f"shard_{shard.index}_{digest[:8]}.VR.pbo"
                 tmp_pbo.rename(hashed_pbo)
@@ -3641,6 +3650,11 @@ def build_parser() -> argparse.ArgumentParser:
         choices=[1, 2, 5, 10, 25, 50, 125, 250],
         help="Log each test's ground in cells of M metres (a divisor of 250) instead of 250, for "
              "tools/ground_map.py.",
+    )
+    p_run.add_argument(
+        "--action-records", type=int, default=0, choices=[0, 1, 2], metavar="LEVEL",
+        help="Run every test with the mod's action records at this level (1, or 2 to trace every option), on every "
+             "machine. Read the saved log with tools/action_records.py. Default 0: off, as shipped.",
     )
     p_run.set_defaults(func=cmd_run)
 

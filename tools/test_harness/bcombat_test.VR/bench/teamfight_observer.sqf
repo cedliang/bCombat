@@ -4,13 +4,19 @@
 // soldier decisions. Its own state is BTF_* only. A scenario that sets "timeSearches" asks
 // for the one write into the mod: a pass-through timer around bcombat_fnc_cover_evaluate for
 // the length of the fight (search counts in BTF_PERF), restored afterwards. Off by default.
+// In full mode it also raises the mod's own event that switches the action records on for the
+// fight and off after it (lib/action.sqf), unless the scenario sets "records" to false. The
+// records are the mod's and tell what a soldier knew. What the observer sees of an arrival
+// goes into BTF_ACTEFF under the same id, and the mod never reads it.
 // Compatible with current master, v1.25 (527e4d9) and later prototypes through guarded
 // variable and function lookups.
 
 // Written into BTF_META so that a reader can tell which records a log holds. Raise it with every
 // change to what the observer logs or costs. 1: the observer before this number was logged.
 // 2: BTF_LEAD, and searches timed only on request.
-BTF_observerVersion = 2;
+// 3: action records on in the mod where it has them, BTF_ACTEFF, the netId at the end of a BTF_ROSTER entry and the
+// records' level at the end of BTF_META.
+BTF_observerVersion = 3;
 
 BTF_round1 = { (round ((_this) * 10)) / 10 };
 BTF_round2 = { (round ((_this) * 100)) / 100 };
@@ -110,6 +116,15 @@ BTF_torsoScreen = {
 		private _to = _u modelToWorldWorld (_u selectionPosition [_x, "HitPoints"]);
 		(lineIntersectsSurfaces [_from, _to, _u, _enemy, true, 1, "FIRE", "GEOM"]) isNotEqualTo []
 	} count ["pelvis", "spine2", "spine3"]
+};
+
+// What the enemy can see of a soldier, for BTF_ACTEFF: how many living enemies know of him, and from how many of
+// those fewer than two of his three torso bones are hidden. [-1, -1] for a dead man.
+BTF_actTruth = {
+	params ["_u"];
+	if (!alive _u) exitWith { [-1, -1] };
+	private _knowers = (BTF_actSides select ([1, 0] select (_u getVariable ["BTF_isAtk", false]))) select { alive _x && { _x knowsAbout _u > 0 } };
+	[count _knowers, { ([_u, _x] call BTF_torsoScreen) < 2 } count _knowers]
 };
 
 // Choose primary threat (recent shooter within 10 s, else nearest alive enemy within 350 m)
@@ -282,7 +297,7 @@ BTF_runObservedFight = {
 			_x setVariable ["BTF_sq", _sqIdx];
 			_x setVariable ["BTF_isAtk", _isAtk];
 			if (_isAtk) then { _atkUnits pushBack _x; } else { _defUnits pushBack _x; };
-			_rosterMeta pushBack [_uid, _sqIdx, _forEachIndex, _sideStr, [0, 1] select _isAtk, typeOf _x];
+			_rosterMeta pushBack [_uid, _sqIdx, _forEachIndex, _sideStr, [0, 1] select _isAtk, typeOf _x, netId _x];
 		} forEach _uList;
 		_sq set ["uids", _sqUids];
 		_sq set ["curAxisDir", _sq get "axisDir"];
@@ -473,7 +488,9 @@ BTF_runObservedFight = {
 		[0, 1] select (!isNil "bcombat_allow_lean"),
 		if (isNil "bcombat_version") then { "unknown" } else { bcombat_version call BTF_cleanStr }
 	];
-	["BTF_META", str [_scenario, _world, _orient, _mode, _window, [(_origin select 0) call BTF_round1, (_origin select 1) call BTF_round1], _obsFlags, BTF_observerVersion]] call BTF_emitTag;
+	// A build without the records runs as before, and its log says so here.
+	private _records = parseNumber (_isFull && { _cfg getOrDefault ["records", true] } && { !isNil "bcombat_fnc_action_set" });
+	["BTF_META", str [_scenario, _world, _orient, _mode, _window, [(_origin select 0) call BTF_round1, (_origin select 1) call BTF_round1], _obsFlags, BTF_observerVersion, _records]] call BTF_emitTag;
 	{
 		["BTF_SQMETA", str [_forEachIndex, _x]] call BTF_emitTag;
 	} forEach _sqMeta;
@@ -590,6 +607,27 @@ BTF_runObservedFight = {
 			};
 		}];
 	} forEach _allUnits;
+
+	// The mod's action records for this fight, on every machine. The observer adds what it sees itself of each
+	// arrival, at the landing and 3 s later.
+	BTF_actSides = [_atkUnits, _defUnits];
+	BTF_actFight = (missionNamespace getVariable ["BTF_actFight", 0]) + 1;
+	private _actTap = -1;
+	if (_records > 0) then {
+		BTF_actUnits = createHashMap;
+		_actTap = ["bcombat_actionLine", {
+			if ((_this select 0) == "OPEN") exitWith { BTF_actUnits set [_this select 1, objectFromNetId (_this select 3)]; };
+			if ((_this select 0) != "CLOSE") exitWith {};
+			private _u = BTF_actUnits deleteAt (_this select 1);
+			if (isNil "_u" || { (_this select 3) != "arrived" } || { (_u getVariable ["BTF_uid", -1]) < 0 }) exitWith {};
+			[{ time >= (_this select 2) + 3 || { (_this select 4) != BTF_actFight } }, {
+				params ["_id", "_u", "_at", "_landing", "_fight"];
+				if (_fight != BTF_actFight) exitWith {};
+				["BTF_ACTEFF", str [_id, _u getVariable ["BTF_uid", -1], (_at - BTF_t0) call BTF_round2, _landing, [_u] call BTF_actTruth]] call BTF_emitTag;
+			}, [_this select 1, _u, time, [_u] call BTF_actTruth, BTF_actFight]] call CBA_fnc_waitUntilAndExecute;
+		}] call CBA_fnc_addEventHandler;
+		["bcombat_actionRecord", [_records, _scenario]] call CBA_fnc_globalEvent;
+	};
 
 	// Main sampling loop (0.5 s cadence in full mode, staggered into 4 sub-batches of 0.125 s
 	// so each batch stays ~1 ms and never stalls a server frame; minimal mode sleeps cleanly).
@@ -1104,6 +1142,13 @@ BTF_runObservedFight = {
 	if (BTF_srchCurFrame > BTF_srchMaxFrame) then { BTF_srchMaxFrame = BTF_srchCurFrame; };
 	if (BTF_srchCurFrame >= 2) then { BTF_srchMultiFrames = BTF_srchMultiFrames + 1; };
 	removeMissionEventHandler ["EachFrame", _efEh];
+	// The flush: every machine closes its open actions, so that opened equals closed in each log.
+	BTF_actFight = BTF_actFight + 1;
+	if (_records > 0) then {
+		["bcombat_actionRecord", [0]] call CBA_fnc_globalEvent;
+		["bcombat_actionLine", _actTap] call CBA_fnc_removeEventHandler;
+		BTF_actUnits = nil;
+	};
 	if (_wrappedCoverEval) then {
 		bcombat_fnc_cover_evaluate = BTF_origCoverEval;
 		BTF_origCoverEval = nil;

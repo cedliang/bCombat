@@ -38,6 +38,7 @@ if (hasInterface && { bcombat_enable } && { bcombat_startup_hint }) then {
 ["CAManBase", "Killed", {
 	(_this select 0) setVariable ["bcombat_last_sight", nil];
 	(_this select 0) setVariable ["bcombat_cover_pause", nil];
+	if (bcombat_action_record > 0) then { [_this select 0, "dead", ""] call bcombat_fnc_action_close; };
 	[_this select 0] call bcombat_fnc_owner_forget_origins;
 }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
 ["CAManBase", "Local", { _this call bcombat_fnc_on_unit_local; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
@@ -57,6 +58,9 @@ if (hasInterface && { bcombat_enable } && { bcombat_startup_hint }) then {
 	if (!bcombat_enable || { !bcombat_allow_hearing } || { isNull _shooter } || { count _posASL < 2 } || { _maxdist <= 0 }) exitWith {};
 	[_shooter, objNull, ASLToATL _posASL, _maxdist, 0, "grenade"] call bcombat_fnc_soundalert;
 }] call CBA_fnc_addEventHandler;
+
+// A benchmark switches the action records on every machine, and off again at its end (lib/action.sqf).
+["bcombat_actionRecord", { _this call bcombat_fnc_action_set }] call CBA_fnc_addEventHandler;
 
 // A soldier changed machines while a long stride had his behaviour. See stride_lost.
 ["bcombat_strideLeft", { _this call bcombat_fnc_stride_adopt }] call CBA_fnc_addEventHandler;
