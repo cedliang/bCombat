@@ -2,7 +2,7 @@
 
 [Decision roadmap](../decision_roadmap.md#p4a) · [Shared design](using_cover.md#first-implementation-at-a-free-halt) · Original candidate, 17 December 2026 · Base `c9f0af4` · `codex/halt_position_value`
 
-**Accepted on master · 18 December 2026.** The maintainer playtested the combined build at `f913181` and approved [integration in `aa68412`](using_cover.md#combined-playtest-and-integration). The original contributor results below describe earlier builds. No release yet.
+**Accepted on master · 18 December 2026.** The maintainer playtested the combined build at `f913181` and approved [integration in `aa68412`](using_cover.md#combined-playtest-and-integration). The original contributor results below describe earlier builds. Released in v1.28.
 
 ## Decision and scope
 
