@@ -458,7 +458,7 @@ No human playtest has been done.
 | Tested gameplay commit | `978a05c4df3a31571685fd6ea63981050d2d93da`. Every second-study benchmark and the full suite above |
 | Branch tip | The documentation commit that adds this record. Documentation does not enter the PBO |
 | Playable PBO | `bcombat_main.pbo` built by `hemtt build --no-bin` at `978a05c`, SHA-256 `399814de2e97ac2bd9c9a9f415e550ee5d27d1a51ce5577b31775830caf5caea`. `f8f392b`: `ea31d91280d243595abf1fa88b0ecee3e87cfc47d05baded51846a76ae820ffd`. First study, built at `4ecdcf0` (the same code as `520d39b`): `bcd2d64fb05a63177d57868e153998b0707f5f71e002c489ec912921634bebda` |
-| Evidence | This record and the [research](../research/native_lateral_adjustment.md). Raw A/B directories (all four files kept) in the worktree's `.hemttout/test/ab/`. Probe and test logs in `tmp/logs`. The kit is `tmp/lean_playtest`, zipped as `tmp/bCombat-native-lean-978a05c.zip`. The second study's runs, logs, reader outputs and smoke probes are packed, with a checksum list, in `tmp/bCombat-native-lean-evidence-978a05c.zip`. The worktree is `/home/ced/arma-dev/bCombat-native-lateral-adjustment` on dev.home.arpa |
+| Evidence | This record and the [research](../research/native_lateral_adjustment.md). Raw A/B directories (all four files kept) in the worktree's `.hemttout/test/ab/`. Probe and test logs in `tmp/logs`. The kit is `tmp/lean_playtest`, zipped as `tmp/bCombat-native-lean-978a05c.zip`. The second study's runs, logs, reader outputs and smoke probes are packed, with a checksum list, in `tmp/bCombat-native-lean-evidence-978a05c.zip`. The worktree is `bCombat-native-lateral-adjustment` on the second development host |
 
 **Recommendation**
 

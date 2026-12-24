@@ -63,7 +63,7 @@ One local group command listener, plus a departure listener when needed, serves 
 
 ## Diagnostic handoff
 
-All branches below start with `codex/cover_policy_`. Open `index.html` on the coordinator host for six unsigned packages, `PLAY.md`, two Eden missions, the comparison archive and source bundle in `/home/ced/Projects/bCombat/tmp/cover_policy_research/`.
+All branches below start with `codex/cover_policy_`. Open `index.html` on the coordinator host for six unsigned packages, `PLAY.md`, two Eden missions, the comparison archive and source bundle in the main checkout's `tmp/cover_policy_research/`.
 
 | Branch suffix | Revision | Automated status |
 | --- | --- | --- |

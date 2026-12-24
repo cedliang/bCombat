@@ -90,7 +90,7 @@ The coordinator's second brief (2026-12-19) asked whether the prototype is usefu
 
 ## Reproduction
 
-All runs used the dedicated-server harness on dev.home.arpa with no headless client unless stated:
+All runs used the dedicated-server harness on the second development host with no headless client unless stated:
 
 - engine 2.22.154089 x64 and CBA 3.20.0.261124;
 - VR world;

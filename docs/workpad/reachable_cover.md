@@ -53,4 +53,4 @@ Measure exposure away from the nominated goal, useful activity, progress through
 
 ## Delivery
 
-`codex/reachable_cover_research` at `9ad9bb8` merged in `b82a0f1`, preserving all eight fixture pins. The investigator reports 756 accepted missions and 9,750 checksummed files in the main checkout's ignored `tmp/reachable_cover_research/` on `dev.home.arpa`. Start with `INDEX.md`, `catalog.csv` and `results/`. The coordinator verified the research-only scope, unchanged gameplay and harness, links and offline reader tests. The raw archive remains on the study host.
+`codex/reachable_cover_research` at `9ad9bb8` merged in `b82a0f1`, preserving all eight fixture pins. The investigator reports 756 accepted missions and 9,750 checksummed files in the main checkout's ignored `tmp/reachable_cover_research/` on the second development host. Start with `INDEX.md`, `catalog.csv` and `results/`. The coordinator verified the research-only scope, unchanged gameplay and harness, links and offline reader tests. The raw archive remains on the study host.

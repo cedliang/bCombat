@@ -137,7 +137,7 @@ python3 -B "$P/read.py" "$out/tables" "$out"/runs/ab1-*
 [prior.py](prior.py) validates the indexed archive files and original full-run manifests, calls the stock analyzer three times and exports selected per-side rows with the known fixture and binary checks. It needs the original ignored full-run directory in the primary checkout. A clone without it can run all new tests. Use [the older replay instructions](../movement_authority/README.md) only on their pinned checkout at `ab65841`. This investigation never substitutes the current harness for that launcher.
 
 ```sh
-python3 -B "$P/prior.py" /home/ced/Projects/bCombat/tmp/benchmark_review/launch_full "$out/prior"
+python3 -B "$P/prior.py" <main checkout>/tmp/benchmark_review/launch_full "$out/prior"
 ```
 
 For the local package start in the main checkout's ignored `tmp/cover_return_research/`. Open `index.html` or `README.md`. Run `sha256sum -c SHA256SUMS` there. The historical inputs stay in place. Only the new runs belong in `runs/`. Calibration and the failed pilot are in separate directories.

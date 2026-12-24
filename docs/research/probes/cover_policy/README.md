@@ -6,14 +6,14 @@ These are disposable opt-in game missions. The research branch contains no addon
 
 ## Offline first
 
-The coordinator host holds the original results under `/home/ced/Projects/bCombat/tmp/cover_policy_research`. Open `index.html` locally. Each paired page links the two actual worker logs. Use the checkbox above each comparison for the early approach or the second opportunity in a two-cue trial. Crosses are requested destinations. Start at the event seconds on that page and inspect the complete entries in `tables/events.csv`. The worker ID and trial both matter. A trial number alone repeats in every mission.
+The coordinator host holds the original results in the main checkout, under `tmp/cover_policy_research`. Open `index.html` locally. Each paired page links the two actual worker logs. Use the checkbox above each comparison for the early approach or the second opportunity in a two-cue trial. Crosses are requested destinations. Start at the event seconds on that page and inspect the complete entries in `tables/events.csv`. The worker ID and trial both matter. A trial number alone repeats in every mission.
 
 Where the denser observer ran, the strip under the path shows the sampled conditions for each original member through withdrawal. Hover over intervals for times. The strip extends a sample to the next recorded state or checkpoint, omitting gaps over 0.8 s. Use the full-cadence duration checks for estimates. The old observer provides positions but lacks these flags.
 
 For a complete offline replay use [replay.py](replay.py) from the delivered revision or the bundled clone below. It checks the source and sealed archive, rebuilds the gameplay and each mission assignment, recomputes the tables and analyzer results, then compares the outputs byte for byte. Use a new scratch directory with space for the derived data. Python 3.14, Git, GNU diff and HEMTT 1.22.0 were used on the coordinator host. The links in the rebuilt HTML are relative to the original archive layout. Run the checksum step and inspect the original HTML in place.
 
 ```sh
-D=/home/ced/Projects/bCombat/tmp/cover_policy_research
+D=<main checkout>/tmp/cover_policy_research
 R=$(mktemp -d)
 git clone -b codex/cover_policy_research "$D/source.bundle" "$R/research"
 cd "$R/research"
@@ -27,7 +27,7 @@ In the balanced table each build links to its direct worker comparison with B. T
 From a clean research checkout with Python 3.14, HEMTT 1.22.0 and the Git objects listed in [run.py](run.py), use an empty destination for each derived directory. These commands do not require a server. The archival digest check also covers the large worker logs.
 
 ```sh
-D=/home/ced/Projects/bCombat/tmp/cover_policy_research
+D=<main checkout>/tmp/cover_policy_research
 P=docs/research/probes/cover_policy
 T=$(mktemp -d)
 (cd "$D" && sha256sum -c --quiet SHA256SUMS)
@@ -72,7 +72,7 @@ The `--retest` argument identifies an explicit full, default-shard rerun on the 
 
 [exports.py](exports.py) reads the selected labels in `guide.json` and invokes [the repository archiver](../../../../tools/archive_benchmarks.py) with the output root redirected to a separate directory. Its smaller exports contain the exact review files and A/A controls for those selections. Compare them with `diff -qr "$D/collections" "$T/collections"`. The originals, including console logs and assigned mission files, remain in the main archive.
 
-[prior.py](prior.py) is needed only to recreate the reference subset. It checks all 501 paths in the older archive, then retains four A/Bs and two B/Bs in a new destination. Run `python3 -B "$P/prior.py" /home/ced/Projects/bCombat/tmp/cover_return_research "$T/prior"`. Count these original processes once. They supply the release reference for repeated overlapping cues, the first opportunity during separation and a live opponent.
+[prior.py](prior.py) is needed only to recreate the reference subset. It checks all 501 paths in the older archive, then retains four A/Bs and two B/Bs in a new destination. Run `python3 -B "$P/prior.py" <main checkout>/tmp/cover_return_research "$T/prior"`. Count these original processes once. They supply the release reference for repeated overlapping cues, the first opportunity during separation and a live opponent.
 
 [rebuild.py](rebuild.py) exports tracked sources, builds without the A/B cache and compares the mounted mod and PBO hashes separately with [the pins](pins.json). It reconstructs each full mission tree and server configuration. It then parses the harness's uncompressed PBO layout and verifies the bytes and injected manifests for every assigned shard. [audit.py](audit.py) verifies the harness manifest, exact Arma/CBA versions, run health, expected scenarios, repetitions, worker results, trials, raw CSV against worker emissions and contiguous actor journals. [check.py](check.py) re-derives the release totals and checks for rejection of damaged or missing data using copies.
 
