@@ -44,8 +44,8 @@ RE_META = re.compile(r'\[BTF_META\]\s+(\[.*\])(?:"\s*$|\s*$)')
 # Results in the order a table prints them.
 RESULTS = ("arrived", "called off", "refused", "replaced", "dead", "changed machine", "open at end")
 NOT_ADMITTING = {"taken over"}
-# Lines of level 2 that are no part of an action.
-LOOKS = ("HOLD", "HTRY")
+# Lines of level 2 that are no part of an action. The last two have a reader of their own (docs/research/probes/cover_to_cover).
+LOOKS = ("HOLD", "HTRY", "PLACE", "SPOT")
 
 
 class RecordError(ValueError):
@@ -93,6 +93,8 @@ class Stretch:
                 had[2] = [a + b for a, b in zip(had[2], e["marginBuckets"])]
             return
         rec = self.named(line)
+        if kind in LOOKS[2:]:
+            return
         if kind in LOOKS:
             nested = 1
             for name, value in rec.items():

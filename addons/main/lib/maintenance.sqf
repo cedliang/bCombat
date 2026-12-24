@@ -286,6 +286,7 @@ bcombat_fnc_maintenance_tick = {
 				private _enemy = _unit findNearestEnemy _unit;
 
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
+				if (bcombat_action_record > 1) then { [_unit] call bcombat_fnc_place_trace; };
 				[_unit, _enemy, _holdingCover, _releasedNow] call bcombat_fnc_try_combat_actions;
 				if (!_releasedNow && { !_holdingCover } && { isNull _enemy }) then { [_unit] call bcombat_fnc_unstuck_unit; };
 				// Last, because everything above needs him to read COMBAT. Whatever they started keeps him from planning.

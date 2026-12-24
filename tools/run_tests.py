@@ -174,6 +174,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_action_records": 30.0,
     "test_blind_hold_trace": 12.0,
     "test_blind_hold": 25.0,
+    "test_places": 8.0,
     "test_hc_skill_baseline": 42.0,
     "test_hc_framework_guards": 45.0,
     "test_smoke_evidence": 7.0,

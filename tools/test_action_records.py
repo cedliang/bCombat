@@ -32,6 +32,7 @@ HEADER = [
     ["FLD", 2, "CLOSE", ["id", "time", "result", "reason", "body", "left", "replacedBy", "hits"],
      ["any05", "near05", "near2", "slowBefore", "slowAfter"]],
     ["FLD", 2, "EFF", ["id", "after", "protectedLanding", "protectedAfter", "lastRound"]],
+    ["FLD", 2, "PLACE", ["machine", "time", "soldier", "body"], ["red"]],
     ["FLD", 2, "END", ["machine", "time", "opened", "closed"]],
 ]
 
@@ -59,6 +60,7 @@ def stretch(label, body, *, machine=2, version=1, end=True, opened=None, closed=
 
 # One fight: 3 offers of which 2 won, 9 gates closed, and a halt cover nobody compared.
 FIGHT = [
+    ["PLACE", 2, 40, "2:300", [1]],
     ["WIN", 2, 40, 50, "2:12", [["cover run", "incoming fire", "won", "", 2, 31.5, [0, 1, 1, 0]],
                                 ["cover run", "incoming fire", "lost", "stay", 1, 22.0, [0, 0, 1, 0]],
                                 ["cover run", "incoming fire", "not looked", "throttled", 9, 0, [0, 0, 0, 0]]]],

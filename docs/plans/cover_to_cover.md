@@ -1,6 +1,8 @@
 # Cover to cover with no order
 
-[Moving between positions](../decision_roadmap.md#moving-between-positions) · **Design, 25 December 2026. No code. Six questions for the maintainer [below](#questions-for-the-maintainer).** · Base `9b2ac597` · Grows out of [Back from a blind hold](blind_hold_return.md) · To be judged on the close-cover fights (`docs/plans/cover_scenes.md` on `claude/cover_scenes`)
+[Moving between positions](../decision_roadmap.md#moving-between-positions) · **Stopped by its own rule after step 1, 25 December 2026: [the trace](#the-trace). Only the trace is built, and nothing a soldier does has changed.** · Work `claude/cover_to_cover` · Base `c116da01` · Grows out of [Back from a blind hold](blind_hold_return.md) · To be judged on the close-cover fights (`docs/plans/cover_scenes.md` on `claude/cover_scenes`)
+
+> **What the trace found.** Another cover is not where the missing view is. A soldier who is hidden and sees nobody has a cover within 15 m that would show him an enemy in 8%, 3% and 13% of the looks on three scenes, where the rule written beforehand asks for 15%. **The view is at the end of the cover he already has:** a step of at most 3 m to the side shows an enemy's place in 47%, 79% and 23%. That is the ground of the corner routine.
 
 ## Decision and scope
 
@@ -178,6 +180,51 @@ Each with what the plan assumes until answered.
 
 ## Results and handoff
 
-Nothing is built. The baseline above is counted with `tools/action_records.py` for the runs, `tools/blind_holds.py` for the looks and [`standing.py`](../research/probes/blind_hold/standing.py) for the shares of time.
+### The trace
 
-**Next action** — the coordinator reads the plan, then the six questions go to the maintainer. Step 1 rests on none of them and can start before they are answered.
+Built: `lib/places.sqf`, the worth of a place by the rule above, the search for places, and a trace of both at level 2 of the action records. No option, no command, no state a decision reads. 24 fights of the shipped behaviour on the two scenes named (`ab1-b7f0d738ef32`) and 8 in the Altis village (`ab1-1a717d266f1e`), read by [`place_trace.py`](../research/probes/cover_to_cover/README.md). A soldier is looked at every three seconds and his surroundings searched every six, so looks are no independent events.
+
+**Rule 1, is there a better place?** Looks at a soldier who is hidden from the enemy his squad knows best and has had no view for 3 s.
+
+| | Dense cover, `close_free` | Open, `waypointless_shift` | Altis village |
+| --- | ---: | ---: | ---: |
+| Such looks | 3,175 | 1,633 | 875 |
+| **A cover within 15 m that shows an enemy and hides him when down** (wanted: 15% in one of the first two) | **8%** | **3%** | **13%** |
+| The same within 25 m | 18% | 12% | 17% |
+| Better by the whole worth, a second enemy's line included | 17% | 15% | 7% |
+| **A step of up to 3 m at his own place shows one** | **47%** | **79%** | **23%** |
+| Only a step at another cover within 15 m does | 33% | 4% | 15% |
+| The step at his own place is at most 2 m | 35% | 67% | 19% |
+
+- **The rule says stop, on all three grounds.** The longer trips of RED would not change it by much.
+- **Why:** a cover that hides a kneeling man from an enemy hides him standing in 95%, 79% and 93% of the answers. Most things on real ground are taller than a man, and the scenes were built after a survey of it. Going from the middle of one tall wall to the middle of the next leads from seeing nothing to seeing nothing.
+- **What is seen past the end is seen from beside the cover.** Whether another enemy has him open there was not asked. It matters: ends of runs just inside a corner cost the corner routine's soldiers hits (`docs/plans/corner_routine.md` on `claude/corner_routine`), because an end hides from one enemy and the middle of a face from many.
+- **Today's step to the edge finds few of these.** At the same moments the held edge walk would have offered one in 125 of 4,004 looks at holders, and in 108 of 2,217 with a step of up to 2 m by the plain test. Its rules (one enemy, a kept reservation, an edge it can measure) refuse the rest.
+
+| Rule | Asked | Found | |
+| --- | --- | --- | --- |
+| 2. Is the forecast worth anything? | A view within 12 s at least twice as often where his place should give one | 46% against 12%, 53% against 11%, 36% against 9% | Passed. The forecast is good and can be used by others |
+| 3. Does it settle? | No more than one trip in 20 s, under one in ten back | One in 163, 272 and 930 s, none back | Passed, and it says how little there was to do |
+| 4. What does it cost? | A search under 8 ms on Altis | 8.7 ms by the mean, 10.3 on Altis, up to 60, with 33 servers on the host. Collecting is 1.4 of it, judging the rest | **Failed.** Eight places against six enemies are too many questions for one frame |
+
+**What the trace cannot say.** Places come from the collector in use, which puts a man behind the middle of a thing and 1.5 m inside the ends of a long one. A collector that offered ends would find the 33% of the dense scene. Enemies stand where his squad believes them to be. Nothing was driven, so nothing is said of what a trip would earn or cost.
+
+### Taken for the maintainer, and not used yet
+
+The coordinator took the plan's six assumptions as answered, as they are written [above](#questions-for-the-maintainer). The limits stand as constants at the head of `lib/places.sqf`. The coordinator added for the build:
+
+- The measure to move is the living time screened without a view, 66% before and 72% in these fights, downward. Not worse: the dead, the hits in the 10 s after a move, the squad's spread from its leader. Nothing may act where there is an order.
+- A place is scored against every enemy the squad knows. Built so, with two points 25° to either side of the first enemy besides.
+- A move of 2 m makes Arma test his sight at once, a place alone does not. Every trip is 3 m or more, so the forecast assumes a test on arrival and a further one only as he or the enemy moves.
+- He gets there by the driven route run where a direct run cannot, which `task_move_to_cover` offers for incoming fire only. That needs one condition widened there. A place under a roof counts 2 s more.
+- One toss a soldier at the moment of the offer, both arms in the same fights.
+
+### The choice now
+
+| | What | For | Against |
+| --- | --- | --- | --- |
+| **A. Recommended** | Stop here. The view is a matter of the end of his own cover: the corner routine's reach of 2.2 m covers steps of up to 2 m. Give it the forecast and the squad's sightings. Come back to trips between covers when it has shown that a turn out of an end earns more than it costs | Serves the larger share on every ground. No second builder on the same few metres | Trips wait on another branch |
+| B. Trips to the ends of other covers | A collector that offers ends, the trip as planned, the corner routine at its end | 33% of blind time in dense cover | 4% in the open. Rests on the corner routine, which found that ends of runs at a corner cost men |
+| C. RED closes from cover to cover for its own sake | The trip with "nearer" as its worth, no view promised | The aggression wanted in RED | No view when he arrives, by the same trace. It would have to prove itself in lost men |
+
+**Next action** — the maintainer's choice above. Until then the coordinator can send the next item of the line. Keep `lib/places.sqf`: it is inert, and B or C would start from it.

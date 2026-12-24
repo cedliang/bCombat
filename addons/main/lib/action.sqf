@@ -8,7 +8,7 @@
 //
 // bcombat_action_record is the level, a plain variable on each machine and no setting: 0 records nothing (shipped),
 // 1 writes every line but OPT, HOLD and HTRY, 2 also one OPT line for each option of each decision and what a holder
-// could do (lib/blind_hold.sqf). At 0 each site that could write
+// could do and what the places near him offer (lib/blind_hold.sqf, lib/places.sqf). At 0 each site that could write
 // costs one comparison of a number, and there is no handler and no variable on any soldier. A benchmark raises the
 // CBA event "bcombat_actionRecord" [level, label] on every machine and [0] at its end.
 //
@@ -25,6 +25,8 @@
 //   OPT    level 2: one option of a comparison
 //   HOLD   level 2: a look at a begun hold, with the rules that refuse a rise or a step to the edge (lib/blind_hold.sqf)
 //   HTRY   level 2: what a comparison for a holder offered, chose and did
+//   PLACE  level 2: what the place of a soldier without orders is to him (lib/places.sqf)
+//   SPOT   level 2: the same of the places near him, up to six a line
 //   END    the flush: every open action was closed as "open at end", so opened equals closed
 // "na" means not measured or never reached, never zero.
 //
@@ -60,6 +62,9 @@ bcombat_action_fields = [
 		["today", "todaySeen", "todayDanger", "threat", "ownSeen", "squadSeen", "listAge", "squadView", "error", "accepted", "distance"],
 		["freshest", "dated", "inView", "byRise", "byEdge"], ["place", "kneeling"], ["refused", "place", "kneeling"], ["refused", "place", "kneeling"]],
 	["HTRY", ["machine", "time", "soldier", "target", "release", "seen", "source", "options", "winner", "actual", "blind", "why"]],
+	["PLACE", ["machine", "time", "soldier", "body", "block", "at", "against", "views", "here", "places", "clock"],
+		["red", "leader", "command", "stance", "level", "sinceShotAt", "sinceFired", "here", "toLeader", "toMate", "covered"], [], [], [], ["answers", "sides", "step"], ["ask", "collect", "judge"]],
+	["SPOT", ["machine", "time", "soldier", "places"], ["metres", "at", "type", "answers", "sides", "way", "nearer", "step"]],
 	["END", ["machine", "time", "opened", "closed"]]
 ];
 

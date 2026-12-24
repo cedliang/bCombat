@@ -163,7 +163,8 @@
     "test_c3_direct_hop",
     "test_evade_posture",
     "test_grenade_evade",
-    "test_blind_hold"
+    "test_blind_hold",
+    "test_places"
    ]
   },
   {
@@ -290,6 +291,7 @@
   "test_long_frame_landing": 8.0,
   "test_action_records": 30.0,
   "test_blind_hold_trace": 12.0,
-  "test_blind_hold": 25.0
+  "test_blind_hold": 25.0,
+  "test_places": 8.0
  }
 }

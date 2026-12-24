@@ -279,7 +279,7 @@ In deliberately staged blind positions, 20/21 regained sight against none on mas
 
 **A discussion with the maintainer on 24 December takes this further** ([record](workpad/rejoining_the_fight.md)): how a soldier who hid to survive comes back into the fight, what he may forecast about leaving his cover, and what he may take from his squad's reports. Agreed so far: squad information may improve one soldier's decision, and fighting from cover is the middle between hiding and leaving. Nothing is commissioned.
 
-**Since then, on branches.** [Back from a blind hold](plans/blind_hold_return.md) is built behind `bcombat_dev_cover`: staying, a look and going back are one comparison, and a squadmate's own sighting keeps the hold alive. A look works each time it is taken and is taken one to three times in 24 against 24, so the fights come out the same. The trace says why: mostly the spot itself has nothing to show. [Cover to cover with no order](plans/cover_to_cover.md) is the design that follows from it, with no code yet.
+**Since then, on branches.** [Back from a blind hold](plans/blind_hold_return.md) is built behind `bcombat_dev_cover`: staying, a look and going back are one comparison, and a squadmate's own sighting keeps the hold alive. A look works each time it is taken and is taken one to three times in 24 against 24, so the fights come out the same. The trace says why: mostly the spot itself has nothing to show. [Cover to cover with no order](plans/cover_to_cover.md) was the design that followed from it, and its [trace](plans/cover_to_cover.md#the-trace) stopped it: another cover within 15 m would show an enemy in 3 to 13% of the blind looks, a step past the end of his own in 23 to 79%.
 
 ### P3
 
