@@ -126,6 +126,8 @@ The shortlist is a reading order. A positive change has no automatic interpretat
 
 The optional [unit and interpretation notes](benchmark_analysis/metrics.py) are scoped by benchmark. In `bench_attack`, `wCovMove`, `wCovArr` and `wCovLost` measure requests, arrivals and losses per west soldier. More arrivals can reflect more requests. `wLostShare` uses the separate tracer's lost / (lost + arrived) within each trial. It omits trials without those tracked outcomes. `wAdvance` measures progress. These fields alone cannot establish a per-request arrival probability or the cause of an outcome.
 
+For the teamfight scenes the mod's action records give what those counts cannot: each run to cover from its request to its ending, so the share that started, arrived and held, the time to each step and the reason of every ending are per request. `python3 tools/action_records.py <run_dir>` prints them by scene and build ([test guide](AGENTS.md#comparing-builds-run_testspy-ab), [format and limits](../docs/plans/funnel_logging.md#stage-1-as-built)). Its columns for one build against itself differed by a quarter in the number of runs with two missions a cell, so read its paired differences only over many pairs.
+
 For timing, read `tProtected` with `protected` and `tRejoin` with its own availability. The `rejoined` flag checks a different final-distance condition. For mixed signs, inspect the per-run and repeat tables. For a single repeat or missing A/A context, prioritise a matching rerun if the effect matters in play. Resolve fixture or coverage issues before interpreting a difference.
 
 ## Follow the evidence
