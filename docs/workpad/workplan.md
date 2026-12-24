@@ -262,6 +262,16 @@ A first statement for the maintainer to correct, not a design.
 | 3 | `claude/holds_groundwork` | The whole of its row |
 | 4 | `claude/step_and_corner` | The whole of its row |
 
+**State on 25 December, early.** Assignments 1 and 2 have delivered and are reviewed. Assignments 3 and 4 run.
+
+- **Body, first delivery** (`claude/body_dev` `e86955ea`): the section `bCombat Dev` with `bcombat_dev_body`, A1 behind it, and the plan for A2 (`docs/plans/moving_start_build.md` on the branch). The coordinator's replay: build, self-test, its two tests 6 of 6, the full suite, and one pass of its lanes with the same result as the contributor's. Off equals master: no wounded soldier hopped with the switch off, 18 of 18 hopped and arrived at every level of body damage with it on.
+- **What A1 turned out to be.** A body wound does slow him, by 12 to 19%, and it slows the hop's run and Arma's walk alike. The hop still has him 2 m nearer his cover 0.5 to 1.4 s sooner, at every level up to 0.97. No bound on body damage was kept. The gain is in the first 2 m, not at the hold. Of the 313 refused soldiers the count rested on, about a third can hop today; 124 were moving and wait for A2.
+- **Records, stage 1** (`claude/funnel_records` `e44ac8c8`): one record for a run to cover, a reader, and `--action-records` for the suite. Off unless a run raises it; nothing outside its module reads its state, and it gives no command. Read by the coordinator at every hook.
+- **Both are merged on a local branch,** `coord/integ_body_records`, on top of master, with the shard plan written anew. Verified there: build, self-test, the tools' offline tests, the full suite with the records off and with them on, each 105 passed, no script error, locality test passed. **Waits for the maintainer's word to become master.**
+- **The coordinator's answers to the open points of A2's plan:** no takeover in a squad whose leader is dead; refuse where the ground past the spot is not free; the limit at 90° with lanes at 60° and 75° to see where the gain begins; a body-wounded soldier is taken over if his lane cell keeps its ground; the upright run as decided, with the crouched one a script variable away and hits reported with their interval; the ground check may take 10 ms at the 99th percentile, and at most one soldier is checked in a frame; records first, then A2, the leaderless branch last.
+- **A test that is right about an unsteady fault.** `test_c3_hop_guards` fails about once in twelve on master (11 of 12, and 17 of 18 on the merged branch): after a hop that arrives under ATTACK the soldier is set back 1.2 to 2.2 m onto his old path. The merges do not change the rate. It is in the code A2 changes, and A2's writer takes it up.
+- **Other tests that failed once under load and pass alone:** `test_cover_intents`, `test_fallback_scope`, `test_hc_locality`. The last with 45 servers up and a frame of 659 ms.
+
 | | Assignment | Scope | Stops at |
 | --- | --- | --- | --- |
 | 1 | **Body.** A1, then A2, behind `bcombat_dev_body` | The hop and the cover move. Starts with A1 while assignment 2 builds the records, takes A2 up when they are in | A handoff for each: tests, the fight run with the switch on against off, the funnel |
@@ -284,6 +294,10 @@ A first statement for the maintainer to correct, not a design.
 ## How experiments are run
 
 **Asked for by the maintainer on 24 December:** faster first answers, and a machine that is used.
+
+**The [control on the shelf](shelf_control.md)** holds the same-build floors of the standard panel for master. Twenty pairs of a fight tell sustained stops apart at two to three points and attackers alive only at 8 to 14.
+
+**With four assignments running,** three hours on 24 to 25 December: 1,129 servers started, 45 at most at once, the CPUs 20% busy on average. 33 of 942 ran a test below 90% of their frame rate. Waits: median 1 s, one in ten over 26 s, the longest 11 minutes. The machine is now in use, and at its busiest it is past what the tests bear.
 
 **What the queue shows.**
 
@@ -343,6 +357,7 @@ Each with where it stands: the [second version of the position comparison](body_
 - **24 December 2026, later still.** A6 added at the maintainer's request: a toolkit for moving a soldier round structures and ground, as a standing aim, with the ways rejected before read again. Rule 6 added: in the body line a benchmark that shows nothing, or a soldier who ended elsewhere, closes nothing by itself. Assignment 4 and C3 widened.
 - **24 December 2026, after that.** A5 takes the shape the maintainer proposed: a routine for each kind of place, as the how under the decision's what, built from A6's tools, with today's behaviour as the fallback. Assignment 4 adds the count of the kinds of place and writes its method as the first two routines.
 - **24 December 2026, before the word to start.** The corner is the first routine, on the maintainer's word. The count of the kinds of place moves to assignment 3, so that assignment 4 is the step and the corner. C4 added at the maintainer's request, with rules for how experiments are run: the cheap rung first, everything asked at once, lanes first at twice the speed, a control on the shelf, deciding panels that stop when decided.
+- **25 December 2026.** First deliveries of assignments 1 and 2 reviewed and merged on a local branch, waiting for the maintainer's word. The control on the shelf written. The coordinator's answers to the open points of A2's plan recorded.
 - **24 December 2026, the word to start.** The four assignments commissioned from master `27917665`.
 - **24 December 2026, the anchor.** Seating a soldier at a routine's standard starting point added under A5, on the maintainer's proposal: aimed at when the cover is chosen, seated by one driven step on arrival, returned to after every turn.
 - **24 December 2026, with the maintainer's sketch.** A first heuristic for recognising a corner added under A5: room to be hidden and room to come out, toward one threat, with the coordinator's reading of it for assignment 4.

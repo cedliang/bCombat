@@ -20,6 +20,8 @@
 
 ## Current checkpoint
 
+**Same-build floors for screens · [the control on the shelf](shelf_control.md), 25 December 2026.** What two runs of master differ by on the scenes of the standard panel, so a screen need not run its own control.
+
 **The near-term plan · [work plan](workplan.md), 24 December 2026.** Two lines of feature work, the body and the decisions in and around cover, with what each needs, what runs side by side, the playtests that are outstanding and what the maintainer decides. Agreed in outline on 24 December; nothing starts before the maintainer's word. Read it first.
 
 **Master is played and accepted,** by the maintainer on 24 December: v1.29.1 and the COMBAT hand-back, with no fault reported.
