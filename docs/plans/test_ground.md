@@ -2,7 +2,7 @@
 
 [Testing guide: isolation](../../tools/AGENTS.md#writing-tests-toolstest_harnessbcombat_testvrtests) · Proposal, nothing built, 24 December 2026 · Base `3807f2d4` · Work `claude/test_ground_plan`
 
-This is test tooling with no roadmap item. It answers the gap that the ground map on `claude/ground_map` (`ac6e2d8b`, not merged) laid open.
+This is test tooling with no roadmap item. It answers the gap that the ground map on `claude/ground_map` (`ac6e2d8b`, merged on 24 December in `4277853`) laid open.
 
 ## In short
 
@@ -279,4 +279,4 @@ A **place failure** is counted from the message alone, before looking at the pla
 4. Does `--pool` carry the memory from one restart to the next?
 5. Which of the fifteen unsure tests belong on the list?
 
-**Next action** — The coordinator decides on step 1 after `claude/ground_map` is merged. Nothing here has been built or run.
+**Next action** — Step 0 is done: both suites ran on 24 December (99 of 99 on the default grid, 98 of 99 on cells of 25 m with one failure on record as failing by turns) and the map is merged. The coordinator decides on step 1. Nothing else here has been built or run.

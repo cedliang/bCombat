@@ -278,7 +278,7 @@ A Sonnet contributor checked the roadmap's work programme, this page, the resear
 
 ## The test ground is nearly full
 
-A Sonnet contributor built a ground map on `claude/ground_map` at `ac6e2d8`: for each test its ground, its nearest neighbour and the breaches of both rules, a search for free places, and a check to run before committing a test. **Not merged: it is tooling, and its small change to the test mission has not run in Arma.**
+A Sonnet contributor built a ground map on `claude/ground_map` at `ac6e2d8`: for each test its ground, its nearest neighbour and the breaches of both rules, a search for free places, and a check to run before committing a test. **Merged on 24 December in `4277853`, on the maintainer's word, after the two suites below.**
 
 **What it shows on the saved suite log of master.**
 
@@ -296,7 +296,7 @@ A Sonnet contributor built a ground map on `claude/ground_map` at `ac6e2d8`: for
 - **Default grid: 99 of 99,** no script error. 92 ground lines in the old form, none with a cell size.
 - **Cells of 25 m: 98 of 99,** no script error. 109 ground lines for the same 92 tests, each naming its cell size, the longest 653 characters, three tests spread over more than one line. The tool reads them.
 - **The one failure is `test_peek_arrival` at "step8 fire handoff",** a check on record as failing by turns on v1.29 and before this branch. Alone it passed 6 of 6 with the finer cells and 6 of 6 without. I count the branch's condition as met and say so to the maintainer.
-- **The branch merges into today's master without conflict.**
+- **Merged without conflict.** On the result the static checks, the self-test and the tool's 14 unit tests pass. Master differs from what the suites ran on, under `addons/` and `tools/`, in the version files and the settings test's three asserts.
 
 **What the finer map shows,** and the coarse one could not:
 
@@ -397,7 +397,7 @@ The maintainer asked on 24 December for a reassessment of the [recommendation ag
 - **Formation renewal while the alarm is up:** the maintainer has the prompt for a session on the second host.
 - **The combat hand-back:** the repair of [the quiet clock](#two-branches-made-ready-for-play-and-what-a-second-reader-found) is commissioned. No playtest of it before the repair is reviewed.
 - **`claude/handback_keeps_order`** can be played. Its lanes need one more run beside the attack test on a quiet host before a merge.
-- **The [ground map](#the-test-ground-is-nearly-full):** its two suites are run and its condition is met. Open: the merge of the tool, which is the maintainer's with the coordinator.
+- **The [ground map](#the-test-ground-is-nearly-full)** is merged. Open: the rule of missions that the plan proposes, which can now be built on it.
 - **[Funnel records](#a-design-for-funnel-records):** agreed that they ship switched off. Open: when to commission stage 1.
 - **A playtest of v1.29.1,** which nobody has played: as Zeus, take over and release a soldier in contact; watch an armed captive and a hostile civilian-side fighter meet an enemy. They should keep moving. From the [review of the shipped code](../plans/release_1_29_1.md#a-review-of-the-shipped-code): machine gunners fire when they stop for overwatch, a player's soldier goes when ordered to Engage during a run to cover, and nothing stays behind after a Headless Client restarts.
 - **The playtests of the [morning's list](evening_round.md#playtests)** stand, except that Answer Close Fire is no longer first. The maintainer expects the body work to put the six branches in a new light, so none of them is urgent before it.
