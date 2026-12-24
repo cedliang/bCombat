@@ -54,15 +54,15 @@ def requests(events):
     pending = None
     for t, phase, cmd, detail in events:
         if phase in ("requested", "released", "holding", "abandoned") and pending is not None:
-            yield pending, "no issue", ""
+            yield pending, "no issue", "", ""
             pending = None
         if phase == "requested":
             pending = t
         if phase == "moving" and pending is not None:
-            yield pending, cmd, detail.partition("no hop (")[2].partition(")")[0]
+            yield pending, cmd, detail, detail.partition("no hop (")[2].partition(")")[0]
             pending = None
     if pending is not None:
-        yield pending, "no issue", ""
+        yield pending, "no issue", "", ""
 
 
 def classify(pre):
@@ -90,18 +90,29 @@ def main():
             assert meta["mission"] not in seen
             seen.add(meta["mission"])
             for row in samples.values():
-                totals[key + ("opening", "", "", *classify(row[0] if row[0][0] <= 35 else None))] += 1
+                totals[key + ("opening", "", "", "", *classify(row[0] if row[0][0] <= 35 else None))] += 1
             for who, events in notes.items():
-                for tick, cmd, reason in requests(events):
+                for tick, cmd, detail, reason in requests(events):
                     # The archive rounds to centiseconds. Exclude ties and stale or absent samples.
                     pre = next((r for r in reversed(samples[who]) if 0 < tick-r[0] <= 35), None)
-                    totals[key + ("request", cmd, reason, *classify(pre))] += 1
+                    kind = ""
+                    if cmd == "direct hop":
+                        if "launch" in detail:
+                            kind = "launch"
+                        elif "route" in detail:
+                            kind = "route"
+                        elif "corner" in detail:
+                            kind = "corner"
+                        else:
+                            kind = "straight " + ("2" if detail == "2 m" else
+                                                   "3-6" if int(detail.split()[0]) <= 6 else "7+")
+                    totals[key + ("request", cmd, reason, kind, *classify(pre))] += 1
     assert len(seen) == 320
     out = Path(".hemttout/test/body-floor/frequencies.tsv")
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w") as f:
         w = csv.writer(f, delimiter="\t", lineterminator="\n")
-        w.writerow("panel cap sample first reason stance motion animation count".split())
+        w.writerow("panel cap sample first reason hop stance motion animation count".split())
         for k, n in sorted(totals.items()):
             w.writerow([*k, n])
     print(out, len(seen), "missions")
