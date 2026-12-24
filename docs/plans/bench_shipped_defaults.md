@@ -47,7 +47,7 @@ Two alternatives were dropped. Moving the forced value out of the suite's file w
 
 ## Five scenes run in far-away mode
 
-`bench_cover_launch`, `bench_cover_route`, `bench_formation`, `bench_stride` and `bench_waypoint` never touch the detail distance. With no player connected, `bcombat_fnc_is_in_detail_range` is false for every soldier in them (measured in all five). A soldier outside the detail distance skips the bCombat danger queue, incoming-fire reactions, Halt Cover, contact cover and initiative, and `danger.fsm` falls back to its stop to fire. Maintenance, formation renewal and tasks a scene starts itself run at any distance.
+`bench_cover_launch`, `bench_cover_route`, `bench_formation`, `bench_stride` and `bench_waypoint` never touch the detail distance. With no player connected, `bcombat_fnc_is_in_detail_range` is false for every soldier in them (measured in all five). A soldier outside the detail distance skips the bCombat danger queue, incoming-fire reactions, Halt Cover, contact cover and initiative, and `danger.fsm` falls back to its stop to fire. Maintenance, formation renewal and tasks a scene starts itself run at any distance. A sixth, `bench_cover_waypoint`, sets it only in its two scenes with incoming fire. The other six scenes have no enemy.
 
 This work leaves the five scenes as they are and measures what full detail changes in them, with `--force-setting bcombat_degradation_distance=-1`.
 
@@ -162,7 +162,7 @@ So in three scenes and in the quiet lanes the mode makes no difference to what r
 | Gain east after the turn, m | 22.6 | 28.8 | +3.0, 6 of 8 |
 | Shots | 155 | 147 | −1.3 |
 
-In full detail the squad takes cover and reacts while it is shot at, so it covers half the ground. Averaged over the four lanes, as the report prints it, the same change is 48.0 to 43.7 m and stays under the bar. Read this scene by lane.
+In full detail the squad returns fire and goes prone, and gets up less for half a minute after, so it covers half the ground ([traced later](../research/far_away_decisions.md#the-lost-ground-in-the-stride-lane)). Averaged over the four lanes, as the report prints it, the same change is 48.0 to 43.7 m and stays under the bar. Read this scene by lane.
 
 ### What recorded conclusions rest on
 
@@ -198,7 +198,7 @@ A fix on `claude/fallback_scope` narrows who gets the fallback's stop to fire. I
 
 **Open**
 
-- The cost of voluntary positioning and of steady travel to a squad travelling in contact, in full detail (`bench_stride` with the option above, old build against new).
+- ~~The cost of voluntary positioning and of steady travel to a squad travelling in contact, in full detail.~~ Measured since, [with the other decisions that rest on `bench_stride`](../research/far_away_decisions.md).
 - The settings of a real server's difficulty and a connected player's view distance are not reproduced by any benchmark.
 - Settings are recorded on the server alone. No benchmark uses a Headless Client today.
 
