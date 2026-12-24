@@ -6,8 +6,7 @@
 //   U3: On, ended in the run by a leg hit, a new order, a PATH lock, captivity: the hop ends for that reason and leaves
 //       nothing locked. The new order is carried out.
 //   U4: On, who gets the crouched hop, by the dry run: on his way down, his pistol in hand, a later hop of the run, a
-//       mission's MIDDLE, a man close past the spot, a corner on the way, the part or the dev feature off. With a man
-//       1.4 m past the spot he still runs upright, but brakes earlier.
+//       mission's MIDDLE, a man close past the spot, a corner on the way, the part or the dev feature off.
 //   U5: On, he begins to go down between the dry run and the start: he runs crouched.
 
 call compile preprocessFileLineNumbers "tests\moving_start_helpers.sqf";
@@ -84,7 +83,6 @@ bcombat_dev_body = true;
 	[(toLowerANSI (_hop getOrDefault ["move", ""])) find _upright == 0, format ["%1: he runs upright (%2)", _label, _hop getOrDefault ["move", ""]]] call BCT_assertTrue;
 	[_hop getOrDefault ["result", ""], "arrived", format ["%1: the hop ends at the spot", _label]] call BCT_assertEqual;
 	[(_rec getOrDefault ["miss", 99]) <= 1, format ["%1: he ends at the spot (%2 m)", _label, (_rec getOrDefault ["miss", 99]) toFixed 2]] call BCT_assertTrue;
-	if ("barrier" in _rec) then { [_hop getOrDefault ["short", 0], 0.5, format ["%1: he brakes half a metre earlier", _label]] call BCT_assertEqual; };
 	[_rec getOrDefault ["low", false], _label != "U2 mission UP", format ["%1: on one knee at the spot, unless the mission wants him up (stance=%2 unitPos=%3)", _label, stance _u, unitPos _u]] call BCT_assertEqual;
 	[_u] call bcombat_fnc_task_clear;
 } forEach _arrive;
@@ -155,16 +153,10 @@ _mate disableAI "ALL";
 	["a mission's MIDDLE", { _u4 setUnitPos "MIDDLE"; }, { _u4 setUnitPos "AUTO"; }],
 	["his pistol in his hands", { _u4 selectWeapon handgunWeapon _u4; }, { _u4 selectWeapon primaryWeapon _u4; }]
 ];
-private _short = { ([_u4, _goal, "", -1, true, false, createHashMap, true] call bcombat_fnc_hop_probe) getOrDefault ["short", 0] };
-[call _short, 0, "U4 with the ground past the spot free he aims at the spot"] call BCT_assertEqual;
 _mate setPosATL (_goal vectorAdd [0, 1.4, 0]);
 sleep 0.1;
 call _stands;
-[[call _dry, call _short], [["", "upright", true], 0.5], "U4 with a man 1.4 m past the spot he brakes earlier"] call BCT_assertEqual;
-_mate setPosATL (_goal vectorAdd [0, 0.9, 0]);
-sleep 0.1;
-call _stands;
-[call _dry, ["", "crouch", false], "U4 a man 0.9 m past the spot"] call BCT_assertEqual;
+[call _dry, ["", "crouch", false], "U4 a man just past the spot"] call BCT_assertEqual;
 _mate setPosATL (_base vectorAdd [-20, 15, 0]);
 // A wall across the straight line that ends half a metre beyond it: the way goes round its end.
 _wall setDir 0;

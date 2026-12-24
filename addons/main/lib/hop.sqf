@@ -432,9 +432,10 @@ bcombat_fnc_hop_stop_pace = {
 };
 
 // The end of the ground _metres past _spotASL, which a late stop out of a run from _fromASL may carry _unit over, [] if it
-// is not free. Two stops in a hundred take one step more than the others and carry him up to 1.28 m past the spot, 0.79 m crouched.
+// is not free. Two stops in a hundred take one step more than the others and carry him up to 1.28 m past the spot, 0.79 m
+// crouched. _solid: look for solid things only that far.
 bcombat_fnc_hop_past_spot = {
-	params ["_unit", "_fromASL", "_spotASL", "_metres", "_heights", "_boxes"];
+	params ["_unit", "_fromASL", "_spotASL", "_metres", "_heights", "_boxes", ["_solid", -1]];
 
 	private _dir = _fromASL getDir _spotASL;
 	private _past = _spotASL vectorAdd [_metres * sin _dir, _metres * cos _dir, 0];
@@ -443,7 +444,10 @@ bcombat_fnc_hop_past_spot = {
 		surfaceIsWater _past || { abs ((_past select 2) - (_spotASL select 2)) > 0.45 }
 		|| { [_unit, _spotASL, _past] call bcombat_fnc_hop_man_in_lane }
 		// Past soldiers with the rays: a rifle reaches a metre out from the man who holds it.
-		|| { !([_unit, _spotASL, _past, _heights, _boxes, true, false] call bcombat_fnc_hop_capsule_clear) }
+		|| {
+			private _end = if (_solid < 0) then { _past } else { _spotASL vectorAdd ((_past vectorDiff _spotASL) vectorMultiply (_solid / _metres)) };
+			!([_unit, _spotASL, _end, _heights, _boxes, true, false] call bcombat_fnc_hop_capsule_clear)
+		}
 	) exitWith { [] };
 	_past
 };
@@ -611,13 +615,10 @@ bcombat_fnc_hop_probe = {
 			};
 		};
 		if (_geo != "") exitWith { _geo };
-		// Where something stands close behind the spot, as it does at most cover, he aims half a metre short of it. That and
-		// 0.4 m behind it hold the longest upright stop out of a run from rest (0.82 m past the spot in 720 lanes).
-		if (_upright && { ([_unit, _fromASL, _toASL, 1.3, _heights, _boxes] call bcombat_fnc_hop_past_spot) isEqualTo [] }) then {
-			if (_straight < 2.5 || { ([_unit, _fromASL, _toASL, 0.4, _heights, _boxes] call bcombat_fnc_hop_past_spot) isEqualTo [] }) exitWith { _geo = "not clear past the spot"; };
-			_plan set ["short", 0.5];
-		};
-		if (_geo != "") exitWith { _geo };
+		// Men, steps and water are looked for as far as his longest stop goes, solid things not: most cover has one half a
+		// metre behind the spot. One stop in a hundred goes farther than 0.4 m, as with the crouched hop, which looks for
+		// nothing there. To brake earlier for it kept him so far from his cover that he was hit three times as often.
+		if (_upright && { ([_unit, _fromASL, _toASL, 1.3, _heights, _boxes, 0.4] call bcombat_fnc_hop_past_spot) isEqualTo [] }) exitWith { "not clear past the spot" };
 
 		private _legMoves = [_df];
 		private _moveOff = 0;
@@ -1006,7 +1007,6 @@ bcombat_fnc_hop_start = {
 		{ _hop set _x; } forEach [["takeover", "stop"], ["haltAt", -1], ["turned", false], ["ground", _ground]];
 	};
 	if ("kneel" in _plan) then { _hop set ["kneel", true]; };
-	_hop set ["short", _plan getOrDefault ["short", 0]];
 	if (_taken || { "kneel" in _plan }) then { _hop set ["gaitStop", [_plan get "stop", _plan get "slide"]]; };
 	_unit setVariable ["bcombat_hop", _hop];
 	// Chain the run cycle only when the run animation itself completes (not intermediate idle/stance transitions,
@@ -1023,7 +1023,7 @@ bcombat_fnc_hop_start = {
 			&& { toLowerANSI _anim == (_h get "moveL") }
 		) then {
 			private _p = _h get "path";
-			if ((_h get "leg") == (count _p) - 1 && { (_u distance2D (_p select -1)) <= (_h get "slide") + (_h get "short") + 0.45 }) then {
+			if ((_h get "leg") == (count _p) - 1 && { (_u distance2D (_p select -1)) <= (_h get "slide") + 0.45 }) then {
 				[_u, _h, "arrived"] call bcombat_fnc_hop_end;
 			} else {
 				_h set ["lastPlay", time];
@@ -1143,7 +1143,7 @@ bcombat_fnc_hop_tick = {
 	// between samples even at high frame rates. Start braking about two thirds of that step earlier.
 	if (_last && { (_hop getOrDefault ["takeover", "run"]) != "slide" } && {
 		private _step = (_minDist - _dist) min ((_hop get "speed") * 0.2);
-		_dist <= (_hop get "slide") + (_hop get "short") + 0.65 * (_step max 0) || { _dist < 1.2 && { _dist > _minDist + 0.1 } }
+		_dist <= (_hop get "slide") + 0.65 * (_step max 0) || { _dist < 1.2 && { _dist > _minDist + 0.1 } }
 	}) exitWith {
 		[_unit, _hop, "arrived"] call bcombat_fnc_hop_end;
 	};
