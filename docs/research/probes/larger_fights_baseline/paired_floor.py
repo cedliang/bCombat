@@ -3,7 +3,8 @@
     python3 -I paired_floor.py CONTROL_RUN [RUN ...] [--json OUT]
 
 Reads the worker logs and rows.csv of `tools/run_tests.py ab` teamfight runs and writes nothing but the optional JSON.
-Run it first on a same-build control at the same frame cap, mission and host as the panel, then on the panel.
+Use normal speed only. Run it first on a same-build control at the same frame cap, mission and host as the panel,
+then on the panel.
 
 For each run and measure: mean over mission pairs of head minus base, its standard error (SE, the standard deviation of
 the pair differences over the square root of their number), the mean in SEs, and pairs lower/equal/higher on head.
@@ -20,6 +21,9 @@ import json
 import statistics
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tools"))
+from benchmark_analysis import manifest  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import followers_by_leader  # noqa: E402
@@ -83,12 +87,25 @@ def main():
     ap.add_argument('--json', type=Path)
     args = ap.parse_args()
     out = {}
+    try:
+        metadata = {run: (manifest.read_manifest(run) or {}).get("metadata", {}) for run in args.runs}
+        if any(manifest.accelerated(meta) for meta in metadata.values()):
+            ap.error("accelerated runs cannot supply noise estimates, use normal speed")
+        manifest.check_clocks([(run.name, meta) for run, meta in metadata.items()])
+    except (ValueError, OSError) as error:
+        ap.error(str(error))
     if len({conditions(run) for run in args.runs}) > 1:
         print('NOTE: these runs differ in frame cap or forced settings, so none is a control for another')
     for run in args.runs:
         rows = {(r['build'], r['scenario'], r['rep']): r for r in csv.DictReader((run / 'rows.csv').open())}
-        pairs = [[values(run / f'{b}-s{i}.log', rows.get((b, sc, str(rep)), {})) for b in ('base', 'head')] for i, sc, rep in rc.missions_of(run)]
+        excluded = manifest.excluded_pairs(metadata[run])
+        for line in manifest.clock_lines(metadata[run]):
+            print(line)
+        pairs = [[values(run / f'{b}-s{i}.log', rows.get((b, sc, str(rep)), {})) for b in ('base', 'head')]
+                 for i, sc, rep in rc.missions_of(run) if i not in excluded]
         print(f'===== {run.name}: {len(pairs)} mission pairs, {conditions(run)}')
+        if not pairs:
+            continue
         for k in pairs[0][0]:
             ok = [(b[k], h[k]) for b, h in pairs if b[k] is not None and h[k] is not None]
             if len(ok) < 3:

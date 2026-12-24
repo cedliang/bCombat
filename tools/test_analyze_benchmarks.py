@@ -39,7 +39,7 @@ class Benchmarks(unittest.TestCase):
         self.md = self.root / "review.md"
         self.export = self.root / "result.json"
 
-    def fixture(self, name, base, head, ids=(A, B), bench="bench_probe", scenario="lane", problem=None):
+    def fixture(self, name, base, head, ids=(A, B), bench="bench_probe", scenario="lane", problem=None, omit_reps=()):
         """Each argument contains repeats of trial rows. None drops the entire trial."""
         path = self.root / name
         path.mkdir()
@@ -60,8 +60,9 @@ class Benchmarks(unittest.TestCase):
         (path / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
         status = f"- **Run problems (1)**, so read the numbers with care:\n  - {problem}" if problem else HEALTHY
         table = "| Scenario | Metric | base | head | Δ |\n| --- | --- | --- | --- | --- |\n"
-        for key in columns[5:]:
-            sides = [[str(row[key]) for row in rows if row["build"] == s and key in row]
+        included = [row for row in rows if row["rep"] not in omit_reps]
+        for key in columns[5:] if included else []:
+            sides = [[str(row[key]) for row in included if row["build"] == s and key in row]
                      for s in ("base", "head")]
             table += f"| {scenario} | {key} | {' | '.join(comparison_cells(*sides))} |\n"
         (path / "report.md").write_text(
@@ -79,7 +80,7 @@ class Benchmarks(unittest.TestCase):
 
     def seal(self, path, *, modes=("git", "cached"), revisions=None, binaries=None,
              trials=1, seconds=10, mission="1", arma="2.22", cba="3.20", dirty=False,
-             table_sum="neumaier-v1", frame=None, config="2", forced=None):
+             table_sum="neumaier-v1", frame=None, config="2", forced=None, clock=None):
         """Publish a synthetic run through the same binding used by the runner."""
         plan = json.loads((path / "plan.json").read_text())
         count = len(plan)
@@ -111,8 +112,103 @@ class Benchmarks(unittest.TestCase):
             meta["frame"] = {**manifest.FRAME_DEFAULTS, **frame}
         if forced is not None:
             meta["forced_settings"] = forced
+        if clock is not None:
+            meta["clock"] = clock
         manifest.publish(path, report, meta)
         return path
+
+    @staticmethod
+    def clock(*, scale=2, fps=60, client=False, count=1, lost=()):
+        clock = dict(time_scale=scale, server_fps=fps, idle_client=client, missions=[],
+                     census={side: ({"delays": 2} if scale == 2 else {}) for side in ("base", "head")})
+        for pair in range(1, count + 1):
+            for side in ("base", "head"):
+                clipped = pair in lost and side == "head"
+                scenario = dict(benchmark="bench_probe", scenario="lane", mission_s=10, real_s=10 / scale,
+                                frames=int(10 * fps / scale), lost=int(clipped), lag_s=4 if client else None,
+                                median_ms=32, p95_ms=34, max_ms=100 if clipped else 42)
+                clock["missions"].append(dict(side=side, pair=pair, scenarios=[scenario],
+                                              reasons=["lost step"] if clipped else []))
+        return clock
+
+    def test_accelerated_identity_and_no_noise(self):
+        fast = self.seal(self.fixture("fast1-first", [[2]], [[4]]), clock=self.clock())
+        same = self.seal(self.fixture("fast1-second", [[3]], [[5]]), clock=self.clock())
+        normal = self.seal(self.fixture("ab1-default", [[1]], [[2]]))
+        self.assertEqual(self.analyse(fast, same)["x"]["estimate"]["delta"], 2)
+        for report in (self.output, self.report, (fast / "report.md").read_text()):
+            self.assertIn("Accelerated", report.splitlines()[0])
+        self.assertIn("clock time_scale", self.cli(fast, normal, expected=2))
+        changed = self.clock()
+        changed["census"]["base"]["delays"] = 3
+        for key, clock in (("time_scale", self.clock(scale=1)), ("server_fps", self.clock(fps=30)),
+                           ("idle_client", self.clock(client=True)), ("census", changed)):
+            name = ("ab1-" if key == "time_scale" else "fast1-") + key
+            other = self.seal(self.fixture(name, [[2]], [[3]]), clock=clock)
+            self.assertIn("clock " + key, self.cli(fast, other, expected=2))
+        aa = self.seal(self.fixture("fast1-control", [[1]], [[2]]), clock=self.clock(),
+                       revisions=("a"*40, "a"*40))
+        self.assertIn("noise estimates", self.cli(fast, "--noise", aa, expected=2))
+        self.assertIn("noise estimates", self.cli(fast, aa, expected=2))
+        self.assertIn("clock time_scale", self.cli(normal, "--noise", aa, expected=2))
+        self.assertEqual(self.analyse(aa)["x"]["estimate"]["delta"], 1)
+        self.assertFalse(self.data["references"]["runs"])
+        self.assertIn("A/A screening control", self.report)
+
+    def test_paired_floor_accepts_only_normal_speed_and_compatible_clocks(self):
+        floor = TOOL.parents[1] / "docs/research/probes/larger_fights_baseline/paired_floor.py"
+        fast = self.seal(self.fixture("fast1-floor", [[2]], [[4]]), clock=self.clock())
+        empty = self.seal(self.fixture("ab1-empty", [[2]], [[4]]), clock=self.clock(scale=1))
+        client = self.seal(self.fixture("ab1-client", [[2]], [[4]]), clock=self.clock(scale=1, client=True))
+        for args in ((fast,), (fast, empty), (empty, fast)):
+            self.assertIn("accelerated runs cannot supply noise", self.cli(*args, expected=2, tool=floor))
+        self.assertIn("clock idle_client", self.cli(empty, client, expected=2, tool=floor))
+        failed = self.fixture("ab1-lost", [[2]], [[4]], omit_reps=(1,))
+        self.seal(failed, clock=self.clock(scale=1, lost=(1,)))
+        self.assertIn("0/1 pairs retained", self.cli(failed, tool=floor))
+
+    def test_clock_exclusion_keeps_raw_rows_and_removes_partner(self):
+        # The plan lists repeat 2 first. The healthy first repeat is pair 2.
+        path = self.fixture("fast1-partial", [[2], [999]], [[4], [1]], omit_reps=(2,))
+        self.seal(path, clock=self.clock(count=2, lost=(1,)))
+        metric = self.analyse(path)["x"]
+        self.assertEqual(metric["estimate"]["delta"], 2)
+        self.assertEqual(metric["estimate"]["repeat_deltas"], [2])
+        self.assertIn("1/4 missions excluded · 1/2 pairs retained", self.output)
+        self.assertIn("Excluded head-s1 · lost step", self.report)
+        case = self.data["runs"][0]["cases"][0]
+        self.assertEqual(case["excluded_repeats"], [2])
+        self.assertEqual(len(case["rows"]), 4)
+        wrong = self.fixture("fast1-wrong", [[2], [999]], [[4], [1]])
+        self.seal(wrong, clock=self.clock(count=2, lost=(1,)))
+        self.assertIsNone(self.analyse(wrong)["x"]["estimate"])
+        self.assertIn("rows.csv renders", self.output)
+        failed = self.fixture("fast1-lost", [[2]], [[4]], omit_reps=(1,))
+        self.seal(failed, clock=self.clock(lost=(1,)))
+        self.assertIsNone(self.analyse(failed)["x"]["estimate"])
+        self.assertIn("no mission pair met the clock requirements", self.output)
+
+    def test_clock_data_must_back_acceptance(self):
+        for i, change in enumerate(({"lost": 1}, {"max_ms": 99.9}, {"frames": 269},
+                                     {"real_s": 6}, {"lag_s": None}, {"scenario": "another"})):
+            clock = self.clock(client=True)
+            clock["missions"][1]["scenarios"][0].update(change)
+            with self.assertRaisesRegex(ValueError, "clock"):
+                self.seal(self.fixture(f"fast1-miss{i}", [[1]], [[2]]), clock=clock)
+        with self.assertRaisesRegex(ValueError, "prefix"):
+            self.seal(self.fixture("ab1-fast", [[1]], [[2]]), clock=self.clock())
+        with self.assertRaisesRegex(ValueError, "missing accelerated clock"):
+            self.seal(self.fixture("fast1-no-clock", [[1]], [[2]]))
+        clock = self.clock()
+        clock["missions"].pop()
+        with self.assertRaisesRegex(ValueError, "missing clock missions"):
+            self.seal(self.fixture("fast1-missing", [[1]], [[2]]), clock=clock)
+        clock = self.clock()
+        clock["census"]["head"] = {}
+        with self.assertRaisesRegex(ValueError, "missing compensation census"):
+            self.seal(self.fixture("fast1-no-census", [[1]], [[2]]), clock=clock)
+        path = self.fixture("fast1-unsealed", [[1]], [[2]])
+        self.assertIn("missing required manifest", self.cli(path, expected=2))
 
     def test_bundle_integrity(self):
         path = self.seal(self.fixture("ab1-original", [[1.0001]], [[2.3456]]))

@@ -65,9 +65,12 @@ def clock_reasons(clock: dict, scenario: dict) -> list[str]:
     if not 0.90 * target <= rate <= 1.10 * target:
         reasons.append(f"{rate:.4g} frames/mission s outside ±10% of {target:g}")
     if scenario["lost"] or scenario["max_ms"] >= 99.9:
-        reasons.append(f"{scenario['lost']} lost step(s) at the 100 ms ceiling")
+        reasons.append(f"{scenario['lost']} lost step(s) at the 100 ms ceiling" if scenario["lost"]
+                       else "maximum step reached the 100 ms ceiling")
     if clock["idle_client"] and not number(scenario.get("lag_s")):
         reasons.append("missing client lag")
+    elif not clock["idle_client"] and scenario.get("lag_s") is not None:
+        reasons.append("unexpected client lag")
     return reasons
 
 
@@ -308,7 +311,8 @@ def read_manifest(path: Path) -> dict | None:
     manifest = path / MANIFEST
     report = path / "report.md"
     if not manifest.exists() and not manifest.is_symlink():
-        if path.name.startswith(("ab1-", ACCELERATED_PREFIX)) or (report.exists() and MARKER in report.read_text(encoding="utf-8")):
+        if (path.name.startswith(("ab1-", ACCELERATED_PREFIX))
+                or (report.exists() and MARKER in report.read_text(encoding="utf-8"))):
             raise ValueError(f"{path.name}: missing required {MANIFEST}")
         return None
     try:
