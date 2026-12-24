@@ -194,6 +194,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_cover_intents": 11.0,
     "test_cover_path": 3.0,
     "test_steady_travel": 45.0,
+    "test_overlay_paths": 40.0,
     "test_long_frame_retry": 6.0,
     "test_long_frame_landing": 8.0,
     "test_suppression_fsm": 11.0,

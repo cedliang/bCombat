@@ -1,6 +1,7 @@
 // A soldier handed to the headless client in the middle of a hop along a route (lib/route.sqf). The old owner stops at
 // once, and nothing of it follows him: the new owner sees no record, his behaviour and AI features as the mission left
-// them, and can order him about.
+// them, and can order him about. The developer overlay's listening stays behind as well: the new owner starts its own at the
+// first request, and sends a viewer here the plan Arma makes there, once.
 if !([{ !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 } }, 10, 0.2] call BCT_waitUntil) exitWith {
 	["HC1 not connected"] call BCT_skip;
 };
@@ -24,9 +25,11 @@ private _goal = _start vectorAdd [25, 0, 0];
 	"cover walk accepted"] call BCT_assertTrue;
 [[{ call _onRoute && { _u distance2D _start > 3 } }, 10, 0.02] call BCT_waitUntil, "running along a route"] call BCT_assertTrue;
 private _behaviour = combatBehaviour _u;
+[_u] call bcombat_fnc_debug_watch;
 [(group _u) setGroupOwner owner HC1, "handed over mid-walk"] call BCT_assertTrue;
 [[{ !local _u && { !([_u] call bcombat_fnc_hop_active) } && { isNil { _u getVariable "bcombat_route" } } }, 10, 0.02] call BCT_waitUntil,
 	"the old owner lets go"] call BCT_assertTrue;
+[isNil { _u getVariable "bcombat_debug_watch" } && { !(_u in bcombat_debug_watched) }, "the overlay's listening does not outlast the handover"] call BCT_assertTrue;
 BCT_steadyReply = nil;
 [[_u, _start vectorAdd [-60, 0, 0]], {
 	params ["_u", "_west"];
@@ -47,5 +50,27 @@ if (!isNil "BCT_steadyReply") then {
 	[BCT_steadyReply, [owner HC1, [false, _behaviour, -1, []], true, "MOVE", true], "HC got a clean soldier who follows its order"] call BCT_assertEqual;
 };
 BCT_steadyReply = nil;
-[_u] call BCT_cleanup;
+// The overlay's path of a soldier on the client.
+private _savedDev = bcombat_dev_mode;
+bcombat_dev_mode = true;
+private _viewer = createVehicle ["Land_HelipadEmpty_F", _start vectorAdd [0, -20, 0], [], 0, "CAN_COLLIDE"];
+BCT_overlayRows = [];
+private _replies = ["bcombat_debug_sample_reply", { BCT_overlayRows append _this }] call CBA_fnc_addEventHandler;
+private _ask = { ["bcombat_debug_sample_request", [_viewer, [_u], [(_u getVariable ["bcombat_debug_path", [""]]) select 0]], _u] call CBA_fnc_targetEvent };
+call _ask;
+[[{ BCT_overlayRows isNotEqualTo [] }, 5, 0.05] call BCT_waitUntil, "the client answers a viewer"] call BCT_assertTrue;
+private _east = _start vectorAdd [40, 30, 0];
+[_u, _east] remoteExec ["doMove", _u];
+[[{ call _ask; !isNil { _u getVariable "bcombat_debug_path" } }, 20, 0.25] call BCT_waitUntil, "the plan he walks by arrives here"] call BCT_assertTrue;
+private _path = (_u getVariable ["bcombat_debug_path", ["", [[0, 0, 0]]]]) select 1;
+[(_path select -1) distance2D _east < 1, format ["and leads where he was sent (%1)", _path]] call BCT_assertTrue;
+sleep 1;
+BCT_overlayRows = [];
+call _ask;
+[[{ BCT_overlayRows isNotEqualTo [] }, 5, 0.05] call BCT_waitUntil, "the client answers again"] call BCT_assertTrue;
+[BCT_overlayRows findIf { count _x > 3 }, -1, format ["a path the viewer has is not sent again (%1)", BCT_overlayRows]] call BCT_assertEqual;
+["bcombat_debug_sample_reply", _replies] call CBA_fnc_removeEventHandler;
+BCT_overlayRows = nil;
+bcombat_dev_mode = _savedDev;
+[_u, _viewer] call BCT_cleanup;
 bcombat_route_quiet_wait = _oldWait;
