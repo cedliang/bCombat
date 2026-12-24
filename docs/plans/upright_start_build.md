@@ -7,8 +7,9 @@
 - With the dev feature `bcombat_dev_body` on, a soldier who stands upright when he needs cover runs there upright and kneels at the spot. With it off nothing changes.
 - **Lanes: the gain is there.** He is at the cover 0.9 s sooner from an idle animation and 1.1 to 1.2 s from a ready stance.
 - **Ambush of a halted squad: he is not hit more on the way, but the second he gains saves nobody.** 96 missions, 983 runs: 1.97 hits until he holds against 2.29, dead 10 s after asking 57% in both arms. By the rule written beforehand the part stays. Afterwards he is hit more at the cover, so that after 20 s the hits are equal, and at 80 m he fires less. The squads lose as many men either way.
+- **Since then the arrival was repaired:** he stopped short of the spot, beside his cover. With [one more stride where that happens](arrival_at_cover.md) a fresh panel of 96 missions gives 0.41 fewer hits in 20 s and 6 points fewer dead.
 - **24 against 24: hardly anybody is reached,** about one run in 150. No panel can judge it there.
-- **Recommendation:** keep it in the dev feature, and look at the arrival before anyone counts it as a gain in fights.
+- **Recommendation:** keep it in the dev feature, with the repaired arrival, and play it.
 
 ## Decision and scope
 

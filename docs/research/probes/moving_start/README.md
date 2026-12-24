@@ -68,6 +68,15 @@ python3 $P/run.py 12 --kind cover --range 40 --halt --fps 60 --first 5012 --jobs
 python3 -I $P/upright_arms.py UP
 ```
 
+### The soldier at his cover
+
+[arrival_watch.sqf](fights/arrival_watch.sqf) watches the soldiers of either pair of arms four times a second from the request into the hold: stance, place, facing, what he fires, and from which enemies his head, his chest and his place are open. It changes nothing. Put it in front of the arms file. [arrival.py](fights/arrival.py) prints it second by second and the arrivals man by man. The panel of the [arrival at the cover](../../../plans/arrival_at_cover.md) is `--first 6000` to `6072` in the same blocks as above.
+
+```bash
+python3 $P/run.py 12 --kind cover --range 80 --halt --fps 60 --first 6000 --jobs 12 --ref HEAD --extra $P/arrival_watch.sqf $P/upright_arms.sqf --out AW
+python3 -I $P/arrival.py AW
+```
+
 ## Lanes
 
 [start/run.py](start/run.py) runs [start.sqf](start/start.sqf), 96 lanes a wave. [plans.sqf](start/plans.sqf) lists the panels, [prototype.sqf](start/prototype.sqf) holds the methods and [arc.sqf](start/arc.sqf) the check of the ground they need. A panel is spread over the missions of one call.

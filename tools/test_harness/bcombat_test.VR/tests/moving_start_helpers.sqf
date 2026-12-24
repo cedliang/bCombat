@@ -145,7 +145,7 @@ BCT_msAskCover = {
 	_rec set ["asked", time];
 	_u setVariable ["bcombat_owner_log", []];
 	_u setVariable ["bcombat_move_to_cover_checktime", time + 60];
-	_rec set ["accepted", [_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_goal, objNull, 2, createHashMap], objNull, "incoming fire"]] call bcombat_fnc_task_set];
+	_rec set ["accepted", [_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_goal, objNull, 2, _rec getOrDefault ["meta", createHashMap]], objNull, "incoming fire"]] call bcombat_fnc_task_set];
 };
 
 // Runs a batch side by side: each soldier is asked once he is steady and followed for _seconds after it. "act" is done to
