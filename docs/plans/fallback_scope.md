@@ -12,7 +12,7 @@ What stays as it is: a soldier in scope whom bCombat is not running at the momen
 
 ### The maintainer's question: should the soldier beyond the detail distance also be Arma's?
 
-**Decided on 24 December 2026: yes.** Both functions now also ask `bcombat_fnc_is_in_detail_range`, and `test_fallback_scope` F5 and F6 say so. What follows is the case as it was put to the maintainer. Left with the stop and the signal are soldiers in scope and near a player whom bCombat is not running: a captive, a fleeing one, or one a Zeus has taken over. Whether those should keep them is open.
+**Decided on 24 December 2026: yes.** Both functions now also ask `bcombat_fnc_is_in_detail_range`, and `test_fallback_scope` F5 and F6 say so. What follows is the case as it was put to the maintainer. Left with the stop and the signal are soldiers in scope and near a player whom bCombat is not running. [Who they are](#who-is-left) was measured afterwards.
 
 With the default setting, everyone more than 1,250 m from the nearest player is such a soldier, and so is everyone on a server without players. Taking the fallback away from them as well would change this:
 
@@ -22,6 +22,59 @@ With the default setting, everyone more than 1,250 m from the nearest player is 
 - Nothing else depends on the fallback. The release of a cover hold beyond the detail distance would no longer have to wait out a stop ([command ownership](../command_ownership.md#45-danger-fsm-fallback-speed--confirmed-probe-unconscious-case-fixed), 4.5).
 
 It is one more condition in the same two functions. Nothing measured says that players would see the difference at 1,250 m.
+
+## Who is left
+
+Measured on 24 December 2026 at `ea2cb9d`, for the removal of the remnant. **The removal is not done.** The maintainer decided on it for a captive, a fleeing soldier, one a Zeus controls and one not yet initialised. Two more kinds of soldier turned out to reach the fallback, so the work stopped there, as its brief asked.
+
+**Read in code.** `danger.fsm` takes the fallback branch when `is_ai_unit` or `is_in_detail_range` is false. Both fallback functions then ask `in_scope` and `is_in_detail_range` again. What is left is whatever else makes `is_ai_unit` false: captive, fleeing, unconscious, remote controlled or marked by the Zeus module, `bcombat_init_done` missing, **on the civilian side**, **in a vehicle**, simulation off, or a player. The stop also needs a conscious soldier on foot, free to fire, with no forced speed and no bCombat task.
+
+**Measured.** Squads of four with a visible enemy for 35 s, with the real FSM, everyone in scope and within the detail distance. 24 men of each kind, in six passes over two servers without a script error. The men on foot walk towards the enemy.
+
+| Soldier | Listed | Held by the stop | Ran the signal | Freeze gestures begun |
+| --- | --- | --- | --- | --- |
+| Captive | yes | 22 of 24, for 6 s each | 24 of 24 | 21 |
+| Fleeing, from a tank | yes | 0 of 24 | 24 of 24 | 8 |
+| Not initialised, kept so by the probe | yes | 19 of 24 | 24 of 24 | 13 |
+| Under Zeus control | yes | **never reaches it** (below) | never | none |
+| **An infantryman in a group of the civilian side, which the mission has made hostile to the enemy** | **no** | **24 of 24, for 6 s each** | 24 of 24 | 10 |
+| **Riding in a truck or in a car with seats to fire from** | **no** | 0 of 48, the stop asks for a man on foot | 48 of 48 | **21** |
+| In an MRAP | no | 0 of 24 | 24 of 24 | 0 |
+| Unconscious before the contact | no | 0 of 24. No danger event reached the FSM | 0 of 24 | 0 |
+| Run by bCombat, for comparison | | 0 of 24 by the FSM. Four paused on bCombat's own account | 0 of 24 | 0 |
+
+- Asked of the engine directly, the gesture shows on a standing man and in a seat he can fire from, and not on a driver or an ordinary passenger of a truck.
+- `Civilian_F` has a danger FSM of its own in Arma's config, so ordinary civilians are not concerned. The civilian row is a soldier class in a civilian group, as a mission may use for armed civilians or plain-clothes fighters.
+- A soldier who is put out while a "can fire" event waits can still reach the fallback's state ([command ownership](../command_ownership.md#45-danger-fsm-fallback-speed--confirmed-probe-unconscious-case-fixed), 4.5). The stop refuses him.
+- *Read, not run*: a soldier whose simulation is off, and an agent, whose empty group fails the checks for the stop and for the gesture.
+- Arma's own infantry has no danger FSM: `CAManBase` has `fsmDanger = "-"` in the 2.22 config of `characters_f`. The stop and the signal come from Arma's `danger.fsm`, which that config does not name for infantry.
+
+**Does the engine run the danger FSM for a soldier under Zeus control? No.** A Headless Client gave the Zeus module's own two commands, `player remoteControl unit` and `switchCamera`, to a soldier it owned. An enemy stood 60 m in front of him and a grenade went off 25 m away.
+
+| 15 s each | Turns | Calls from the danger FSM in a turn | Rounds |
+| --- | --- | --- | --- |
+| Left alone | 2 | 23 and 30 | 27 and 28 |
+| `remoteControl`, with and without the camera | 4 | **0 in each** | 0 |
+| The same soldiers 1 s after release | 4 | 28 to 30 | 29 and 30 |
+| HC1's player moved into him with `selectPlayer` | 1 | 0 | 0 |
+
+He knew of the enemy in every turn. The limit: a Headless Client has no screen and no human, and no curator was involved. The module sets its mark about a second before it takes control and clears it just after release. Only in those moments could such a soldier reach the fallback (*read* in the module's script). A soldier who carries the mark without being controlled does: 20 of 24 held.
+
+Probes and how to run them: [danger_fallback](../research/probes/danger_fallback/README.md).
+
+**The question.** Should the soldier on the civilian side and the passenger become Arma's own as well?
+
+- For the hostile civilian-side soldier it is the change already decided for captives: he keeps walking when he meets the enemy instead of standing for 4 to 8 s.
+- For the passenger only the hand signal goes, at most once in 25 s.
+- The rule "whoever bCombat is not running gets Arma's own danger handling" covers both. Keeping either would keep the whole fallback alive for him alone.
+
+**The removal, prepared by reading.**
+
+- It is safe to do by hand. `Signal_enemy`, `Stop_to_fire` and `Continue_after_stop` are entered only through the two links `Cause_0_ENEMY_DE` and `Cause__8_CAN_FIR`, or from one another. The file has no editor layout and no item numbers to keep in step.
+- `Rest` then takes every soldier bCombat does not run to `Check_queue` and `End`.
+- `_queue = []` has to stay in the first state, or `Check_queue` sends him round again. Picking the strongest cause there serves nobody any more.
+- The guards against death and a change of machine in `Check_queue` stay. Those against death, a change of machine and mounting in `Stop_to_fire` guard only its own pause and go with it.
+- A captive squad is a reliable fixture for the test: three or four of four men held in each of six passes.
 
 ## Evidence before implementation
 
@@ -104,4 +157,4 @@ These switched bCombat off by the setting or by a list and called the result pla
 
 Evidence: `.claude/worktrees/agent-aa9a55ef847646ee3/.hemttout/test/first_contact_arms/S30` and `S60`, suite log `tmp/logs/a_full_*.rpt` and repeats `tmp/logs/scope_fix8.rpt`, `scope_base8.rpt`, `launch_fix.rpt` and `launch_base.rpt` in the same worktree. Read with `read_arms.py S30 S60 --window 10`.
 
-**Open.** The maintainer's question above. No human has played it: the effect to look for is a squad with bCombat off that keeps walking when it meets the enemy.
+**Open.** The removal of what is left, with the question under [Who is left](#who-is-left). No human has played it: the effect to look for is a squad with bCombat off that keeps walking when it meets the enemy.

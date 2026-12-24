@@ -247,7 +247,7 @@ When cover captures the still-planned personal point, its existing movement clai
 ### 4.5 Danger-FSM fallback speed — *confirmed (probe); unconscious case fixed*
 
 - `Stop_to_fire` and `Continue_after_stop` (`danger.fsm:125-149`) set `forceSpeed` directly, outside `save_ai_state`.
-- They run only for units bCombat is not handling, and only when the speed is unforced on entry. Those units are the ones out of detail range, captive, fleeing or taken over by Zeus. The unconscious and those outside bCombat's scope are refused (below).
+- They run only for units bCombat is not handling, and only when the speed is unforced on entry. The unconscious, those outside bCombat's scope and those beyond the detail distance are refused (below). [Measured](plans/fallback_scope.md#who-is-left): captives, soldiers not yet initialised and hostile soldiers of the civilian side get the stop and the signal. Fleeing soldiers and passengers got only the signal.
 - A mission `forceSpeed 0` issued during the 4–8 s window is cleared by the resume.
 - **Probe** (B3a step 1, commit 3): an unconscious soldier is one of these units.
   - The case: the fire task exits because its soldier went down during a fire pause. Its cleanup restores the speed to -1. The fallback can then pick a queued "can fire" event (cause 8) and stop the soldier again.
@@ -261,8 +261,9 @@ When cover captures the still-planned personal point, its existing movement clai
 - **Fixed** with [route hops](plans/steady_travel.md): the fallback also leaves a soldier with a bCombat task alone. Its pause used to fall between the request and the first step of a walk to cover, which then ended as “speed lock”. This only concerned soldiers outside the detail range.
   - Test: `test_danger_queue` §10 checks the predicate for a conscious, an unconscious and a revived soldier, and for a forced speed. Lead2b passed 20 of 20 copies afterwards; at the probe's 3-in-200 rate that is evidence, not proof.
 - **Fixed** with [the scope of the fallback](plans/fallback_scope.md): a soldier outside bCombat's scope (the setting off, or left out by side, group or unit) gets neither the stop nor the signal, because Arma's own infantry has neither. Test: `test_fallback_scope`.
-- **Extended** on the maintainer's decision of 24 December 2026: a soldier beyond the detail distance gets neither as well. What is left of the fallback concerns a soldier in scope and near a player whom bCombat is not running: a captive, a fleeing one, or one a Zeus has taken over. Same test, cases F5 and F6.
+- **Extended** on the maintainer's decision of 24 December 2026: a soldier beyond the detail distance gets neither as well. Same test, cases F5 and F6.
 - The mission `forceSpeed 0` case above remains; note it for B2, which replaces this FSM.
+- **Engine fact** (*probe*, [who is left](plans/fallback_scope.md#who-is-left)): the engine does not run the danger FSM for a soldier under `remoteControl`. No call from it in 4 turns of 15 s with an enemy in view and a grenade nearby, 28 to 30 calls in each turn after release. Given on a Headless Client, without a curator or a human.
 - **A change of machine during the pause is safe** — *confirmed (probe)*. The FSM of a soldier who becomes remote stands still on the machine he left, with its state and variables. It goes on in the frame after he returns and releases the cap: 25 of 25 soldiers, away for 21 to 46 s, in both directions. The new owner has no cap. The `!local _this` in the condition of `Stop_to_fire` is therefore never evaluated while it is true.
 
 ### 4.6 Locality transfer during a cover move or hold
