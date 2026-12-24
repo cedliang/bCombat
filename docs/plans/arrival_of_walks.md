@@ -71,4 +71,8 @@ Both have one cause: at 1 m Arma is already ending the old move, and an order gi
 
 He is asked **2 m before the spot**, while he still walks, instead of at 1 m. What is compared is the place where the walk would end, 0.9 m before the spot. If he then gets no nearer for 1 s and is still farther than a metre from the spot, he is sent to the spot again and the walk goes on as if nobody had asked. The bound in all is 3 s.
 
-**Trial, rule written first:** 24 ambush missions, everybody sent on, against the 116 above. It goes to a fresh panel if at most 5% lose the order (11% above) and at most half as many as above hold with a shoulder open (17% or less). Otherwise the part is taken out.
+**First trial, asked 2 m before the spot.** Rule written first: 24 ambush missions, everybody sent on, against the 116 above. It goes to a fresh panel if at most 5% lose the order (11% above) and at most 17% of those who hold do so with a shoulder open (33% above). Lost orders fell to 1 of 58. But 9 of 31 still held in the open, 29%, and 29 of the 58 stood for long after the order. So a new `doMove` costs a walker under fire his step wherever it comes, not only at the end. **Failed, taken out.**
+
+**So no second order.** Arma is told to walk past the spot *from the start*, and bCombat stops him when he is hidden. The goal of the one `doMove` that is given anyway lies 1.2 m behind the spot where the straight way would end in the open. Nothing is ordered in the last metres, so nothing can be lost there or bring him to a stand.
+
+**Second trial, rule written first, the same as above:** 24 ambush missions, fresh numbers, everybody sent past the spot. Counted are those who come within a metre while still open, as in the first panel. At most 5% of them lose the order and at most 17% of those who hold do so with a shoulder open. Otherwise the line ends here.

@@ -899,8 +899,10 @@ bcombat_fnc_cover_claim_move = {
 };
 
 bcombat_fnc_cover_issue_move = {
-	params ["_unit", "_pos", ["_stance", "Up"], ["_via", "doMove"]];
+	params ["_unit", "_pos", ["_stance", "Up"], ["_via", "doMove"], ["_past", []]];
 	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
+	// Where Arma walks him to if that is not _pos (bcombat_fnc_cover_walk_goal).
+	_cover set ["past", _past];
 	_cover set ["issuedMove", _pos];
 	_cover set ["moveStance", _stance];
 	_cover set ["via", _via];
@@ -1018,6 +1020,7 @@ bcombat_fnc_cover_end_move = {
 	_cover deleteAt "movingTo";
 	_cover deleteAt "issuedMove";
 	_cover deleteAt "moveStance";
+	_cover deleteAt "past";
 	_cover deleteAt "via";
 	_cover deleteAt "ownMove";
 	_cover deleteAt "hopStance";
