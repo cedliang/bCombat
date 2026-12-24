@@ -88,14 +88,28 @@ def exclusive(path):
         yield
 
 
+class Machine:
+    """What admission reads from the host. Tests pass one of their own."""
+
+    now = staticmethod(time.monotonic)
+    sleep = staticmethod(time.sleep)
+
+    def resources(self):
+        return resources()
+
+    def ticks(self):
+        return cpu_ticks()
+
+
 class Admission:
     """Each ticket holds a file lock until its server exits. A crash releases the lock."""
 
-    def __init__(self, root=None):
+    def __init__(self, root=None, machine=None):
         self.root = root or state_dir()
+        self.machine = machine or Machine()
         self.lock = self.root / "gate"
-        self.last = cpu_ticks()
-        self.sampled = time.monotonic()
+        self.last = self.machine.ticks()
+        self.sampled = self.machine.now()
         self.busy = None
 
     def _usage(self):
@@ -129,19 +143,19 @@ class Admission:
     def acquire(self, costs):
         """Reserve an entire pair atomically. Queueing consumes no shard timeout."""
         needed = sum(costs)
-        since = time.monotonic()
+        since = self.machine.now()
         while True:
-            now = time.monotonic()
+            now = self.machine.now()
             if self.busy is None and now - self.sampled < 0.25:
-                time.sleep(0.25 - (now - self.sampled))
+                self.machine.sleep(0.25 - (now - self.sampled))
                 continue
             if self.busy is None or now - self.sampled >= 0.5:
-                total, idle = cpu_ticks()
+                total, idle = self.machine.ticks()
                 self.busy = idle - self.last[1] < (total - self.last[0]) * 0.3
                 self.last = total, idle
                 self.sampled = now
             with exclusive(self.lock):
-                host = Capacity(*resources())
+                host = Capacity(*self.machine.resources())
                 live, starting = self._usage()
                 # Count pending allocations before they appear in MemAvailable.
                 memory_ok = host.available - (needed + starting) * PROCESS_BYTES >= host.reserve
@@ -158,4 +172,4 @@ class Admission:
                         ticket.flush()
                         tickets.append(ticket)
                     return tickets
-            time.sleep(0.2)
+            self.machine.sleep(0.2)
