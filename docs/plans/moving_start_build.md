@@ -362,6 +362,17 @@ A man who never comes 2 m nearer counts as later than all others. With the follo
 - Ten pairs tell lives apart only at about 13 points. **This needs the deciding panel on the switch as a whole before anybody plays with it as an improvement.**
 - **Why so few takeovers here.** Soldiers of a large fight are crouched, prone or at rest when they ask. In the first panel most of the moving ones were crouched men whom a wound had slowed, and the rule read them as getting up. That is repaired in the final rule.
 
+### The deciding panel on the switch
+
+**Written before its first server started**, 25 December. The question: is the attacker worse off with the switch, as the two panels said? Everything the held records can say comes [first](#why-the-two-panels-came-out-worse).
+
+- **Compared:** this branch with the switch off and on, broken ground, 24 against 24, 60 frames, action records on both sides, in blocks of five mirrored pairs (ten missions a side), four blocks at most.
+- **Named beforehand:** attackers alive (`aAlive`) and ground gained (`aFwdM`).
+- **Read against:** the missions with the switch off in the same panel and the 40 missions of the shelf control `ab1-1a880caa063f`, which behave the same. The two missions of a pair are no more alike than any two of one scene ([record](../research/pair_symmetry.md)), so nothing is lost by it. The earlier panels are left out: they raised the question. Welch's interval, 98.75% because there may be four looks.
+- **The loss is confirmed** if for either measure the whole interval lies below zero and the mean loss is at least 0.06 or 8 m. Then the wounded hop and the moving start run apart at the same size.
+- **A loss of the size seen is excluded** if the intervals lie wholly above −0.09 and −15 m. The panel stops.
+- **Open** otherwise: another block while blocks are left, then the size that remains is reported.
+
 ### Tests
 
 - `hemtt check` clean, `hemtt build --no-bin` built. `self-test` passed.
