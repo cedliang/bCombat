@@ -726,7 +726,8 @@ bcombat_fnc_hop_start = {
 	// MOVE off is what frees the soldier from the planner. PATH stays on: the run needs no more (VR probe), and a
 	// mission that locks him with it, as garrison scripts do, stops the hop. TARGET and AUTOTARGET off keep standalone hops
 	// from fighting engine target turns mid-run (already off for task_move_to_cover, so save_ai_state won't duplicate).
-	// Speed 20 keeps the vanilla danger fallback's Stop_to_fire from pinning him, as it does for the cover doMove.
+	// Speed 20 is above every gait, so it slows nobody. It marks the speed as bCombat's: contact cover accepts 20 during
+	// a hop, and the restore leaves the speed alone if a mission has set another one meanwhile.
 	[_unit, "bcombat_hop_ai_state", ["MOVE", "TARGET", "AUTOTARGET"], _speedCap < 0, 20] call bcombat_fnc_save_ai_state;
 	if (_speedCap < 0) then { _unit forceSpeed 20; };
 	_unit setUnitPosWeak (_plan get "stance");

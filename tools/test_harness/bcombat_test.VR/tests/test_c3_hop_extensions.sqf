@@ -12,7 +12,6 @@ private _savedAllowCover = bcombat_allow_cover;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
 private _savedAllowHop = bcombat_allow_direct_hop;
 private _savedSides = +bcombat_allowed_sides;
-private _savedFallback = bcombat_fnc_danger_fallback_may_stop;
 
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
@@ -20,7 +19,6 @@ bcombat_allow_cover = true;
 bcombat_allow_smoke_grenades = false;
 bcombat_allow_direct_hop = true;
 bcombat_allowed_sides = [west];
-bcombat_fnc_danger_fallback_may_stop = { false };
 
 private _cleanup = [];
 private _logHas = {
@@ -247,4 +245,3 @@ bcombat_allow_cover = _savedAllowCover;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;
 bcombat_allow_direct_hop = _savedAllowHop;
 bcombat_allowed_sides = _savedSides;
-bcombat_fnc_danger_fallback_may_stop = _savedFallback;

@@ -2,11 +2,10 @@
 /*%FSM<HEAD>*/
 /*
 Thin danger.fsm wrapper:
-- Routes active in-detail-range AI to bcombat_fnc_danger_handle_queue (lib/fsm.sqf).
-- Keeps a fallback for soldiers in bCombat's scope and within the detail distance that it is not handling now, such
-  as a captive or a fleeing one: Signal_enemy (Cause 0) and Stop_to_fire (Cause 8), with clean death/locality/
-  vehicle-mount exit guards. Stop_to_fire skips unconscious soldiers. With bCombat off, for a soldier the mission
-  left out and for one beyond the detail distance, both do nothing.
+- Routes the soldiers bCombat runs, within the detail distance, to bcombat_fnc_danger_handle_queue (lib/fsm.sqf).
+- Does nothing for anyone else: with bCombat off, left out by the mission, beyond the detail distance, captive, fleeing,
+  in a vehicle or on the civilian side. Arma's own infantry has no danger FSM, so they fight as Arma's soldiers do. The
+  queue is emptied and the FSM ends.
 */
 /*%FSM</HEAD>*/
 class FSM
@@ -62,26 +61,6 @@ class FSM
           to="check_queue__bCo";
           precondition = /*%FSM<CONDPRECONDITION""">*/""/*%FSM</CONDPRECONDITION""">*/;
           condition=/*%FSM<CONDITION""">*/"_bcombat_fsm"/*%FSM</CONDITION""">*/;
-          action=/*%FSM<ACTION""">*/""/*%FSM</ACTION""">*/;
-        };
-        /*%FSM</LINK>*/
-        /*%FSM<LINK "Cause_0_ENEMY_DE">*/
-        class Cause_0_ENEMY_DE
-        {
-          priority = 3.000000;
-          to="Signal_enemy";
-          precondition = /*%FSM<CONDPRECONDITION""">*/""/*%FSM</CONDPRECONDITION""">*/;
-          condition=/*%FSM<CONDITION""">*/"_dangerCause == 0"/*%FSM</CONDITION""">*/;
-          action=/*%FSM<ACTION""">*/""/*%FSM</ACTION""">*/;
-        };
-        /*%FSM</LINK>*/
-        /*%FSM<LINK "Cause__8_CAN_FIR">*/
-        class Cause__8_CAN_FIR
-        {
-          priority = 1.000000;
-          to="Stop_to_fire";
-          precondition = /*%FSM<CONDPRECONDITION""">*/""/*%FSM</CONDPRECONDITION""">*/;
-          condition=/*%FSM<CONDITION""">*/"_dangerCause == 8 && { !isNil ""bcombat_fnc_danger_fallback_may_stop"" } && { [_this] call bcombat_fnc_danger_fallback_may_stop }"/*%FSM</CONDITION""">*/;
           action=/*%FSM<ACTION""">*/""/*%FSM</ACTION""">*/;
         };
         /*%FSM</LINK>*/

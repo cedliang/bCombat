@@ -13,7 +13,6 @@ private _savedAllowCover = bcombat_allow_cover;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
 private _savedAllowHop = bcombat_allow_direct_hop;
 private _savedSides = +bcombat_allowed_sides;
-private _savedFallback = bcombat_fnc_danger_fallback_may_stop;
 private _savedStartTime = bcombat_hop_start_time;
 
 bcombat_degradation_distance = -1;
@@ -22,7 +21,6 @@ bcombat_allow_cover = true;
 bcombat_allow_smoke_grenades = false;
 bcombat_allow_direct_hop = true;
 bcombat_allowed_sides = [west];
-bcombat_fnc_danger_fallback_may_stop = { false };
 
 private _cleanup = [];
 private _restored = {
@@ -122,7 +120,7 @@ private _c1Cover = [_c1Dest, _w1, 2, createHashMapFromArray [["class", "hard"], 
 // next pass, landing while he still slides from the brake, searches again and queues a second move.
 _u1 setVariable ["bcombat_move_to_cover_checktime", time + 10];
 
-// While it runs: MOVE off, PATH left to the mission, speed 20 against the vanilla Stop_to_fire, the crouched stance.
+// While it runs: MOVE off, PATH left to the mission, speed 20, the crouched stance.
 private _c1During = [];
 private _c1Hop = createHashMap;
 private _c1Running = [{
@@ -333,5 +331,4 @@ bcombat_allow_cover = _savedAllowCover;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;
 bcombat_allow_direct_hop = _savedAllowHop;
 bcombat_allowed_sides = _savedSides;
-bcombat_fnc_danger_fallback_may_stop = _savedFallback;
 bcombat_hop_start_time = _savedStartTime;
