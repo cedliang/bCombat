@@ -59,7 +59,7 @@ bcombat_action_fields = [
 		["stance", "level", "sinceShotAt", "sinceFired", "command", "task", "sinceView"],
 		["today", "todaySeen", "todayDanger", "threat", "ownSeen", "squadSeen", "listAge", "squadView", "error", "accepted", "distance"],
 		["freshest", "dated", "inView", "byRise", "byEdge"], ["place", "kneeling"], ["refused", "place", "kneeling"], ["refused", "place", "kneeling"]],
-	["HTRY", ["machine", "time", "soldier", "target", "release", "seen", "source", "options", "winner", "actual"]],
+	["HTRY", ["machine", "time", "soldier", "target", "release", "seen", "source", "options", "winner", "actual", "blind", "why"]],
 	["END", ["machine", "time", "opened", "closed"]]
 ];
 

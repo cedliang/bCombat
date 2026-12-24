@@ -890,6 +890,7 @@ bcombat_fnc_cover_claim_move = {
 	if (_sharedRoute) then { _cover set ["routeGroup", group _unit]; };
 	if (_priorMove isEqualTo []) then { _cover deleteAt "routeGroup"; };
 	_cover deleteAt "looks";
+	_cover deleteAt "blindFrom";
 	_cover deleteAt "edge";
 	_cover deleteAt "leans";
 	_cover deleteAt "holdAt";

@@ -80,7 +80,7 @@ bcombat_fnc_voluntary_commit = {
 	private _fails = _s getOrDefault ["fails",0];
 	private _held = _s get "held";
 	private _point = _s get "point";
-	_chosen params ["_winner"];
+	_chosen params ["_winner","","","_own"];
 	if (!([_unit] call bcombat_fnc_is_ai_unit) || { !local group _unit }
 		|| { !([_unit,_s get "order",true] call bcombat_fnc_order_intact) }
 		|| { [_unit] call bcombat_fnc_has_task }) exitWith { "" };
@@ -89,7 +89,9 @@ bcombat_fnc_voluntary_commit = {
 		_x params ["_key","_clock"];
 		if (_key in _s) then { _unit setVariable [_clock,_s get _key]; };
 	} forEach [["haltSearch","bcombat_halt_next"],["freeSearch","bcombat_position_next"],["contactSearch","bcombat_contact_next"]];
-	if (_winner in ["continue","recover","advance"]) exitWith {
+	// An option can bring the code that carries it out (bcombat_fnc_blind_offer).
+	if (!isNil "_own" && { _own isEqualType {} }) exitWith { [_s,_chosen] call _own };
+	if (_winner in ["continue","stay","recover","advance"]) exitWith {
 		// Remember a completed, fruitless lull only. A blocked held check
 		// or a valuable current action is not a failed initiative attempt.
 		if (_s getOrDefault ["fruitless",false] && { count _options <= 2 }) then {
@@ -155,12 +157,14 @@ bcombat_fnc_initiative_try = {
 		|| { behaviour _unit != "COMBAT" } || { [_unit] call bcombat_fnc_is_player_led }
 		|| { [_unit] call bcombat_fnc_has_task } || { !local group _unit }) exitWith { "" };
 	if (_sweep && { !([_unit] call bcombat_fnc_is_in_detail_range) }) exitWith { "" };
+	// A holder without a view brings his squad's sightings into the same comparison.
+	private _blind = if (bcombat_dev_cover && { _holdingCover } && { !_struck }) then { [_unit] call bcombat_fnc_blind_situation } else { createHashMap };
 	private _raw = [];
 	private _target = [_unit,_enemy,_raw] call bcombat_fnc_initiative_target;
-	if (isNull _target || { !([_unit,_target] call bcombat_fnc_is_enemy) } || { captive _target }) exitWith { "" };
+	if (isNull _target || { !([_unit,_target] call bcombat_fnc_is_enemy) } || { captive _target }) exitWith { [_unit,_blind,_release] call bcombat_fnc_blind_try };
 	private _knowledge = [_raw,time] call bcombat_fnc_knowledge_from_raw;
 	([_unit,_knowledge] call bcombat_fnc_anchor_from_knowledge) params ["_valid","_anchor"];
-	if (!_valid) exitWith { "" };
+	if (!_valid) exitWith { [_unit,_blind,_release] call bcombat_fnc_blind_try };
 	[_unit,_target,_raw] call bcombat_fnc_position_observe;
 	([_unit,_target,_raw,_anchor] call bcombat_fnc_position_evidence) params ["_seen","_point","_stamp","_source"];
 	private _from = getPosASL _unit;
@@ -211,10 +215,11 @@ bcombat_fnc_initiative_try = {
 	if ("episode" in _s) then {
 		[_unit,_target,_point,_seen,_level,_bold,_options,_s get "episode"] call bcombat_fnc_position_compare;
 	};
+	if (count _blind > 0) then { [_s,_blind] call bcombat_fnc_blind_offer; };
 	private _choice = [_options] call bcombat_fnc_utility_best;
 	private _actual = [_s,_choice] call bcombat_fnc_voluntary_commit;
 	if (bcombat_action_record > 1 && { _holdingCover }) then {
-		[_unit,_target,_release,_seen,_source,_options,_choice select 0,_actual] call bcombat_fnc_blind_trace_try;
+		[_unit,_target,_release,_seen,_source,_options,_choice select 0,_actual,_blind] call bcombat_fnc_blind_trace_try;
 	};
 	[{ format ["position unit=%1 source=%2 age=%3 offers=%4 winner=%5 actual=%6",_unit,_source,_seen,
 		_options apply { _x select [0,2] },_choice select 0,_actual] },30] call bcombat_fnc_debug;

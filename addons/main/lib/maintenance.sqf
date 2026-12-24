@@ -171,7 +171,8 @@ bcombat_fnc_try_combat_actions = {
 
 	if (_throwGrenade) exitWith {};
 	private _action = "";
-	if (!_releasedNow && { !isNull _enemy || { !isNull getAttackTarget _unit } }) then {
+	// A holder whose squad alone knows the enemy has none of his own to name (lib/blind_hold.sqf).
+	if (!_releasedNow && { !isNull _enemy || { !isNull getAttackTarget _unit } || { bcombat_dev_cover && { _holdingCover } } }) then {
 		_action = [_unit,_enemy,_holdingCover,false,true] call bcombat_fnc_initiative_try;
 	};
 	if (_action == "" && { !_holdingCover }) then {
