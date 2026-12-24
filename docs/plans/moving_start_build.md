@@ -373,6 +373,16 @@ A man who never comes 2 m nearer counts as later than all others. With the follo
 - **A loss of the size seen is excluded** if the intervals lie wholly above −0.09 and −15 m. The panel stops.
 - **Open** otherwise: another block while blocks are left, then the size that remains is reported.
 
+**The four blocks are run and the rule leaves it open by a hair:** attackers alive −0.01 [−0.10, +0.07], ground −4.7 m [−14.7, +5.4]. What does stand out over all runs is that more *defenders* live.
+
+### The switch for one side only
+
+**Written before its first server started**, 25 December. Both sides of a fight have the switch, so "more defenders alive" can mean that it helps a soldier and the defender has more use for it, or that it harms the attacker. One fight tells them apart: **the switch for the attackers only against the switch for the defenders only.** Two scratch builds of this branch whose two switch predicates ask which side the soldier is on, the setting on in both. Blocks of ten missions a side, four at most.
+
+- **It helps whoever has it** if defenders alive (named beforehand, `dAlive`) are more with the switch on their side, the whole 98.75% interval above zero.
+- **It harms whoever has it** if that interval lies below zero, or the whole interval of attackers alive (`aAlive`) lies above zero.
+- **Open** otherwise after four blocks, with the size that remains.
+
 ### Tests
 
 - `hemtt check` clean, `hemtt build --no-bin` built. `self-test` passed.
