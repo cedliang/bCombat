@@ -16,7 +16,9 @@
 //
 // [unit, mark ASL, facing or -1, options] call bcombat_fnc_step_start returns the step's record, a HashMap whose
 // "result" is "" while it runs, "arrived" or "there" when he stands at the mark, else why not. The caller owns the
-// soldier: a step claims nothing and asks no admission. MOVE is off from the first stride until he stands.
+// soldier: a step claims nothing and asks no admission. It switches nothing off either: under a STOP a stride runs to its
+// mark without, and a lock found on him while he steps is always the mission's. Only the engine's ATTACK, once it has begun
+// to walk him, can keep a stride from starting. The caller takes it off first (bcombat_fnc_attack_pulse).
 
 // How a stride is stopped: "move" lets the walk play out into the stop, "switch" ends it in the same frame, 0.4 s
 // sooner and with a visible snap of the pose.
@@ -83,6 +85,7 @@ bcombat_fnc_step_locked = {
 	if ([_unit] call bcombat_fnc_hop_active) exitWith { "hop" };
 	if !(currentCommand _unit in _commands) exitWith { "order " + currentCommand _unit };
 	if (currentWeapon _unit == "" || { currentWeapon _unit != primaryWeapon _unit }) exitWith { "weapon" };
+	if (!isNull attachedTo _unit) exitWith { "attached" };
 	if ([_unit] call bcombat_fnc_hop_wounded) exitWith { "wounded" };
 	""
 };
@@ -180,8 +183,10 @@ bcombat_fnc_step_start = {
 	_step
 };
 
-// Ends his running step now, wherever he is: the stop is asked for and MOVE comes back in the same call. He goes on for
-// one or two of Arma's intervals.
+// One of Arma's own animations for a man with a rifle who stands, walks or leans, and not one that a mission plays on him.
+bcombat_fnc_step_own_anim = { "wrfl" in _this && { _this find "amov" == 0 || { _this find "aadj" == 0 } } };
+
+// Ends his running step now, wherever he is. He goes on for one or two of Arma's intervals.
 bcombat_fnc_step_stop = {
 	if (canSuspend) exitWith { [bcombat_fnc_step_stop, _this] call CBA_fnc_directCall };
 	params ["_unit", ["_why", "stopped"]];
@@ -193,7 +198,7 @@ bcombat_fnc_step_stop = {
 		if ([_unit] call bcombat_fnc_body_claimed) then {
 			[_unit, createHashMapFromArray [["moveL", _plan get "animL"], ["stop", _plan get "stop"]]] call bcombat_fnc_hop_let_go;
 		} else {
-			if (isNull objectParent _unit) then { _unit playMoveNow (_plan get "stop"); };
+			if (isNull objectParent _unit && { (toLowerANSI (animationState _unit)) call bcombat_fnc_step_own_anim }) then { _unit playMoveNow (_plan get "stop"); };
 		};
 	};
 	[_step, _why] call bcombat_fnc_step_end;
@@ -215,8 +220,6 @@ bcombat_fnc_step_end = {
 	private _pos = getPosASL _unit;
 	_step set ["error", _pos distance2D (_step get "mark")];
 	_step set ["faced", getDir _unit];
-	// A machine that lost him keeps the snapshot for his return (lib/unit.sqf).
-	[_unit, "bcombat_step_ai_state"] call bcombat_fnc_restore_ai_state;
 	if ((_step get "jumps") < 2 || { !(_step get "onJump") }) exitWith {};
 	private _interval = _step get "interval";
 	_unit setVariable ["bcombat_step_interval", [_interval, time]];
@@ -285,6 +288,8 @@ bcombat_fnc_step_tick = {
 	private _mark = _step get "mark";
 	private _pos = getPosASL _unit;
 	private _moved = _pos distance2D (_step get "pos");
+	// No stride goes this far at once, not even at five frames a second: a mission has put him somewhere else.
+	if (_moved > 1) exitWith { [_unit, "moved"] call bcombat_fnc_step_stop; };
 	private _jumped = _moved > 0.0005;
 	if (_jumped) then {
 		// A jump is the stride's speed times Arma's interval, so it tells the interval.
@@ -295,11 +300,12 @@ bcombat_fnc_step_tick = {
 		_step set ["stillAt", time];
 	};
 	private _anim = toLowerANSI (animationState _unit);
+	// A mission plays an animation on him. It is left alone.
+	if !(_anim call bcombat_fnc_step_own_anim) exitWith { [_unit, "animation"] call bcombat_fnc_step_stop; };
 
 	switch (_step get "state") do {
 		case "turn": {
 			if !([_unit, _step, _plan get "heading"] call bcombat_fnc_step_turn) exitWith {};
-			if (isNil { _unit getVariable "bcombat_step_ai_state" }) then { [_unit, "bcombat_step_ai_state", ["MOVE"]] call bcombat_fnc_save_ai_state; };
 			[_unit, _step] call bcombat_fnc_step_ask_stride;
 			_step set ["state", "wait"];
 		};

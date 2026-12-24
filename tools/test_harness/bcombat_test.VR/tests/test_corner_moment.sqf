@@ -28,7 +28,7 @@ private _end = time + 6;
 while { time < _end } do {
 	{
 		private _u = _x get "u";
-		if (!isNil { _u getVariable "bcombat_corner" } || { !isNil { _u getVariable "bcombat_step" } } || { !isNil { _u getVariable "bcombat_corner_ai_state" } } || { !(_u checkAIFeature "MOVE") }) then { _touched = true; };
+		if (!isNil { _u getVariable "bcombat_corner" } || { !isNil { _u getVariable "bcombat_step" } } || { ["MOVE", "FIREWEAPON"] findIf { !(_u checkAIFeature _x) } >= 0 }) then { _touched = true; };
 	} forEach _lanes;
 	sleep 0.02;
 };

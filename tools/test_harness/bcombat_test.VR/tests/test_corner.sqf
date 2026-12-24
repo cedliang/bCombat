@@ -8,7 +8,8 @@
 //   C4: Suppressed while out he goes back, and no turn is begun until it has worn off.
 //       Fire that would have him run for cover sends him back to his corner, if the corner covers him from it.
 //   C5: A grenade near him: hidden or out, he is the engine's.
-//   C6: A mission that locks everything while he hides keeps it: FIREWEAPON comes back with ANIM and no sooner.
+//   C6: What a mission locks while the routine has him stays locked: everything, FIREWEAPON alone while he hides and MOVE alone
+//       in the middle of a step. The routine itself switches nothing off.
 //   C7: A report that is wrong: turns that find nobody are few and then end.
 // test_corner_moment has the rest.
 
@@ -22,7 +23,7 @@ private _cases = [
 	["right", "corner", 1], ["left", "corner", -1], ["wall", "wall", 1],
 	["red", "corner", 1, "RED"], ["redLeft", "corner", -1, "RED"],
 	["orderHidden"], ["orderOut", "corner", -1], ["path"], ["captive"], ["release", "corner", -1], ["cover"],
-	["suppressed"], ["grenade"], ["posed", "corner", -1], ["nobody"], ["duck", "corner", -1], ["short", "corner", 1, "YELLOW", 14]
+	["suppressed"], ["grenade"], ["posed", "corner", -1], ["nobody"], ["duck", "corner", -1], ["lockFire"], ["lockMove", "corner", -1], ["short", "corner", 1, "YELLOW", 14]
 ];
 private _lanes = [_cases, [3200, 5200, 0]] call compile preprocessFileLineNumbers "tests\corner_fixture.sqf";
 private _all = [];
@@ -57,15 +58,19 @@ private _eye = [{
 		if ("result" in (_x get "record") && { !("after" in _x) }) then {
 			// A direct hop that takes him on has his MOVE off by its own hand.
 			_x set ["after", ["FIREWEAPON", "MOVE"] select { !(_u checkAIFeature _x) && { _x != "MOVE" || { !([_u] call bcombat_fnc_hop_active) } } }];
-			{ if (!isNil { _u getVariable _x }) then { (_lane get "after") pushBack _x; }; } forEach ["bcombat_corner_ai_state", "bcombat_step_ai_state", "bcombat_step"];
+			if (!isNil { _u getVariable "bcombat_step" }) then { (_lane get "after") pushBack "a step"; };
+			if ([_u] call bcombat_fnc_corner_hushed) then { (_lane get "after") pushBack "his fire"; };
 		};
 		private _r = _u getVariable "bcombat_corner";
 		if (isNil "_r") then { continue };
 		private _state = _r get "state";
-		if (_state == "hold" && { bcombat_corner_hush } && { _u checkAIFeature "FIREWEAPON" } && { time > (_r get "next") + 0.4 }) then {
+		if (_state == "hold" && { !(_r get "open") } && { bcombat_corner_hush } && { !([_u] call bcombat_fnc_corner_hushed) }) then {
 			(_watch get "violations") pushBackUnique [_x get "label", "hidden with leave to fire"];
 		};
-		if (_state == "fire" && { !(_u checkAIFeature "FIREWEAPON") } && { _u checkAIFeature "ANIM" }) then { (_watch get "violations") pushBackUnique [_x get "label", "out without leave to fire"]; };
+		if (_state == "fire" && { [_u] call bcombat_fnc_corner_hushed }) then { (_watch get "violations") pushBackUnique [_x get "label", "out without leave to fire"]; };
+		if !((_x get "label") in ["posed", "lockFire", "lockMove"] || { ["FIREWEAPON", "MOVE"] findIf { !(_u checkAIFeature _x) } < 0 }) then {
+			(_watch get "violations") pushBackUnique [_x get "label", "a feature is off"];
+		};
 		if (_state in ["hold", "out", "fire", "back", "fix"]) then {
 			private _far = _u distance2D ((_r get "offer") get "anchor");
 			(_watch get "far") set [_x get "label", _far max ((_watch get "far") getOrDefault [_x get "label", 0])];
@@ -98,6 +103,8 @@ private _acts = [
 		_this setVariable ["BCT_ducks", [[_this, true, _behind] call bcombat_fnc_corner_duck, [_this, aimPos (_lane get "e")] call _dispatch, [_this] call bcombat_fnc_task_get_name]];
 	}],
 	["posed", ["hold"], { _this disableAI "ALL"; }],
+	["lockFire", ["hold"], { _this disableAI "FIREWEAPON"; (_this getVariable "BCT_lane") set ["roundsAtLock", (_this getVariable "BCT_lane") get "rounds"]; }],
+	["lockMove", ["out", "fix"], { _this disableAI "MOVE"; }],
 	["suppressed", ["fire"], { _this setSuppression 1; }],
 	["grenade", ["out", "fire", "hold"], {
 		private _shell = createVehicle ["Sign_Sphere10cm_F", (getPosATL _this) vectorAdd [2, -3, 0], [], 0, "CAN_COLLIDE"];
@@ -114,7 +121,7 @@ while { time < _actBy && { count _acted < count _acts || { time < selectMax (val
 			_x params ["_name", "_states", "_act"];
 			private _u = (_name call _ofName) get "u";
 			if !(_name in _acted) then {
-				if (([_u] call bcombat_fnc_corner_state) in _states) then { _u call _act; _acted set [_name, time]; };
+				if (([_u] call bcombat_fnc_corner_state) in _states && { _name != "lockMove" || { [_u] call bcombat_fnc_step_active } }) then { _u call _act; _acted set [_name, time]; };
 			} else {
 				if (_name == "suppressed" && { time < (_acted get _name) + 5 }) then {
 					_u setSuppression 1;
@@ -134,8 +141,12 @@ while { time < _actBy && { count _acted < count _acts || { time < selectMax (val
 								format ["C4 under fire his corner covers him from, he goes back and does not run (%1). %2", _was, _state]] call BCT_assertTrue;
 						};
 						case "grenade": {
-							[!([_u] call bcombat_fnc_corner_acting) && { _off isEqualTo [] } && { isNil { _u getVariable "bcombat_corner_ai_state" } }, "C5 with a grenade near he is the engine's. " + _state] call BCT_assertTrue;
+							[!([_u] call bcombat_fnc_corner_acting) && { _off isEqualTo [] } && { !([_u] call bcombat_fnc_corner_hushed) }, "C5 with a grenade near he is the engine's. " + _state] call BCT_assertTrue;
 						};
+						case "lockFire": {
+							[!("result" in _r) && { _off isEqualTo ["FIREWEAPON"] } && { (_lane get "rounds") == (_lane get "roundsAtLock") }, "C6 the lock of his fire stands. " + _state] call BCT_assertTrue;
+						};
+						case "lockMove": { ["result" in _r && { _r get "result" == "MOVE lock" } && { _off isEqualTo ["MOVE"] }, "C6 the lock of his walking stands. " + _state] call BCT_assertTrue; };
 						case "posed": { ["result" in _r && { count _off == 4 }, "C6 the lock of everything stands. " + _state] call BCT_assertTrue; };
 						default { ["result" in _r && { _lane getOrDefault ["after", [""]] isEqualTo [] }, format ["C3 %1: given up, everything returned. %2, not returned %3", _name, _state, _lane getOrDefault ["after", ["no end"]]]] call BCT_assertTrue; };
 					};
@@ -150,8 +161,6 @@ while { time < _actBy && { count _acted < count _acts || { time < selectMax (val
 ((["suppressed"] call _of) get "u") setSuppression 0;
 private _posed = (["posed"] call _of) get "u";
 [!(_posed checkAIFeature "FIREWEAPON") && { !(_posed checkAIFeature "MOVE") }, "C6 the lock of everything still stands"] call BCT_assertTrue;
-_posed enableAI "ANIM";
-[[{ _posed checkAIFeature "FIREWEAPON" }, 12] call BCT_waitUntil, "C6 FIREWEAPON is back once ANIM is"] call BCT_assertTrue;
 
 // --- C1, C2, C7: let the holds run out ---
 [{ _lanes findIf { !("result" in (_x get "record")) } < 0 }, 60] call BCT_waitUntil;
@@ -168,6 +177,14 @@ _posed enableAI "ANIM";
 	[_lane getOrDefault ["after", ["no end"]], [], "C1 everything is returned at the end. " + _state] call BCT_assertEqual;
 } forEach ["right", "left", "wall", "red", "redLeft"];
 [_watch get "violations", [], "C1 leave to fire follows the state"] call BCT_assertEqual;
+{
+	_x params ["_name", "_feature"];
+	private _lane = _name call _ofName;
+	private _u = _lane get "u";
+	[[_lane getOrDefault ["after", ["no end"]], _u checkAIFeature _feature], [[_feature], false], format ["C6 %1: after the hold the mission's lock still stands, and nothing else. %2", _name, [_lane] call BCT_cornerState]] call BCT_assertEqual;
+} forEach [["lockFire", "FIREWEAPON"], ["lockMove", "MOVE"]];
+private _locked = ["lockFire"] call _of;
+[_locked get "rounds", _locked get "roundsAtLock", "C6 he fires no round under the lock of his fire. " + ([_locked] call BCT_cornerState)] call BCT_assertEqual;
 private _pulsed = ["red", "redLeft"] apply { ((_x call _ofName) get "record") getOrDefault ["pulses", 0] };
 [selectMax _pulsed > 0, format ["C2 an ATTACK came and was taken off (%1)", _pulsed]] call BCT_assertTrue;
 {
@@ -179,7 +196,7 @@ private _pulsed = ["red", "redLeft"] apply { ((_x call _ofName) get "record") ge
 {
 	private _u = (_x call _ofName) get "u";
 	[!([animationState _u] call bcombat_fnc_lean_adjusted), format ["C3 %1: not left in a lean (%2)", _x, animationState _u]] call BCT_assertTrue;
-} forEach ["orderOut", "path", "captive", "release", "cover"];
+} forEach ["orderOut", "path", "captive", "release", "cover", "lockMove"];
 private _short = ["short"] call _of;
 [(_short get "record") get "result" in ["hold at its cap", "hold over"], "C1 the hold is no longer than it was. " + ([_short] call BCT_cornerState)] call BCT_assertTrue;
 [((_nobody get "record") get "turns") <= 5, "C7 turns that find nobody are few. " + ([_nobody] call BCT_cornerState)] call BCT_assertTrue;

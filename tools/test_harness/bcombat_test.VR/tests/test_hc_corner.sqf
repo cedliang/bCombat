@@ -1,7 +1,7 @@
 // The corner routine (lib/corner.sqf, lib/step.sqf) across machines.
-//   K1: a soldier hidden at his corner goes to the headless client and comes back. His leave to fire is on over there at once, and
-//       back here he has it again. Nothing of the routine is left on either machine.
-//   K2: the same in the middle of a step, with MOVE.
+//   K1: a soldier hidden at his corner goes to the headless client and comes back. Nobody holds his fire over there, nor back
+//       here. Nothing of the routine is left on either machine.
+//   K2: the same in the middle of a step.
 //   K3: a soldier of the headless client is seated there, comes out and goes back. At the end of the hold everything is returned.
 if !([{ !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 } }, 10, 0.2] call BCT_waitUntil) exitWith {
 	["HC1 not connected"] call BCT_skip;
@@ -25,11 +25,11 @@ private _all = [];
 { [[_x get "u", 8] call BCT_waitUnitInit, "unit init"] call BCT_assertTrue; } forEach _lanes;
 _lanes params ["_hidden", "_stepping", "_client"];
 
-// What the machine that owns him now says of a soldier: [features off, state of the routine, step, snapshots].
+// What the machine that owns him now says of a soldier: [features off, state of the routine, step, fire held].
 BCT_hcCornerSay = {
 	params ["_u"];
 	[["MOVE", "FIREWEAPON"] select { !(_u checkAIFeature _x) }, [_u] call bcombat_fnc_corner_state, [_u] call bcombat_fnc_step_active,
-		["bcombat_corner_ai_state", "bcombat_step_ai_state"] select { !isNil { _u getVariable _x } }]
+		[_u] call bcombat_fnc_corner_hushed]
 };
 publicVariable "BCT_hcCornerSay";
 
@@ -57,7 +57,7 @@ BCT_hcCornerReply = nil;
 	private _r = _u getVariable ["bcombat_corner", createHashMap];
 	_lane set ["record", _r];
 	private _hushed = false;
-	[{ _hushed = _hushed || { !(_u checkAIFeature "FIREWEAPON") }; (_r getOrDefault ["turns", 0]) >= 1 }, 30, 0.02] call BCT_waitUntil;
+	[{ _hushed = _hushed || { [_u] call bcombat_fnc_corner_hushed }; (_r getOrDefault ["turns", 0]) >= 1 }, 30, 0.02] call BCT_waitUntil;
 	private _state = format ["%1, dev feature before the hold %2", [_lane] call BCT_cornerState, _devBefore];
 	isNil { [_u, "move"] call bcombat_fnc_owner_release; };
 	private _after = [_u] call BCT_hcCornerSay;
@@ -98,15 +98,15 @@ private _asked = {
 	[_came, format ["%1 fixture: the moment came (%2)", _case, [_lane] call BCT_cornerState]] call BCT_assertTrue;
 	[[{ !local _u }, 10, 0.02] call BCT_waitUntil, _case + " the server let him go"] call BCT_assertTrue;
 	private _said = [_u] call _asked;
-	[_said, [true, [], "", false, []], format ["%1 on the client everything is on and nothing of the routine is there (here before: %2)", _case, _before]] call BCT_assertEqual;
+	[_said, [true, [], "", false, false], format ["%1 on the client everything is on and nothing of the routine is there (here before: %2)", _case, _before]] call BCT_assertEqual;
 	[(_lane get "record") getOrDefault ["result", "none"] != "none", _case + " his record here has ended. " + ([_lane] call BCT_cornerState)] call BCT_assertTrue;
 	(group _u) setGroupOwner 2;
 	[[{ local _u && { local group _u } && { _u getVariable ["bcombat_init_done", false] } }, 15, 0.1] call BCT_waitUntil, _case + " he is back"] call BCT_assertTrue;
-	[[{ ([_u] call BCT_hcCornerSay) isEqualTo [[], "", false, []] }, 5, 0.1] call BCT_waitUntil,
+	[[{ ([_u] call BCT_hcCornerSay) isEqualTo [[], "", false, false] }, 5, 0.1] call BCT_waitUntil,
 		format ["%1 back here everything is on again (%2, before %3)", _case, [_u] call BCT_hcCornerSay, _before]] call BCT_assertTrue;
 } forEach [
-	["K2", _stepping, { ([_this] call bcombat_fnc_step_active) && { !(_this checkAIFeature "MOVE") } }],
-	["K1", _hidden, { ([_this] call bcombat_fnc_corner_state) == "hold" && { !(_this checkAIFeature "FIREWEAPON") } }]
+	["K2", _stepping, { [_this] call bcombat_fnc_step_active }],
+	["K1", _hidden, { ([_this] call bcombat_fnc_corner_state) == "hold" && { [_this] call bcombat_fnc_corner_hushed } }]
 ];
 
 [[{ !isNil "BCT_hcCornerReply" }, 60, 0.1] call BCT_waitUntil, "K3 the client replied"] call BCT_assertTrue;
@@ -114,7 +114,7 @@ if (!isNil "BCT_hcCornerReply") then {
 	BCT_hcCornerReply params ["_ready", "_hushed", "_seats", "_turns", "_after", "_state"];
 	diag_log text ("[BCT_CORNER] on the client: " + _state);
 	[_ready && { _hushed } && { _seats >= 1 } && { _turns >= 1 }, "K3 seated, hidden and out on the client. " + _state] call BCT_assertTrue;
-	[_after, [[], "", false, []], "K3 with the hold everything is returned. " + _state] call BCT_assertEqual;
+	[_after, [[], "", false, false], "K3 with the hold everything is returned. " + _state] call BCT_assertEqual;
 };
 BCT_hcCornerReply = nil;
 BCT_hcCornerSaid = nil;

@@ -35,10 +35,9 @@ bcombat_fnc_restore_ai_state = {
 	// A feature is one flag. A mission that switches off what bCombat already holds leaves no trace (VR probe).
 	// bCombat never switches ANIM off, though, and scripts that pose a soldier lock it along with these. If that
 	// happened during the action, owe them until ANIM is back instead of giving them back. A soldier posed before it
-	// had them on because the mission left them on. FIREWEAPON is not among the features such scripts lock, but
-	// disableAI "ALL" switches it off as well, and a man hidden behind a corner has it off for seconds on end. So his is owed too.
+	// had them on because the mission left them on. FIREWEAPON is not among the features such scripts lock.
 	if (!_posedBefore && { !(_unit checkAIFeature "ANIM") }) then {
-		private _owed = _features arrayIntersect (["MOVE", "TARGET", "AUTOTARGET", "FSM"] + ([[], ["FIREWEAPON"]] select (_stateKey == "bcombat_corner_ai_state")));
+		private _owed = _features arrayIntersect ["MOVE", "TARGET", "AUTOTARGET", "FSM"];
 		if (_owed isNotEqualTo []) then {
 			_unit setVariable ["bcombat_owed_ai_state", _owed + ((_unit getVariable ["bcombat_owed_ai_state", []]) - _owed)];
 			_features = _features - _owed;
@@ -61,7 +60,7 @@ bcombat_fnc_settle_ai_state = {
 	if (!alive _unit) exitWith { _unit setVariable ["bcombat_owed_ai_state", nil]; };
 	if (
 		!(_unit checkAIFeature "ANIM")
-		|| { ["bcombat_hop_ai_state", "bcombat_step_ai_state", "bcombat_corner_ai_state", "bcombat_task_ai_state", "bcombat_stop_ai_state"] findIf { !isNil { _unit getVariable _x } } >= 0 }
+		|| { ["bcombat_hop_ai_state", "bcombat_task_ai_state", "bcombat_stop_ai_state"] findIf { !isNil { _unit getVariable _x } } >= 0 }
 	) exitWith {};
 	private _owed = _unit getVariable ["bcombat_owed_ai_state", []];
 	_unit setVariable ["bcombat_owed_ai_state", nil];
@@ -182,7 +181,6 @@ bcombat_fnc_on_unit_local = {
 		[_unit] call bcombat_fnc_task_clear;
 		// No brake on a soldier this machine no longer moves; bcombat_hop_ai_state stays for a return, as below.
 		[_unit, "remote", false] call bcombat_fnc_hop_stop;
-		// So do bcombat_step_ai_state and bcombat_corner_ai_state.
 		[_unit, "remote"] call bcombat_fnc_corner_release;
 		[_unit, "remote"] call bcombat_fnc_step_stop;
 		_unit setVariable ["bcombat_step_interval", nil];
@@ -233,8 +231,6 @@ bcombat_fnc_on_unit_local = {
 	[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
 	[_unit, "bcombat_lof_ai_state"] call bcombat_fnc_restore_ai_state;
 	[_unit, "bcombat_hop_ai_state"] call bcombat_fnc_restore_ai_state;
-	[_unit, "bcombat_step_ai_state"] call bcombat_fnc_restore_ai_state;
-	[_unit, "bcombat_corner_ai_state"] call bcombat_fnc_restore_ai_state;
 	[_unit] call bcombat_fnc_settle_ai_state;
 	private _held = _unit getVariable ["bcombat_stance_restore", ""];
 	if (_held != "" && { local _unit }) then {
