@@ -1,6 +1,6 @@
 # Scenes with cover close together
 
-[Work plan, stream C](../workpad/workplan.md#c-what-the-features-need) · **Being built since 25 December 2026. Part 1 of 4 is built and tested.** · Base `9b2ac597` · Work `claude/cover_scenes`
+[Work plan, stream C](../workpad/workplan.md#c-what-the-features-need) · **Being built since 25 December 2026. Parts 1 and 2 of 4 are done.** · Base `9b2ac597` · Work `claude/cover_scenes`
 
 ## Decision and scope
 
@@ -150,4 +150,17 @@ The coordinator's answers of 25 December. The second is a choice made for the ma
 **For whoever judges a change by them:**
 `python3 tools/run_tests.py ab --base . --head . -k bench_corner --repeat 3 --head-setting bcombat_dev_body=true --randomize-order --order-seed 1`
 
-**Next action.** Part 2.
+### Part 2: dry run on real ground
+
+[Answers, table and replay](../research/probes/real_ground/README.md). What it settles for the rest of this plan:
+
+- **Spacing.** From the cover he would choose the next one toward the enemy stands 10 to 13 m off by the median, the middle half between 7 and 16 m. The close fights keep 10 to 20 m and lean to the near end.
+- **Shares.** In villages and the town 82 to 85% of the chosen covers hide a man standing. The close fights take four tall things to one low.
+- **Doorways are worth lanes.** 7 to 19% of the chosen covers in villages and the town are places in a building, and 43 to 50% of the next covers toward the enemy lie under a roof. Part 4 is built in full.
+- **Corners.** At 6 to 19% of the chosen covers the prototype finds one. The one figure so far, 11% in a fight, lies inside.
+
+Two things differ from the plan. The enemy is believed only where he could have fired from: with any bearing at all, most lay behind another house, and the corners fell to 0 to 3% for want of a line. The lanes on the VR map were not repeated, since the corner's share agrees with the fights. The check of the ground that a moving soldier's stop crosses is not asked, as its branch is not merged.
+
+**Runs.** About 30 missions of one server, 0.3 server hours.
+
+**Next action.** Part 3.

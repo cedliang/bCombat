@@ -172,7 +172,9 @@ private _bench = [
 	["bench_route_exposure", "bench\bench_route_exposure.sqf"],
 	["bench_steady_travel", "bench\bench_steady_travel.sqf"],
 	["bench_corner", "bench\bench_corner.sqf"],
+	["bench_doorway", "bench\bench_doorway.sqf"],
 	["bench_teamfight", "bench\bench_teamfight.sqf"],
+	["bench_close_fight", "bench\bench_close_fight.sqf"],
 	["bench_teamfight_cal", "bench\bench_teamfight_cal.sqf"]
 ];
 
