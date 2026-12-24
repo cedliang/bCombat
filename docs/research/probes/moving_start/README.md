@@ -93,3 +93,40 @@ python3 $P/run.py $P/gaits.sqf 1 --fps 60 --out OUT
 python3 tools/run_tests.py ab --base master --head . -k bench_moving_start --repeat 4 -j auto --idle-fps 60
 python3 -I docs/research/probes/moving_start/lanes.py .hemttout/test/ab/<run_id>/rows.csv --weights WEIGHTS
 ```
+
+### Two probes of the build
+
+Both run with `start/run.py` against a build that has the moving start.
+
+[gait_change.sqf](start/gait_change.sqf) asks for a takeover in the hard moments: just started, a cap put on or taken off, getting up, kneeling. It counts who leaves the checked ground, by scene and by the animation he was in.
+
+```sh
+P=docs/research/probes/moving_start/start
+python3 $P/run.py $P/gait_change.sqf 12 --fps 60 --ref HEAD --jobs 12 --out GAIT
+python3 -I $P/gait_change.py GAIT
+```
+
+[setback.sqf](start/setback.sqf) looks for the set-back after a hop that ends under an engine `ATTACK`. It needs nothing of the moving start. The [record](../../../plans/moving_start_build.md#open-engine-fact-the-set-back-after-a-hop-under-attack) counts 16 missions at 60 and 12 at 30 frames with the two arms, and 4 missions before the second arm was added.
+
+```sh
+python3 $P/run.py $P/setback.sqf 16 --fps 60 --ref 1c7637f1 --jobs 8 --out SET60
+python3 $P/run.py $P/setback.sqf 12 --fps 30 --first 16 --ref 1c7637f1 --jobs 8 --out SET30
+python3 -I $P/setback.py SET60 SET30
+```
+
+## The switch in whole fights
+
+[switch_funnel.py](switch_funnel.py) reads finished `ab` runs of `bench_teamfight` and prints what became of every run to cover, by arm, side and wound, with the dead split by whether they were ever touched by the wounded hop. `--panel` prints the analyzer's measures in the same grouping.
+
+```sh
+A=.hemttout/test/ab
+python3 docs/research/probes/moving_start/switch_funnel.py off=$A/<run>:base,$A/<control>:base,$A/<control>:head on=$A/<run>:head [--panel]
+```
+
+The one-sided panel compared two scratch builds of the branch. In front of `predicates.sqf` stood
+
+```sqf
+SCRATCH_side = { private _i = _this getVariable ["BTF_uid", -1]; _i >= 0 && { !isNil "BTF_uStats" } && { ((BTF_uStats select _i) get "isAtk") isEqualTo true } };
+```
+
+with `false` in the other build, and `bcombat_fnc_hop_wounded` and `bcombat_fnc_hop_takeover_wanted` read `bcombat_dev_body && { _unit call SCRATCH_side }` for the switch. Run with `--force-setting bcombat_dev_body=true`.

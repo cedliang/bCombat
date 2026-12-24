@@ -6,10 +6,11 @@
 
 - A soldier who is moving when he needs cover is refused a hop today for "no room to blend" and given `doMove`. With the dev feature `bcombat_dev_body` on, the first hop of a run to cover may now stop him itself, turn him while he slides and run him there, where the cover lies 90° or more off his motion, one straight leg away, over ground that was checked first. With the switch off nothing changes.
 - **Lanes: the gain is there.** 2 m nearer 0.8 s sooner and at the cover 0.8 s sooner at 30 and 60 frames a second, pooled as the fights ask. 1,434 takeovers, nobody more than 0.26 m off the checked ground, everybody handed back. A crouched man gains less at the cover, and nothing over 10 m.
-- **Ambushes: the gain is there, one criterion is missed.** The soldiers it is for are 2 m nearer 0.9 s sooner at 60 frames and 1.2 s at 30, and 60% of them hold their cover against 49%. But 62% of the takeovers arrive, where 80% was asked. The others are shot on the way or get another order. The shipped hop from rest arrives in 58% in the same fights.
-- **24 against 24: the whole switch looks worse for the attacker, and it is not known why.** Two panels of ten pairs against the switch off agree. The moving start alone does not show it, and it happens about once in such a fight. [What is known](#the-whole-fight).
-- **Where the gain is lost in the ambush:** a third of the soldiers it could take over have a formation leader who is running to cover himself, and the shipped rule gives those no first hop of any kind.
-- [What was built](#as-built), [what differs from the plan](#deviations-from-the-plan), [results](#results), [decisions needed](#decisions-needed). The sections before *As built* are the plan as it was written before the build, with the answers to its open points.
+- **Ambushes: the gain is there.** The soldiers it is for are 2 m nearer 0.9 s sooner at 60 frames and 1.2 s at 30, and 60% of them hold their cover against 49%. 62% of the takeovers arrive, where 80% was asked. The shipped hop from rest arrives in 58% in the same fights, so the criterion was [replaced](#the-arrival-criterion-replaced).
+- **24 against 24: the loss seen in the first two panels does not come back at that size, and most of it was luck in their control.** Forty more missions a side show attackers alive −0.02 [−0.10, +0.06] and ground −7 m [−16, +2] against their own control. A small loss is not excluded. One thing holds over all 90 missions with the switch: 1.6 more *defenders* live. Both sides have the switch, and the wounded hop serves the defender twice as often. [What was found](#why-the-two-panels-came-out-worse).
+- **The wounded hop does in fights what it is for.** A wounded man with sound legs holds his cover in 64% instead of 50% of his first requests and is 2 m nearer half a second sooner, and is not hit more.
+- **Where the gain is lost in the ambush:** a third of the soldiers it could take over have a formation leader who is running to cover himself, and the shipped rule gives those no first hop of any kind. [Why it does](#why-a-man-whose-leader-runs-to-cover-gets-no-first-hop).
+- [What was built](#as-built), [what differs from the plan](#deviations-from-the-plan), [results](#results), [the coordinator's answers](#the-coordinators-answers-and-what-followed), [decisions needed](#decisions-needed). The sections before *As built* are the plan as it was written before the build, with the answers to its open points.
 
 ## Decision and scope
 
@@ -24,7 +25,7 @@
 - Straight legs only in the first build.
 - All of it behind `bcombat_dev_body`. With the switch off the mod behaves as `master`.
 
-**Outcome that justifies keeping it.** In fights, the soldiers it takes over are 2 m nearer their cover at least 0.35 s sooner than the same kind of soldier left to `doMove`, reach it at least as often, and are not hit more on the way than the count can exclude ([criteria](#when-to-go-on-revise-or-stop)).
+**Outcome that justifies keeping it.** In fights, the soldiers it takes over are 2 m nearer their cover at least 0.35 s sooner than the same kind of soldier left to `doMove`, reach it at least as often, and are not hit more on the way than the count can exclude ([criteria](#when-to-go-on-revise-or-stop), one of them [replaced](#the-arrival-criterion-replaced)).
 
 **Unchanged.** The cover decision: which cover, when, and whether he may go. Every guard of the shipped hop. A soldier at rest. A moving soldier whom the shipped rule already lets join. The last metres of a walk and route hops. No setting is added.
 
@@ -270,7 +271,7 @@ Built on `claude/body_dev` at `1d07ec35`: the section **bCombat Dev**, the switc
 
 | Function | What it does |
 | --- | --- |
-| `bcombat_fnc_hop_takeover_wanted` (`predicates.sqf`) | The cheap constraints: switch, `bcombat_hop_takeover`, 1.2 m/s or more, 90° or more (`bcombat_hop_takeover_bearing`), body within 45° of his motion, rifle in hand and raised, on his feet in a run, not between two postures, a leader who lives |
+| `bcombat_fnc_hop_takeover_wanted` (`predicates.sqf`) | The cheap constraints: switch, `bcombat_hop_takeover`, 1.2 m/s or more, 90° or more (`bcombat_hop_takeover_bearing`), body within 45° of his motion, rifle in hand and raised, on his feet in a run, not at the [upright tactical pace](#the-takeover-during-a-change-of-gait), not between two postures, a leader who lives |
 | `bcombat_fnc_is_leaderless` (`predicates.sqf`) | The predicate of `claude/leaderless_cover`, same name and lines |
 | `bcombat_fnc_hop_stop_ground` (`hop.sqf`) | The slide to its farthest end, for three moments of his next step, and the run from where he usually stands. Returns the reason, or the legs it found free |
 | `bcombat_fnc_hop_run_ground` (`hop.sqf`) | One straight run to the spot and 1.3 m past it, 0.8 m crouched |
@@ -285,7 +286,7 @@ The hop record keeps the meaning of `path`, `leg`, `dest` and `start`, which the
 
 - **The slide is checked farther, the run later.** The study's check took the usual stop for granted. When a stop is asked for while Arma has already picked the next stride, which nothing shows, it takes hold one or two steps later. With the study's check a fifth of the takeovers during a change of gait left the checked ground by more than 0.3 m, by up to 2.2 m. The slide is now checked to its farthest end and the run again from where he stands. Checking the run from every possible end as well refused 25 of 26 candidates in the first fights, since the cover's own object stands near the way.
 - **The ground is checked once**, in the frame of the start. The dry run makes only the cheap checks. The reason for a refusal still reaches the log.
-- **More men are refused:** a lowered rifle, a walk, a body turned more than 45° off the motion, a crouched man faster than his stride or slower than a crouched sprint (he is often getting up). The study had measured the lowered rifle, and its stop is the least certain.
+- **More men are refused:** a lowered rifle, a walk, a body turned more than 45° off the motion, a crouched man faster than his stride or slower than a crouched sprint (he is often getting up). The study had measured the lowered rifle, and its stop is the least certain. Since the review also a man at the upright tactical pace.
 - **The kneel** comes only after a hop that ended "arrived", and not where a mission's stance order stands.
 - **No settle was added** for a takeover ended before its run. A leg hit, a new order, a `PATH` lock and captivity 0.2 s after the start gave no jump.
 - **Not tested:** a ground step past the spot, because the VR world is flat. Lanes at 0° were left out: the study has them.
@@ -312,7 +313,8 @@ The hop record keeps the meaning of `path`, `leg`, `dest` and `start`, which the
 - **Ground:** 1,434 takeovers at 90° and more, at most 0.26 m outside the checked legs, at most 1.06 m past the spot. All arrived, all knelt, all were given everything back (1,584 of 1,584 soldiers on both builds at both rates). Median of the check 3 ms, 99th percentile 6, most 8.
 - **A body wound of 0.7 with sound legs:** upright +0.55 to +1.05 s at 2 m, crouched +0.55 to +0.96 s (runs `ab1-74a1f972f2c9` and `ab1-7f54263c0eb3`). The ground is kept, so he stays admitted.
 - **Switch off:** the two scenes with it off differ from `master` by 0.15 s at most, in both directions. `bench_hop` against `master` (`ab1-1f442534df85`, three repeats) shows no change of arrivals.
-- **While he changes his gait**, the hard case, 12 missions of a scratch probe on the final rule: 24 of some 2,190 takeovers left the checked ground by more than 0.3 m, 3 by more than 0.6 m, one by 1.25 m, most in the first second of a run or sprint. *Known limit.* The look-ahead of the running hop still stops him in front of an obstacle.
+- **The slow run is no longer taken over.** Its column was measured before the [tactical pace](#the-takeover-during-a-change-of-gait) was refused. Such a man now walks as on `master`.
+- **While he changes his gait**, the hard case, 12 missions of a scratch probe on the final rule: 24 of some 2,190 takeovers left the checked ground by more than 0.3 m, 3 by more than 0.6 m, one by 1.25 m, most in the first second of a run or sprint. [Since then](#the-takeover-during-a-change-of-gait) those are refused. The look-ahead of the running hop still stops him in front of an obstacle.
 
 ### The ambush
 
@@ -335,7 +337,7 @@ A man who never comes 2 m nearer counts as later than all others. With the follo
 | Control 2 m nearer after 2.47 ±0.2 s | 2.62 and 2.65 s in the 24, 2.35 and 2.52 s in the 12: met |
 | 2 m nearer 0.35 s sooner at both rates | 0.90 and 1.19 s: met. At 60 frames the interval includes none |
 | As large a share holds | 60% against 49%: met |
-| 80% of the admitted arrive | **62%, 53 of 85: missed** |
+| 80% of the admitted arrive | **62%, 53 of 85: missed.** [Replaced](#the-arrival-criterion-replaced) by the share of the shipped hop, 58%: met |
 | Nobody more than 0.3 m off the checked ground | 0.27 m at most: met |
 | Interval for hits not wholly above +0.2 | Met |
 | Check at 10 ms or less, 99th percentile | 6 ms in the lanes and 8 ms with four servers up. **14 ms with twelve servers up beside other work** |
@@ -357,10 +359,61 @@ A man who never comes 2 m nearer counts as later than all others. With the follo
 | **The moving start alone:** `master` against this build, switch on in both, `ab1-a4f0242e23e7` | 8 | −0.11 [−0.27, +0.03] | +0.01 [−0.09, +0.12] | +5 [−4, +15] | −0.01 [−0.04, +0.02] |
 | The wounded hop alone: `master`, switch on against off, `ab1-d81cfcb23af2` | 0 | −0.06 [−0.10, −0.01] | +0.05 [−0.03, +0.11] | −6 [−18, +7] | +0.01 [−0.01, +0.02] |
 
-- Fewer attackers live in all four, and in both panels of the whole switch more defenders live and the attack gains less ground. The second panel was run to see whether the first repeats, and it did.
-- Neither part alone shows the loss of ground or the added stops, so the cause is not found. About one takeover a fight is little to move a whole fight with. The wounded hop acts far more often: with the switch off 110 first orders in ten fights were walks because of a wound.
-- Ten pairs tell lives apart only at about 13 points. **This needs the deciding panel on the switch as a whole before anybody plays with it as an improvement.**
-- **Why so few takeovers here.** Soldiers of a large fight are crouched, prone or at rest when they ask. In the first panel most of the moving ones were crouched men whom a wound had slowed, and the rule read them as getting up. That is repaired in the final rule.
+- Fewer attackers live in all four, and in both panels of the whole switch more defenders live and the attack gains less ground. That raised the question the next section answers.
+- **Why so few takeovers here.** Soldiers of a large fight are crouched, prone or at rest when they ask, and nine in ten of those taken over were crouched. In the first panel most of the moving ones were crouched men whom a wound had slowed, and the rule read them as getting up. That is repaired in the final rule.
+
+### Why the two panels came out worse
+
+Read with [switch_funnel.py](../research/probes/moving_start/switch_funnel.py) from the action records and the fight observer: 110 missions with the switch off (40 of them the shelf control of `master`), 20 with the wounded hop alone and 70 with the whole switch, the [deciding panel](#the-deciding-panel-on-the-switch) included.
+
+**What the switch changes,** every path of it, and how often in a fight of 24 against 24:
+
+| Path | Whom it touches | A fight |
+| --- | --- | ---: |
+| `hop_wounded` in the dry run, for every kind of hop | A soldier at overall damage 0.5 or more with sound legs who asks for cover | 8.4 of 95 requests: 5.5 by defenders, 2.9 by attackers |
+| `hop_wounded` in the running hop | A man wounded in the body while he hops is no longer stopped | Part of the row above and of the sound men's runs |
+| The takeover: stop, turn, upright run, kneel, longer look ahead, "blocked" from where he stands | A soldier on the move whose cover lies 90° or more off | 1.3, of them 1.1 by defenders |
+| "stop not clear", "not clear past the spot", "stop too near", "next frame" | The same man where the ground check says no. He walks, as he does with the switch off for "no room to blend" | 1.2 |
+
+Nothing else reads the switch. A soldier at rest and unhurt meets the same code. The kneel and the upright run belong to the takeover alone.
+
+**1. The control was lucky.** The 30 missions with the switch off in the three earlier panels gained 77 m and lost 11% of the attackers. The 80 missions of `master` on the shelf gained 64 m and lost 18%, with the same behaviour: about 3 standard errors apart. The missions with the switch on sit where the shelf sits, at 61 m. The two missions of a pair are no more alike than any two, so the shelf is as good a control as the partner. This was seen after the fact and explains the size of the loss, not whether a small one is there.
+
+**2. The deciding panel does not repeat the loss** ([below](#the-deciding-panel-on-the-switch)).
+
+**3. What does remain is a shift towards the defender.** All missions together:
+
+| | Off, 110 | Wounded hop alone, 20 | Whole switch, 70 | Whole less off |
+| --- | ---: | ---: | ---: | ---: |
+| Defenders alive | 0.13 | 0.17 | 0.20 | **+0.08 ±0.04**, 3.6 standard errors |
+| Attackers alive | 0.83 | 0.84 | 0.79 | −0.04 ±0.05 |
+| Ground gained, m | 68.7 | 63.9 | 60.8 | −7.9 ±5.9 |
+| Sustained stops | 0.40 | 0.41 | 0.42 | +0.02 ±0.01 |
+| Covers held a fight | 63 | 68 | 72 | +9 ±5 |
+
+Up to the 60th second the attack has come just as far in every arm (34 to 35 m). The ground is gained after the defence breaks, so it follows from who lives. The same number of men die: 25.0 a fight without the switch, 24.2 with it.
+
+**4. The wounded man is better off, not worse.** First request of each man with a body wound and sound legs, both sides, off against on with 95% intervals:
+
+| | Off | On | Difference |
+| --- | ---: | ---: | ---: |
+| Holds his cover | 0.50 | 0.64 | +0.14 [+0.08, +0.21] |
+| Called off, nearly always timed out | 0.18 | 0.05 | −0.13 [−0.18, −0.09] |
+| 2 m nearer, median | 3.06 s | 2.54 s | −0.52 [−0.75, −0.33] |
+| Hits on the way | 0.44 | 0.37 | −0.07 [−0.18, +0.04] |
+| Dead 10 s after asking | 0.32 | 0.31 | −0.01 [−0.07, +0.06] |
+| Dead 30 s after asking | 0.50 | 0.45 | −0.05 [−0.12, +0.03] |
+
+- *Attackers alone:* they hold more often too (0.65 to 0.78), but 0.16 against 0.09 are dead 10 s after asking, +0.07 [0.00, +0.15]. At two such men a fight that is at most 0.3 men of 24, so it cannot carry the loss that was seen. And it was the control's luck as well: in the [one-sided panel](#the-switch-for-one-side-only) 0.16 are dead after 10 s with the hop and 0.16 without it.
+- *Defenders alone:* of every request with such a wound 0.68 were dead after 30 s without the switch and 0.57 with it, −0.11 [−0.19, −0.03].
+
+**5. Where the men who live come from.** Of the 1.8 defenders more a fight, a third had ever asked for cover with a body wound. The rest never touched a changed path. So most of the shift is what follows in the fight from a few men who hold and fire on, or chance. The records cannot tell the two apart, which is why the [one-sided panel](#the-switch-for-one-side-only) was run.
+
+**The takeovers** in these fights: 91, 95% held, two hits in thirteen runs, 2.2 s to the hold. They do no visible harm and are too few to move a fight.
+
+**Not found:** any path of the switch that acts on men it was not meant for. So there is nothing to repair here.
+
+**How far to trust it.** The tables read some fifteen measures for ten groups of men, so single intervals that just miss zero say little. The defenders' lives were not named beforehand, and stand at 3.6 standard errors over all missions, the first two panels included. The [tactical pace](#the-takeover-during-a-change-of-gait) was refused only after all these fights. It would have touched one of their 91 takeovers.
 
 ### The deciding panel on the switch
 
@@ -373,7 +426,17 @@ A man who never comes 2 m nearer counts as later than all others. With the follo
 - **A loss of the size seen is excluded** if the intervals lie wholly above −0.09 and −15 m. The panel stops.
 - **Open** otherwise: another block while blocks are left, then the size that remains is reported.
 
-**The four blocks are run and the rule leaves it open by a hair:** attackers alive −0.01 [−0.10, +0.07], ground −4.7 m [−14.7, +5.4]. What does stand out over all runs is that more *defenders* live.
+**Outcome.** Four blocks, 80 missions, all healthy: `ab1-26b7c23f0452`, `ab1-a77fad9e0163`, `ab1-06bf27ce5dbb`, `ab1-9a953d538a49`.
+
+| | Off, this panel, 40 | Off, shelf, 40 | On, 40 | On less off, 98.75% | 95% |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Attackers alive | 0.82 | 0.80 | 0.80 | −0.01 [−0.10, +0.07] | [−0.08, +0.05] |
+| Ground gained, m | 67.7 | 63.5 | 60.9 | −4.7 [−14.7, +5.4] | [−12.5, +3.2] |
+| Defenders alive, not named | 0.13 | 0.15 | 0.20 | +0.06 [−0.01, +0.13] | [+0.01, +0.12] |
+
+Against the panel's own 40 missions alone it reads: attackers alive −0.02 [−0.10, +0.06], ground −6.8 m [−15.6, +2.1], defenders alive +0.07 [+0.01, +0.13], at 95%. The shelf was chosen as part of the control before the run, but after it was known to lie low, so this stricter reading stands beside the other.
+
+The loss is not confirmed. A loss of ground of the size seen (22 m) is excluded either way. For attackers alive the interval ends at −0.098 where the rule asked for −0.09, so by its letter the rule stays **open** there. A loss of 10 points is about the most that is left, one of 5 is well possible.
 
 ### The switch for one side only
 
@@ -383,27 +446,82 @@ A man who never comes 2 m nearer counts as later than all others. With the follo
 - **It harms whoever has it** if that interval lies below zero, or the whole interval of attackers alive (`aAlive`) lies above zero.
 - **Open** otherwise after four blocks, with the size that remains.
 
+**Outcome.** Four blocks, 80 missions, all healthy: `ab1-54846975ce43`, `ab1-7f0b17b5ef3d`, `ab1-9e5c5711ac79`, `ab1-ddcc6f0b0d13`.
+
+| | Off, 110 | Attackers have it, 40 | Defenders have it, 40 | Both, 70 | Defenders less attackers, 98.75% | 95% |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Defenders alive | 0.13 | 0.12 | 0.17 | 0.20 | +0.05 [−0.03, +0.13] | [−0.02, +0.11] |
+| Attackers alive | 0.83 | 0.81 | 0.82 | 0.79 | +0.01 [−0.08, +0.10] | [−0.06, +0.08] |
+| Ground gained, m | 68.7 | 67.7 | 64.7 | 60.8 | −3.0 [−13.5, +7.5] | [−11.2, +5.1] |
+
+**Open by the rule, and no sign of harm.** With the switch for the attackers alone the fight is the fight without it. The extra defenders and the shorter advance appear where the defenders have it, at about half the size seen with both. That fits a soldier who is helped and a defender who needs it oftener, and is not proven. The intervals would still hide a harm of up to 3 points in the defenders' lives and 10 in the attackers'.
+
+**The wounded attacker,** the open point above: of the first requests 0.74 hold with the hop and 0.56 without, and 0.16 are dead 10 s after asking in both.
+
 ### Tests
 
-- `hemtt check` clean, `hemtt build --no-bin` built. `self-test` passed.
-- `run_tests.py --hc -j auto` on the final code: 107 passed, 0 failed, 0 script errors, `test_hc_locality` passed. Two earlier full runs of the same code failed: `test_opening` and `test_hc_locality` in one server with 37 to 41 servers up and the host swapping, and `test_peek_arrival` once. Alone they passed 6 of 6, 6 of 6 and 12 of 12.
-- `test_moving_start` 10 of 10, `test_hc_framework_guards` 10 of 10.
+On the code with the tactical pace refused (`c4f80b52`):
+
+- `hemtt check` clean, `hemtt build --no-bin` built, `self-test` passed.
+- `run_tests.py --hc -j auto`: 107 passed, 0 failed, 0 script errors, `test_hc_locality` passed, at the first attempt.
+- `test_moving_start`, with a new case for the tactical pace, 10 of 10.
+
+Before it, on `89f650ed`: 107 passed in the third full run. Two earlier ones failed: `test_opening` and `test_hc_locality` in one server with 37 to 41 servers up and the host swapping, and `test_peek_arrival` once. Alone they passed 6 of 6, 6 of 6 and 12 of 12. `test_hc_framework_guards` 10 of 10.
 
 ### The unsteady guard test
 
-`test_c3_hop_guards` was reported to fail once in twelve on `master`, in the case "arrival under `ATTACK` must not teleport back". On unchanged `master` it passed 23 of 24, and the one failure was a fixture that never got its `ATTACK` order. **The set-back it guards against is real, and it is not the test's fault.** In a scratch probe Arma set 4 of 882 soldiers back by about 2 m along their old way, 0.7 to 1.2 s after the hop had handed `MOVE` back under an engine `ATTACK`, during the change of posture of the fire task that followed. A `setDestination` with `DoNotPlan` at the hand-back did not help (2 of 686). No small repair was found and nothing was changed. The switch plays no part.
+`test_c3_hop_guards` was reported to fail once in twelve on `master`, in the case "arrival under `ATTACK` must not teleport back". On unchanged `master` it passed 23 of 24, and the one failure was a fixture that never got its `ATTACK` order. The set-back it guards against is real and rare: [open engine fact](#open-engine-fact-the-set-back-after-a-hop-under-attack).
+
+## The coordinator's answers, and what followed
+
+### The arrival criterion, replaced
+
+The plan asked that 80% of the takeovers arrive. **It is replaced by: at least the share of the shipped hop from rest in the same fights.** The 80% were written without a count of how many arrive at all in that ambush. The shipped hop, which nobody disputes, arrives in 58% there (461 of 790), because men are shot on the way. An absolute figure measures the scene, a share beside the shipped hop measures the takeover. By the new criterion it passes with 62% (53 of 85). Changed after the result was known, on the coordinator's word, 25 December.
+
+### The limit and the check's time
+
+The limit stays at 90° until the fights are understood, one variable at a time. 14 ms at the 99th percentile with twelve servers up is accepted; it is 6 to 8 ms otherwise.
+
+### Why a man whose leader runs to cover gets no first hop
+
+**The rule** stands in `_runHop` of `bcombat_fnc_task_move_to_cover`. It holds for a first hop only, for a formation follower in an AI-led squad whose leader is on this machine and himself on a run to cover. Such a man gets the walk at once. It came with `912483d4` on 17 December, as part **H** of the [cover policy](cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) the maintainer played and chose for v1.27.
+
+- **The mechanism.** A hop gives no order of its own. Until the walk behind it the man still stands under his formation plan. When his leader leaves for cover, Arma turns that plan into another one in the same moment ([seen](perceived_evidence/movement.md)), and bCombat's guard against a newer order cannot tell this from a word of the mission. His run is then given up. With the walk first he has a destination of his own before the leader's plan changes under him.
+- **The evidence.** In the [cover policy study](../research/cover_policy.md#what-earns-its-place) both men of a pair reached shelter in 36 of 36 trials with the rule and in 25 without. The price was known: the partner hopped once instead of 14 times.
+- **The test.** `test_cover_followers` holds it: a follower with a viable hop gets `doMove` when both leave together, and leaves first.
+
+**What it refuses.** In 200 missions of 24 against 24, 1.75 first orders a fight, 2% of all. Those men are 2 m nearer after 2.35 s where a hop takes 1.8 s, and 93% of them hold. Only one in twelve was moving, so it costs the takeover 0.14 men a fight there. **In the ambush it is a third:** 114 of the 359 candidates, since a squad of six is shot at together and its leader runs too.
+
+**If it is ever loosened:** a hop that began under the rule's case would have to outlive the change of the formation plan, which `bcombat_fnc_hop_order_replaced` would have to recognise. The pair trials of the cover policy study are the test for it. *Not tried. The maintainer's choice.*
+
+### The takeover during a change of gait
+
+**One condition removes the bad cases and it is built:** a soldier at the upright tactical pace (`amovpercmtac…`) is not taken over. Arma passes through that pace for 0.3 s at the start of every run, and there one stop in thirteen left the checked ground.
+
+| [Probe](../research/probes/moving_start/README.md#two-probes-of-the-build), 12 missions each | Taken over | More than 0.3 m off | More than 0.6 m | Most |
+| --- | ---: | ---: | ---: | ---: |
+| Before | 2,195 | 24 | 3 | 1.25 m |
+| With the condition | 2,012 | 10 | 0 | 0.48 m |
+
+- **What it costs.** One of 91 takeovers in 24 against 24 and three of 85 in the ambush. Whoever *keeps* to that pace loses the 0.6 to 1.0 s the lanes show for a slow run. He nearly always has a speed cap, which refuses the takeover anyway.
+- **What is left:** 7 of 369 crouched runners, most of them getting up, and 3 of 1,641 upright ones. *The takeover still leaves the criterion of 0.3 m in this hard case, by up to 0.18 m.* No condition was found that shows them beforehand. In steady lanes and in the ambush nobody left the ground by that much (0.26 and 0.27 m).
+- Other conditions were tried on the same records and catch less for more: a pace that does not fit the animation (2 of 24 caught, 7% refused), less than 0.3 s in his animation whatever it is (19 of 24, 28% refused).
+
+### Open engine fact: the set-back after a hop under ATTACK
+
+Arma sets a soldier back by about 2 m along his old way, 0.7 to 1.2 s after a hop has handed `MOVE` back under an engine `ATTACK`, during the change of posture of the fire task that follows. **4 of 882 hops on plain `master`.** `setDestination` with `DoNotPlan` at the hand-back does not prevent it (2 of 686). The switch plays no part, and no small repair was found. Probe: [setback.sqf](../research/probes/moving_start/start/setback.sqf), 49 lanes a mission, [how to run it](../research/probes/moving_start/README.md#two-probes-of-the-build).
 
 ## Decisions needed
 
-1. **Play it, or panel first?** Recommended: the deciding panel on the switch as a whole, `aAlive` and `aFwdM` named beforehand, then a playtest. If the loss is confirmed, run the wounded hop and the moving start apart at the same size.
-2. **The 80% arrival criterion.** Recommended: replace it with "at least the share of the shipped hop from rest in the same fights".
-3. **Followers of a leader who runs to cover himself.** The shipped rule costs the takeover a third of its candidates. It exists because a first hop still carries the formation plan. Whether a takeover needs it was not tried.
-4. **The limit at 90°.** The lanes would carry 75° for upright men.
-5. **The check on a crowded host.** 14 ms at the 99th percentile with twelve servers beside other work, 8 ms and less otherwise.
+None before the next step. For the maintainer, in their own time:
+
+1. **Loosen the leader rule?** The figures are [above](#why-a-man-whose-leader-runs-to-cover-gets-no-first-hop). Recommended: not now. It matters in small squads, and it needs a hop that outlives a change of the formation plan.
+2. **75° for upright men?** The lanes would carry it. Recommended: after the upright first hop, as a run of its own.
 
 ## Handoff
 
-- **Branch** `claude/body_moving_start`, code last changed at `9bebea4f`, tested as `89f650ed`, which is `master` `9b2ac597` merged in. The commits after it change documents only.
+- **Branch** `claude/body_moving_start`, code last changed and tested at `c4f80b52`. The commits after it change documents only. The lanes and the fights ran on `89f650ed`, before the tactical pace was refused.
 - **Script variables:** `bcombat_hop_takeover` (false leaves only the wounded hop), `bcombat_hop_takeover_bearing`, `bcombat_hop_takeover_upright` (false sends everybody in the crouched run).
-- **Cost:** 63 queued runs, 1,271 server processes, 25 process hours. Set aside: the 48 ambush missions above, two pilots of the arms script, and the lanes of two earlier versions of the ground check.
-- **Open:** human play, the panel of decision 1, corners, a dead leader once `claude/leaderless_cover` is merged, uneven ground.
+- **Cost:** 63 queued runs, 1,271 server processes, 25 process hours for the build. 11 runs, 194 processes, 8.5 process hours for the question of the fights, the gait probe and the tests after it. Set aside: the 48 ambush missions above, two pilots of the arms script, and the lanes of two earlier versions of the ground check.
+- **Open:** human play. Whether the defender's gain is the switch's doing or chance. Corners, a dead leader once `claude/leaderless_cover` is merged, uneven ground.
+- **Next:** the upright first hop from standing, on a branch of its own from here.
