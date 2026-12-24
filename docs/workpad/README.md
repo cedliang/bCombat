@@ -16,7 +16,7 @@
 
 **Release baseline · [v1.29.1](../../changelog.txt), 24 December 2026.** Use the annotated tag `v1.29.1` for comparisons and base new work on current master. [What shipped, the package and the verification](../plans/release_1_29_1.md): the faults repaired since v1.29, released on the maintainer's decision without a playtest. For v1.29 of 23 December see [its record](../plans/release_1_29.md). The panels of the [successor round](successor_round.md) ran master at `c95a855`, whose mod is the same as the release apart from the version number. For v1.28 see its [release record](../plans/fighting_from_cover.md#release-and-integration) and [what followed](after_1_28.md). Keep `9ad144b` for v1.26 replays and `3eaebab` for the v1.27.1 departures.
 
-**Before a Steam Workshop release.** Host names and absolute paths are to be cleaned out of what is published: history, pushed branches, the package. Deferred to that point by the maintainer on 24 December 2026. [What is known and the steps](body_round.md#hosts-and-paths-in-what-is-published).
+**Before a Steam Workshop release.** Host names and absolute paths are to be cleaned out of the commit history, and the package checked. Deferred to that point by the maintainer on 24 December 2026. Branches on origin that carry such lines are deleted sooner, as the maintainer names them. [What is known and the steps](body_round.md#hosts-and-paths-in-what-is-published).
 
 ## Current checkpoint
 

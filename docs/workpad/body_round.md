@@ -580,23 +580,38 @@ A mission of the ambush took 57.5 s against 96.3 s and three quarters of the CPU
 
 ## Hosts and paths in what is published
 
-**Deferred by the maintainer on 24 December 2026: to be cleaned up before the mod is published on the Steam Workshop, and not now.** The repository is public already, and the maintainer accepts what its history holds until then. It stands in the roadmap's [deferred table](../decision_roadmap.md#5-deferred-opportunities).
+**The maintainer's decision of 24 December 2026, in two parts.** Branches on origin that carry such lines are deleted now. **The cleanup of commit history is deferred until before the mod is published on the Steam Workshop.** The repository is public already, and the maintainer accepts what its history holds until then. The deferred part stands in the roadmap's [deferred table](../decision_roadmap.md#5-deferred-opportunities).
 
 **What is known.**
 
 - **Master's files are clean** since `22722a2`. A search of the tree for home-directory paths, session scratch paths and the hosts' network names finds nothing. Nine older records had named a home directory or the second host's network name.
 - **Master's history is not.** Those nine records keep their old text in every commit before `22722a2`.
-- **Five pushed branches carry such lines in their history.** Commit `d2be75c5`, with a contributor's absolute paths, is on `claude/route_planner_agent` and `claude/combat_handback_playtest`. Both are on master as squashes, without that commit. `claude/contact_posture`, `claude/close_contact` and `claude/first_contact_review` each have one such line and are not merged with their history.
-- **Not audited:** the other branches on origin, the tags, commit messages and author fields, and anything that names the maintainer's server or community.
+- **Two branches are deleted from origin,** on the maintainer's word: `claude/route_planner_agent` (`b78c2b4`) and `claude/combat_handback_playtest` (`9bbffae`). Both carried commit `d2be75c5` with a contributor's absolute paths, and both are on master as squashes without it. Their tips are kept on dev2 under `refs/archive/`, which no push sends. A hosting service can go on serving a deleted commit by its id for a while.
+- **Ten more branches carry such lines,** found by a search of every other branch on origin, 216 of them, over the patches that are not on master. They are still there and wait for the maintainer's word:
 
-**The cleanup, when it is due.**
+  | Branch | Lines | What it holds that master does not |
+  | --- | ---: | --- |
+  | `claude/harness_speed` | 86 | Nothing. Squash on master |
+  | `claude/late_stall_origin` | 30 | Nothing. Its research is on master |
+  | `claude/first_contact_review` | 1 | Nothing. Its tools are on master |
+  | `claude/first_contact` | 1 | Nothing. Its study is on master |
+  | `claude/frame_rate_audit` | 7 | A page of notes and a handoff file |
+  | `claude/alarm_strides` | 7 | A closed prototype with its record and probes. The [page of closed prototypes](../research/closed_contact_prototypes.md) sends readers to this branch |
+  | `claude/fire_effect` | 4 | A study that was never merged, 25 files |
+  | `claude/framework_compatibility` | 1 | One change to the mod and a handoff file |
+  | `claude/contact_posture` | 1 | A deferred prototype, its plan and two tests |
+  | `claude/close_contact` | 1 | A deferred prototype, two plans and three tests |
 
-1. **Audit every ref on origin,** patches and messages: home-directory paths, scratch paths, host network names, user names, mail addresses other than the hosting service's no-reply ones, and the maintainer's server or community name.
-2. **Delete from origin the branches that are merged or closed.** Most can go for their own sake. Deleting a remote branch needs the maintainer's word each time.
-3. **Decide what happens to master's history.** Rewriting it moves every tag, orphans every open branch and breaks the commit ids that plans, reports and release records quote. Publishing from a fresh history that starts at the release, with this repository kept private as the archive, breaks none of that. The maintainer's decision.
-4. **Check the package itself.** The Workshop item is built from the tree, which is clean, so this is a search of the built archive and of the item's description, not a repair.
+  The first four lose nothing by deletion. The other six would take unmerged work off origin. That work can stay public if the branch is published again as one commit without the lines, under the same name, which is a forced push and changes the commit ids that records quote.
+- **Not audited:** tags, commit messages and author fields, and anything that names the maintainer's server or community.
 
-**Until then.** Keep the tree clean. Read the history of every incoming branch, not only its diff, and bring in as a squash any branch whose history carries such a line. Write no absolute path and no host's network name into a record. The short name dev2 is accepted.
+**The cleanup of history, when it is due.**
+
+1. **Audit every ref on origin again,** patches and messages: home-directory paths, scratch paths, host network names, user names, mail addresses other than the hosting service's no-reply ones, and the maintainer's server or community name.
+2. **Decide what happens to master's history.** Rewriting it moves every tag, orphans every open branch and breaks the commit ids that plans, reports and release records quote. Publishing from a fresh history that starts at the release, with this repository kept private as the archive, breaks none of that. The maintainer's decision.
+3. **Check the package itself.** The Workshop item is built from the tree, which is clean, so this is a search of the built archive and of the item's description, not a repair.
+
+**Until then.** Keep the tree clean. Read the history of every incoming branch, not only its diff, and bring in as a squash any branch whose history carries such a line. Write no absolute path and no host's network name into a record. The short name dev2 is accepted. Deleting a branch on origin needs the maintainer's word for that branch.
 
 ## What waits for the maintainer
 
@@ -607,7 +622,7 @@ A mission of the ambush took 57.5 s against 96.3 s and three quarters of the CPU
 - **[Distant and silenced fire](#fire-from-far-away-and-from-a-silenced-weapon):** whether to run its first probe, a patrol under a live rifle at 300 to 600 m with and without bCombat.
 - **[Keeping tests apart](#the-test-ground-is-nearly-full):** whether the six-hour comparison is worth the machine. The rule can go in without it, but then nobody should claim fewer failures.
 - **The [run queue](#the-queue-built-review)** is merged in `8c218f9` on the maintainer's word. A fresh clone queued and passed one test with no setup. The temporary script on this host was [replaced by the shim in place](#the-queue-built-review) the same evening. Open: removing its folder once nothing calls it, and the usage figure a day later.
-- **[Hosts and paths in what is published](#hosts-and-paths-in-what-is-published):** deferred by the maintainer on 24 December until before the mod goes on the Steam Workshop. Nothing is deleted or rewritten now.
+- **[Hosts and paths in what is published](#hosts-and-paths-in-what-is-published):** the two merged branches with a contributor's paths are deleted from origin, and the cleanup of commit history is deferred until before the mod goes on the Steam Workshop, both on the maintainer's word of 24 December. Open: ten more branches found with such lines, four of which hold nothing that master lacks.
 - **[The moving start](#the-moving-start-measured-review)** is measured and merged as research. Open, in this order: whether to commission the prototype in fights (one research session, no change to the mod); whether an upright man keeps his upright run in the takeover, which I recommend; and a small branch that lets a wounded man with sound legs hop.
 - **[Formation renewal under the alarm](#formation-renewal-under-the-alarm-review-and-closing)** is closed, negative in whole fights. Open only if the stalled advance is pursued: one reading of its logs on men who follow a team-mate. The worktree on the second host can go.
 - **The combat hand-back** is [merged](#the-combat-hand-back-repaired-review) in `aa1a1ba` on the maintainer's decision of 24 December, without a dedicated playtest. Open from it: nobody has played it, so watch a squad that is caught again within a minute of standing up, and whether `bcombat_fnc_react_safe_ambush` ever runs in play.
