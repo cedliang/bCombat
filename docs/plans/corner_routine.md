@@ -117,11 +117,25 @@ The six choices of the research are answered for now by the coordinator on the m
 
 **Where the first build failed.** The runs themselves were alike: 4.1 s, 0.26 to 0.29 hits on the way, 78% arrived. The loss came after the arrival, at the corner: 0.49 hits against 0.26, and 0.17 killed against 0.08. Half of those who arrived there were never seated, because no turn was permitted or worth it, and took 1.7 hits in 100 s against 0.6 in the middle of the face. The same build's turns from holds whose run had not been moved dealt 23 hits and took 3. So the turn was worth its price and the waiting at the corner was not. That is what changed: he goes there for the turn.
 
-**What happens now**, in 96 fights: 2,886 offers to a holder, 733 times worth going (the coin kept half of them back), 654 seated, 609 turns begun, 478 out, 279 of them with at least one round. Per 100 s, seated and out he deals 3.4 hits and takes 0.6, between turns 1.4 and 0.3. Without the routine a soldier in the same hold deals 1.1 and takes 0.3. Both take four when they run on afterwards.
+**What happens now**, in 96 fights: holders found a corner beside them 2,886 times. The soldiers as built set off 733 times, were seated 654 times, began 609 turns and were out in 478, 263 of them with at least one round, the first 1.75 s after the word (half between 0.97 and 2.33). Per 100 s, seated and out he deals 3.4 hits and takes 0.6, between turns 1.4 and 0.3. Without the routine a soldier in the same hold deals 1.1 and takes 0.3. Both take four when they run on afterwards.
 
 What keeps him from going, in counts: no turn worth it 2,908, not permitted 1,001 (his target is another man, mostly), has just fired 581, the corner no longer covers him from the man he fights 349, suppressed 336, in the view of another 264.
 
-What spoils a turn: nobody fired at in time 199 of 478 (Arma did not look, or the enemy was in cover too), a lean that something in front kept from moving him 60 of 286, incoming fire 26, a better cover 26.
+What spoils a turn, of 609: he was out and fired at nobody in time 199 (Arma did not look, or the enemy was in cover too), something in front kept a lean from moving him 60, incoming fire 26, a better cover 26.
+
+### At a corner he chose himself
+
+`bench_corner`, 24 lanes a scene from three repeats, the dev feature off → on (run `ab1-ff5323e3c66c`, code `b90e1a63`). Less than about seven lanes is within the spread of one build.
+
+| Scene | Lanes that hit | Hits a lane | Hits taken a lane | First round, s |
+| --- | --- | --- | --- | --- |
+| Corner of a house | 11 → **19** | 1.3 → 5.3 | 1.8 → 2.6 | 9.3 → 4.0 |
+| End of a wall | 2 → **18** | 0.2 → 2.3 | 1.5 → 1.7 | 15.7 → 10.3 |
+| House, in RED | 15 → **23** | 4.2 → 5.2 | 7.5 → 3.0 | 7.8 → 4.1 |
+| A fence where he would come out | 9 → 9 | 0.8 → 1.0 | 2.3 → 2.8 | 8.5 → 12.2 |
+| A low wall he fires over | 15 → 19 | 3.6 → 3.2 | 3.9 → 3.4 | 3.6 → 3.5 |
+
+The last two are the scenes where nothing should change. One mission on the side with the feature failed the scene's own check (`corner_red` lane 0 began in the open), a fault of the fixture that comes up on either side.
 
 ### An engine fact on the lean
 
