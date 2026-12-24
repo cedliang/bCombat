@@ -29,7 +29,7 @@ Report mean real seconds from Docker launch through teardown, cumulative contain
 
 | Work | State | Next check |
 | --- | --- | --- |
-| Mode | Implementing in three isolated sub-branches and this runner | Reconcile interfaces, test and compare default artifacts |
+| Mode | Runner, scheduler and manifest wired. HEMTT and offline self-test passed. Master default `ab1-bb2f4d5c13fa` clean | Compare branch default, run suite, integrate observer and analyzers |
 | Route answers | Criteria fixed | Collect simultaneous A–E |
 | Ambush | Criteria fixed | After routes, collect A–E with controls |
 | 24v24 | Criteria fixed | Last, collect B, D, E with controls |
