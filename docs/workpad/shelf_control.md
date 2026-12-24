@@ -6,7 +6,44 @@
 
 **How to read it.** Each cell is the mean of the base build and the half-width of the 95% interval of the paired difference between the two copies. A difference from a screen that is not clearly larger than the half-width, at the same number of pairs, has shown nothing. With a quarter of the pairs the half-width doubles.
 
-## Master `e7614233`, 24 to 25 December 2026
+## Master `f21eb230`, 25 December 2026
+
+The current floors: the first run with the funnel records on, observer version 3 and the changed benchmark mission. One command, `python3 tools/panel.py run --base master --head master --pairs 10 --seed 251225`, panel `9e66e22d`, 9.6 server hours. Every pair kept. Runs `ab1-1a880caa063f` (fights, 60 frames), `ab1-093312a11c25` (fights, 30), `ab1-880606694fa4` (ambush), `ab1-fea4ab63fe58` (travel).
+
+| Scene | Frames | Sustained stops | Short moves | Stride, m | Ground gained, m | Lagging | Attackers alive | Defenders alive |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Broken ground | 60 | 0.41 ±0.023 | 0.32 ±0.048 | 24.9 ±1.4 | 58.4 ±12 | 0.06 ±0.022 | 0.79 ±0.098 | 0.16 ±0.075 |
+| Village | 60 | 0.40 ±0.020 | 0.34 ±0.033 | 18.2 ±2.7 | 43.8 ±8.9 | 0.17 ±0.044 | 0.62 ±0.12 | 0.17 ±0.087 |
+| Broken ground | 30 | 0.38 ±0.016 | 0.31 ±0.034 | 26.2 ±1.2 | 59.0 ±11 | 0.06 ±0.027 | 0.81 ±0.094 | 0.13 ±0.063 |
+| Village | 30 | 0.38 ±0.016 | 0.39 ±0.043 | 15.0 ±2.7 | 32.1 ±13 | 0.15 ±0.049 | 0.49 ±0.18 | 0.30 ±0.14 |
+
+Twenty mirrored pairs a scene, read as in the earlier section. The floors agree with the earlier ones.
+
+| Ambush, ten pairs | Ambushers killed | Own dead | Own hits | Hits taken | Exposed, first 10 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cover, 80 m, lethal | 1.35 ±0.85 | 4.25 ±0.96 | 8.8 ±4.7 | 19.4 ±5.5 | 0.91 ±0.026 |
+| Cover, 200 m, lethal | 2.15 ±0.68 | 1.10 ±0.80 | 11.5 ±3.0 | 7.3 ±2.2 | 0.90 ±0.037 |
+
+Steady travel, ten pairs: every squad arrived in the four quiet scenes, and the time taken differs by under 0.1 s between the copies. In `travel_ambush` 0.95 of the squad made its way, ±0.037.
+
+### The two copies are not quite equal
+
+**The copy called head gained more ground than the copy called base, on the same build.** Over this run and the earlier one, 160 pairs of fights:
+
+| | Ground gained, head minus base, m |
+| --- | ---: |
+| Broken ground, 60 frames | −0.1 and +10.3 |
+| Village, 60 frames | −2.3 and −3.6 |
+| Broken ground, 30 frames | +9.4 and +10.1 |
+| Village, 30 frames | +7.3 and +14.3 |
+
+- At 30 frames the head copy was ahead in 52 of 80 pairs, by 10.3 m on average with a standard error of 2.9 m.
+- **The mission launched second in a pair also gained more.** Fitted together over the 160 pairs: 5.7 m for being called head and 6.8 m for being launched second, each with a standard error of about 2 m.
+- In the village at 30 frames this run three intervals exclude zero on one build: short moves −0.085, ground gained +14.3 m, lagging +0.056.
+- **Not explained.** Frame rate, boot time and mission length are equal between the copies. Only ground gained was examined this way, and it was picked because it stood out, so some of this is the choosing. A cause is being looked for as a tooling task.
+- **Until it is, read ground gained with care:** a gain of ten metres for the head build at 30 frames is what one build shows against itself. Whether the other measures lean has not been checked over all 160 pairs.
+
+## Earlier: master `e7614233`, 24 to 25 December 2026
 
 Behaviour of `master` as accepted by the maintainer on 24 December. All runs healthy: no fixture failure, no script error, every pair kept.
 
@@ -48,5 +85,5 @@ The analyzer's names for the columns: `aSustStp`, `aShortMv`, `aStrideM`, `aFwdM
 
 ## To do when `master` moves
 
-- **Run the fights again once the funnel records are merged.** The fight observer then switches the records on and carries a new version number, and the analyzer does not pool runs across versions. The floors above stay a fair guide until then.
+- Run the panel command again when the benchmark mission or the fight observer changes: the analyzer does not pool runs across observer versions.
 - The raw runs are kept in the coordinator's checkout under their run ids, not in the repository.

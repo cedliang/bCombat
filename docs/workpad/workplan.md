@@ -297,6 +297,33 @@ A first statement for the maintainer to correct, not a design.
 - **The second implementer, for B2,** starts when assignments 3 and 4 have reported. B4's design follows. Who builds A5 is settled then: it sits in the hold, which is that implementer's module.
 - **The coordinator** reviews and merges, keeps the control on the shelf, runs the larger trial for the wounded walk and the [three measurements of the machine](#how-experiments-are-run).
 
+## The night of 25 to 26 December
+
+**The maintainer's word, before going to sleep for seven hours:** when an assignment finishes, the coordinator gives it the next piece of work of its stream. Where a choice would be the maintainer's, the coordinator guesses what the maintainer would choose, writes the guess down here, and the work goes on **on a new branch made from the commit at which the choice came up.** In the morning the two go through the list. A guess the maintainer would have made is accepted and the branch merged into its line. Another is redone from the checkpoint. On stream B the order is B2, B4, B3, and nothing of B1 is started. The other streams keep their own order.
+
+**How it is done.**
+
+- An assignment that meets such a choice stops and hands the question to the coordinator, with the commit it stands at. It does not guess by itself.
+- The coordinator answers, enters the row below, and the assignment goes on, on a branch named `<its branch>_assumed_<n>` from that commit.
+- **Nothing that rests on a guess reaches master overnight.** The coordinator merges only what is his to merge: documentation and reviewed research. Builds wait for the maintainer, guessed or not.
+- New sessions run on Opus 5.6, builds at high effort.
+
+**Choices made for the maintainer.** Empty rows mean none came up.
+
+| # | Stream | The choice | Guess, and why | Checkpoint | Branch that goes on | Maintainer |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | B | Whether B2's build starts before the corner report is in. The plan said after it | **Start now, with the steps that do not need the corner:** the trace, the squad's clock and the comparison with the options that exist. The maintainer asked for B2 to be built tonight, and the corner routine is step 5 of its plan | master `f54856b2` | `claude/blind_hold` | |
+| 2 | C | What the tools' line does next | **First the cause of the lean between two copies of one build** ([shelf](shelf_control.md#the-two-copies-are-not-quite-equal)), since every comparison of the round is read against it. Then the two additions to the queue, then the scenes of C3 | master | `claude/pair_symmetry` | |
+
+**Started for the night.**
+
+| Stream | Session | Branch | Work |
+| --- | --- | --- | --- |
+| B | New, high | `claude/blind_hold` | B2 behind `bcombat_dev_cover`: trace, squad's clock, comparison at the end of a blind hold. A handoff after each |
+| C | New, high | `claude/pair_symmetry` | The lean between copies of one build, then the queue's background class and limits by kind of run, then C3 |
+| A | Running | `claude/body_moving_start` | A2. Next in its order: A3, the upright first hop from standing |
+| A | Running | `claude/step_and_corner` | The step and the corner. Next: the build of the corner routine behind `bcombat_dev_body`, from its own method |
+
 ## The machine
 
 - **dev2:** 32 CPUs, 62 GiB. The queue starts servers up to 70% of the CPUs, which is room for about 27 at once. Over the last hours it was 10% busy. The second host is free.
@@ -372,6 +399,7 @@ Each with where it stands: the [second version of the position comparison](body_
 - **24 December 2026, later still.** A6 added at the maintainer's request: a toolkit for moving a soldier round structures and ground, as a standing aim, with the ways rejected before read again. Rule 6 added: in the body line a benchmark that shows nothing, or a soldier who ended elsewhere, closes nothing by itself. Assignment 4 and C3 widened.
 - **24 December 2026, after that.** A5 takes the shape the maintainer proposed: a routine for each kind of place, as the how under the decision's what, built from A6's tools, with today's behaviour as the fallback. Assignment 4 adds the count of the kinds of place and writes its method as the first two routines.
 - **24 December 2026, before the word to start.** The corner is the first routine, on the maintainer's word. The count of the kinds of place moves to assignment 3, so that assignment 4 is the step and the corner. C4 added at the maintainer's request, with rules for how experiments are run: the cheap rung first, everything asked at once, lanes first at twice the speed, a control on the shelf, deciding panels that stop when decided.
+- **25 December 2026, the night.** The maintainer's word for seven hours: assignments go on to the next work of their stream, choices are guessed, recorded and built on a branch of their own. B2's build and a look at the lean between copies of one build started. The shelf rerun with the panel command is in.
 - **25 December 2026, the overlay merged.** `claude/overlay_paths` is on master, as the maintainer said it could be once reviewed. Not yet seen in the game.
 - **25 December 2026, the tools merged.** `claude/dev_compare` is on master.
 - **25 December 2026, the overlay.** A fifth, small assignment commissioned at the maintainer's request: real paths in the developer overlay.
