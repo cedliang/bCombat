@@ -340,7 +340,7 @@ The alarm-strides suite failed `test_suppression_fsm` once, with a soldier's aim
 - **No arm asymmetry** in same-build runs, and ten pairs give ±0.035 on sustained stops. Ten pairs are too few for the leader measures.
 - **Only 22 of 46 full runs were clean.** `test_attack_cover` and `test_hc_locality` cause half the failures.
 
-To do: the coordinator's review and trial merge, then the maintainer's decision. After a merge the first series needs a fresh same-build control.
+To do: the coordinator's review and trial merge, then the maintainer's decision. It has since been merged, squashed, in `9525eec`. After a merge the first series needs a fresh same-build control.
 
 ### `claude/route_planner_agent`
 
@@ -386,7 +386,7 @@ The 25 m control arm is built: `claude/hold_limit_25` at `c2518ba`, one value ch
 
 **Why the 80 m limit exists.** The maintainer asked for it in v1.27.1, because men reached shelter and gave it up at once when they were already too far from the leader. On v1.25 the 25 m limit ended 16% to 20% of all follower holds, most of them on arrival. Going back would bring that back, so the control arm is an instrument and not a proposal.
 
-**Final hand-back at `81bfa9a`, 20:05 on 23 December. Merge recommended to the maintainer at this tip.** Since `dc10455` the branch gained the 25 m panel's reading, a same-build floor for every measure in its report, a reader for that (`paired_floor.py`) and a "Reading a panel" section in `tools/AGENTS.md` that asks for a same-build control first. The coordinator's review:
+**Final hand-back at `81bfa9a`, 20:05 on 23 December. Merge recommended to the maintainer at this tip.** **Merged since in `f1ae7de`.** Since `dc10455` the branch gained the 25 m panel's reading, a same-build floor for every measure in its report, a reader for that (`paired_floor.py`) and a "Reading a panel" section in `tools/AGENTS.md` that asks for a same-build control first. The coordinator's review:
 
 - **The whole branch against master `736799c`:** 42 files, 9,201 lines added, none under `addons/`, `git diff --check` clean, no conflict. No home path, network name or address in the added lines. The host's short name appears, as it already does in twelve files on master.
 - **Trial merge `f020ce0` in `tmp/ov/merge_tf`:** `hemtt check`, the build and the self-test pass. `test_teamfight_tools.py` 9 (one skipped for want of Node) and `test_analyze_benchmarks.py` 55 pass. **The full suite with a Headless Client passed 91 of 91, with zero script errors and `test_hc_locality` passed** (`tmp/ov/merge_tf_suite.log`). The two tests that failed on the successor's earlier run passed here, as their repeats predicted.
