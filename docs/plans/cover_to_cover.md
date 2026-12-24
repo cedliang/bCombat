@@ -1,10 +1,12 @@
 # Cover to cover with no order
 
-[Moving between positions](../decision_roadmap.md#moving-between-positions) · **Two steps taken, both stopped by their own rules, 25 December 2026: [the trace](#the-trace) and [the trial of trips in RED](#the-trial-of-trips-in-red).** The trips are built behind `bcombat_dev_cover`, not for `master` as they stand · Work `claude/cover_to_cover` (trace), `claude/cover_to_cover_assumed_1` (trips) · Base `c116da01` · Grows out of [Back from a blind hold](blind_hold_return.md) · To be judged on the close-cover fights (`docs/plans/cover_scenes.md` on `claude/cover_scenes`)
+[Moving between positions](../decision_roadmap.md#moving-between-positions) · **Stopped after three steps, 25 December 2026: [the trace](#the-trace), [the trial of trips in RED](#the-trial-of-trips-in-red) and [a second one with ways out of view](#the-second-coin-only-ways-out-of-view).** The trips are built behind `bcombat_dev_cover`, not for `master` as they stand · Work `claude/cover_to_cover` (trace), `claude/cover_to_cover_assumed_1` (trips) · Base `c116da01` · Grows out of [Back from a blind hold](blind_hold_return.md) · To be judged on the close-cover fights (`docs/plans/cover_scenes.md` on `claude/cover_scenes`)
 
 > **What the trace found.** Another cover is not where the missing view is. A soldier who is hidden and sees nobody has a cover within 15 m that would show him an enemy in 8%, 3% and 13% of the looks on three scenes, where the rule written beforehand asks for 15%. **The view is at the end of the cover he already has:** a step of at most 3 m to the side shows an enemy's place in 47%, 79% and 23%. That is the ground of the corner routine.
 >
-> **What the trial found.** A soldier in RED who goes from cover to cover while a squadmate covers him gains 14 m in 30 s and arrives in 63% of the trips. **He pays for it with one more hit in eight trips, and neither he nor his squad hits more for it.** On arrival he hides again: he sees an enemy in 11% of the time that follows, like the one who stayed. Trips whose whole way is out of view cost less than half as much.
+> **What the trial found.** A soldier in RED who goes from cover to cover while a squadmate covers him gains 14 m in 30 s and arrives in 63% of the trips. **He pays for it with one more hit in eight trips, and neither he nor his squad hits more for it.** On arrival he hides again: he sees an enemy in 11% of the time that follows, like the one who stayed.
+>
+> **What the second trial found.** With the whole way out of view the result is undecided: 12 m gained, his own hits taken +0.09 [−0.03, +0.22], no more hits dealt. The way is no longer the matter. What is missing is that he fights from where he arrives.
 
 ## Decision and scope
 
@@ -264,7 +266,7 @@ Behind `bcombat_dev_cover`. A soldier of an AI-led squad in RED that has nowhere
 | --- | --- |
 | **Who** | In RED himself, in COMBAT, no waypoint being travelled, no order of a player or mission, no lock, not under Arma's attack order, leader alive, squad halted. Not shot at or hit for 3 s, suppression at most 25, has not fired for 2 s |
 | **While** | A squadmate has an enemy in view or has fired in the last 3 s, and no more than a third of those within 25 m are moving. This is all that makes one move while others fire |
-| **Where** | A cover outdoors that is at least 5 m nearer to the nearest known enemy, within 25 m (leader 6 m), within 50 m of a squadmate, no nearer than 30 m to any known enemy's place. Something close by hides him there from the enemy the squad knows best |
+| **Where** | In the second trial and since, only by [a way out of view](#the-second-coin-only-ways-out-of-view). A cover outdoors that is at least 5 m nearer to the nearest known enemy, within 25 m (leader 6 m), within 50 m of a squadmate, no nearer than 30 m to any known enemy's place. Something close by hides him there from the enemy the squad knows best |
 | **Worth** | By [the one rule](#one-question-asked-of-every-place-by-the-same-rule), against the four enemies seen last, with 0.45 for each metre nearer. It must beat his own place by 2.5 after the price of the way. In the common comparison it then starts from what waiting is worth at most |
 | **Not** | With a working shot within 100 m |
 | **Then** | One search in 6 s, 12 s of pause after a trip, longer after one that came to nothing. No place left in the last 45 s |
@@ -355,12 +357,79 @@ The length of way in view and the worth of a trip are known at the toss, so the 
 
 ### What is open
 
-1. **A second trial with one thing changed**, on new fights and with the same rule: only a way that is out of view the whole length. Two trips in three remain, so two blocks of 48 fights give some 450 tosses. Recommended before the idea is closed, and better after point 2. The worth of 8 points besides would leave 108 tosses of the 669, one a fight, and is too rare to test by itself.
+1. **A second trial with one thing changed**, on new fights and with the same rule: only a way that is out of view the whole length. *Done, see [the second coin](#the-second-coin-only-ways-out-of-view).* The worth of 8 points besides would leave 108 tosses of the 669, one a fight, and is too rare to test by itself.
 2. **What he does on arrival.** Going nearer pays only if he then fights from there. The step to the end of his new cover is the corner routine's. Trips and that step belong in one trial once the routine is there.
-3. **Arma's attack order.** It holds three in ten looks in VR and six in ten on Altis, and by the maintainer's assumed answer such a soldier is left alone. The trial says nothing about Altis for that reason. Whether bCombat may offer a trip to a soldier under it is the maintainer's to say.
+3. **Arma's attack order.** It holds three in ten looks in VR and six in ten on Altis, and such a soldier is left alone. The trial says nothing about Altis for that reason. Whether bCombat may ever offer a trip to a soldier under it is the maintainer's to say. Until then it does not.
 4. **The hop that ends as `blocked` at the corner of his own wall**, for the line that owns the body.
 5. The short rushes of a squad under a move order would use the same trip. What is measured here speaks for ways out of view only.
 
 **Tests** at `fad77405`: `hemtt check` and build clean, self-test passed, the whole suite with a Headless Client passed twice, 110 of 110 each, no script errors. A first run had failed `test_blind_hold`, whose clean-up took the new module's entry off the list of offers in place of its own. It is mended. By itself that test then passed 25 of 26 times. In the one failure the holder saw the enemy himself. At `34a9f637` it passed 20 of 20.
 
 **Cost of the trial:** 160 servers and 7.2 server hours for the fights, 12 of them for the step beside his cover, and some 25 runs of the lane.
+
+## The second coin: only ways out of view
+
+The coordinator read the first trial as a failure of trips that are priced but partly in view, and not yet of trips. One thing changes.
+
+**The change.** The way is barred and no longer only priced: at every sample of the straight way, about one in 4 m at 1.2 m height, hard cover must stand between him and each enemy his squad has had in view in the last 30 s, up to twelve, and whoever last shot at him. The first trial asked this of the two seen last, as a price. What the forecast does not know: a hole between two samples, and the bend round a corner, since the way is taken as straight.
+
+**Rules, written before the first fight.** 96 new fights in two blocks of 48 on `close_free` and `close_red`, the coin as before, read once when both are in, 30 s from the toss.
+
+- **Passes** if the ground he gains and the hits his squad deals (his own with it) rise with a 95% interval above nought, and his own hits taken and deaths do not.
+- **Fails** if his own hits taken or deaths rise with an interval above nought and the squad's hits dealt do not.
+- Else it is undecided and told as it stands. No third block.
+- **Named besides, since the first coin suggested it:** kills by his squadmates, +0.15 [0.02, 0.30] there. It repeats if the interval of the new fights alone lies above nought. It does not decide the rule.
+- **Told besides, for the turn out of the end on arrival:** in what share of the arrivals a step of up to 3 m beside the new place shows an enemy, and in how many of them no other known enemy has him open there.
+- 8 fights first, only to see that trips are still made and still arrive (at least one a RED squad and fight, half of them) and that the longest frame of a search stays under 8 ms at the 99th percentile. They are not counted in.
+
+### What it showed
+
+**Undecided by the rule.** The ground is gained again. The squad's hits dealt do not rise, and the rise in his own hits taken has an interval that still holds nought. 96 fights (`ab1-91ff9ee77132`, `ab1-360788ce2f86`), 349 tosses. In 30 s from the toss:
+
+| | Stayed (166) | Went (183) | Difference, 95% |
+| --- | ---: | ---: | ---: |
+| **Metres nearer to the enemy** | −1.6 | 10.8 | **+12.5** [10.1, 14.9] |
+| **Hits dealt by the squad, his own with it** | 2.24 | 2.29 | +0.05 [−0.36, +0.47] |
+| **His own hits taken** | 0.15 | 0.23 | +0.09 [−0.03, +0.22] |
+| Of them in the first 10 s | 0.05 | 0.10 | +0.05 [−0.02, +0.13] |
+| **His own death** | 0.048 | 0.060 | +0.012 [−0.031, +0.058] |
+| **Enemies killed by his squadmates** (named beforehand) | 0.67 | 0.72 | +0.04 [−0.14, +0.22] |
+| Rounds of his own | 1.4 | 1.0 | −0.35 [−0.81, +0.05] |
+| Dead of the squad, himself included | 0.30 | 0.31 | +0.01 [−0.12, +0.14] |
+| Time screened without a view | 89% | 88% | −1 point [−5, +3] |
+
+- **Kills by his squadmates do not repeat.** +0.04 against +0.15 in the first coin.
+- **The bar makes a trip rarer and hardly cheaper.** 1.9 trips a fight against 3.4. The extra hits are what the trips with a hidden way took in the first coin too: +0.09 here, +0.08 there.
+- **The two blocks point opposite ways.** His own hits taken: −0.01 in the first and +0.20 in the second. With this many tosses a rise of less than about a fifth in the squad's hits dealt does not show. So the coin speaks against a large gain and says nothing about a small one.
+
+**After the fact, and no verdict:** the hidden ways of both coins together are 798 tosses in 180 fights. His own hits taken rise by +0.09 [+0.02, +0.16], the hits dealt by +0.10 [−0.17, +0.39]. Read by the same rule that would be a failure. It was not named beforehand, and the first coin asked only two enemies about the way.
+
+### What the body did
+
+| | Trips | Seconds | Hits while running | Hits in the rest of the 30 s |
+| --- | ---: | ---: | ---: | ---: |
+| All | 183 | 6.4 | 0.06 | 0.17 |
+| Arrived | 131 (72%) | 6.7 | 0.02 | 0.13 |
+| Called off, or the fight ended | 47 | 3.3 | 0.04 | 0.30 |
+| Killed on the way | 5 | 6.0 | 1.40 | 0.20 |
+
+- **More of them arrive,** 72% against 63%, in 6.7 s where 8.2 were forecast.
+- **The run itself has become cheap,** 0.06 hits a trip against 0.09, and 0.02 for one that arrives.
+- **Hidden by the forecast is not hidden in the fight.** In 10% of the running time an enemy has a line of sight to him, against 12% before. The forecast takes the way as straight, and 98 of the 183 trips begin round a corner.
+- **At the new place he does what he did before:** hidden 96% of the time, a view in 10%, one round.
+- **A turn out of the end would have something to show at one arrival in three.** Of 131 arrivals 40% have a step of at most 3 m that shows an enemy, most of them (31 of 52) within 1 m. In 34% of the arrivals no other known enemy has him open there. Where he stood at the toss it was 32% and 28%. So the trip itself adds little to that chance, and the turn out can be tried without it.
+
+**The search.** Its longest frame takes 1.9 ms by the mean and 6 ms at the 99th percentile, 13 at most. The whole search, all its frames, takes 6.4 ms, 22 at the 99th percentile and 34 at most. The way is asked against 4 enemies by the median, 12 at most, which is the cap. It bars 1.7 places a search, in 52% of the searches.
+
+The 8 fights before it (`ab1-54442b761886`) had met their conditions: 2.9 trips a fight, 18 of 23 arrived, the longest frame 4 ms at the 99th percentile.
+
+### Where it leaves trips
+
+- **Not for `master`, and no whole fights.** Two coins of 96 fights show the ground gained and nothing done with it.
+- **Recommended: rest them until he fights from the new place.** What would change the reading is the turn out of the end on arrival. The corner routine should first show what that turn is worth where he already stands. If it is worth something, trips and turn go into one coin.
+- **The dev feature carries the trips with the way barred.** Whoever plays with `bcombat_dev_cover` on sees them, about two to four a fight on scenes like these.
+- **Not offered under Arma's attack order,** as decided for this round and recorded for the maintainer. Six looks in ten on Altis are under that order, so there trips would hardly show.
+
+**Tests** at `601d0eb6`: `hemtt check` and build clean, self-test passed. The whole suite with a Headless Client passed 110 of 110 with no script errors. A run before it, beside the fights of the coin, had 109: `test_hc_locality` saw no stride before the transfer. Alone that test then passed four times of four.
+
+**Cost of the second coin:** 104 servers and 4.7 server hours.
