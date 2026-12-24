@@ -24,12 +24,13 @@
 3. **Every feature reports its funnel:** offered, chosen, started, arrived, effective, with the times between.
 4. **One writer for a module at a time.** The run to cover is one module, the hold and its end another.
 5. **Size before building,** where a count or a short run can be had in an hour.
+6. **In the body line, "no gain in the benchmark" and "it moved him" close nothing by themselves.** First ask whether the benchmark could have seen the behaviour at all, and where he ended up. A way of moving is closed by a safety fault that no check removes, by an engine fact a probe has shown, or by a conflict with missions that has survived a second design. *The maintainer's word, 24 December: be more persistent, without giving up mission compatibility.* See [A6](#a6-a-toolkit-for-moving-round-structures-and-ground).
 
 ## The streams
 
 ### A. The body: to cover faster, and fighting from it
 
-All behind the dev feature **Body** (`bcombat_dev_body`). **Two lines:** the run to cover, A1 to A4, one writer in that order, in the hop and the cover move. And the body at his cover, A5, which begins with a measurement.
+All behind the dev feature **Body** (`bcombat_dev_body`). **Three lines:** the run to cover, A1 to A4, one writer in that order, in the hop and the cover move. The body at his cover, A5, which begins with a measurement. And A6, which is not one feature but a standing aim: a set of driven moves for getting a soldier round structures and ground, of which the first two lines supply the first pieces.
 
 | | Feature | Evidence in hand | Next step |
 | --- | --- | --- | --- |
@@ -38,6 +39,7 @@ All behind the dev feature **Body** (`bcombat_dev_body`). **Two lines:** the run
 | A3 | **Upright first hop from standing** | 0.4 to 0.6 s at the start, and a faster run. Whether he is hit more is not known | After A2, with the same fight run |
 | A4 | The wait before a walk; finishing a leg when an order replaces the run | Not examined. 23% of runs are called off | A reader over the fight logs already held, then decide |
 | A5 | **Fighting from cover: the lean, the stance and the sidestep.** A soldier at his cover gets a shot out and himself back by what his body can do there: lean round an end, the stance that just clears the top, a driven step sideways to the place where either works, and back | **Asked for by the maintainer on 24 December.** v1.28 ships a rise, one walk to the right-hand edge and a kneeling lean, the lean experimental and off. See [below](#a5-what-is-known) | **A measurement first, as for the run to cover:** what the body can do at a wall, how long each way out and back takes, how exactly a driven step places him and how much of him shows. Then the build |
+| A6 | **A toolkit for moving round structures and ground.** Driven moves a decision can choose from, each with a known cost, a check of its ground, one owner and a clean hand-back: the run to a spot, the stop with the turn in it, a step that ends where it was asked to, and on those a way round a corner, through a doorway, over a low wall and back from an edge | **Asked for by the maintainer on 24 December,** together with a second look at ways rejected before. See [below](#a6-a-toolkit-for-moving-round-structures-and-ground) | Starts inside A5's measurement, which becomes the first entries of its catalogue. Then one move at a time, each given to the maintainer as a small mission to watch before it is judged by numbers |
 
 `claude/leaderless_cover` also brakes a running man and hops him. Whatever is decided about it, the writer of A2 takes its hop code over.
 
@@ -49,6 +51,60 @@ All behind the dev feature **Body** (`bcombat_dev_body`). **Two lines:** the run
 - **Not known:** which sideways steps and stances the engine offers a rifleman and what each takes; whether a driven step can end within 0.1 m; the same for the top of a low wall, where the question is the stance and not the side; other weapons; how it looks.
 - **It serves B2.** B2 decides that he fights from here or steps to the edge. A5 is how his body does it. The measurement runs beside B2's groundwork and feeds B2's plan.
 - **At its end the lean stops being a setting of its own.** One option fewer.
+
+#### A6: a toolkit for moving round structures and ground
+
+**The aim, from the maintainer on 24 December.** A mod like bCombat must in the end give its soldiers better ways to move round structures and terrain than Arma's planner does. The animation system can do more than the work so far has asked of it. Not to copy what other mods show, such as slicing a corner, but to keep trying for such behaviour here, with missions, orders and perceived knowledge as the limits.
+
+**Where the body stops today.**
+
+- **The hop is the only driven move, and it works on bare ground.** It refuses a spot that is not on the terrain itself (a floor, a bridge, a pier, a rock), a spot under a roof and a height difference above 1.2 m. It knows two straight legs with one turn of at most 75°, or follows a route planned for it. A spot inside a building is not offered to it at all. Everything else is `doMove`: Arma's planner, with its waits.
+- **Driven strides to the side and backward exist and are fast.** A standing soldier gained 2 m backward in 1.2 s with a driven stride, against 2.8 s today ([body study](../research/body_floor.md)). Only the run was measured. The slow step with the rifle up, which is the one that matters at a wall or a corner, was not.
+- **The fights we measure with see little of this.** In 138 held fights of 24 against 24, on broken ground and in a village of about ten houses, of 13,574 cover moves ordered one was refused a hop for a roof, 301 (2%) for an obstacle, and 414 hops (3%) ended on something in the way. Whether a soldier went into a house is not marked in those records. So "no gain in the benchmark" says little here until a scene asks the question and a record can answer it ([C3](#c-what-the-features-need)).
+
+**The tools.** Each is something a player's soldier does with his own keys, at his own speed.
+
+| Tool | State |
+| --- | --- |
+| Run to a spot | Shipped: the hop |
+| Stop, turn and run | A2 |
+| **A step that ends where it was asked to,** to the side or back, rifle up | A5's measurement. The base of everything below |
+| Step out from cover and back; the stance that just clears the top | A5 |
+| **Round a corner a slice at a time:** short steps on an arc round the corner, facing it, stopping when he sees what he expected or the far side is clear | After the step is measured. In body terms it is the step repeated with a turn |
+| Back away into cover, facing the enemy | After the step is measured |
+| Over a low wall | Feet clear 0.80 m and fail at 0.95 m. Needs a mission to watch and the maintainer's eye |
+| Through a doorway, on a floor, under a roof | Refused today. First a count on a real map of how often, then a probe of what a driven body does on a floor and a stair |
+
+**How a tool is judged.** In this order, and a later step never closes an earlier one:
+
+1. **Can the body do it, and how does it look?** A lane measurement, and a small mission the maintainer can open and watch: the test servers have no screen, and how a body looks is judged in the game. This is where persistence belongs: an animation that does not do it is followed by the next one, and by a different way of stopping, before the move is given up.
+2. **Is it safe, and is it handed back?** A driven body passes through walls and men, so every tool checks the ground it will use and stays on it. Mission locks are read by the tool itself, because a driven animation ignores them. One owner, and the order he had comes back.
+3. **Only then: when should he choose it?** That is stream B's question, on what he perceives.
+
+**"It moved him" is judged by where he ends:** is he protected there, can he fight from there, is he within his leash, and does he come back when the reason is gone.
+
+**What stays as it is.** Orders, then formation, then initiative. Mission locks. No knowledge he has not perceived: he rounds a corner because he heard or saw something beyond it, or because it lies on his way with an enemy known near. No animation faster than it plays, no turn faster than a player's, no aiming for him. And the charter's line on squads: one soldier taking a corner well is in scope. Two soldiers assigned to clear a house is a squad plan, and stays out unless the maintainer moves that line.
+
+**Rejected before, read again.** What was turned down in the studies of the last weeks, by the kind of reason.
+
+| Tried | Turned down because | Kind of reason | Now |
+| --- | --- | --- | --- |
+| Braking an animation by script, and correcting a soldier's place more than once, at the edge of his cover ([record](../plans/cover_edge_response.md)) | Ruled out in the study's brief, before anything was measured | Scope, as then read | **The reason is gone.** It is A5's method |
+| A timed step to the side with a brake ([study](../research/cover_participation.md#the-animated-step-after-an-actual-approach)) | No dependable length: 0.4 m, 1.1 m, and five of 72 ran four metres when the brake came before the animation had begun. The ground was checked once and not reserved | He ended elsewhere, and a safety fault | **Again, by another method:** stop him by where he is, every frame, as the hop steers. The moving-start prototype stayed within 0.28 m of its checked ground in 3,586 takeovers. Reserving the ground stays a requirement |
+| The lean's own 0.17 m sideways step as a way to place him ([record](../plans/native_lateral_adjustment.md)) | "Movement with accumulating drift", left for a study of its own | He ended elsewhere | **Again,** in A5: drift is a thing to measure and correct |
+| The lean from standing | A larger leftover shift than kneeling, and the comparison of that study did not keep standing soldiers in a lean | He ended elsewhere, and the benchmark | **Again,** in A5 |
+| A higher kneel behind low cover ([record](../plans/fighting_from_cover.md)) | Gave up shots without a reliable gain in fully screened shooting | Benchmark | **Again,** as the stance that just clears the top, against measured wall heights |
+| A different spot at the same wall, tried at three depths ([study](../research/reachable_cover.md)) | 119 of 152 lasting screens against 23, but 4 m less progress in a minute, and no gain in survival shown | Benchmark, and he ended elsewhere | **Again, under B4.** The lost progress is a cost under a move order. With no order it is the behaviour asked for |
+| The step out of a squadmate's line of fire, experimental and off | Waits for a comparison on crossing scenes that was never run. It is carried by a `doMove` of 2 m to the side, 1.7 to 2.5 s from rest | Not judged | **Again** once the driven step exists: the same decision with a faster body |
+| A walk to the edge and the lean after it | `moveTo` ignores a goal nearer than a metre | Engine fact | **Stands, and is the argument for the driven step** |
+| `AdjustR` and `AdjustL` given as actions | Seven seconds without fire, movement or a change of stance | Engine fact | Stands. The transition played directly is the way in use |
+| Placing him with `switchMove` | Seen on one machine only, and a jump | Locality, and it is not a movement | Stands |
+| Firing during a driven run | The run animation forbids it | Engine fact, for the run | Stands for the run. **Not known for the slow step with the rifle up:** the first thing to measure |
+| CARELESS for a whole walk; writing his destination every frame; making him forget the enemy ([record](../plans/steady_travel.md)) | Can stay with him for good after a transfer and cannot be told from a mission's own; overwritten at 60 frames a second; throws away what he knows | Mission compatibility, engine, perceived knowledge | Stand. These are the reasons that should close a way |
+| A hop under a roof, on a floor, a bridge or a pier | The check cannot prove the ground | Safety | Stands until the check can. The work is on the check, not on the rule |
+| Stepping over a low wall | "Low": nobody has looked at it | Not judged | A mission for the maintainer to watch |
+
+**What changes in the plan.** Assignment 4 measures the step as a tool, not only as a way into the lean: to the side and back in each stance, whether he can fire during it, how near to a mark it ends, and what Arma does with him afterwards. It delivers a mission to watch with its numbers. C3 gets lanes at a corner and at a doorway. Nothing else is added to the first round: the corner and the doorway wait for what the step turns out to be.
 
 ### B. Decisions: fight from cover, and cover to cover
 
@@ -77,7 +133,7 @@ A first statement for the maintainer to correct, not a design.
 | --- | --- | --- |
 | C2 | **Funnel records, stage 1:** the run to cover, end to end ([design](../plans/funnel_logging.md)) | A2 is the first feature that needs the time to the first metre. Lands before A2 starts |
 | C1 | **Comparing a dev feature with itself switched off, in one command,** and the standard panel as a preset. Also the release guard: the harness refuses a release heading in the changelog while a dev feature exists | `ab` gives a forced setting to both sides today, so every such comparison needs a hand-edited checkout |
-| C3 | **A scene with cover every 10 to 20 m, and the dry runs on a real map** | The panel's scenes have 45 to 50 m between covers. B4 cannot show there, and A2's ground check has only seen flat lanes |
+| C3 | **A scene with cover every 10 to 20 m, lanes at a corner and at a doorway, and the dry runs on a real map** | The panel's open scenes have 45 to 50 m between covers. Its village has streets and houses, and no record of what the body does at them. B4 and A6 cannot show there, and A2's ground check has only seen flat lanes |
 
 ### D. Branches that wait
 
@@ -101,7 +157,7 @@ Four assignments, each a Claude session, on the maintainer's word. They touch di
 | 1 | **Body.** A1, then A2, behind `bcombat_dev_body` | The hop and the cover move. Starts with A1 while assignment 2 builds the records, takes A2 up when they are in | A handoff for each: tests, the fight run with the switch on against off, the funnel |
 | 2 | **Records.** C2, then C1 | Logging in the mod, `tools/` | Stage 1 merged, then the one-command comparison and the release guard |
 | 3 | **Blind holds.** B2's groundwork: the count and the engine probe | `docs/research/` only | A report that says where the chances are, and a draft plan for B2 |
-| 4 | **The body at his cover.** A5's measurement | `docs/research/` only | A report with the times, the placement a driven step reaches and what shows in each pose, and a method to build |
+| 4 | **The body at his cover.** A5's measurement, taken as the first entries of [A6](#a6-a-toolkit-for-moving-round-structures-and-ground)'s catalogue: the driven step to the side and back in each stance | `docs/research/` only | A report with the times, whether he can fire during a step, the placement a driven step reaches and what shows in each pose, a mission in which the maintainer can watch each, and a method to build |
 
 - **Assignments 1 and 2 meet in the run to cover.** The records land first. A1 is small enough not to wait.
 - **The second implementer, for B2,** starts when assignments 3 and 4 have reported. B4's design follows. Who builds A5 is settled then: it sits in the hold, which is that implementer's module.
@@ -130,6 +186,7 @@ Four assignments, each a Claude session, on the maintainer's word. They touch di
 - The word to start the four assignments.
 - Whether [B4 in a few lines](#b4-in-a-few-lines) says what is wanted, above all the part on YELLOW and RED.
 - The name and place of dev features in the menu. Taken here as a section of its own, `bCombat Dev`, with every entry labelled `Dev:`.
+- Which mods showed the behaviour the maintainer has in mind, if they are for Arma 3. How they drive the body is worth reading before assignment 4 measures.
 
 **A release to aim at,** the maintainer's to call: v1.30 when the body line is done and its dev feature is dissolved into the mod.
 
@@ -142,3 +199,4 @@ Each with where it stands: the [second version of the position comparison](body_
 - **24 December 2026.** Written as a proposal.
 - **24 December 2026, after the maintainer's answers.** Master played and accepted. Dev features replace "an experimental setting a feature". B1 set aside, B2 first, B4 added as the goal of the stream, B3 lowered. The waiting branches and the real-server checks deferred until after this round. The grid of odds is dropped with B1. Sessions are Claude's.
 - **24 December 2026, later.** A5 added at the maintainer's request: fighting from cover by lean, stance and a driven sidestep, with a measurement as its first step and a fourth assignment for it.
+- **24 December 2026, later still.** A6 added at the maintainer's request: a toolkit for moving a soldier round structures and ground, as a standing aim, with the ways rejected before read again. Rule 6 added: in the body line a benchmark that shows nothing, or a soldier who ended elsewhere, closes nothing by itself. Assignment 4 and C3 widened.
