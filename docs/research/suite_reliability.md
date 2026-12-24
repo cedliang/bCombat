@@ -4,7 +4,7 @@
 
 ## Answer
 
-> **Updated on 25 December 2026** on branch `claude/steady_tests`. The seven tests that still failed by turns are traced and [repaired](#full-runs-of-25-december). Six were faults of the fixture, none of load.
+> **Updated on 25 December 2026** on branch `claude/steady_tests`. The tests that still failed by turns are traced and [repaired](#full-runs-of-25-december): eight tests, each a fault of its fixture, none of load. After it 10 of 10 full runs passed, where 17 of 36 had been red the day before.
 
 > **Updated on 23 December 2026** on branch `claude/test_reliability` (addon v1.29 plus one fix). The tests below that failed by turns with an unknown or unfixed cause are explained in [late orders](late_orders.md): `test_attack_cover`, `test_hc_locality`'s hand-back and edge start, `test_initiative` and `test_cover_launch_waypoints`, and also `test_lean` and `test_edge_response`. Statements that no longer hold are marked *(updated)*. The counts here are the original ones.
 
@@ -271,7 +271,7 @@ The three failures of the last column, none of them the old ones:
 - `test_hc_locality` "observed a real stride before transfer", once. An old failure, in the archive too. Not studied.
 - `test_hc_locality` "LOF fire task should enter LOF-inhibited state before HC transfer", once, and once before. Not studied.
 
-**Still open** *(those named here are settled [on 25 December](#full-runs-of-25-december), except `test_halt_position` and `test_cover_followers`)*. `test_peek_arrival` is the next one to look at. On the headless-client shard it failed 2 of 3 runs on v1.29 and 8 of 19 missions on the branch, with "fire handoff" on one of its lanes. The branch does not touch what it tests. Other runs of that night, on v1.29 and on master, also saw `test_halt_position` ("the wall should screen the actual torso", "opening fixture needs a fresh personal view"), `test_cover_followers` ("brief follower also started") and `test_c3_hop_guards` G9 ("squad leader should assign ATTACK before cover hop") fail now and then. None of these was studied here.
+**Still open** *(those named here are settled [on 25 December](#full-runs-of-25-december), except `test_cover_followers`)*. `test_peek_arrival` is the next one to look at. On the headless-client shard it failed 2 of 3 runs on v1.29 and 8 of 19 missions on the branch, with "fire handoff" on one of its lanes. The branch does not touch what it tests. Other runs of that night, on v1.29 and on master, also saw `test_halt_position` ("the wall should screen the actual torso", "opening fixture needs a fresh personal view"), `test_cover_followers` ("brief follower also started") and `test_c3_hop_guards` G9 ("squad leader should assign ATTACK before cover hop") fail now and then. None of these was studied here.
 
 ### Full runs of 25 December
 
@@ -279,25 +279,26 @@ The three failures of the last column, none of them the old ones:
 
 **Rate before.** The history files of all checkouts on the host hold 53 full runs with a headless client in the 72 hours before this work. 29 were red, some of them for faults of a branch in work. In the last 24 of those hours it was 17 of 36.
 
-**Rate after.** @@AFTER@@
+**Rate after.** Ten full runs at once (`--hc -j auto --repeat 10`) beside three other contributors' runs: 9 passed, and `test_halt_position` failed once. With that test repaired too, ten more: **10 of 10 passed**, 1,060 tests, no script error. Ten runs exclude a rate above one in four, not a small one: something new once in twenty suites is to be expected.
 
 **No failure went with load or long frames.** What decided was the kind of server. **A server without a client runs at 30 frames a second, the three shards with a headless client at some 900**, because nothing caps them. Some faults show only at one of the two. A replay with `-k` alone puts a test on a mission of its own, at 30 frames, and then "it passed alone" says nothing about a test of a client shard. The replays here ran with `--fixed-shards` ([how](#judging-a-full-run)).
 
 | Test, check | Seen | Cause | Repair | After |
 | --- | --- | --- | --- | --- |
 | `test_peek_arrival`, sibling and coast fire handoff | 4 of 22 full runs on client shards, none of 77 at 30 frames. Replay: 2 of 24, 4 of 30 | The soldier was set down in his stride and coasted up to 1.5 m: past the container's end, or more than 0.8 m from his spot, where the look rightly ends | He is set down standing, without speed | 40 of 40 |
-| `test_opening`, move away on the replacement order | 3 of 53. Replay: 3 of 130 | A danger event just before the order had turned the look into ordinary fire, or Arma halted him some 8 s to shoot at the enemy he now saw | No danger events in the fixture (`disableAI "FSM"`), and the enemy is dead before he is asked to walk | @@OP@@ |
+| `test_opening`, move away on the replacement order | 3 of 53. Replay: 3 of 130 | A danger event just before the order had turned the look into ordinary fire, or Arma halted him some 8 s to shoot at the enemy he now saw | No danger events in the fixture (`disableAI "FSM"`), and the enemy is dead before he is asked to walk | 100 of 100 |
 | `test_cover_intents` I7, protection at the end | 2 of 38. Replay: 1 of 120 | He stops up to 0.7 m from his spot, and the spot was 0.5 m from the fence's end ([below](#what-it-says-about-the-mod)) | A second fence continues the first, for this case only | 60 of 60, one of them 0.73 m off |
 | `test_c3_hop_guards` G8, "no room to blend" | 3 full runs. Replay: 2 of 40 | The hop was laid while he still turned onto his way (facing 63°, running 67° for a goal at 115°) | It waits until he runs where he faces and lays the hop off his real course, at the same angle and length | 60 of 60 |
 | `test_c3_hop_guards` G9, "should assign ATTACK" | 2 full runs | Arma did not give this squad the `ATTACK` the case needs | Up to three fresh squads, each on its own ground. None of the three getting it still fails | 60 of 60, all with the first squad |
-| `test_fallback_scope` F6 | 1 of 30 | With bCombat off, one squad fired its first round later than the 14 s watched | The watch goes on, up to 45 s, while a squad has not fired | @@FB@@ |
+| `test_fallback_scope` F6 | 1 of 30 | With bCombat off, one squad fired its first round later than the 14 s watched | The watch goes on, up to 45 s, while a squad has not fired | 60 of 60 |
 | `test_hc_locality`, "a real stride before transfer" | about 4. Replay: 1 of 40 | Arma did not set off on the walk along the wall before bCombat gave it up after 4 s | Up to three walks. Each must be decided again by bCombat | 59 of 59 |
-| `test_settings_init`, "force override … by InitPost" | Replay of `test_opening`'s shard: 1 of 40 | The test's script had started before the mission's soldiers were initialised, and read the value too early | It waits for the reading that the soldier's own `InitPost` takes | @@SI@@ |
+| `test_settings_init`, "force override … by InitPost" | Replay of `test_opening`'s shard: 1 of 40 | The test's script had started before the mission's soldiers were initialised, and read the value too early | It waits for the reading that the soldier's own `InitPost` takes | 40 of 40 |
+| `test_halt_position`, "a fresh personal view" | 1 of the first ten full runs here. Alone: 1 of 80 | His eye passes the wall's end by a few millimetres, and a man who aims at what he sees holds it 8 mm further out. If he loses sight as the wall appears, he never finds it again | The wall is taken away, he sees the enemy, it is set up again, up to four times. It also waits until his torso is behind it | 80 of 80 |
 
 **Left as they are:**
 
 - `test_c3_hop_guards` G9, "must not teleport" (steps of 1.42 m and 2.20 m, twice in selected runs). Arma sets about 4 of 882 soldiers back some 2 m after a hop hands `MOVE` back under an `ATTACK`. It is a fact about the mod and the engine, so the check stays.
-- `test_hc_locality`, "LOF-inhibited state before HC transfer" (2 to 3 times in 72 hours). Not reproduced: 504 of 504 soldiers of a probe were inhibited within 0.2 s, and 100 replays did not show it. The message now prints what held him.
+- `test_hc_locality`, "LOF-inhibited state before HC transfer" (2 to 3 times in 72 hours). Not reproduced: 504 of 504 soldiers of a probe were inhibited within 0.2 s, and 99 replays did not show it. The message now prints what held him.
 - `test_opening`, "standing contact seen before the wall appears" (one mission). Not reproduced. The message now prints his knowledge, the visibility and what stands in the way.
 - The drag pose. 6 of 2,766 missions on the host, none in a full run of these days. The replay of `test_hc_locality` met one, and both its tests failed.
 
@@ -321,7 +322,7 @@ For review. No timeout was widened and no check accepts an outcome it rejected b
 6. **`test_hc_locality` edge lane** (`7cedb63`). The single lane handed to the headless client moved from (1060, 1050) to (250, 7650). The lanes of `test_edge_response`, which uses the same fixture, did not move. The checks are the same.
 7. **`test_c3_hop_guards` G2 reads** (`3be5a9f`). Two reads of a refused plan take a default instead of a missing key. The same checks still fail, now without script errors.
 
-8. **`test_fallback_scope` F6, `test_c3_hop_guards` G9 and `test_hc_locality`'s edge walk** *(25 December)* wait longer for something Arma does, or give it another squad or another walk. What bCombat must do in them is unchanged.
+8. **`test_fallback_scope` F6, `test_c3_hop_guards` G9, `test_halt_position` and `test_hc_locality`'s edge walk** *(25 December)* wait longer for something Arma does, or give it another squad or another walk. What bCombat must do in them is unchanged.
 9. **`test_cover_intents` I7** *(25 December)* protects 3 m more of the lane. The check that he is protected where he stops is the same.
 10. **`test_opening`** *(25 December)* no longer covers an order in the middle of a danger event. It never asked for that on purpose.
 
