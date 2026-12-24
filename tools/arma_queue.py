@@ -13,6 +13,8 @@ and no estimate. Use `run` for the rest:
                                   The place is held until it ends. A Headless Client is a process too.
     run --alone -- COMMAND        Nothing else of ours runs meanwhile. For measuring the machine.
     run --quiet -- COMMAND        Others start only while the machine stays calm. For a run whose timing matters.
+    run --background -- COMMAND   For work that can wait. It starts servers only while nobody else waits for room, leaves
+                                  room for the next ordinary run, and lets others pass at every server.
     run -- COMMAND                From a checkout older than this queue: wait for a turn, then let its harness start servers
                                   by its own rule. Start it with a current checkout's arma_queue.py, from the old one.
 
@@ -59,7 +61,8 @@ def cmd_run(args) -> int:
     if not command:
         raise RuntimeError("Say what to run: arma_queue.py run [options] -- COMMAND")
     env = dict(os.environ)
-    for key, value in (("SESSION", args.session), ("LABEL", args.label), ("QUIET", "1" if args.quiet else None)):
+    for key, value in (("SESSION", args.session), ("LABEL", args.label), ("QUIET", "1" if args.quiet else None),
+                       ("BACKGROUND", "1" if args.background else None)):
         if value:
             env[f"BCOMBAT_ARMA_{key}"] = value
     turn = not args.servers and not args.alone
@@ -73,7 +76,7 @@ def cmd_run(args) -> int:
               file=sys.stderr)
     session = args.session or os.environ.get("BCOMBAT_ARMA_SESSION") or sched.checkout_of(Path.cwd())
     gate = sched.Admission(session=session, label=args.label or " ".join(command))
-    gate.quiet = gate.quiet or args.quiet
+    gate.quiet, gate.background = gate.quiet or args.quiet, gate.background or args.background
     what = "the machine to itself" if args.alone else "its turn" if turn else f"{args.servers} server processes"
     print(f"[queue] Waiting for {what}. See arma_queue.py status.", file=sys.stderr, flush=True)
     # A turn stands for the first server and its client. What the old harness adds is counted by the slots it takes.
@@ -115,17 +118,28 @@ def arma_processes():
     return count, pages * os.sysconf("SC_PAGE_SIZE") / sched.GIB
 
 
-def room_left(reading, tickets, limits, costs, now):
-    """(how many more plain servers would start at once, what stops the next one)."""
-    one, count = costs.cores("", 1), 0
-    most = (reading.capacity.most if limits.servers is None else limits.servers) - sum(t.count for t in tickets if not t.placeholder)
+def room_left(reading, tickets, limits, costs, now, kind=None, processes=1, world="VR"):
+    """(how many more servers of a kind would start at once, what stops the next one)."""
+    one, count = costs.cores(kind or "", processes), 0
+    by_hand = None if limits.servers is None else limits.servers - sum(t.count for t in tickets if not t.placeholder)
     while True:
-        verdict = sched.blocked(count + 1, one * (count + 1), costs.memory(), reading, tickets, limits, costs, now)
-        if not verdict and count >= most:
+        verdict = sched.blocked((count + 1) * processes, one * (count + 1), costs.memory(world, kind), reading, tickets, limits, costs, now)
+        if not verdict and by_hand is not None and (count + 1) * processes > by_hand:
             verdict = "servers", "that is as many as may be up"
         if verdict:
             return count, verdict
         count += 1
+
+
+def side_by_side(reading, tickets, limits, costs, kind, processes, world):
+    """(how many of a kind the machine would hold once they are up, with what is up now, and whether memory or CPUs end it)."""
+    capacity = reading.capacity
+    reserve = capacity.reserve if limits.reserve_gib is None else limits.reserve_gib * sched.GIB
+    memory = max(0, capacity.available - reading.owed - reserve) / (costs.memory(world, kind) * processes)
+    busy = max(reading.busy or 0, sum(t.usual() for t in tickets))
+    mean = costs.mean_cores(kind, processes) or costs.cores(kind, processes)
+    cpu = max(0.0, limits.cpu_share * capacity.cpus - busy) / max(mean, 0.01)
+    return (int(memory), "memory") if memory <= cpu else (int(cpu), "CPUs")
 
 
 def look(gate):
@@ -150,20 +164,24 @@ def look(gate):
             return "up"
         return "booting" if now - t.since < limit else "overdue"
 
+    kinds = [{"kind": kind, "processes": n, "world": world, "now": room_left(reading, tickets, in_force, costs, now, kind, n, world)[0],
+              "side_by_side": side, "ends_at": why}
+             for kind, n, world in costs.kinds()[:4]
+             for side, why in [side_by_side(reading, tickets, in_force, costs, kind, n, world)]]
     held = [t for one in tickets if not one.placeholder for t in (one, *one.subs)]
     return {
         "machine": {"cpus": capacity.cpus, "busy": reading.busy, "pressure": reading.pressure, "total": capacity.total,
-                    "available": capacity.available, "process": costs.memory(),
+                    "available": capacity.available, "owed": reading.owed, "process": costs.memory(),
                     "reserve": capacity.reserve if limits.reserve_gib is None else int(limits.reserve_gib * sched.GIB)},
         "limits": {k: getattr(in_force, k) for k in ("cpu_share", "pressure", "servers", "reserve_gib")},
         "by_hand": sched.read_json(gate.records / "limits.json", {}),
-        "room": {"servers": room, "stopped_by": stop[0], "detail": stop[1]},
+        "room": {"servers": room, "stopped_by": stop[0], "detail": stop[1], "kinds": kinds},
         "held": [{"processes": t.count, "state": state(t), "seconds": now - t.about.get("since", t.since), "ticket": t.name,
-                  "inside": t.name.startswith("sub-"), **{k: t.about.get(k) for k in ("session", "label", "run", "pid", "old", "quiet")}}
+                  "inside": t.name.startswith("sub-"), **{k: t.about.get(k) for k in ("session", "label", "run", "pid", "old", "quiet", "background")}}
                  for t in held],
         "waiting": [{"processes": e.get("need"), "seconds": now - e.get("asked", now), "why": e.get("why"),
                      "detail": e.get("detail"), "first": bool(e.get("place")),
-                     **{k: e.get(k) for k in ("session", "label", "run", "pid", "alone", "quiet")}} for e in waiting],
+                     **{k: e.get(k) for k in ("session", "label", "run", "pid", "alone", "quiet", "background")}} for e in waiting],
     }
 
 
@@ -184,28 +202,34 @@ def show(state, arma) -> str:
     out.append(f"Machine  {machine['cpus']} CPUs, {busy} in use, new servers up to {limits['cpu_share']:.0%}. "
                f"CPU pressure {pressure}, limit {limits['pressure']:.0%}.")
     out.append(f"         {gib(machine['available'])} of {gib(machine['total'])} GiB available, {gib(machine['reserve'])} kept back, "
-               f"{gib(machine['process'])} for each new server process.")
+               f"{gib(machine['process'])} for each new server process of an unknown kind.")
+    if machine["owed"] >= sched.GIB / 10:
+        out.append(f"         {gib(machine['owed'])} of the available will go back to running servers whose pages were moved to swap.")
     if state["by_hand"]:
         out.append(f"         Set by hand: {', '.join(f'{k} {v}' for k, v in state['by_hand'].items())}")
     room = state["room"]
     out.append(f"Room     for {room['servers'] or 'no'} more server processes. {room['servers'] + 1} would wait: {room['detail']}.")
+    if any(k["now"] or k["side_by_side"] for k in room["kinds"]):
+        out.append("         By kind, at once and side by side: " + ", ".join(
+            f"{k['kind']}{' with client' if k['processes'] > 1 else ''} {k['now']} and {k['side_by_side']} ({k['ends_at']})" for k in room["kinds"]) + ".")
     rows = {}
     for t in state["held"]:
         key = (t["session"], t["run"] or t["pid"], t["label"], t["state"], t["inside"])
-        row = rows.setdefault(key, {"count": 0, "tickets": 0, "seconds": 0, "old": t["old"], "quiet": t["quiet"]})
+        row = rows.setdefault(key, {"count": 0, "tickets": 0, "seconds": 0, "old": t["old"], "quiet": t["quiet"],
+                                    "background": t["background"]})
         row["count"], row["tickets"] = row["count"] + t["processes"], row["tickets"] + 1
         row["seconds"] = max(row["seconds"], t["seconds"])
     total = sum(t["processes"] for t in state["held"] if not t["inside"] and t["state"] != "alone")
     out.append(f"Held     {total} server processes. {arma[0]} Arma processes are up and take {arma[1]:.1f} GiB."
                + (" A warm pool or something outside the queue started the others." if arma[0] > total else ""))
     for (session, _, label, kind, inside), row in rows.items():
-        marks = [kind, *(["quiet"] if row["quiet"] else []), *(["older checkout"] if row["old"] else [])]
+        marks = [kind, *(["quiet"] if row["quiet"] else []), *(["background"] if row["background"] else []), *(["older checkout"] if row["old"] else [])]
         count = "all" if kind == "alone" else row["count"]
         out.append(f"  {'  in it ' if inside else ''}{count!s:>3} {', '.join(marks):<8} {span(row['seconds']):>7}  {name(session):<26} "
                    f"{sched.short(label or '?', 80)}")
     out.append(f"Waiting  {len(state['waiting'])}")
     for place, e in enumerate(state["waiting"], 1):
-        marks = [*(["alone"] if e["alone"] else []), *(["quiet"] if e["quiet"] else [])]
+        marks = [word for word in ("alone", "quiet", "background") if e[word]]
         out.append(f"  {place:>2}. {e['processes']} {'process' if e['processes'] == 1 else 'processes'}{', ' * bool(marks)}{', '.join(marks)}, "
                    f"{span(e['seconds'])}  {name(e['session'])}: {sched.short(e['label'] or '?', 80)}")
         out.append(f"      {e['why']}: {e['detail']}")
@@ -279,12 +303,17 @@ def sum_up(entries, now, since, cpus, alive=()) -> dict:
         row["waits"] += [] if e.get("inside") else [e.get("waited", 0)]
     for a, b, n, session in places:
         sessions[session]["hours"] += (b - a) * n / 3600
-    rates = [e["rate"] for e in ended.values() if "rate" in e]
+    rates, slow = [e["rate"] for e in ended.values() if "rate" in e], {}
+    for e in ended.values():
+        if "rate" in e:
+            row = slow.setdefault(e.get("kind", ""), [0, 0])
+            row[0], row[1] = row[0] + (e["rate"] < 0.9), row[1] + 1
     first = min((e["t"] for e in entries), default=now)
     return {"from": first, "to": now, "covers": now - max(since, first), "busy": busy / all_ticks if all_ticks else None,
             "arma_share": sum(e.get("cpu_s", 0) for e in ended.values()) / max(1.0, (now - first) * cpus),
             "servers": sum(map(servers, starts)), "mean_up": area / max(1.0, now - first), "most_up": most,
             "lost": lost, "waits": sorted(waits), "waited_for": by_reason, "slow": sum(r < 0.9 for r in rates), "rated": len(rates),
+            "slow_kinds": {k: row for k, row in slow.items() if row[0]},
             "sessions": {s: {**row, "runs": len(row["runs"]), "waited": median(row["waits"] or [0])} for s, row in sessions.items()}}
 
 
@@ -307,7 +336,9 @@ def cmd_usage(args) -> int:
     print(f"Servers  {total['servers']} started, {total['mean_up']:.1f} processes up on average, {total['most_up']} at most"
           + (f", {total['lost']} ended without a word" if total["lost"] else ""))
     if total["rated"]:
-        print(f"Rate     {total['slow']} of {total['rated']} ran a test below 90% of their frame rate")
+        print(f"Rate     {total['slow']} of {total['rated']} ran a test below 90% of their frame rate"
+              + (": " + ", ".join(f"{kind} {n} of {of}" for kind, (n, of) in sorted(total["slow_kinds"].items(), key=lambda kv: -kv[1][0]))
+                 + ". A kind that is nearly always slow is too much for one server, whatever else runs" if total["slow"] else ""))
     if waits:
         print(f"Waits    median {span(median(waits))}, one in ten over {span(waits[len(waits) * 9 // 10])}, longest {span(waits[-1])}")
     reasons = sorted(total["waited_for"].items(), key=lambda kv: -kv[1])
@@ -346,8 +377,8 @@ def cmd_limits(args) -> int:
     print(f"CPU share that may be filled   {limits.cpu_share:.0%}")
     print(f"CPU pressure that stops starts {limits.pressure:.0%}")
     print(f"Memory kept back               {capacity.reserve / sched.GIB if limits.reserve_gib is None else limits.reserve_gib:.1f} GiB")
-    print(f"Server processes at most       {capacity.most if limits.servers is None else limits.servers}"
-          + (" (paused: nothing new starts)" if limits.servers == 0 else ""))
+    print("Server processes at most       " + ("no number: memory and CPUs, by what each kind took" if limits.servers is None else
+                                               f"{limits.servers}" + " (paused: nothing new starts)" * (limits.servers == 0)))
     print(f"Set by hand: {', '.join(f'{k} {v}' for k, v in kept.items())}. Undo with --clear." if kept else
           "Nothing is set by hand. The rest is measured on this machine.")
     return 0
@@ -365,6 +396,7 @@ def main(argv=None) -> int:
     run.add_argument("--servers", type=int, metavar="N", help="server processes, clients included, to hold for the command")
     run.add_argument("--alone", action="store_true", help="run with nothing else of ours on the machine")
     run.add_argument("--quiet", action="store_true", help="keep the machine calm while the command runs")
+    run.add_argument("--background", action="store_true", help="start servers only while nobody else waits, and let others pass")
     run.add_argument("--session", help="whose turn it uses, by default the checkout's (also $BCOMBAT_ARMA_SESSION)")
     run.add_argument("--label", help="what the status calls it, by default the command line")
     run.add_argument("command", nargs=argparse.REMAINDER)
@@ -389,6 +421,8 @@ def main(argv=None) -> int:
         args.command = args.command[1:] if args.command[:1] == ["--"] else args.command
         if args.servers is not None and args.servers < 1 or args.servers and args.alone:
             parser.error("--servers takes a number from 1, and not together with --alone")
+        if args.background and (args.alone or args.quiet):
+            parser.error("--background gives way to others, --alone and --quiet hold them back")
     try:
         return args.func(args)
     except KeyboardInterrupt:

@@ -10,10 +10,12 @@ On disk, in /tmp/bcombat-workers-<uid>. Checkouts of different age share these f
     slot-*    a ticket, [processes, booting] and nothing else, locked by its holder for life. Unlocked means abandoned
     line/     unknown to checkouts from before this queue, which never look here
       wait-*  a request in the line, locked by its waiter
+      later-* the same from a background run. Checkouts from before that class do not look for it and never wait behind it
       about-* who holds the ticket of that name and what it is expected to take
       turn-*  a command of an older checkout that has had its turn; its harness takes slots by the old rule
       sub-*   a server started inside a place held for a whole command, already counted by that place's slot
       pulse   CPU readings of the last seconds, so that a new arrival need not measure first
+      swapped what running servers have in swap, read every few seconds by whoever looks first
 
 The objects in line/ may gain keys. Readers ignore what they do not know and do without what is missing. The order of the
 line is a courtesy between versions; room is checked again under the gate by whoever starts something.
@@ -52,6 +54,8 @@ PLACE_AFTER = 60.0
 SILENT_AFTER = 30.0
 # Without memory for one server on an otherwise empty queue, give up after this long.
 HOPELESS_AFTER = 60.0
+# Seconds one reading of the servers' swapped pages serves everybody. It looks at every process of the machine.
+SWAP_EVERY = 5.0
 LOG_BYTES = 16 * 1024**2
 
 
@@ -104,16 +108,25 @@ class Capacity:
 
     @property
     def most(self):
-        """Server processes nobody should pass, whatever the measurements say."""
+        """The number checkouts from before the queue stop at. A run that is alone takes this many places to keep them out.
+        Admission counts no processes: a cheap server and a fight are told apart by what their kind has cost."""
         return max(1, self.cpus * 5 // 2)
 
     @property
     def live(self):
-        return max(1, min(self.most, (self.total - self.reserve) // self.process))
+        """Server processes the memory would hold if nothing else needed any."""
+        return max(1, (self.total - self.reserve) // self.process)
+
+    @property
+    def spare(self):
+        """Processes a background run leaves room for, so that an ordinary command finds a place without waiting for an end.
+        On 32 CPUs that is a server with its client, or the two sides of a comparison."""
+        return max(1, self.cpus // 16)
 
     @property
     def automatic(self):
-        return max(1, min(self.live, (self.available - self.reserve) // self.process))
+        """How many missions to share work out over, before anything is known of their cost."""
+        return max(1, min(self.most, (self.available - self.reserve) // self.process))
 
 
 def private_dir(path):
@@ -190,6 +203,7 @@ class Machine:
 
     now = staticmethod(time.time)
     sleep = staticmethod(time.sleep)
+    proc, block = Path("/proc"), Path("/sys/block")
 
     def resources(self):
         return resources()
@@ -205,6 +219,34 @@ class Machine:
             return float(Path(f"/proc/pressure/{kind}").read_text().split()[1].partition("=")[2]) / 100
         except (OSError, ValueError, IndexError):
             return None
+
+    def swapped(self):
+        """(bytes that running Arma servers have in swap, share of swapped bytes that swap itself keeps in memory).
+
+        Compressed swap is memory: zram, or zswap in front of a disk. A page there still takes a third or so of its size,
+        and all of it again once it is needed. On a disk it takes nothing until then."""
+        servers = kept = 0
+        try:
+            memory = {k: int(v.split()[0]) * 1024 for k, _, v in
+                      (line.partition(":") for line in (self.proc / "meminfo").read_text().splitlines()) if v.split()}
+            used = memory.get("SwapTotal", 0) - memory.get("SwapFree", 0)
+            if used <= 0:
+                return 0, 0.0
+            kept = memory.get("Zswap", 0)
+            for line in (self.proc / "swaps").read_text().splitlines()[1:]:
+                name = Path(line.split()[0]).name
+                if name.startswith("zram"):
+                    kept += int((self.block / name / "mm_stat").read_text().split()[2])
+        except (OSError, ValueError, IndexError):
+            return 0, 0.0
+        for folder in self.proc.glob("[0-9]*"):
+            try:
+                if (folder / "comm").read_text().strip() == "arma3server_x64":
+                    servers += next(int(line.split()[1]) * 1024 for line in (folder / "status").read_text().splitlines()
+                                    if line.startswith("VmSwap:"))
+            except (OSError, ValueError, IndexError, StopIteration):
+                continue
+        return servers, min(1.0, kept / used)
 
     def holders(self):
         """Which process holds the lock on which file, by inode. This names holders whatever version they run."""
@@ -229,11 +271,13 @@ class Machine:
 
 @dataclass(frozen=True)
 class Reading:
-    """The machine at one look. `busy` is CPUs in use over up to ten seconds."""
+    """The machine at one look. `busy` is CPUs in use over up to ten seconds. `owed` is memory that running servers will want
+    back from swap: the machine calls it available, and it is not."""
     capacity: Capacity
     busy: float | None = None
     pressure: float | None = None
     memory_pressure: float | None = None
+    owed: int = 0
 
 
 @dataclass(frozen=True)
@@ -277,16 +321,46 @@ class Costs:
                     break
         return out
 
-    def memory(self, world="VR"):
-        """Bytes per process: the largest of the recent ones and a little."""
-        seen = self._recent("gib", world=world)
-        return int(max(seen) * 1.05 * GIB) if len(seen) >= self.ENOUGH else PROCESS_BYTES
+    def memory(self, world="VR", kind=None):
+        """Bytes per process: the largest of the recent ones of this kind, or of the world while the kind is new, and a little."""
+        for match in ({"kind": kind, "world": world}, {"world": world})[kind is None:]:
+            seen = self._recent("gib", **match)
+            if len(seen) >= self.ENOUGH:
+                return int(max(seen) * 1.05 * GIB)
+        return PROCESS_BYTES
+
+    def shown_boot(self, processes):
+        """CPUs a server and its client take while they boot, or 0 until this host has shown it."""
+        boots = self._recent("boot_cores", servers=processes)
+        return round(median(boots), 2) if len(boots) >= self.ENOUGH else 0.0
+
+    def boot_cores(self, processes):
+        return self.shown_boot(processes) or PROCESS_CORES * processes
 
     def cores(self, kind, processes):
         """CPUs a server and its client take at their busiest: booting, or in this kind of run if that is more."""
-        boots, own = self._recent("boot_cores", servers=processes), self._recent("cores", kind=kind, servers=processes)
-        boot = median(boots) if len(boots) >= self.ENOUGH else PROCESS_CORES * processes
-        return round(max(boot, median(own) if own else 0), 2)
+        own = self._recent("cores", kind=kind, servers=processes)
+        return round(max(self.boot_cores(processes), median(own) if own else 0), 2)
+
+    def mean_cores(self, kind, processes):
+        """CPUs they take on average once they are up, or None for a kind this host has not run."""
+        own = self._recent("mean", kind=kind, servers=processes)
+        return round(median(own), 2) if own else None
+
+    def kinds(self):
+        """(kind, processes, world) of what ran here lately, newest first."""
+        return list(dict.fromkeys((one["kind"], one.get("servers", 1), one.get("world", "VR"))
+                                  for one in reversed(self.seen) if one.get("kind")))
+
+    def learned(self, one):
+        """The list with one more server in it. Each kind keeps its recent ones, so that a day of one kind forgets no other."""
+        kept, count = [], {}
+        for old in reversed([*self.seen, one]):
+            key = old.get("kind"), old.get("servers"), old.get("world")
+            count[key] = count.get(key, 0) + 1
+            if count[key] <= self.RECENT:
+                kept.append(old)
+        return kept[:self.KEEP][::-1]
 
     def boot_limit(self):
         """Seconds after which a ticket that still says it is booting no longer reserves anything."""
@@ -326,13 +400,22 @@ class Ticket:
             return 0, 0.0
         booting = self.booting and now - self.since < boot_limit
         cores = self.about.get("cores", self.count * PROCESS_CORES)
+        # The averages have seen as much of its boot as they are long. Booked in full as well, a run of short missions
+        # would count twice and fill a quarter of the machine.
+        seen = self.about.get("boot_cores", 0.0) * min(1.0, max(0.0, now - self.about.get("since", now)) / WINDOW)
         if self.subs:
             # Those started inside, and the rest of the place, or two half-started groups could each wait for the other.
             both = [one.coming(now, boot_limit) for one in self.subs]
             left = max(0, self.count - sum(one.count for one in self.subs)) if booting else 0
             return sum(p for p, _ in both) + left, sum(c for _, c in both) + left * cores / max(1, self.count)
         new = booting or not self.booting and now - self.since < WINDOW
-        return self.count if booting else 0, cores if new else 0.0
+        return self.count if booting else 0, max(0.0, cores - seen) if new else 0.0
+
+    def usual(self):
+        """CPUs it takes on average once up, as its kind has shown, whether or not it does at this moment. 0 if unknown."""
+        if self.subs:
+            return sum(one.usual() for one in self.subs)
+        return 0.0 if self.booting or self.placeholder else self.about.get("mean") or 0.0
 
 
 def who(about):
@@ -350,17 +433,17 @@ def blocked(need, cores, memory, host, tickets, limits, costs, now, *, waited=0.
         return "paused", "the queue is paused (arma_queue.py limits --clear)"
     if alone and live:
         return "empty", f"waits for {live} server process{'es' * (live > 1)} to end"
-    most = host.capacity.most if limits.servers is None else limits.servers
-    if live and live + need > most:
-        return "servers", f"{live} server processes hold a place, {most} may"
+    if limits.servers is not None and live and live + need > limits.servers:
+        return "servers", f"{live} server processes hold a place, {limits.servers} may"
     boot_limit = costs.boot_limit()
     coming = [t.coming(now, boot_limit) for t in others]
     booked = sum(processes * t.about.get("memory", memory) for t, (processes, _) in zip(others, coming))
     reserve = host.capacity.reserve if limits.reserve_gib is None else limits.reserve_gib * GIB
-    free = host.capacity.available - booked - reserve
+    free = host.capacity.available - booked - reserve - host.owed
     if need * memory > free:
         return "memory", (f"needs {need * memory / GIB:.1f} GiB and {max(0, free) / GIB:.1f} are free, beyond {reserve / GIB:.1f}"
-                          f" kept back and {booked / GIB:.1f} that booting servers will take")
+                          f" kept back and {booked / GIB:.1f} that booting servers will take"
+                          + (f". Running servers have pages in swap that will need {host.owed / GIB:.1f}" if host.owed >= GIB / 10 else ""))
     if live and (host.memory_pressure or 0) >= 0.10:
         return "memory", f"programs waited for memory in {host.memory_pressure:.0%} of the last ten seconds"
     if not cpu or not live and waited >= 3:
@@ -369,8 +452,10 @@ def blocked(need, cores, memory, host, tickets, limits, costs, now, *, waited=0.
         return "measuring", "reads how busy the machine is"
     share = limits.cpu_share if host.pressure is not None else min(limits.cpu_share, limits.BLIND_SHARE)
     room, new = share * host.capacity.cpus, sum(c for _, c in coming)
-    if host.busy + new + cores > room:
-        return "cpu", (f"needs {cores:.1f} CPUs. {host.busy:.1f} are in use and new servers will take {new:.1f}, of "
+    # A fight takes little until the squads meet. Counted by the moment alone, a second wave would start on top of the first.
+    busy = max(host.busy, sum(t.usual() for t in others))
+    if busy + new + cores > room:
+        return "cpu", (f"needs {cores:.1f} CPUs. {busy:.1f} are in use or soon will be and new servers will take {new:.1f}, of "
                        f"{room:.1f} that may be filled")
     if host.pressure is not None and host.pressure >= limits.pressure:
         return "pressure", (f"programs waited for a CPU in {host.pressure:.0%} of the last ten seconds, "
@@ -407,7 +492,7 @@ class Request:
             reading = gate.reading(now, costs)
             limits = Limits.load(gate.records / "limits.json")
             cores = [costs.cores(self.kind, n) for n in self.costs]
-            memory = costs.memory(self.world)
+            memory = costs.memory(self.world, self.kind)
             if gate.quiet or any(t.about.get("quiet") for t in tickets):
                 limits = limits.quiet()
             hold = gate.held(tickets)
@@ -429,13 +514,21 @@ class Request:
                 else:
                     verdict = blocked(self.need, sum(cores), memory, reading, tickets, limits, costs, now,
                                       waited=now - self.asked, alone=self.alone)
+                    if verdict is None and gate.background and any(not t.placeholder for t in tickets):
+                        spare = reading.capacity.spare
+                        less = blocked(self.need + spare, sum(cores) + costs.boot_cores(1) * spare, memory, reading, tickets,
+                                       limits, costs, now)
+                        if less:
+                            verdict = "spare", (f"a background run leaves room for {spare} more server process{'es' * (spare > 1)}. "
+                                                f"Counting {'them' if spare > 1 else 'it'}: {less[1]}")
             if verdict is None:
-                return self._admit(now, hold, cores, memory, reading, tickets)
+                return self._admit(now, hold, cores, memory, reading, tickets, costs)
             self.why, self.detail = verdict
-            if not ahead and not hold and not self.place and (self.alone or now - self.first_since >= PLACE_AFTER):
+            if not ahead and not hold and not self.place and not gate.background and \
+                    (self.alone or now - self.first_since >= PLACE_AFTER):
                 self._take_place(reading)
             if not self.file:
-                self.file = gate.create("wait-", folder=gate.line)
+                self.file = gate.create("later-" if gate.background else "wait-", folder=gate.line)
                 gate.log(now, "wait", servers=self.need, kind=self.kind, why=self.why)
             self._write(now)
             alive = any(not t.placeholder for t in tickets)
@@ -459,10 +552,11 @@ class Request:
             self.gate.remove(self.place)
             self.place = None
 
-    def _admit(self, now, hold, cores, memory, reading, tickets):
+    def _admit(self, now, hold, cores, memory, reading, tickets, costs):
         gate, out = self.gate, []
         for count, take in zip(self.costs, cores):
             about = {**gate.about(), "since": now, "servers": count, "cores": take, "memory": memory, "kind": self.kind,
+                     "boot_cores": costs.shown_boot(count), "mean": costs.mean_cores(self.kind, count),
                      "world": self.world, "alone": self.alone, "quiet": gate.quiet}
             if hold:
                 ticket = gate.create("sub-", [count, True], {**about, "hold": hold.name}, folder=gate.line)
@@ -478,7 +572,7 @@ class Request:
         up = sum(t.count for t in tickets if not t.placeholder and not t.alone)
         gate.log(now, "start", servers=self.need, kind=self.kind, waited=round(now - self.asked, 1),
                  waited_for={k: round(v, 1) for k, v in self.waited_for.items()}, up=up, turn=self.turn, alone=self.alone,
-                 inside=bool(hold), tickets={Path(t.name).name: n for t, n in zip(out, self.costs)})
+                 inside=bool(hold), background=gate.background, tickets={Path(t.name).name: n for t, n in zip(out, self.costs)})
         return out
 
     def close(self):
@@ -502,6 +596,9 @@ class Admission:
         self.label = short(label or os.environ.get("BCOMBAT_ARMA_LABEL") or
                            " ".join([Path(sys.argv[0]).name, *sys.argv[1:]]), 200)
         self.quiet = os.environ.get("BCOMBAT_ARMA_QUIET") == "1"
+        # Takes room only while nobody else waits for it. Each of its servers asks anew, so an ordinary run is next at the
+        # latest when one of them ends.
+        self.background = os.environ.get("BCOMBAT_ARMA_BACKGROUND") == "1"
         self.hold = os.environ.get("BCOMBAT_ARMA_HOLD", "")
         self.arrived = self.machine.now()
 
@@ -513,6 +610,9 @@ class Admission:
         A cost is the processes of one ticket: 1 for a server, 2 with a Headless Client. Waiting consumes no shard timeout.
         Do not keep a ticket that ends only once another is granted: two such programs would wait for each other for ever.
         `arma_queue.py run --servers N` holds the whole number from the start."""
+        if self.background and (self.quiet or mode.get("alone")):
+            raise RuntimeError("A background run gives way to the others, so it cannot hold them back: not with quiet, alone or "
+                               "twice the speed")
         request = Request(self, costs, kind=kind, world=world, **mode)
         try:
             while True:
@@ -555,17 +655,21 @@ class Admission:
             self.log(now, "end", ticket=Path(ticket.name).name, servers=count, kind=about.get("kind", ""),
                      held=round(now - about.get("since", now), 1), **took)
             if took.get("boot"):
+                up = now - about.get("since", now) - took["boot"]
                 learned = {"kind": about.get("kind", ""), "world": about.get("world", "VR"), "servers": count,
+                           "mean": round(max(0.0, took["cpu_s"] - took["boot_cpu"]) / up, 2)
+                           if up >= WINDOW and took.get("cpu_s") and took.get("boot_cpu") else None,
                            "boot": took["boot"], "cores": took.get("cores"),
                            "gib": round(took["gib"] / count, 3) if took.get("gib") else None,
                            "boot_cores": round(took["boot_cpu"] / took["boot"], 2) if took.get("boot_cpu") else None}
                 path = self.records / "costs.json"
-                write_json(path, (Costs(read_json(path)).seen + [learned])[-Costs.KEEP:])
+                write_json(path, Costs(read_json(path)).learned(learned))
 
     # The files ----------------------------------------------------------------------------------------------------------
 
     def about(self):
-        return {"session": self.session, "run": self.run, "label": self.label, "pid": os.getpid(), "quiet": self.quiet}
+        return {"session": self.session, "run": self.run, "label": self.label, "pid": os.getpid(), "quiet": self.quiet,
+                "background": self.background}
 
     def _about_path(self, name):
         return self.line / f"about-{name}"
@@ -651,7 +755,7 @@ class Admission:
     def waiting(self, now, tidy=True):
         """The requests in the line whose waiter is alive and looking."""
         out = []
-        for path, text, _ in self._locked(self.line.glob("wait-*"), tidy):
+        for path, text, _ in self._locked([*self.line.glob("wait-*"), *self.line.glob("later-*")], tidy):
             try:
                 entry = json.loads(text)
             except ValueError:
@@ -664,21 +768,23 @@ class Admission:
     def in_order(entries, tickets):
         """The line. First whoever already keeps older checkouts out, so that it cannot be passed again. Then sessions in
         turn: the next place goes to the one with the fewest server processes, and among equals to the one that has
-        waited longest since it last got a place. Within a session the run that came first goes first."""
-        holds, waiting = {}, {}
-        for t in tickets:
-            if not t.placeholder:
-                holds[t.session] = holds.get(t.session, 0) + (1 if t.alone else t.count)
+        waited longest since it last got a place. Within a session the run that came first goes first. Background runs come
+        after everyone else, in turn among themselves, and what they hold does not count against their session."""
         line = sorted((e for e in entries if e.get("place")), key=lambda e: e.get("asked", 0))
-        for e in sorted(entries, key=lambda e: (e.get("arrived", 0), e.get("asked", 0), e.get("name", ""))):
-            if not e.get("place"):
-                waiting.setdefault(e.get("session", ""), []).append(e)
-        while waiting:
-            session = min(waiting, key=lambda s: (holds.get(s, 0), min(e.get("asked", 0) for e in waiting[s]), s))
-            line.append(waiting[session].pop(0))
-            holds[session] = holds.get(session, 0) + line[-1].get("need", 1)
-            if not waiting[session]:
-                del waiting[session]
+        for later in (False, True):
+            holds, waiting = {}, {}
+            for t in tickets:
+                if not t.placeholder and bool(t.about.get("background")) == later:
+                    holds[t.session] = holds.get(t.session, 0) + (1 if t.alone else t.count)
+            for e in sorted(entries, key=lambda e: (e.get("arrived", 0), e.get("asked", 0), e.get("name", ""))):
+                if not e.get("place") and bool(e.get("background")) == later:
+                    waiting.setdefault(e.get("session", ""), []).append(e)
+            while waiting:
+                session = min(waiting, key=lambda s: (holds.get(s, 0), min(e.get("asked", 0) for e in waiting[s]), s))
+                line.append(waiting[session].pop(0))
+                holds[session] = holds.get(session, 0) + line[-1].get("need", 1)
+                if not waiting[session]:
+                    del waiting[session]
         return line
 
     def ahead(self, request, tickets, now):
@@ -705,7 +811,14 @@ class Admission:
             busy = max(0.0, 1 - (idle - base[2]) / (total - base[1])) * capacity.cpus
         if not kept or now - kept[-1][0] >= 0.5:
             write_json(self.line / "pulse", [*kept, [now, total, idle]])
-        return Reading(capacity, busy, self.machine.pressure("cpu"), self.machine.pressure("memory"))
+        kept = read_json(self.line / "swapped")
+        if isinstance(kept, list) and len(kept) == 2 and 0 <= now - kept[0] < SWAP_EVERY:
+            owed = kept[1]
+        else:
+            servers, share = self.machine.swapped()
+            owed = int(servers * (1 - share))
+            write_json(self.line / "swapped", [now, owed])
+        return Reading(capacity, busy, self.machine.pressure("cpu"), self.machine.pressure("memory"), owed)
 
     def log(self, now, event, **details):
         """One line of what happened, with the machine's CPU counters, from which any stretch of time can be summed up."""
