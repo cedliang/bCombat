@@ -6,6 +6,7 @@
 //   C3: Given up at once, with everything returned: an order while he is hidden, an order while he is out, a PATH lock, captive,
 //       the hold released. A cover move takes him out of a turn.
 //   C4: Suppressed while out he goes back, and no turn is begun until it has worn off.
+//       Fire that would have him run for cover sends him back to his corner, if the corner covers him from it.
 //   C5: A grenade near him: hidden or out, he is the engine's.
 //   C6: A mission that locks everything while he hides keeps it: FIREWEAPON comes back with ANIM and no sooner.
 //   C7: A report that is wrong: turns that find nobody are few and then end.
@@ -23,7 +24,7 @@ private _cases = [
 	["right", "corner", 1], ["left", "corner", -1], ["wall", "wall", 1],
 	["red", "corner", 1, "RED"], ["redLeft", "corner", -1, "RED"],
 	["orderHidden"], ["orderOut", "corner", -1], ["path"], ["captive"], ["release", "corner", -1], ["cover"],
-	["suppressed"], ["grenade"], ["posed", "corner", -1], ["nobody"], ["short", "corner", 1, "YELLOW", 14]
+	["suppressed"], ["grenade"], ["posed", "corner", -1], ["nobody"], ["duck", "corner", -1], ["short", "corner", 1, "YELLOW", 14]
 ];
 private _lanes = [_cases, [3200, 5200, 0]] call compile preprocessFileLineNumbers "tests\corner_fixture.sqf";
 private _all = [];
@@ -88,6 +89,16 @@ private _acts = [
 		private _to = _this getRelPos [9, 180];
 		[_this, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_to, objNull, 0, createHashMap], objNull, "direct"]] call bcombat_fnc_task_set;
 	}],
+	["duck", ["fire"], {
+		private _dispatch = {
+			params ["_u", "_from"];
+			[createHashMapFromArray [["unit", _u], ["priority", bcombat_task_prio_cover], ["enemy", (_u getVariable "BCT_lane") get "e"],
+				["trigger", "incoming fire"], ["incoming", true], ["anchor", [true, _from, 0]]], [_u getRelPos [9, 180], 1, 0, createHashMap]] call bcombat_fnc_cover_dispatch
+		};
+		private _lane = _this getVariable "BCT_lane";
+		private _behind = [[_lane get "origin", _lane get "mirror", -1, -30] call BCT_cornerAt, 1.4] call { params ["_at", "_up"]; _at vectorAdd [0, 0, _up] };
+		_this setVariable ["BCT_ducks", [[_this, true, _behind] call bcombat_fnc_corner_duck, [_this, aimPos (_lane get "e")] call _dispatch, [_this] call bcombat_fnc_task_get_name]];
+	}],
 	["posed", ["hold"], { _this disableAI "ALL"; }],
 	["suppressed", ["fire"], { _this setSuppression 1; }],
 	["grenade", ["out", "fire", "hold"], {
@@ -119,6 +130,11 @@ while { time < _actBy && { count _acted < count _acts || { time < selectMax (val
 					private _state = format ["%1, features off %2", [_lane] call BCT_cornerState, _off];
 					switch (_name) do {
 						case "suppressed": { [(_r get "backWhy") == "suppressed" && { (_r get "state") in ["back", "fix", "hold"] }, "C4 suppressed he goes back. " + _state] call BCT_assertTrue; };
+						case "duck": {
+							private _was = _u getVariable "BCT_ducks";
+							[_was isEqualTo [false, "", "bcombat_fnc_task_corner"] && { (_r get "backWhy") == "incoming fire" } && { (_r get "state") in ["back", "fix", "hold"] },
+								format ["C4 under fire his corner covers him from, he goes back and does not run (%1). %2", _was, _state]] call BCT_assertTrue;
+						};
 						case "grenade": {
 							[!([_u] call bcombat_fnc_corner_acting) && { _off isEqualTo [] } && { isNil { _u getVariable "bcombat_corner_ai_state" } }, "C5 with a grenade near he is the engine's. " + _state] call BCT_assertTrue;
 						};
