@@ -710,15 +710,17 @@ def select_showcases(pairs: Sequence[dict[str, Any]]) -> dict[str, Any]:
 
 def check_poolable(runs: Sequence[dict[str, Any]]) -> None:
     """Refuse to pool runs whose fights were not made under the same conditions: another observer (it logs and costs
-    something else) or another server config (the frame cap). Comparing two such runs needs two reports."""
+    something else), another server config (the frame cap) or other forced settings. Comparing two such runs needs two
+    reports."""
     for what, value in (
         ("teamfight observer", lambda r: sorted({m["log"]["meta"].get("observer", 1) for m in r["missions"]
                                                  if m.get("log") and m["log"].get("meta")})),
         ("server config", lambda r: (r.get("manifest") or {}).get("metadata", {}).get("server_cfg_sha256")),
+        ("set of forced settings", lambda r: ba_manifest.forced_settings((r.get("manifest") or {}).get("metadata", {}))),
     ):
         seen = {}
         for r in runs:
-            seen.setdefault(json.dumps(value(r)), r["run_id"])
+            seen.setdefault(json.dumps(value(r), sort_keys=True), r["run_id"])
         if len(seen) > 1:
             raise ValueError(f"cannot pool runs with a different {what}: "
                              + ", ".join(f"{run} has {v}" for v, run in seen.items()))
@@ -838,6 +840,7 @@ def analyze_runs(run_dirs: Sequence[Path], *, minimal_dirs: Sequence[Path] = ())
                 "head_pbo": r["head_pbo"],
                 "mission_sha256": (r["manifest"] or {}).get("metadata", {}).get("mission_sha256"),
                 "server_cfg_sha256": (r["manifest"] or {}).get("metadata", {}).get("server_cfg_sha256"),
+                "settings": ba_manifest.settings_lines(r["manifest"]["metadata"]) if r["manifest"] else [],
                 "schedule": r["schedule"],
             }
             for r in runs
@@ -887,6 +890,9 @@ def render_markdown(result: dict[str, Any]) -> str:
             f"{sch.get('world', 'VR')} | {sch.get('fresh_missions', '?')} | "
             f"{sch.get('randomize_order', '?')} | {sch.get('order_seed', '-')} |"
         )
+    lines.append("")
+    for r in result["runs"]:
+        lines.extend(f"- `{r['run_id']}` {line}" for line in r.get("settings", []))
     lines.append("")
 
     # 2. Observer overhead comparison (when supplied)
