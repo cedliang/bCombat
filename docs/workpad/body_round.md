@@ -305,6 +305,12 @@ A Sonnet contributor built a ground map on `claude/ground_map` at `ac6e2d8`: for
 - **There is more room than the coarse map allowed:** 11.9% of the ground is 250 m from every test, 6.2% when 750 m from the listed tests is kept too, and one place exists for a new test that needs Arma's attack order, with 4 m to spare.
 - **So the rule of place has not been kept for a long time, and the suite passes.** That speaks for the plan below: keep tests apart by mission, and use the map as a report.
 
+**A confirming suite on merged master** (`57a23cd`, with a Headless Client, at the harness's automatic width): 98 of 99, no script error, in 214 s, where the release suite at four missions wide had taken 25 minutes under another session's admission hold.
+
+- **The one failure is `test_c3_hop_guards` at its own precondition,** "squad leader should assign ATTACK". Alone it passed 6 of 6.
+- **The suite's report now says why, with the merged map:** the test ran eighth in its mission, on ground that `test_cover_convention` and `test_hearing_evidence` had used before it, with the host 75 to 90% busy and 38 harness servers live.
+- **This is a pair the plan below names** among the eleven that break the 750 m rule in today's written plan, and the failure it counted once in 21 runs. The load may have its part too: the attack test failed this way only at host load 23 to 31.
+
 **A plan for keeping tests apart** (`claude/test_ground_plan`, merged as a proposal in `9101af5`): [the plan](../plans/test_ground.md). It recommends a rule of missions in the shard planner: a test on the 750 m list never runs after a test whose ground may lie within 750 m. Then a probe of a cleanup that releases Arma's memory, adopted only if it passes. The ground map stays a report, not a gate.
 
 - **The twelve missions can keep the rule:** 47 pairs to separate, none left, the longest mission 156 s as today.
@@ -397,7 +403,7 @@ The maintainer asked on 24 December for a reassessment of the [recommendation ag
 - **Formation renewal while the alarm is up:** the maintainer has the prompt for a session on the second host.
 - **The combat hand-back:** the repair of [the quiet clock](#two-branches-made-ready-for-play-and-what-a-second-reader-found) is commissioned. No playtest of it before the repair is reviewed.
 - **`claude/handback_keeps_order`** can be played. Its lanes need one more run beside the attack test on a quiet host before a merge.
-- **The [ground map](#the-test-ground-is-nearly-full)** is merged. Open: the rule of missions that the plan proposes, which can now be built on it.
+- **The [ground map](#the-test-ground-is-nearly-full)** is merged. Open: the rule of missions that the plan proposes, which can now be built on it. The first suite on merged master failed at one of the pairs the plan names, so the coordinator recommends building it.
 - **[Funnel records](#a-design-for-funnel-records):** agreed that they ship switched off. Open: when to commission stage 1.
 - **A playtest of v1.29.1,** which nobody has played: as Zeus, take over and release a soldier in contact; watch an armed captive and a hostile civilian-side fighter meet an enemy. They should keep moving. From the [review of the shipped code](../plans/release_1_29_1.md#a-review-of-the-shipped-code): machine gunners fire when they stop for overwatch, a player's soldier goes when ordered to Engage during a run to cover, and nothing stays behind after a Headless Client restarts.
 - **The playtests of the [morning's list](evening_round.md#playtests)** stand, except that Answer Close Fire is no longer first. The maintainer expects the body work to put the six branches in a new light, so none of them is urgent before it.
