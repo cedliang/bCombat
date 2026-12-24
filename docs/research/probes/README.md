@@ -39,6 +39,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Full-suite reliability](suite_reliability/README.md): engine probes, archive reader and shard replay
 - [When Arma looks again](sight_retest/README.md): the clock behind a soldier's sight beyond 50 m
 - [Orders carried out late](order_delay/README.md): an order to a firing soldier, and a walk that does not start
+- [What lies ahead of a soldier under a move order](route_rushes/README.md): screened spots along his way every 4 s in whole fights, and what he does today
 - [Runs to cover that are called off](called_off/README.md): readers for logs already held, no game process
 - [How a soldier's skill reads back](skill_readback/README.md) after a write, on the server and a client
 - [Firing range](skill_hit_curve/README.md): hits and spotting by sub-skill, difficulty and the engine's own suppression, and every round of the fire-effect lanes, with its own launchers
