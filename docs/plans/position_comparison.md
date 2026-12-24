@@ -61,6 +61,8 @@ What follows from it:
 
 ### Two corrections to the record
 
+*Both were confirmed by the coordinator and corrected on master the same day. They are kept here because the design rests on them.*
+
 - **The "three against three" of the brief, the workpad and the roadmap was six against three.** [`arms.sqf`](../research/probes/first_contact/arms/arms.sqf) builds six walking soldiers and three ambushers. The scene with six ambushers was six against six. *Read.* This makes the maintainer's objection stronger: the prototype was shown to work at two to one in the soldiers' favour.
 - **The prototype was run against six ambushers.** The workpad says it was not. The branch's record lists it: +0.23 ±0.11 kills of six and 0.02 ±0.01 fewer deaths a soldier, with every squad wiped out in every arm. So at even numbers, against ambushers who fire first, nothing tested has helped or hurt much.
 
@@ -299,4 +301,6 @@ A decision that was chosen and did not start, or started and did not arrive, doe
 
 Nothing was changed outside this file and nothing was run. The code facts were read at the base, and Answer Close Fire at `ba233a55`. The figures come from the linked records and were not recounted. The table of run lengths is arithmetic on those rates with an example price.
 
-**Next action** — The maintainer answers questions 1 to 3. The coordinator corrects "three against three" in the roadmap and the workpad. Then one contributor writes the replay, which needs no change to the mod, and fixes the price of fire. Stage 1 begins only if the replay passes. When the moving-start study reports, its times go into the empty table above.
+**Coordinator's review, 24 December.** Merged as a proposal. The code readings spot-checked and the table of run lengths recomputed: both hold. Two reservations. The ten-second interval is a second place where the odds enter: against a larger force the fight is not over in ten seconds, and at twenty seconds with a worthless shot the longest run that pays is 7.4 s, not 3.7 s. The replay must vary the interval with the price. And question 1 should wait: the maintainer deferred Answer Close Fire on the day of this design, the replay needs no change to the mod, and stage 1 can be cut from that branch when it starts. [The review](../workpad/body_round.md#the-position-comparison-a-design-reviewed).
+
+**Next action** — The maintainer answers questions 1 to 3. The record's "three against three" is corrected. Then one contributor writes the replay, which needs no change to the mod, and fixes the price of fire. Stage 1 begins only if the replay passes. When the moving-start study reports, its times go into the empty table above.
