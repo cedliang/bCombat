@@ -8,6 +8,7 @@
 - **The next work is the body, not another decision.** The maintainer made it first priority on 24 December. Stage 1, a measurement by a Codex session, is [done and reviewed](#the-body-study-reviewed): the gap is not where the coordinator expected it. It is the soldier who is already moving when he needs cover. Stage 2, the [study of that moving start](../research/moving_start.md), runs in a session of its own on `claude/moving_start` since the afternoon of 24 December.
 - **Every waiting branch held master as of the early afternoon** and passed the full suite on it, apart from one test that fails by turns. Two of them are since merged in whole or in part: see below.
 - **Answer Close Fire is no longer a playtest candidate by itself.** See [below](#the-maintainers-two-objections-to-the-close-contact-result).
+- **Later the same evening:** two branches were made ready for play and [read by a second reviewer](#two-branches-made-ready-for-play-and-what-a-second-reader-found), who found that the combat hand-back relaxes a squad under distant fire; [the record was audited](#the-record-audited); [the test ground turned out nearly full](#the-test-ground-is-nearly-full); and a [design for funnel records](#a-design-for-funnel-records) is merged as a proposal. The [check before a 1.29.1](#the-check-before-a-1291-so-far) has found no difference in play so far.
 - **Two documentation studies came back the same evening and are merged:** a [design for one comparison of positions](#the-position-comparison-a-design-reviewed), a proposal with nothing built, and a [re-read of the closed prototypes](#the-closed-prototypes-read-again-with-the-funnel), which found that the body did not sink them.
 
 ## The maintainer's direction
@@ -206,6 +207,97 @@ Then 2.9 m/s crouched and 3.9 m/s upright, and a slide of 0.6 to 0.9 m at the st
 - **"One man's move is not the squad's"** points at what follows a leader's move: the formation renewal, not another single mover.
 - **A prototype logs every offer and the time to the first metre from now on.** The roadmap says so.
 
+## Two branches made ready for play, and what a second reader found
+
+On the maintainer's word of 24 December about 16:50 a Sonnet contributor brought `claude/handback_keeps_order` and `claude/combat_handback_playtest` onto master, and about 17:45 an Opus contributor read both as a reviewer who changes nothing.
+
+**The branches.**
+
+| Branch | Tip | What changed beyond the merges | The contributor's runs |
+| --- | --- | --- | --- |
+| `claude/handback_keeps_order` | `ac4eb8a` | Six lanes of `test_handback_order` moved, with a comment that says why | The test alone 6 of 6; in one mission with `test_attack_codex` 6 of 6; full suite with a Headless Client 100 of 100, no script error |
+| `claude/combat_handback_playtest` | `86282c5` | A second copy of the route planner's changelog line removed. `route.sqf`, `hop.sqf` and `test_steady_travel.sqf` are master's, byte for byte | The focused tests 3 of 3; full suite 101 of 101, no script error. Run one documentation merge before the tip |
+
+- **The lanes keep 974 to 2,466 m from the attack tests and 400 to 600 m from the nearest other test.** No place inside the map is 750 m from every test. See [the ground](#the-test-ground-is-nearly-full).
+- **My replay beside the attack test, in one mission:** 2 of 3, then with the criterion of the morning written first, 6 of 6, 6 of 6 alone, and 5 of 6. Both failures are the attack test's own precondition, Arma's attack order missing on two lanes after 16 s, on a host that ran the release benchmarks at a load of 23 to 31. By the criterion the lanes are accepted: it asked for 3 failures of 6 beside and at most 1 alone to call them the cause. *In all, 19 of 21 beside and 6 of 6 alone. Repeat on a quiet host before a merge.*
+- **The playtest build does not contain `claude/handback_keeps_order`.** Playing both together needs a build of both. Their code does not conflict.
+
+**What the reviewer found.** It read every changed line with its callers and ran nothing.
+
+*`claude/combat_handback_playtest`: not to be played as it is.*
+
+1. **The quiet clock does not see much of the fire that is still landing.** *Confirmed by my own reading of `combat_order.sqf`, `bcombat_fnc_danger` and `bcombat_fnc_react_safe_ambush`.* The 45 s clock restarts when bCombat raises a squad, and in `bcombat_fnc_danger` only for an enemy nearer than 250 m. A SAFE patrol shot at from 400 m is raised once by the ambush reaction, which then leaves early on every later round because the leader reads COMBAT. Nothing stirs the clock again. About 45 s later the squad is SAFE with rounds still coming in, and the next miss raises it again. A suppressed shooter inside 250 m does the same, since no shot is heard. Only a member in a task or a hold at that pass holds it back. The setting, the changelog and a comment in the code all say a near miss keeps the order.
+2. **A COMBAT order that Zeus or a script gives after bCombat's own is undone a minute after the fight.** The two orders look alike. The plan admits it; the setting's text and the changelog say it cannot happen.
+3. **Smaller, all traced:** an old SAFE record can replace a later AWARE order; a soldier who joins after the raise is never handed back; a leader's borrowed AWARE during a long stride can be recorded as his order; a squad that goes to a Headless Client and back keeps its old clock; one unconscious member blocks the hand-back; two calls in production have no test.
+
+*`claude/handback_keeps_order`: playable as it is.*
+
+1. **The half that guards the end of an overwatch pause fixes a path play cannot reach.** Every end of a fire task clears the flag before the function that reads it. *I checked the order in `bcombat_fnc_task_clear`.* Harmless, but a changelog line claims a fix nobody could see.
+2. **A leader's own waypoint route can count as somebody else's order.** A leader under Arma's attack order who reaches cover without a hold would then have his attack broken and walk on along the route. *The code is traced; that the route lies under his attack order is likely and not confirmed.*
+3. **The changelog understates who pays and who is still not covered:** every hand-back of an AI squad under an attack order breaks the attack, order or none, and the order is still lost under hold fire, a HOLD, GUARD or SENTRY waypoint, a mission lock, a remote leader, and beyond the detail distance.
+
+**What it means.**
+
+- **The combat hand-back needs its first finding fixed before a playtest.** The repair is small: every processed near miss and every hit stirs the clock. It needs a test with a SAFE patrol under distant fire, and the setting's text corrected for the second finding.
+- **`claude/handback_keeps_order` can be played.** Watch for a leader who leaves good cover to drift along the route, and after several hand-backs give the group hold fire and see that everyone obeys.
+- **A second reader before a playtest paid for itself.** Both branches had passed the suite and my own review.
+
+## The record, audited
+
+A Sonnet contributor checked the roadmap's work programme, this page, the research index, the known traps and three sections of the evening round against their sources: about 460 links, all sound, and about 230 figures and states.
+
+- **25 statements corrected** and merged in `61a6086` after I checked each against its source: 12 stale, 4 branch states, 4 dropped conditions, 3 figures, 2 contradictions.
+- **The three that mattered:** the roadmap still called Answer Close Fire first in the list of playtests; it said reactive cover takes 40% of a leader's time, which holds with damage off and is 9% with damage on; and it gave "5% of hops are 7 m or longer" where the source has 239 of 1,558 hops and 5% of requests.
+- **Five it left to me,** settled in `139b7cc`. The largest: the roadmap put v1.25's shorter holds mostly down to followers who resume their order, where the successor's count gives the 25 m limit about 2.5 s and the resumed order about 1.8 s, by arithmetic and not by experiment.
+- **Not covered:** every figure of the research index against its full report, three of the known traps, and most of the evening round.
+
+## The test ground is nearly full
+
+A Sonnet contributor built a ground map on `claude/ground_map` at `ac6e2d8`: for each test its ground, its nearest neighbour and the breaches of both rules, a search for free places, and a check to run before committing a test. **Not merged: it is tooling, and its small change to the test mission has not run in Arma.**
+
+**What it shows on the saved suite log of master.**
+
+- **Room left for a 60 m circle:** 2.7% of the map under the 250 m rule, 1.5% when 750 m from the listed tests is kept too, and none for a new test that itself needs Arma's attack order. The best spot for one is 216 m short.
+- **Breaches of the 750 m rule that are certain:** 114 pairs. Four of them share a cell and a planned mission: `bullet_sensor` with `steady_travel`, `chase_orders` with `initiative`, and `hc_cover_launch` with `hc_long_strides` and with `hc_steady_travel`.
+- **The 250 m rule cannot be proved either way** on cells of 250 m: 435 pairs cannot be ruled out.
+- **Eleven tests are on its list for 750 m,** each with a sentence saying why. It named fifteen more it was unsure of.
+
+**Checked.** Its 14 unit tests pass. The report runs on the saved log and gives the figures above. I read the change to the mission: with the default grid it writes the same line as before.
+
+**What follows, and is not decided.** The rule of place cannot be kept on this map. What spoils a test is a fight earlier in the same mission, so the rule that can be kept is one of missions: the written shard plan could keep two tests apart whose grounds are too near, and the tool already knows which pairs share a mission. The other way is to release the engine's memory at cleanup, which the [study of used ground](../research/used_ground.md) says a death known to a living soldier does. Neither is built.
+
+**Owed before a merge:** one full suite on the branch with the default grid, which must log as before, and one with `--ground-cell 25`.
+
+## A design for funnel records
+
+`claude/funnel_logging` at `4ad793b`, merged as documentation in `6b5f71c`. [The design](../plans/funnel_logging.md). Nothing is built.
+
+- **One action record beside the owner log.** The code that owns a step writes it, an id ties the steps of one action together, and every id closes once.
+- **Offers are counted, not listed:** one line a squad every ten seconds. A line for each option only while tracing.
+- **The first half metre is measured by one handler** that watches only soldiers with an open move, and exists only while recording.
+- **A shipped game records nothing.** The cost is one comparison at each place that could write.
+- **Stage 1 is the run to cover, end to end:** about 200 lines in the mod, a new observer version, one shared reader.
+
+**Faults it found in today's records,** read in code and not yet checked by me: the benchmark's `covMov` counts log lines and not runs; an arrival whose hold a newer order refuses gets no ending; a dead soldier's last entries are dropped; the owner log is wiped when a soldier changes machine. *The first matters for reading any cover funnel: both builds of a comparison are counted alike, so differences stand, and the absolute numbers do not mean runs.*
+
+**Its questions,** and what I would answer: the records ship switched off, so that a comparison tests the build players get; only the fight benchmark and the arms probe switch them on; and stage 1 comes before a prototype of the moving start, so that the prototype is measured with it. The first is the maintainer's: it puts code into the mod.
+
+## The evening's commissions
+
+- **The replay for the position comparison** runs on `claude/position_replay`. See [above](#the-position-comparison-a-design-reviewed).
+- **A second host is free,** without this one's queue. The maintainer has a prompt for one session there: formation renewal while Arma's alarm is up, on `claude/alarm_renewal`, behind an experimental setting, with a second arm that leaves a walking man alone, criteria committed before the first panel, ten pairs of 24 against 24 a scene at both frame rates beside same-build controls, and its own funnel.
+- **Not chosen for that host, and why:** a panel of uneven fights (three against 3, 6 and 10) should wait for the replay, which is to say what such a panel must log.
+
+## The check before a 1.29.1, so far
+
+On `750c760`; master has since gained documentation only. Logs in `tmp/ov/release_logs/`.
+
+- **Full suite with a Headless Client:** 99 of 99, no script error, `test_hc_locality` passed.
+- **24 against 24, v1.29 against master,** ten matched pairs each on broken ground and in the village (`ab1-3f5c0f7d8f4d`): none of 90 measures has an interval that excludes zero.
+- **The same build against itself** (`ab1-d4a8516c26a9`): three of the same 90 exclude zero by chance. So master's fights lie inside the same-build spread.
+- **The changelog's Unreleased section is complete:** every behaviour-changing merge since v1.29 has its entry, and the readme and the settings text agree.
+- **Still running:** every other benchmark against v1.29, two repeats.
+
 ## Benchmarks at twice the speed: a second look
 
 The maintainer asked on 24 December for a reassessment of the [recommendation against acceleration](../research/time_acceleration.md#integration-recommendation), after an independent Codex session measured a correction for CBA's timers on `750c760`. Its evidence is uncommitted, in that session's worktree on the host under `tmp/clock_2x_750c760` (73 missions, a per-mission table, the temporary correction and a reader). Nothing is built.
@@ -221,7 +313,11 @@ The maintainer asked on 24 December for a reassessment of the [recommendation ag
 ## What waits for the maintainer
 
 - **The [position comparison](#the-position-comparison-a-design-reviewed):** its questions 1 to 3. The replay that comes before anything is built is commissioned.
-- **Formation renewal while the alarm is up:** the [funnel page](../research/closed_prototypes_funnel.md#recommendations) asks for ten pairs of 24 against 24 at each frame rate on a branch of its own. It was already among the choices still open.
+- **Formation renewal while the alarm is up:** the maintainer has the prompt for a session on the second host.
+- **The combat hand-back:** whether to commission the repair of [the quiet clock](#two-branches-made-ready-for-play-and-what-a-second-reader-found) before any playtest of it.
+- **`claude/handback_keeps_order`** can be played. Its lanes need one more run beside the attack test on a quiet host before a merge.
+- **The [ground map](#the-test-ground-is-nearly-full):** a suite in Arma, then the decision to merge the tool, and which way to keep tests apart now that the map is full.
+- **[Funnel records](#a-design-for-funnel-records):** whether they ship in the mod, switched off.
 - **A playtest of master:** as Zeus, take over and release a soldier in contact; watch an armed captive and a hostile civilian-side fighter meet an enemy. They should keep moving.
 - **The playtests of the [morning's list](evening_round.md#playtests)** stand, except that Answer Close Fire is no longer first. The maintainer expects the body work to put the six branches in a new light, so none of them is urgent before it.
 - **Choices still open** are [those of the morning](evening_round.md#choices-still-open).
