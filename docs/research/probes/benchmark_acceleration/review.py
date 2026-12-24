@@ -17,7 +17,13 @@ def show_costs(rows):
     rate = mean(float(r["frames"]) / float(r["mission_s"]) for r in rows)
     peak = [int(r["peak_bytes"]) / 2**20 for r in rows]
     slots = [int(r["workers"]) for r in rows]
-    invalid = Counter(r["reason"] for r in rows if r["reason"])
+    def failure(r):
+        reason = r["reason"]
+        labels = [label for needle, label in (("lost step", "ceiling"), ("frames/mission", "cadence"),
+                                               ("speed ", "speed")) if needle in reason]
+        return " + ".join(labels) or reason
+
+    invalid = Counter(failure(r) for r in rows if r["reason"])
     print(f"{rows[0]['mode']}  {sum(invalid.values())}/{len(rows)} invalid  "
           f"{avg('wall_s'):.2f} real s  {avg('cpu_s'):.2f} CPU s  "
           f"{mean(peak):.1f}/{max(peak):.1f} MiB avg/max peak  {min(slots)}–{max(slots)} slots  "

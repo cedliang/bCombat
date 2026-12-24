@@ -19,7 +19,7 @@ Times are seconds except the step distribution in milliseconds. Speed = mission_
 
 ## Inspect the original runs locally
 
-The raw bundles and logs remain in ignored storage. Files named by mode and arm in each index contain a single run ID. The extractor checks the manifests and trial coverage, reads the scenario markers and schedule, checks overlap within each block, invokes the standard analyzer individually and checks the [teamfight reader](../../../../tools/teamfight_analysis.py) and [historical measure](../larger_fights_baseline/who_stands.py). Output is written separately for comparison.
+The raw bundles and logs remain in ignored storage. The collector checkout was `22c96bc` for step 1, `223e0b0f` for step 2 and `07c0f60b` for step 3. Use the current extractor for all three. Files named by mode and arm in each index contain a single run ID. The extractor checks the manifests and trial coverage, reads the scenario markers and schedule, checks overlap within each block, invokes the standard analyzer individually and checks the [teamfight reader](../../../../tools/teamfight_analysis.py) and [historical measure](../larger_fights_baseline/who_stands.py). Output is written separately for comparison.
 
 ```sh
 p=docs/research/probes/benchmark_acceleration
@@ -30,6 +30,11 @@ python3 "$p/defaults.py" "$ab/ab1-bb2f4d5c13fa" "$ab/ab1-52513643e1be"
 python3 tools/analyze_benchmarks.py "$ab/fast1-a282e738a440"
 python3 tools/analyze_benchmarks.py "$ab/fast1-97fc28183ee9"
 python3 tools/analyze_benchmarks.py "$ab/fast1-a91aa4affdd2"
+for key in Baa Bab Daa Dab Eaa Eab; do
+    python3 tools/teamfight_analysis.py "$ab/$(cat "tmp/step3/$key")"
+done
+lscpu | grep -E '^(Model name|CPU\(s\)|Core\(s\) per socket|Thread\(s\) per core|Socket\(s\))'
+docker info --format '{{.NCPU}} {{.MemTotal}}'
 ```
 
 ## Run new panels

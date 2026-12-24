@@ -58,5 +58,5 @@ The [report](../research/benchmark_acceleration.md) and [mission table](../resea
 | Mode | Verified on branch. Normal suite 99/99, no skips or script errors, HC locality passed | Keep the release and regression path at 1× |
 | Route answers | Recount confirmed E only. A/B/C/D/E unanswered 11/1/1/10/1 in each copy of 120. No exclusions | [Report](../research/benchmark_acceleration.md#route-answers) and [replay](../research/probes/benchmark_acceleration/README.md) |
 | Ambush | Recount confirmed D and E passed, D at exclusion limit. All 200 costs retained | [Report](../research/benchmark_acceleration.md#ambush) |
-| 24v24 | Collecting ten synchronized blocks at the same settings, B/D/E | Use `tmp/step3`, check both stop definitions, then independent recount |
-| Delivery | Pending | Recounts, evidence, verification, push |
+| 24v24 | 120/120 completed on `07c0f60b`, recount in progress. B 10/10 comparison pairs valid, D 2/10, E 0/10 | Check raw results against independent count, including overlapping reasons |
+| Delivery | All 330 experiment attempts recorded | Complete final recount, consistency checks and push |
