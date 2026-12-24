@@ -51,13 +51,13 @@ if __package__:
     from . import warm_pool
     from .benchmark_analysis import manifest as artifacts
     from .benchmark_analysis.tables import comparison_cells, format_summary, summarize_values
-    from .harness_scheduler import Admission, Capacity, exclusive, resources
+    from .harness_scheduler import Admission, Capacity, exclusive, host_capacity, resources
 else:
     import run_conditions as conditions
     import warm_pool
     from benchmark_analysis import manifest as artifacts
     from benchmark_analysis.tables import comparison_cells, format_summary, summarize_values
-    from harness_scheduler import Admission, Capacity, exclusive, resources
+    from harness_scheduler import Admission, Capacity, exclusive, host_capacity, resources
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HARNESS_DIR = REPO_ROOT / "tools" / "test_harness"
@@ -369,7 +369,13 @@ def filter_tests(tests: Sequence[str], expr: str | None) -> list[str]:
     return selected
 
 
+def wide_open(raw: str | int | None) -> bool:
+    """No number given: the queue decides mission by mission how many run side by side (harness_scheduler.py)."""
+    return str(raw or "auto").lower() == "auto"
+
+
 def resolve_jobs(raw: str | int, *, bench=False) -> int:
+    """How many missions to share the work out over. `auto` is what the machine could hold at this moment."""
     try:
         value = 0 if str(raw).lower() == "auto" else int(raw)
     except ValueError as exc:
@@ -378,7 +384,7 @@ def resolve_jobs(raw: str | int, *, bench=False) -> int:
         raise RuntimeError("--jobs must be positive or auto")
     if value:
         return value
-    host = Capacity(*resources())
+    host = host_capacity()
     return host.automatic if bench else min(host.automatic, max(1, host.cpus * 3 // 2))
 
 
@@ -1749,13 +1755,13 @@ def dispatch(
     max_live: int | None = None,
 ):
     """Run (spec, pbo, label, mod_dir) tasks. Return in original order for reporting."""
-    host = Capacity(*resources())
+    host = host_capacity()
     limit = min(len(tasks), host.live)
     if max_live:
         limit = min(limit, max_live)
-    if paired:
+    if paired and not wide_open(args.jobs):
         limit = min(limit, resolve_jobs(args.jobs, bench=True))
-    width = 2 if paired and min(limit, host.automatic) >= 2 else 1
+    width = 2 if paired and limit >= 2 else 1
     if paired and pair_order is not None:
         if width == 2:
             groups = [[2 * p + first, 2 * p + second] for p, (first, second) in pair_order]
@@ -1771,21 +1777,31 @@ def dispatch(
     shared = dict(run_id=run_id, image=args.image, volume=args.volume, verbose=args.verbose, server_cfg=server_cfg,
                   multi_shard=len(tasks) > 1, print_lock=threading.Lock(), cancel_event=cancel, world=world,
                   limit_fps=getattr(args, "limit_fps", None))
-    print(f"[run_tests] Up to {limit} live workers, {host.cpus} boot slots, shared RAM budget")
+    print(f"[run_tests] Up to {limit} missions at once, as the shared queue lets them start "
+          "(python3 tools/arma_queue.py status)", flush=True)
     results = {}
     pending = set()
 
+    def kind(spec):
+        return spec.tests[0] if len(spec.tests) == 1 else "suite"
+
     def execute(index, ticket, launch_idx):
+        # A server that never says it is up must not reserve memory for the rest of its life.
+        overdue = threading.Timer(gate.boot_limit(), gate.ready, [ticket])
+        overdue.daemon = True
+        overdue.start()
+        result = None
         try:
             spec, pbo, label, mod_dir = tasks[index]
             timeout = shard_timeout(args.timeout, spec.est_weight,
                                     DEFAULT_AB_TIMEOUT if paired else DEFAULT_TIMEOUT,
                                     margin=120 if paired else 60)
-            results[index] = _run_single_shard(
+            result = results[index] = _run_single_shard(
                 spec, pbo_path=pbo, label=label, mod_dir=mod_dir, timeout=timeout,
                 on_ready=lambda: gate.ready(ticket), launch_index=launch_idx, **shared)
         finally:
-            gate.release(ticket)
+            overdue.cancel()
+            gate.release(ticket, **server_costs(result, args))
 
     with conditions.HostSampler(gate.root) as host_samples, ThreadPoolExecutor(max_workers=limit) as pool:
         try:
@@ -1794,7 +1810,8 @@ def dispatch(
                     done, pending = wait(pending, return_when=FIRST_COMPLETED)
                     for future in done:
                         future.result()
-                tickets = gate.acquire([1 + int(tasks[i][0].use_hc) for i in group])
+                tickets = gate.acquire([1 + int(tasks[i][0].use_hc) for i in group],
+                                       kind=kind(tasks[group[0]][0]), world=world)
                 for i, ticket in zip(group, tickets):
                     with launch_lock:
                         launch_counter[0] += 1
@@ -1813,6 +1830,21 @@ def dispatch(
     if boots:
         save_test_weights({"server_boot": median(boots)})
     return [results[i] for i in range(len(tasks))]
+
+
+def server_costs(result: ShardResult | None, args) -> dict:
+    """What a finished server took, for the queue to judge the next one by, and whether it kept its frame rate."""
+    if result is None:
+        return {"failed": True}
+    out = {"boot": result.boot_seconds, "boot_cpu": result.boot_cpu_seconds, "gib": result.peak_gib,
+           "cores": result.peak_cores}
+    # A server beside an uncapped client runs as fast as it can, so it has no rate to keep.
+    limit = getattr(args, "limit_fps", None)
+    cap = limit if result.spec.use_hc else min(limit or 1000, getattr(args, "idle_fps", None) or 30)
+    rates = [t["perf"]["fps"] for t in result.tests if t.get("perf", {}).get("fps") and t["perf"].get("real", 0) >= 5]
+    if cap and rates:
+        out["rate"] = round(min(rates) / cap, 2)
+    return out
 
 
 def record_history(args, run_id: str, results: Sequence[ShardResult], *, repeats: Sequence[int] | None = None,
@@ -2039,7 +2071,8 @@ def _run_repeats(
 def cmd_run(args: argparse.Namespace) -> int:
     """Build mod, pack per-shard VR mission PBOs, run Docker Arma 3 servers, and evaluate logs."""
     try:
-        jobs = resolve_jobs(args.jobs or (1 if args.repeat > 1 or args.pool else "auto"))
+        repeat = max(1, int(getattr(args, "repeat", 1) or 1))
+        jobs = resolve_jobs(args.jobs or (1 if repeat > 1 or args.pool else "auto"))
         all_tests = parse_registered_tests(INIT_SERVER_PATH)
         selected_tests = filter_tests(all_tests, args.filter)
         weights = load_test_weights()
@@ -2049,13 +2082,13 @@ def cmd_run(args: argparse.Namespace) -> int:
             plan = load_shard_plan()
             shards = fixed_shards(plan, selected_tests, enable_hc=args.hc)
             args.plan_id = "fixed-" + hashlib.sha256(SHARD_PLAN_PATH.read_bytes()).hexdigest()[:8]
-            args.max_live = jobs
+            args.max_live = None if wide_open(args.jobs) and repeat == 1 else jobs
             print(f"[run_tests] Shard plan {args.plan_id} ({SHARD_PLAN_PATH.name}): {len(shards)} shard(s), "
-                  f"{sum(sp.use_hc for sp in shards)} with a client, at most {jobs} at a time")
+                  f"{sum(sp.use_hc for sp in shards)} with a client, "
+                  + (f"at most {args.max_live} at a time" if args.max_live else "as many at a time as there is room for"))
         else:
             shards = partition_tests(selected_tests, jobs, enable_hc=args.hc, weights=weights,
                                      boot_width=resources()[0], boot_seconds=weights.get("server_boot", 0))
-        repeat = max(1, int(getattr(args, "repeat", 1) or 1))
         frame = frame_settings(args)
 
         if args.pool:
@@ -2407,7 +2440,8 @@ def cmd_ab(args: argparse.Namespace) -> int:
         scenarios = filter_scenarios(load_bench_scenarios(selected), args.scenario)
         selected = list(dict.fromkeys(s.bench for s in scenarios))
         repeat = max(1, int(args.repeat))
-        jobs = resolve_jobs(args.jobs, bench=True)
+        # Fresh missions are planned one by one, so without a number the queue alone sets how many run at once.
+        jobs = host_capacity().live if fresh_missions and wide_open(args.jobs) else resolve_jobs(args.jobs, bench=True)
         plan = plan_bench_repeats(
             scenarios, repeat, jobs, max(1, min(jobs, resources()[0]) // 2),
             load_test_weights().get("server_boot", 0), fresh_missions=fresh_missions,
@@ -2483,7 +2517,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
         print(
             f"[run_tests] A/B run {run_id} (world={world}, fresh_missions={fresh_missions}, "
             f"randomize_order={randomize_order}): {', '.join(selected)} × {repeat} repeat(s) per build, "
-            f"{workers} container(s) at a time, {artifacts.describe_forced(forced)}..."
+            f"at most {workers} container(s) at a time, {artifacts.describe_forced(forced)}..."
         )
 
         started_utc = _utc_now()
@@ -2491,7 +2525,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
         tasks = [(spec, pbo, label, build.mod_dir) for build, _, label, spec, pbo, _ in runs]
         dispatched = dispatch(
             args, run_id, tasks, paired=True, server_cfg=server_cfg, world=world,
-            pair_order=pair_order if randomize_order else None,
+            pair_order=pair_order if randomize_order else None, max_live=workers,
         )
         results = [(build, copies, label, shard, result)
                    for (build, copies, label, _, _, shard), result in zip(runs, dispatched)]
@@ -2740,6 +2774,7 @@ def _run_parser_unit_tests() -> None:
     assert resolve_jobs("4") == 4
     assert resolve_jobs("auto") >= 1
     assert resolve_jobs(0) >= 1
+    assert wide_open("auto") and wide_open(None) and not wide_open(4) and not wide_open("4")
     gib = 1024**3
     assert Capacity(4, 64*gib, 60*gib).automatic == 10
     assert Capacity(64, 8*gib, 6*gib).automatic == 3
@@ -2753,16 +2788,6 @@ def _run_parser_unit_tests() -> None:
         for duration in [4, 100, 5]:
             save_test_weights({"case": duration}, cache)
         assert load_test_weights(cache)["case"] == 5
-        first, second = Admission(root), Admission(root)
-        # Keep offline checks independent of the host's available memory or current load.
-        with patch.object(sys.modules[Admission.__module__], "resources", return_value=(4, 8*gib, 7*gib)):
-            ticket, = first.acquire([1])
-        assert second._usage() == (1, 1)
-        first.ready(ticket)
-        assert second._usage() == (1, 0)
-        ticket.close()
-        assert second._usage() == (0, 0)
-
         # Cached Arma reads must never be accepted for the next iteration.
         sources = warm_pool.script_sources()
         old = warm_pool.stage(root, 1, ["test_degradation"], sources)
@@ -2778,6 +2803,17 @@ def _run_parser_unit_tests() -> None:
                 assert "did not load fresh scripts" in str(exc)
             else:
                 raise AssertionError("Stale SQF accepted after mission restart")
+
+    # What a finished server tells the queue.
+    def finished(use_hc, fps, real=20.0):
+        return ShardResult(ShardSpec(1, ["test_a"], use_hc, 1.0), "c", 30.0, parse_rpt_log([]), [], {}, boot_seconds=8.0,
+                           tests=[{"perf": {"fps": fps, "real": real}}], boot_cpu_seconds=7.5, peak_gib=1.1, peak_cores=0.4)
+
+    ns = argparse.Namespace
+    assert server_costs(finished(False, 27.0), ns()) == {"boot": 8.0, "boot_cpu": 7.5, "gib": 1.1, "cores": 0.4, "rate": 0.9}
+    assert server_costs(finished(False, 54.0), ns(idle_fps=60, limit_fps=None))["rate"] == 0.9
+    assert "rate" not in server_costs(finished(True, 900.0), ns()) and "rate" not in server_costs(finished(False, 9.0, 2.0), ns())
+    assert server_costs(None, ns()) == {"failed": True}
 
     # shard_timeout: an explicit value wins; otherwise it scales with the shard and keeps a floor.
     assert shard_timeout(90, 500.0, DEFAULT_TIMEOUT) == 90
@@ -3129,7 +3165,7 @@ def _run_parser_unit_tests() -> None:
 
 def cmd_self_test(_args: argparse.Namespace) -> int:
     """Offline self-test: PBO pack + manifest injection round-trip + sharding & RPT parser unit tests."""
-    print("[self-test] 1/3 Checking CBA preset parsing...")
+    print("[self-test] 1/4 Checking CBA preset parsing...")
     workshop_ids = parse_preset_workshop_ids(CBA_PRESET_PATH)
     if workshop_ids != ["450814997"]:
         print(
@@ -3139,7 +3175,7 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
         return 1
     print("[self-test]     OK: cba_preset.html -> ['450814997']")
 
-    print("[self-test] 2/3 Packing mission PBO & verifying via HEMTT inspect + unpack...")
+    print("[self-test] 2/4 Packing mission PBO & verifying via HEMTT inspect + unpack...")
     hemtt_env = _hemtt_env()
     with tempfile.TemporaryDirectory(prefix="bcombat_pbo_selftest_") as tmp:
         tmp_path = Path(tmp)
@@ -3239,13 +3275,18 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
             f"inspected, and unpacked with byte-for-byte equality."
         )
 
-    print("[self-test] 3/3 Running sharding, filtering & RPT parser unit tests...")
+    print("[self-test] 3/4 Running sharding, filtering & RPT parser unit tests...")
     try:
         _run_parser_unit_tests()
     except AssertionError as exc:
         print(f"[self-test] FAIL: unit test assertion failed: {exc}", file=sys.stderr)
         return 1
     print("[self-test]     OK: All sharding, filtering, merge, and RPT parser cases passed.")
+
+    print("[self-test] 4/4 Running the run queue's tests on simulated machines...", flush=True)
+    if subprocess.run([sys.executable, str(REPO_ROOT / "tools/test_harness_scheduler.py")], check=False).returncode:
+        print("[self-test] FAIL: tools/test_harness_scheduler.py", file=sys.stderr)
+        return 1
 
     print("[self-test] PASS")
     return 0

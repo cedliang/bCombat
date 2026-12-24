@@ -12,9 +12,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 if __package__:
-    from .harness_scheduler import Admission, Capacity, exclusive, resources
+    from .harness_scheduler import Admission, exclusive, host_capacity
 else:
-    from harness_scheduler import Admission, Capacity, exclusive, resources
+    from harness_scheduler import Admission, exclusive, host_capacity
 
 ROOT = Path(__file__).resolve().parents[1]
 POOL = ROOT / ".hemttout/test/pool"
@@ -135,7 +135,7 @@ diag_log format ["[BCT_RESTART] %1", _next];
             f'call compile preprocessFileLineNumbers format ["gen%1_{f}", uiNamespace getVariable ["BCT_generation", 0]];')
     pack(unpack, mod / "addons/bcombat_main.pbo", prefix=r"x\bcombat\addons\main")
     gate = Admission()
-    ticket, = gate.acquire([1])
+    ticket, = gate.acquire([1], kind="warm server")
     try:
         docker("run", "-d", "--rm", "--name", name, "--network", "none", "--label", LABEL,
                "--log-driver", "local", "--entrypoint", "./arma3server_x64", "-w", "/arma3/server",
@@ -175,7 +175,7 @@ def collect(name, key, markers, timeout):
 
 
 def prepare(args, mission, pack, snapshot, parse, count, sources, *, resize=False):
-    if not 1 <= count <= Capacity(*resources()).live:
+    if not 1 <= count <= host_capacity().live:
         raise RuntimeError("Invalid pool size for host capacity")
     names = [f"bcombat-warm-{LABEL.split('=')[1]}-{i}" for i in range(count)]
     active = workers()
