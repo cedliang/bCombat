@@ -39,7 +39,8 @@ The known risk is that more of him shows while he runs, so that he is hit more o
 | Situation | Expected result | Reason |
 | --- | --- | --- |
 | First hop, he stands upright and still, rifle in hand, one straight leg, 1.3 m past the spot free | Upright run, upright stop, on one knee | The first step comes 0.4 to 0.6 s sooner |
-| The same, ground past the spot not free, or an obstacle that only an upright body meets | The crouched hop of today | A crouched stop runs 0.8 m on at most |
+| The same, something stands 0.4 to 1.3 m past the spot | The same, but he brakes half a metre earlier | See below |
+| Less than 0.4 m free past the spot, or an obstacle that only an upright body meets | The crouched hop of today | A crouched stop runs 0.8 m on at most |
 | The way needs a corner | The crouched hop of today | The corner's clearances were measured for the crouched run, whose turn is a third tighter |
 | Crouched, prone or on his way down | The crouched hop of today | Getting up costs more than it gains |
 | Moving, cover beside or behind him | The takeover | Has its own rule |
@@ -49,6 +50,7 @@ The known risk is that more of him shows while he runs, so that he is hit more o
 
 - **Where:** `bcombat_fnc_hop_upright_wanted` in `predicates.sqf` says whether he may. `bcombat_fnc_hop_probe` asks it for a first hop only, takes the upright gait, checks the ground past the spot with the takeover's check, and answers as for anyone else where that fails. `bcombat_fnc_hop_start` probes a plan again that has grown old, and one whose soldier has begun to kneel meanwhile.
 - **Stop, look-ahead and kneel** are the takeover's: the stop follows the stride he is in, he looks 2.4 m ahead, and "Middle" is asked for as he arrives.
+- **The earlier brake was added after a pilot** of six ambush missions, before any that counts. With 1.3 m asked for, the ground past the spot refused more soldiers (33) than the rule let in (18): most cover is a barrier half a metre behind the spot. Half a metre of earlier brake and 0.4 m of free ground hold every stop seen from rest, 0.82 m past the spot at most in 720 lanes. The takeover still refuses there. It could use the same brake.
 - **Ownership:** no new issuer and no new state. The hop owns `MOVE`, speed and stance as today and gives them back on the same path. Locality transfer ends a hop as today.
 - **Rejected:** the upright run for every first hop (a crouched man takes longer to rise than he gains on a short way), and an upright start that goes on crouched (the crouched run asked of an upright runner costs him the second it was to save).
 

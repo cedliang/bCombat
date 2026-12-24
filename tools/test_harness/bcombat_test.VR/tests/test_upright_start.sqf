@@ -2,11 +2,12 @@
 // the "kneel" branches of lib/hop.sqf). Every soldier stands still when he is given the cover.
 //   U1: Off, he runs crouched, as before the dev feature.
 //   U2: On, he runs upright and ends on one knee at the spot, with everything he was locked in given back: ready or in one
-//       of Arma's idle animations, cover ahead or behind. A mission's UP leaves out the kneel.
+//       of Arma's idle animations, cover ahead or behind, a barrier behind the spot. A mission's UP leaves out the kneel.
 //   U3: On, ended in the run by a leg hit, a new order, a PATH lock, captivity: the hop ends for that reason and leaves
 //       nothing locked. The new order is carried out.
 //   U4: On, who gets the crouched hop, by the dry run: on his way down, his pistol in hand, a later hop of the run, a
-//       mission's MIDDLE, a man past the spot, a corner on the way, the part or the dev feature off.
+//       mission's MIDDLE, a man close past the spot, a corner on the way, the part or the dev feature off. With a man
+//       1.4 m past the spot he still runs upright, but brakes earlier.
 //   U5: On, he begins to go down between the dry run and the start: he runs crouched.
 
 call compile preprocessFileLineNumbers "tests\moving_start_helpers.sqf";
@@ -39,6 +40,7 @@ private _arrive = [
 	["U2 ready, behind", "stand", 170, 6] call _new,
 	["U2 idle, ahead", "idle", 0, 6] call _new,
 	["U2 idle, beside", "idle", -90, 4] call _new,
+	["U2 a barrier behind the spot", "idle", 0, 6, [["barrier", true]]] call _new,
 	["U2 mission UP", "stand", 0, 6, [["stanceOrder", "UP"]]] call _new
 ];
 private _cut = [
@@ -61,6 +63,13 @@ private _hop = _off getOrDefault ["hop", createHashMap];
 [[_hop getOrDefault ["move", ""], "kneel" in _hop, _hop getOrDefault ["result", ""]], [_crouched, false, "arrived"], "U1: with the dev feature off he runs crouched"] call BCT_assertEqual;
 
 bcombat_dev_body = true;
+{
+	if ("barrier" in _x) then {
+		private _wall = createVehicle ["Land_CncBarrier_F", [0, 0, 0], [], 0, "CAN_COLLIDE"];
+		_wall setPosATL ((getPosATL (_x get "unit")) vectorAdd [0, 6.95, 0]);
+		_cleanup pushBack _wall;
+	};
+} forEach _arrive;
 [_arrive, 7] call BCT_msRunBatch;
 {
 	private _rec = _x;
@@ -75,6 +84,7 @@ bcombat_dev_body = true;
 	[(toLowerANSI (_hop getOrDefault ["move", ""])) find _upright == 0, format ["%1: he runs upright (%2)", _label, _hop getOrDefault ["move", ""]]] call BCT_assertTrue;
 	[_hop getOrDefault ["result", ""], "arrived", format ["%1: the hop ends at the spot", _label]] call BCT_assertEqual;
 	[(_rec getOrDefault ["miss", 99]) <= 1, format ["%1: he ends at the spot (%2 m)", _label, (_rec getOrDefault ["miss", 99]) toFixed 2]] call BCT_assertTrue;
+	if ("barrier" in _rec) then { [_hop getOrDefault ["short", 0], 0.5, format ["%1: he brakes half a metre earlier", _label]] call BCT_assertEqual; };
 	[_rec getOrDefault ["low", false], _label != "U2 mission UP", format ["%1: on one knee at the spot, unless the mission wants him up (stance=%2 unitPos=%3)", _label, stance _u, unitPos _u]] call BCT_assertEqual;
 	[_u] call bcombat_fnc_task_clear;
 } forEach _arrive;
@@ -84,7 +94,7 @@ sleep 0.2;
 	private _u = _x get "unit";
 	[[_u] call BCT_msRestored, format ["%1: MOVE, PATH, TARGET, AUTOTARGET and the speed are back (MOVE=%2 speed=%3)", _x get "label", _u checkAIFeature "MOVE", getForcedSpeed _u]] call BCT_assertTrue;
 } forEach _arrive;
-[unitPos ((_arrive select 4) get "unit"), "Up", "U2: the mission's stance order is still there"] call BCT_assertEqual;
+[unitPos ((_arrive select 5) get "unit"), "Up", "U2: the mission's stance order is still there"] call BCT_assertEqual;
 
 // ============================================================================
 // U3: ended early
@@ -145,10 +155,16 @@ _mate disableAI "ALL";
 	["a mission's MIDDLE", { _u4 setUnitPos "MIDDLE"; }, { _u4 setUnitPos "AUTO"; }],
 	["his pistol in his hands", { _u4 selectWeapon handgunWeapon _u4; }, { _u4 selectWeapon primaryWeapon _u4; }]
 ];
+private _short = { ([_u4, _goal, "", -1, true, false, createHashMap, true] call bcombat_fnc_hop_probe) getOrDefault ["short", 0] };
+[call _short, 0, "U4 with the ground past the spot free he aims at the spot"] call BCT_assertEqual;
 _mate setPosATL (_goal vectorAdd [0, 1.4, 0]);
 sleep 0.1;
 call _stands;
-[call _dry, ["", "crouch", false], "U4 a man just past the spot"] call BCT_assertEqual;
+[[call _dry, call _short], [["", "upright", true], 0.5], "U4 with a man 1.4 m past the spot he brakes earlier"] call BCT_assertEqual;
+_mate setPosATL (_goal vectorAdd [0, 0.9, 0]);
+sleep 0.1;
+call _stands;
+[call _dry, ["", "crouch", false], "U4 a man 0.9 m past the spot"] call BCT_assertEqual;
 _mate setPosATL (_base vectorAdd [-20, 15, 0]);
 // A wall across the straight line that ends half a metre beyond it: the way goes round its end.
 _wall setDir 0;
