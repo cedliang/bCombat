@@ -10,6 +10,8 @@
 //   C6: A mission that locks everything while he hides keeps it: FIREWEAPON comes back with ANIM and no sooner.
 //   C7: A report that is wrong: turns that find nobody are few and then end.
 //   C8: With the dev feature off nothing of this happens: no record, no lock, no command.
+//   C9: 60 m off, where Arma looks for a man again only now and then, and after a sighting of his own a moment before: he comes
+//       out when it is about to look, and the first turn brings a round.
 
 private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades, bcombat_action_record];
 bcombat_dev_body = true;
@@ -189,6 +191,34 @@ while { time < _end } do {
 	sleep 0.02;
 };
 [!_touched, "C8 with the dev feature off nothing happens"] call BCT_assertTrue;
+[_all] call BCT_cleanup;
+
+// --- C9 ---
+bcombat_dev_body = true;
+_lanes = [["near", 1], ["nearLeft", -1], ["again", 1], ["againLeft", -1]] apply { [_x select 0, "corner", _x select 1, "YELLOW", 24] };
+_lanes = [_lanes, [3200, 5200, 0], 60] call compile preprocessFileLineNumbers "tests\corner_fixture.sqf";
+_all = [];
+{ _all append ([_x get "u", _x get "e"] + (_x get "things")); } forEach _lanes;
+{ [[_x get "u", 8] call BCT_waitUnitInit, "unit init"] call BCT_assertTrue; } forEach _lanes;
+[{ _lanes findIf { currentCommand (_x get "u") != "STOP" || { ([_x get "u"] call bcombat_fnc_step_pose) != "Middle" } } < 0 }, 14] call BCT_waitUntil;
+isNil { {
+	(_x get "u") setPosASL ([_x get "origin", _x get "mirror", 2, -2.5] call BCT_cornerAt);
+	(_x get "u") reveal [_x get "e", 4];
+} forEach _lanes; };
+private _saw = [{ _lanes findIf { ((_x get "u") targetKnowledge (_x get "e")) select 2 < 0 } < 0 }, 10] call BCT_waitUntil;
+[_saw, "fixture: he has seen the enemy from the open"] call BCT_assertTrue;
+sleep 1;
+isNil { {
+	(_x get "u") setPosASL ([_x get "origin", _x get "mirror", -1.1, -1.7] call BCT_cornerAt);
+	(_x get "u") setDir 0;
+} forEach _lanes; };
+sleep 1;
+isNil { { [_x] call BCT_cornerHold; } forEach _lanes; };
+[{ _lanes findIf { ((_x get "record") get "turns") < 1 && { !("result" in (_x get "record")) } } < 0 }, 24, 0.02] call BCT_waitUntil;
+private _shot = _lanes select { (_x get "rounds") > 0 };
+{ diag_log text ("[BCT_CORNER] far: " + ([_x] call BCT_cornerState)); } forEach _lanes;
+[count _shot >= 3, format ["C9 the first turn brings a round (%1)", _lanes apply { [_x] call BCT_cornerState }]] call BCT_assertTrue;
+[_lanes findIf { (_x get "hidden") > 0 } < 0, "C9 no round while hidden"] call BCT_assertTrue;
 [_all] call BCT_cleanup;
 
 _saved params ["_dev", "_detail", "_initiative", "_grenades"];

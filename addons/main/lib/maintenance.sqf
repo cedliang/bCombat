@@ -256,7 +256,7 @@ bcombat_fnc_maintenance_tick = {
 						|| { (_review select 1) == "" && { time >= (([_unit] call bcombat_fnc_cover_hold) param [4, 1e9]) } }
 					}) then { [_unit] call bcombat_fnc_cover_spend_review; };
 					if (!([_unit] call bcombat_fnc_has_task) || { !isNil "_fire" && { "opening" in _fire || { (_review param [1, ""]) != "" } } }
-						|| { ([_unit] call bcombat_fnc_task_get_name) in ["bcombat_fnc_task_peek", "bcombat_fnc_task_corner"] }) then {
+						|| { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_peek" }) then {
 						private _defer = [];
 						[_unit,false,_defer] call bcombat_fnc_task_rejoin;
 						if (_defer isNotEqualTo []) then {
