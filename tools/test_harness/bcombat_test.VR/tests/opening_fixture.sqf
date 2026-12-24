@@ -45,7 +45,11 @@ private _ready = [{
 	currentCommand _u == "STOP" && { stance _u == "CROUCH" }
 		&& { ([_u,_u targetKnowledge _e,time] call bcombat_fnc_sight_fix) isNotEqualTo [] }
 },10] call BCT_waitUntil;
-[_ready,"standing contact seen before the wall appears"] call BCT_assertTrue;
+[_ready,format ["standing contact seen before the wall appears (cmd=%1 stance=%2 fix=%3 knowledge=%4 visibility=%5 in the way=%6 at %7, enemy %8 %9)",
+	currentCommand _u,stance _u,[_u,_u targetKnowledge _e,time] call bcombat_fnc_sight_fix,_u targetKnowledge _e,
+	[objNull,"VIEW"] checkVisibility [eyePos _u,eyePos _e],
+	(lineIntersectsSurfaces [eyePos _u,eyePos _e,_u,_e,true,3]) apply { typeOf (_x select 2) },
+	getPosATL _u,getPosATL _e,stance _e]] call BCT_assertTrue;
 // A danger event answers with ordinary fire at any moment, and that takes a voluntary look over. The cases below ask what the look
 // itself does, so what he does here is only what the test asks for.
 _u disableAI "FSM";
