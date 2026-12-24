@@ -3132,7 +3132,7 @@ def _run_parser_unit_tests() -> None:
     assert [sum(s.seconds for s in b) for b in plan_bench_repeats(weighted, 1, 4)] == [11, 9]
     assert len(plan_bench_repeats(weighted[:2], 1, 4, boot_width=1, boot_seconds=10)) == 1
     assert filter_scenarios(weighted, "x/s2,s4") == [weighted[2], weighted[4]]
-    assert filter_scenarios(weighted, "=s2, s4") == filter_scenarios(weighted, "=x/s2,=s4") == [weighted[2], weighted[4]]
+    assert filter_scenarios(weighted, "=s2, s4") == filter_scenarios(weighted, "=bench_x/s2,=s4") == [weighted[2], weighted[4]]
     assert len(plan_bench_repeats(weighted[:1], 2, 20)) == 2
     assert max(sum(s.seconds for s in b) for b in plan_bench_repeats(scenarios, 4, 12)) < sum(s.seconds for s in scenarios)
     # 9b. Fresh-mission planning, randomized balanced build order and world selection.
