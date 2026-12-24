@@ -105,7 +105,7 @@ isNil {
 		_u setVariable ["bcombat_suppression_time",time];
 		private _h = [_u] call bcombat_fnc_cover_hold;
 		// Enter the deadline in the same unscheduled frame as the question.
-		if (_h isNotEqualTo []) then { _h set [4,[_cap,_cap-3.01] select (_case == "late")] };
+		if (_h isNotEqualTo []) then { _h set [4,[_cap,_cap-4.51] select (_case == "late")] };
 		if (_case == "recovered") then { _u setVariable ["bcombat_suppression_level",0] };
 		_u call _go;
 		if (_case in ["deferred","restored","refresh","late","recovered","exposed"]) then {
@@ -166,7 +166,9 @@ isNil {
 				private _ask = { ([_u,_copy,_h select 0,_pending] call bcombat_fnc_cover_reassess) select 0 };
 				_copy set [4,time-3];
 				[call _ask,"screened recovery","one default maintenance interval is inclusive"] call BCT_assertEqual;
-				_copy set [4,time-3.01];
+				_copy set [4,time-4.4];
+				[call _ask,"screened recovery","the length of the sweep does not count against him"] call BCT_assertEqual;
+				_copy set [4,time-4.51];
 				[call _ask,"resume","no new budget after a late tick"] call BCT_assertEqual;
 				_copy set [4,time];
 				private _last = _u getVariable ["bcombat_task_end_time",-1];

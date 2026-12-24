@@ -80,6 +80,8 @@ The parent PBO was `8fd7c1d42aa46dc74c8117f7fb223bb758ee6215247c795cb234f6be9d53
 | Hold and posture | Moving leader, 12 each, exposure afterwards 0.525 to 0.397. Posture peak drift 2.34 to 2.20 m over 24 each. | Rejoined 10/12 to 6/12, A/A unchanged on average. Attack-and-order progress 4.13 to 1.67 m in the three measured geometry lanes per side out of 21, mixed signs. |
 | Reassessment | Recovery links 7.56 to 12.56 across nine trials per side. | Damage links 17 to 15 over three trials each. Private gain measured 3/3 versus 2/3. Candidate higher on the conditional mean but lower in both paired repeats. |
 
+*Added 24 December 2026.* Disregard the "later withdrawal gain" in the screened-openings row. That benchmark gave its order 22 s into a cover hold that may last 20 s and is ended by a check every 3 s, so `gain` measured whether the hold ended before the order, not the build. Across the six archived runs of this record and its synthesis it reads −0.03, −6.08, +1.23, −5.05, −1.34 and +5.75 m. No recommendation here rested on it. [Cause and repair](../workpad/evening_round.md#the-end-of-a-hold-that-kept-a-missions-order-under-review).
+
 On the broader build, heavy-fire arrivals also increased in all three repeats (0.36 to 0.58), yet loss share rose from 0.205 to 0.238. Screened openings had equal protected totals of 39 over 24 per side. Normal damage advance fell 9.5 m. These runs vary enough that even an apparent benefit in all repeats needs a mechanism check. The decision against broad cancellation rests primarily on lost contact.
 
 ### Handoff

@@ -53,7 +53,7 @@ Two fresh missions of each scene on v1.29, 30 fps, shipped settings (`taa-check-
 
 - **`bench_fighting_from_cover` never had a plain opponent to correct.** Its enemies are targets: the scene takes their weapons and gives them `disableAI "ALL"`. None was held or signalled. It is dropped, and its results stand.
 - **The other three are held** as the plan of the fallback fix says.
-- **The hand-back's ambush scene has a second fault, larger than the stop.** The record's figure of 40 m gained before the ambush is a mean of two different scenes. Recounted from its raw rows (`ab1-d49a5ca0d0b3`, `ab1-e3595b32cf75`, `ab1-16fd6ef97896`): 42 of 96 plain squads walked on 246 m, and 54 turned round and walked 121 m back. Only the three lanes inside the map turned back. The fourth lane, which stands outside the VR map (x 10,400 of 8,192), never did in 24 trials. In every one of these missions the plain ambush ran after bCombat's ambush on the same ground. In fresh missions 16 of 16 plain squads walked on.
+- **The hand-back's ambush scene has a second fault, larger than the stop.** The record's figure of 40 m gained before the ambush is a mean of two different scenes. Recounted from its raw rows (`ab1-d49a5ca0d0b3`, `ab1-e3595b32cf75`, `ab1-16fd6ef97896`): 42 of 96 plain squads walked on 246 m, and 54 took a wide detour and ended 121 m behind their start. Only the three lanes inside the map did. The fourth lane, which stands outside the VR map (x 10,400 of 8,192), never did in 24 trials. In every one of these missions the plain ambush ran after bCombat's ambush on the same ground. In fresh missions 16 of 16 plain squads walked on.
 
 ## What will count, written before the runs
 
@@ -141,34 +141,35 @@ Ten blocks, two copies each, 160 trials. Rounds 163 → 157 (−6 ±8), hits 37 
 
 ## A trap for benchmark authors: ground that has seen a fight
 
-**A squad that walks into contact where an earlier scene of the same mission was fought may turn round and walk back.** The scene still completes, and its mean describes no squad.
+**A squad that walks over ground where its side met an enemy in an earlier scene of the same mission may take a wide detour.** The scene still completes, and its mean describes no squad.
 
-| Plain squads, second ambush | Turned back |
+*Corrected 24 December 2026.* This section first said that squads turn round in the first seconds of contact and that the cause was unknown. They leave their start on a detour, before any contact, and the cause is now measured: Arma plans a side's routes around enemies it believes in, and an enemy deleted alive is believed in for the rest of the mission. See [ground that has seen a fight](used_ground.md).
+
+| Plain squads, second ambush | Ended behind their start |
 | --- | ---: |
 | After another ambush in the same mission, inside the map (`taa-seq-22921e36`) | 14 of 24 (held 8 of 12, Arma's own 6 of 12) |
 | The same, in the lane outside the map | 0 of 8 |
 | First scene of a fresh mission, all runs | 0 of 504 |
 
-- **They turn in the first seconds of contact** and end about 120 m south of the start. Fresh squads end about 250 m north.
+- **They leave the line at the start.** After 10 s, before anyone sees an enemy, the 8 leaders read stood 10 to 32 m beside it, against at most 2 m in fresh missions. They end about 120 m south of the start. Fresh squads end about 250 m north.
 - **bCombat's squads are not immune.** See `lull_hidden` above.
-- **Why is not known.** *Inferred:* the engine keeps something tied to the place after a fight. How long it lasts and how far it reaches were not measured.
 - **The harness does not catch it.** The isolation check looks for effects between lanes that run together, not between scenes that follow each other.
 - **A lane outside the map behaves differently.** The VR map ends at 8,192 m. The fourth lanes of `bench_combat_order` (x 10,400), `bench_stride` (10,400) and `bench_formation` (10,500) stand outside.
 
 **Recorded figures that came from such trials**
 
-- The hand-back's *plain Arma* column for the second ambush, in all three runs (`ab1-d49a5ca0d0b3`, `ab1-e3595b32cf75`, `ab1-16fd6ef97896`): 40 m gained, 127 rounds, 6.3 hits, 4.35 dead. The 54 that turned back fired 145 rounds, hit 9.4 times and lost 3.8. The 42 that walked on fired 103, hit 2.4 times and lost 5.0, which is what fresh missions give.
+- The hand-back's *plain Arma* column for the second ambush, in all three runs (`ab1-d49a5ca0d0b3`, `ab1-e3595b32cf75`, `ab1-16fd6ef97896`): 40 m gained, 127 rounds, 6.3 hits, 4.35 dead. The 54 on a detour fired 145 rounds, hit 9.4 times and lost 3.8. The 42 that walked on fired 103, hit 2.4 times and lost 5.0, which is what fresh missions give.
 - Its `lull_hidden` figures in the same runs and in the coordinator's.
 - **Not affected as far as the figures show:** the walk after contact, which ran first, and bCombat's own ambush rows, which agree with fresh missions (about 100 and 200 m gained).
 
-**The rule.** Give each scene in which a squad walks and meets fire its own mission: `run_tests.py ab --fresh-missions`. Where that costs too much, record the squad's heading after contact, count squads that turned back, and never average the two kinds.
+**The rule.** Give each scene in which a squad walks and meets fire its own mission: `run_tests.py ab --fresh-missions`. Where that costs too much, record how far a squad's planned route leaves the straight line, count the detours, and never average the two kinds.
 
 **Benchmarks on master that put several scenes in one mission.** `ab` does so for every benchmark unless `--fresh-missions` is given. Read from the code. Only `bench_combat_order`, which is on the hand-back's branch, was measured.
 
 | Exposure | Benchmarks |
 | --- | --- |
 | Squads walk a route, every scene on the same ground | `bench_steady_travel` (`travel_ambush` follows four scenes with shooters near its route), `bench_cover_route`, `bench_launch_repeat` |
-| Squads advance or meet, scenes 900 to 1,400 m apart. Whether that is far enough is not known | `bench_advance`, `bench_attack`, `bench_waypoint`, `bench_night`, `bench_contact`, `bench_lull` |
+| Squads advance or meet, scenes 900 to 1,400 m apart. [Measured since](used_ground.md) | `bench_advance`, `bench_attack`, `bench_waypoint`, `bench_night`, `bench_contact`, `bench_lull` |
 | One or a few soldiers on a set task, same ground | `bench_attack_authority`, `bench_detour`, `bench_edge_response`, `bench_fighting_from_cover`, `bench_launch_reaction`, `bench_lean`, `bench_opening`, `bench_peek_arrival`, `bench_peek_return`, `bench_search_return`, `bench_successive_cover` |
 | The same, scenes 150 to 850 m apart | `bench_cover_hold`, `bench_cover_intents`, `bench_cover_reassessment`, `bench_evasive_cover`, `bench_fire_bearing`, `bench_fire_pause_ownership`, `bench_halt_cover`, `bench_prefire`, `bench_route_exposure`, `bench_smoke_cost`, `bench_smoke_cover`, `bench_throw` |
 | Whole fights on one field | `bench_teamfight`, `bench_teamfight_cal`, `bench_teamfight_altis`. Their instructions already prescribe `--fresh-missions` |
@@ -194,6 +195,6 @@ The logs were not archived in the repository. The runner writes them to `.hemtto
 ## Handoff
 
 - **Nothing under `addons/` or `tools/` changed**, so the suite was not run.
-- **Not checked:** other maps, towns, night, larger squads, a Headless Client, why squads turn back, how far and how long a fight spoils the ground, why the west beats the east, and why bCombat's soldiers hit less than Arma's in the open.
+- **Not checked:** other maps, towns, night, larger squads, a Headless Client, why the west beats the east, and why bCombat's soldiers hit less than Arma's in the open.
 - **Load.** Other work ran on the host throughout. All arms of a block ran at the same moment, so the load fell on all of them.
 - **For a decision on the hand-back**, use the first table. It gives up v1.29's readiness: 17 hits against 2.3, and about one more man dead of six. It gains 277 m in 150 s.

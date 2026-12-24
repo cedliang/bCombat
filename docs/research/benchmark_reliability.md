@@ -59,6 +59,8 @@ python3 "$p/reliability/readings.py" "$d/audit.jsonl" "$d/auditDefault.jsonl" > 
 
 Both diagnostic pairs passed at checkout `4ae954f` plus the accompanying observer. In stock-settings run `4620d915` the infantry burst duration and first array entry were both 0.2 s. In `c05e0dd5` without the mission override they were both 1.5 s. CBA reported 1.5 s as the default in both. Treat the benchmark as its own environment. Two missions per setting do not establish a behavioural effect of this value.
 
+Since 24 December 2026 `ab` runs without this override and records its settings. [What the value changes](../plans/bench_shipped_defaults.md#results) is measured there. The readings on this page were all made with 0.2 s.
+
 In the four observed missions all actors initialized on the dedicated server and stayed alive and local. The ordinary spare VR soldier at [1012,1012] was present. No tagged versus untagged interactions were recorded through the monitored event paths. The 16 live pairs showed reciprocal knowledge 4, about 41.63 m separation and PATH off on the opponent. Their 30 s windows had 271–277 samples with a maximum observed step of 0.166 s.
 
 All 16 scripted subjects started 10 m from the goal with MOVE visible, showed a cover hold, logged `doMove prior move` and reached within 1.5 m. In 185–188 samples per 20 s window, the first matching `LEADER PLANNED` point appeared at 11.515–11.721 s, consistent with the hand-back. First recorded visit at 15.178–15.786 s, closest 0.12–0.45 m. These are sample times. They do not establish when the engine first accepted the original request or which path ran in an uninstrumented miss.

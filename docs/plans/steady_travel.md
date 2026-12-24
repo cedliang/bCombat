@@ -140,7 +140,7 @@ The maintainer played `7198291` on 22 December in a hosted game with Zeus. Movem
 
 **Seen, not changed.** Before his first stride a soldier turns at 300° a second, also lying down. From prone that looks like a quick swivel of about a quarter of a second.
 
-**Unanswered planning requests.** The coordinator's review found that `calculatePath` sometimes never answers. Its hidden civilian then stayed on the cover for 8–25 frames and could set off a mission's presence trigger. He is now deleted after 0.15 s and at least five frames, and cannot be hurt. Real answers took at most 0.13 s in 360 requests. Moving him off the spot at once does not work, because the route starts from where he stands. `test_steady_travel` has a case.
+**Unanswered planning requests.** The coordinator's review found that `calculatePath` sometimes never answers. Its hidden civilian then stayed on the cover for 8–25 frames and could set off a mission's presence trigger. He is now deleted after 0.15 s and at least five frames, and cannot be hurt. Real answers took at most 0.13 s in 360 requests. Moving him off the spot at once does not work, because the route starts from where he stands. `test_steady_travel` has a case. *Later:* many of the unanswered requests were bCombat's own doing, and in dense ground five frames are too few. [Route answers](route_answers.md) has both.
 
 **Older fault found.** In case G9 of `test_c3_hop_guards` a soldier slides 1.4–2.2 m in a single frame as he stands up after a hop under an engine `ATTACK`. It happened in 2 of 40 runs on the played build and 2 of 40 on this one, and in none of 144 hops on either in a scene with nothing else about ([probe_snap.sqf](../research/probes/movement_execution/probe_snap.sqf)). Open.
 

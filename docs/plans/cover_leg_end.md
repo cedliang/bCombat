@@ -59,6 +59,9 @@ While the `ATTACK` is off, the command below it shows.
 
 ## Known limits
 
+- **A cover move that times out under an `ATTACK` still walks on.** 23 of 25 soldiers in the probe went on to the spot after bCombat had given it up. The same interruption would probably end it (*inferred*, not tried). It is a separate change: how often runs time out in a fight, and what more interruptions would cost, was not measured.
+- **About a fifth of the cover moves in `test_attack_cover` K1 do not arrive**, on v1.29 (227 of 288 arrived) and with the fix (228 of 288). It was no rate for fights, where 1% of all cover moves failed this way. Later the `moveTo` was given again sooner and 142 of 144 arrived ([study](../research/cover_under_attack.md)).
+- **The end of a cover hold can wipe a mission's order** *(found 24 December, on v1.29 and the branch alike, not fixed)*. While an `ATTACK` covers a personal `doMove`, `bcombat_fnc_task_rejoin` still takes the soldier for one standing on bCombat's own `STOP`. Its `doFollow` clears the order underneath ([counts](#results-and-handoff)). The branch asks what the `ATTACK` covers only when it calls off a run.
 - **A cover move that timed out under an `ATTACK` walked on** (23 of 25). *Fixed on 24 December with [the hand-back](handback_keeps_order.md#a-run-that-times-out)*, which comes in the same frame and interrupts the `ATTACK`: 0 of 26.
 - **About a fifth of cover moves under an `ATTACK` do not arrive**, on v1.29 (227 of 288 arrived) and with the fix (228 of 288). `test_attack_cover` K1 prints the count.
 - **The end of a cover hold could wipe a mission's order**, on v1.29 and this branch alike ([counts](#results-and-handoff)). *Fixed on 24 December*: [record](handback_keeps_order.md).
