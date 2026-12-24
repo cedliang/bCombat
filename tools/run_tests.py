@@ -47,12 +47,14 @@ from statistics import median
 from typing import Iterable, Sequence
 
 if __package__:
+    from . import benchmark_clock
     from . import run_conditions as conditions
     from . import warm_pool
     from .benchmark_analysis import manifest as artifacts
     from .benchmark_analysis.tables import comparison_cells, format_summary, summarize_values
     from .harness_scheduler import Admission, Capacity, exclusive, resources
 else:
+    import benchmark_clock
     import run_conditions as conditions
     import warm_pool
     from benchmark_analysis import manifest as artifacts
@@ -2428,10 +2430,6 @@ def ab_environment(results) -> dict:
 
 def observe_clock(clock: dict, side: str, result: ShardResult, shard: list[BenchScenario]) -> list[str]:
     """Preserve raw observations. Faulty instrumentation fails the run, bad cadence excludes a pair."""
-    if __package__:
-        from . import benchmark_clock
-    else:
-        import benchmark_clock
     census, observations, errors = benchmark_clock.parse(result.captured_lines)
     if sorted(s.key for s in shard) != sorted(f"{s['benchmark']}/{s['scenario']}" for s in observations):
         errors.append("missing or unexpected scenario clock")
@@ -2520,10 +2518,6 @@ def cmd_ab(args: argparse.Namespace) -> int:
             # frozen copy is changed before its digest is taken, so the digest tells runs of different settings apart.
             (mission / SETTINGS_FILE).write_bytes(render_settings_file(forced))
             if args.clock:
-                if __package__:
-                    from . import benchmark_clock
-                else:
-                    import benchmark_clock
                 files = {}
                 benchmark_clock.overlay(args.time_scale, args.clock["idle_client"], files, source=mission)
                 for name, data in files.items():
@@ -2534,7 +2528,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
                 # The cap is part of the frozen configuration, so its digest tells runs of different caps apart.
                 server_cfg = frame_server_config(server_cfg, frame["idle_fps"], tmp_root / "frame")
                 config_digest = artifacts.file_digest(server_cfg)
-        except (OSError, RuntimeError) as exc:
+        except (OSError, RuntimeError, ValueError) as exc:
             print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
             return 2
 
@@ -3375,7 +3369,8 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
     print("[self-test] 3/3 Running sharding, filtering & RPT parser unit tests...")
     try:
         _run_parser_unit_tests()
-        subprocess.run([sys.executable, str(Path(__file__).with_name("test_harness_scheduler.py"))], check=True)
+        for test in ("test_harness_scheduler.py", "test_benchmark_clock.py"):
+            subprocess.run([sys.executable, str(Path(__file__).with_name(test))], check=True)
     except AssertionError as exc:
         print(f"[self-test] FAIL: unit test assertion failed: {exc}", file=sys.stderr)
         return 1

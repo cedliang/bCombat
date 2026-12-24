@@ -29,8 +29,8 @@ Report mean real seconds from Docker launch through teardown, cumulative contain
 
 | Work | State | Next check |
 | --- | --- | --- |
-| Mode | Runner, scheduler and manifest wired. HEMTT and offline self-test passed. Master default `ab1-bb2f4d5c13fa` clean | Compare branch default, run suite, integrate observer and analyzers |
-| Route answers | Criteria fixed | Collect simultaneous A–E |
+| Mode | Integrated. Default inputs match and offline checks passed. Normal suite running | Recheck the live rewrite through the integrated runner |
+| Route answers | Collecting A–E with repeats via the shared queue | Use `tmp/step1` and corresponding raw runs for the independent recount |
 | Ambush | Criteria fixed | After routes, collect A–E with controls |
 | 24v24 | Criteria fixed | Last, collect B, D, E with controls |
 | Delivery | Pending | Recounts, evidence, verification, push |
