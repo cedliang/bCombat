@@ -36,5 +36,9 @@ if (isNil "SC_kinds") then { SC_kinds = ["corner", "wall", "crate", "crateE", "j
 } forEach SC_cases;
 ["SCW_fight", ["corner"], [["who", "arma"]], 10] call _show;
 if (SC_mod) then { ["SCW_fight", ["corner"], [["who", "bcombat"]], 30] call _show; };
+// "mod" is there in a build that has the corner routine (run.py --ref).
+if (SC_mod && { !isNil "bcombat_fnc_corner_state" }) then {
+	{ ["SCW_fight", [_x select 0], [["who", "mod"], ["stance", "kneel"], ["side", _x select 1], ["enemy", "quiet"], ["mode", "YELLOW"]], 30] call _show; } forEach [["corner", 1], ["corner", -1], ["wall", 1], ["crate", 1]];
+};
 call SCW_clear;
 true

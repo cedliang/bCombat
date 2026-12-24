@@ -65,6 +65,7 @@ private _tests = [
 	["test_hc_attack_codex", "tests\test_hc_attack_codex.sqf"],
 	["test_hc_steady_travel", "tests\test_hc_steady_travel.sqf"],
 	["test_hc_action_records", "tests\test_hc_action_records.sqf"],
+	["test_hc_corner", "tests\test_hc_corner.sqf"],
 	["test_hc_skill_baseline", "tests\test_hc_skill_baseline.sqf"],
 	["test_mp_hearing", "tests\test_mp_hearing.sqf"],
 	["test_mission_compat", "tests\test_mission_compat.sqf"],

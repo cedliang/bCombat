@@ -972,7 +972,7 @@ private _catDev = ["bCombat Dev", "Dev Features"];
 [
 	"bcombat_dev_body",
 	"CHECKBOX",
-	["Dev: Body", "Work in progress on what a soldier's body carries out on a run to cover. Off by default, and nothing changes while it is off. On, a wounded soldier whose legs are sound may dash to cover as an unhurt one does. Not for missions: its behaviour changes from one build to the next, and the switch is gone before the next release."],
+	["Dev: Body", "Work in progress on what a soldier's body carries out on a run to cover. Off by default, and nothing changes while it is off. On, a wounded soldier whose legs are sound may dash to cover as an unhurt one does, and a soldier in cover at a corner fights round it by leans and single steps. Not for missions: its behaviour changes from one build to the next, and the switch is gone before the next release."],
 	_catDev,
 	false,
 	1
