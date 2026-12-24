@@ -10,7 +10,8 @@
 //       leaves nothing locked and does not set him back onto his old way. The new order is carried out. Where the way
 //       from the place he came to stand is not free, he does not run it.
 //   M6: On, who is refused, asked as a start that is vetoed at the last moment: cover ahead, ground of the stop or past
-//       the spot not free, going down, another weapon, no leader, a mission's speed or stance.
+//       the spot not free, going down, another weapon, no leader, a mission's speed or stance,
+//       the tactical pace that a run passes through.
 
 call compile preprocessFileLineNumbers "tests\moving_start_helpers.sqf";
 private _savedDetail = bcombat_degradation_distance;

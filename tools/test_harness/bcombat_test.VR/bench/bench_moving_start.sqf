@@ -5,6 +5,8 @@
 //   _side     cover at 90, 135 and 180 degrees, where the dev feature Body takes a runner over
 //   _ahead    cover at 45, 60 and 75 degrees with the limit on the bearing lowered to 45, to show where the gain begins
 //   _off      the dev feature off: today's rule, a walk
+// The slow gait is the upright tactical pace, where nobody is taken over: a run passes through it as it begins, and its stop
+// is the least certain. Its two scenes show the walk he gets instead.
 //   _wounded  overall damage 0.7 with the legs sound
 // A build from before the takeover gives today's behaviour in every scene, which makes it the control. Read it by cell: a
 // mean over a scenario mixes them.
