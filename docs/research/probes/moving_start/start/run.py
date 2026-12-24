@@ -5,13 +5,12 @@
 
 SCRIPT runs on the server, or with --hc on a Headless Client that owns the soldiers. --plain leaves out bCombat and CBA.
 --set is put in front of the script. MS_mission is the number of the mission. bCombat is the build of --ref, unmodified:
-what a prototype changes lies in SCRIPT. The run enters the shared queue of the main checkout by itself when that exists.
+what a prototype changes lies in SCRIPT. The run takes its turn in the host's queue through the harness, like every run.
 """
 import argparse
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import uuid
@@ -37,13 +36,7 @@ def main():
     parser.add_argument("--timeout", type=int, default=900)
     parser.add_argument("--ref", default=REF)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--queued", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    main_git = Path(harness._git("rev-parse", "--path-format=absolute", "--git-common-dir"))
-    queue = main_git.parent / "tmp/overnight/arma_run.sh"
-    if queue.is_file() and not args.queued:
-        return subprocess.call([queue, "small", sys.executable, *sys.argv, "--queued"])
-
     args.out.mkdir(parents=True, exist_ok=True)
     harness.check_docker_available()
     run_id = "mss-" + uuid.uuid4().hex[:8]

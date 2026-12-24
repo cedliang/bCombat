@@ -2,7 +2,7 @@
 
 [Question, criteria and answer](../../moving_start.md) · Load the [testing skill](../../../../.agents/skills/bcombat-testing/SKILL.md) first.
 
-Two probes. The first watches shipped bCombat in fights, the second compares ways to take a moving soldier to cover, one man a lane. Both enter the shared queue of the main checkout by themselves when there is one, run at normal speed, and change nothing under `addons/`. Raw logs stay in `.hemttout/`.
+Two probes. The first watches shipped bCombat in fights, the second compares ways to take a moving soldier to cover, one man a lane. Both take their turn in the [host's queue](../../../../.agents/skills/arma-queue/SKILL.md) through the harness, run at normal speed, and change nothing under `addons/`. Raw logs stay in `.hemttout/`.
 
 ## Fights
 

@@ -5,14 +5,13 @@
 
 Nine squads of six a mission, each ambushed by three of Arma's own soldiers 8 s into its walk. A low barrier (cover), a
 wall that hides a standing man (tall) or nothing (open) 6 m from every soldier towards the ambush. fight.sqf describes
-the scene and the records, read.py reads them. The bCombat build is that of --ref, unmodified. The run enters the shared
-queue of the main checkout by itself when that exists.
+the scene and the records, read.py reads them. The bCombat build is that of --ref, unmodified. The run takes its turn in
+the host's queue through the harness, like every run.
 """
 import argparse
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import uuid
@@ -39,13 +38,7 @@ def main():
     parser.add_argument("--ref", default=REF)
     parser.add_argument("--extra", type=Path, nargs="*", default=[], help="scripts to put in front of the scene, for example the dry run of a prototype")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--queued", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    main_git = Path(harness._git("rev-parse", "--path-format=absolute", "--git-common-dir"))
-    queue = main_git.parent / "tmp/overnight/arma_run.sh"
-    if queue.is_file() and not args.queued:
-        return subprocess.call([queue, "small", sys.executable, *sys.argv, "--queued"])
-
     args.out.mkdir(parents=True, exist_ok=True)
     harness.check_docker_available()
     run_id = "msf-" + uuid.uuid4().hex[:8]
