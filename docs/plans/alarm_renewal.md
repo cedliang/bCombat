@@ -73,6 +73,8 @@ The maintenance pass, every three seconds, asks `bcombat_fnc_try_refresh_formati
 - **One revision** is allowed if the first panel shows a clear fault: orders that go mostly to men who cannot use them, or a man ordered again and again without gaining. It is written here before it runs. Otherwise nothing is tuned.
 - **A panel is void**, and is run again with fewer missions at once, if a script error appears, a mission is lost, the mean frame rate is under 95 % of the cap or simulated time falls below 0.85 of real time.
 
+**Declared on 24 December after the three panels at 60 fps and before any other result.** Setting 1 lost the village panel by 28 m of ground and 0.27 of the attackers. Four of its ten missions had no order to an attacker, and all four lost, so the rule on small counts does not credit it. A swing of that size still deserves a second look. The village at 60 fps is run once more for setting 1, ten new pairs, same marks. If it meets mark 7 or 8 again, the cost stands whatever the count of orders. No revision of the rule is made: the 60 fps panels show no fault in who gets the order, only that few can.
+
 ## Implementation and verification
 
 | Step | Functions or files | Check and expected outcome |

@@ -2,12 +2,14 @@
 
 [Plan and results](../../../plans/alarm_renewal.md)
 
-Both read finished `tools/run_tests.py ab` runs and need nothing but Python. Run them with `python3 -I`.
+All read finished `tools/run_tests.py ab` runs and need nothing but Python. Run them with `python3 -I`.
 
 | Reader | Answers |
 | --- | --- |
 | `panel.py RUN [RUN ...]` | The fight per mission pair: sustained stops, late standing, ground, leaders ahead of their squads, survivors, damage, rounds, frame rate. Runs named together are one comparison |
 | `funnel.py RUN [RUN ...]` | The renewal's own log lines: asked, held, ordered, and what the man did next, against men in the same state who got no order |
+| `reach.py RUN[:base]` | What stands between a standing follower and an order: his refusals joined to the observer's frames |
+| `lanes.py RUN` | The contact lanes of `bench_stride`: ground, standing, shots, orders |
 
 `panel.py` uses the readers of the [larger fights baseline](../larger_fights_baseline/README.md) for the definitions they share. Their `paired_floor.py` works on these runs too.
 
