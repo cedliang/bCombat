@@ -81,6 +81,31 @@ All behind the dev feature **Body** (`bcombat_dev_body`). **Three lines:** the r
 
 **The corner comes first.** *The maintainer, 24 December:* it is the simple case, and a great deal of fighting among buildings comes out of it.
 
+**Recognising a corner: a first heuristic.** *From the maintainer's sketch of 24 December, offered as an illustration of what is possible and not as a prescription.* A corner serves toward one threat when two rooms are both there:
+
+- **room to be hidden:** a man's width of free ground from which that threat sees none of him;
+- **room to come out:** free ground beside it, past the edge, from which he sees the threat.
+
+| Case in the sketch | Hidden | Out | Corner routine |
+| --- | --- | --- | --- |
+| The outer corner of a house, open ground past the edge, the enemy along the far face | Yes | Yes | Yes |
+| The same corner with a crate standing where he would come out | Yes | No | Not toward that enemy. The crate's own far corner serves toward an enemy on the other side |
+| A jog in a wall, narrower than a man | No | Yes | No |
+
+It is directional by construction: the same stones are a corner toward one enemy and nothing toward another. The maintainer's suggestion for finding it is two walls that meet at 70 to 110°.
+
+**The coordinator's reading, for assignment 4 to test.**
+
+- **The two rooms are the test. The angle describes what was found.** Asked as "what can this threat see from here, and from one step to the side", the same test also finds the end of a free wall, the side of a vehicle and the edge of a rock, with no angle known. The angle then tells a house corner from those, which matters for what covers his back and later for going round it.
+- **The angle can be read.** A house in Arma is one object, so its walls are found by rays in any case. A ray returns the face it hit and which way that face points, so two rays give the angle between two faces. *Verify on house walls and on rocks.*
+- **The shipped lean already asks both questions, only where he happens to kneel:** eye and muzzle clear toward the estimate, three points of the torso screened, in the lean and after it. Missing are the search for the place when the cover is chosen, so that he goes to the hidden room itself, and a check of the ground he comes out onto.
+- **Two sizes.** For the lean the room to come out is the band of 0.1 to 0.2 m. For a step out it is a body's width of free ground, which is the crate's case.
+- **Right or left changes the price, not the answer.** More of him shows on one side. That belongs in what the routine says it would give.
+- **The threat's place is the perceived one, with its error.** The opening is asked again before every turn.
+- **The routine is asked toward one threat.** Whether the hidden room is also safe from the others is the cover choice's question, as today.
+
+Assignment 3 counts with the same two tests how often a hold on a real map has a corner toward the threat. Assignment 4 builds the sketch's three cases as lanes.
+
 **The first routines.**
 
 | Place | Today | The routine |
@@ -284,3 +309,4 @@ Each with where it stands: the [second version of the position comparison](body_
 - **24 December 2026, later still.** A6 added at the maintainer's request: a toolkit for moving a soldier round structures and ground, as a standing aim, with the ways rejected before read again. Rule 6 added: in the body line a benchmark that shows nothing, or a soldier who ended elsewhere, closes nothing by itself. Assignment 4 and C3 widened.
 - **24 December 2026, after that.** A5 takes the shape the maintainer proposed: a routine for each kind of place, as the how under the decision's what, built from A6's tools, with today's behaviour as the fallback. Assignment 4 adds the count of the kinds of place and writes its method as the first two routines.
 - **24 December 2026, before the word to start.** The corner is the first routine, on the maintainer's word. The count of the kinds of place moves to assignment 3, so that assignment 4 is the step and the corner. C4 added at the maintainer's request, with rules for how experiments are run: the cheap rung first, everything asked at once, lanes first at twice the speed, a control on the shelf, deciding panels that stop when decided.
+- **24 December 2026, with the maintainer's sketch.** A first heuristic for recognising a corner added under A5: room to be hidden and room to come out, toward one threat, with the coordinator's reading of it for assignment 4.
