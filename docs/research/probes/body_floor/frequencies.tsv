@@ -1,0 +1,608 @@
+panel	cap	sample	first	reason	stance	motion	animation	count
+P1a	30	opening			S	moving	other	384
+P1a	30	request	direct hop		C	moving	other	10
+P1a	30	request	direct hop		C	moving	ready	4
+P1a	30	request	direct hop		C	still	other	9
+P1a	30	request	direct hop		C	still	ready	29
+P1a	30	request	direct hop		P	moving	other	7
+P1a	30	request	direct hop		P	still	other	22
+P1a	30	request	direct hop		P	still	ready	22
+P1a	30	request	direct hop		S	moving	other	8
+P1a	30	request	direct hop		S	moving	ready	17
+P1a	30	request	direct hop		S	still	other	7
+P1a	30	request	direct hop		S	still	ready	18
+P1a	30	request	direct hop		unknown	unknown	unknown	6
+P1a	30	request	doMove		C	moving	other	3
+P1a	30	request	doMove		C	moving	ready	2
+P1a	30	request	doMove		C	still	ready	1
+P1a	30	request	doMove		P	moving	other	1
+P1a	30	request	doMove		P	moving	ready	1
+P1a	30	request	doMove		P	still	ready	2
+P1a	30	request	doMove		S	moving	other	7
+P1a	30	request	doMove		S	still	ready	1
+P1a	30	request	doMove		unknown	unknown	unknown	3
+P1a	30	request	doMove	leader moving to cover	C	moving	other	2
+P1a	30	request	doMove	leader moving to cover	C	moving	ready	1
+P1a	30	request	doMove	leader moving to cover	C	still	other	5
+P1a	30	request	doMove	leader moving to cover	C	still	ready	4
+P1a	30	request	doMove	leader moving to cover	P	moving	other	3
+P1a	30	request	doMove	leader moving to cover	P	moving	ready	1
+P1a	30	request	doMove	leader moving to cover	P	still	other	4
+P1a	30	request	doMove	leader moving to cover	P	still	ready	2
+P1a	30	request	doMove	leader moving to cover	S	moving	other	1
+P1a	30	request	doMove	leader moving to cover	S	moving	ready	2
+P1a	30	request	doMove	leader moving to cover	S	still	other	1
+P1a	30	request	doMove	leader moving to cover	S	still	ready	5
+P1a	30	request	doMove	man in the way	C	still	other	1
+P1a	30	request	doMove	man in the way	P	still	other	1
+P1a	30	request	doMove	man in the way	S	moving	other	1
+P1a	30	request	doMove	no room to blend	C	moving	other	14
+P1a	30	request	doMove	no room to blend	C	still	other	2
+P1a	30	request	doMove	no room to blend	P	moving	other	7
+P1a	30	request	doMove	no room to blend	S	moving	other	138
+P1a	30	request	doMove	no room to blend	S	moving	ready	2
+P1a	30	request	doMove	no room to blend	S	still	other	4
+P1a	30	request	doMove	no room to blend	unknown	unknown	unknown	4
+P1a	30	request	doMove	obstacle	C	moving	other	2
+P1a	30	request	doMove	obstacle	C	still	ready	1
+P1a	30	request	doMove	obstacle	P	still	other	1
+P1a	30	request	doMove	obstacle	P	still	ready	4
+P1a	30	request	doMove	obstacle	S	moving	other	4
+P1a	30	request	doMove	obstacle	unknown	unknown	unknown	2
+P1a	30	request	doMove	wounded	C	moving	other	1
+P1a	30	request	doMove	wounded	C	still	other	5
+P1a	30	request	doMove	wounded	C	still	ready	2
+P1a	30	request	doMove	wounded	P	moving	other	7
+P1a	30	request	doMove	wounded	P	still	other	3
+P1a	30	request	doMove	wounded	P	still	ready	7
+P1a	30	request	doMove	wounded	S	moving	other	8
+P1a	30	request	doMove	wounded	S	still	ready	1
+P1a	30	request	doMove	wounded	unknown	unknown	unknown	11
+P1a	30	request	moveTo	obstacle	C	still	ready	1
+P1a	30	request	no issue		P	moving	other	1
+P1a	30	request	no issue		S	moving	other	3
+P1b	60	opening			S	moving	other	384
+P1b	60	request	direct hop		C	moving	other	4
+P1b	60	request	direct hop		C	moving	ready	4
+P1b	60	request	direct hop		C	still	other	14
+P1b	60	request	direct hop		C	still	ready	31
+P1b	60	request	direct hop		P	moving	other	6
+P1b	60	request	direct hop		P	still	other	20
+P1b	60	request	direct hop		P	still	ready	16
+P1b	60	request	direct hop		S	moving	other	14
+P1b	60	request	direct hop		S	moving	ready	12
+P1b	60	request	direct hop		S	still	other	4
+P1b	60	request	direct hop		S	still	ready	17
+P1b	60	request	direct hop		unknown	unknown	unknown	2
+P1b	60	request	doMove		C	moving	other	2
+P1b	60	request	doMove		C	still	other	1
+P1b	60	request	doMove		P	moving	other	1
+P1b	60	request	doMove		P	still	other	1
+P1b	60	request	doMove		P	still	ready	2
+P1b	60	request	doMove		S	moving	other	3
+P1b	60	request	doMove		S	still	other	1
+P1b	60	request	doMove		unknown	unknown	unknown	1
+P1b	60	request	doMove	leader moving to cover	C	moving	other	1
+P1b	60	request	doMove	leader moving to cover	C	moving	ready	1
+P1b	60	request	doMove	leader moving to cover	C	still	other	9
+P1b	60	request	doMove	leader moving to cover	C	still	ready	4
+P1b	60	request	doMove	leader moving to cover	P	still	other	5
+P1b	60	request	doMove	leader moving to cover	P	still	ready	2
+P1b	60	request	doMove	leader moving to cover	S	moving	other	3
+P1b	60	request	doMove	leader moving to cover	S	still	other	4
+P1b	60	request	doMove	leader moving to cover	S	still	ready	3
+P1b	60	request	doMove	leader moving to cover	unknown	unknown	unknown	1
+P1b	60	request	doMove	man in the way	C	moving	other	1
+P1b	60	request	doMove	man in the way	C	still	ready	1
+P1b	60	request	doMove	man in the way	P	still	ready	2
+P1b	60	request	doMove	no room to blend	C	moving	other	10
+P1b	60	request	doMove	no room to blend	C	still	other	3
+P1b	60	request	doMove	no room to blend	P	moving	other	5
+P1b	60	request	doMove	no room to blend	S	moving	other	160
+P1b	60	request	doMove	no room to blend	S	moving	ready	3
+P1b	60	request	doMove	no room to blend	S	still	other	4
+P1b	60	request	doMove	no room to blend	S	still	ready	2
+P1b	60	request	doMove	no room to blend	unknown	unknown	unknown	3
+P1b	60	request	doMove	obstacle	C	moving	other	2
+P1b	60	request	doMove	obstacle	C	still	other	2
+P1b	60	request	doMove	obstacle	C	still	ready	1
+P1b	60	request	doMove	obstacle	P	still	ready	1
+P1b	60	request	doMove	obstacle	S	moving	other	4
+P1b	60	request	doMove	obstacle	unknown	unknown	unknown	2
+P1b	60	request	doMove	wounded	C	still	other	3
+P1b	60	request	doMove	wounded	C	still	ready	2
+P1b	60	request	doMove	wounded	P	moving	other	4
+P1b	60	request	doMove	wounded	P	still	other	8
+P1b	60	request	doMove	wounded	P	still	ready	6
+P1b	60	request	doMove	wounded	S	moving	other	3
+P1b	60	request	doMove	wounded	S	moving	ready	2
+P1b	60	request	doMove	wounded	S	still	other	1
+P1b	60	request	doMove	wounded	S	still	ready	2
+P1b	60	request	doMove	wounded	unknown	unknown	unknown	5
+P1b	60	request	moveTo		C	still	ready	1
+P1b	60	request	moveTo	no room to blend	C	moving	other	1
+P1b	60	request	no issue		S	moving	other	1
+P1b	60	request	no issue		S	moving	ready	1
+P1b	60	request	no issue		S	still	ready	1
+P1c	60	opening			S	moving	other	384
+P1c	60	request	direct hop		C	moving	other	8
+P1c	60	request	direct hop		C	moving	ready	4
+P1c	60	request	direct hop		C	still	other	16
+P1c	60	request	direct hop		C	still	ready	32
+P1c	60	request	direct hop		P	moving	other	14
+P1c	60	request	direct hop		P	moving	ready	1
+P1c	60	request	direct hop		P	still	other	21
+P1c	60	request	direct hop		P	still	ready	15
+P1c	60	request	direct hop		S	moving	other	6
+P1c	60	request	direct hop		S	moving	ready	11
+P1c	60	request	direct hop		S	still	other	5
+P1c	60	request	direct hop		S	still	ready	17
+P1c	60	request	direct hop		unknown	unknown	unknown	7
+P1c	60	request	doMove		C	moving	other	2
+P1c	60	request	doMove		C	still	other	1
+P1c	60	request	doMove		C	still	ready	1
+P1c	60	request	doMove		P	still	other	1
+P1c	60	request	doMove		P	still	ready	1
+P1c	60	request	doMove		S	moving	other	3
+P1c	60	request	doMove	busy animation	P	still	other	1
+P1c	60	request	doMove	busy animation	unknown	unknown	unknown	1
+P1c	60	request	doMove	leader moving to cover	C	moving	other	1
+P1c	60	request	doMove	leader moving to cover	C	moving	ready	2
+P1c	60	request	doMove	leader moving to cover	C	still	other	7
+P1c	60	request	doMove	leader moving to cover	C	still	ready	3
+P1c	60	request	doMove	leader moving to cover	P	moving	other	2
+P1c	60	request	doMove	leader moving to cover	P	still	other	5
+P1c	60	request	doMove	leader moving to cover	S	moving	ready	5
+P1c	60	request	doMove	leader moving to cover	S	still	other	1
+P1c	60	request	doMove	leader moving to cover	S	still	ready	1
+P1c	60	request	doMove	man in the way	unknown	unknown	unknown	2
+P1c	60	request	doMove	no room to blend	C	moving	other	11
+P1c	60	request	doMove	no room to blend	P	moving	other	9
+P1c	60	request	doMove	no room to blend	S	moving	other	144
+P1c	60	request	doMove	no room to blend	S	moving	ready	4
+P1c	60	request	doMove	no room to blend	S	still	other	10
+P1c	60	request	doMove	no room to blend	S	still	ready	2
+P1c	60	request	doMove	no room to blend	unknown	unknown	unknown	3
+P1c	60	request	doMove	obstacle	C	moving	other	2
+P1c	60	request	doMove	obstacle	C	still	ready	5
+P1c	60	request	doMove	obstacle	P	moving	other	1
+P1c	60	request	doMove	obstacle	S	moving	other	4
+P1c	60	request	doMove	obstacle	S	still	other	1
+P1c	60	request	doMove	obstacle	unknown	unknown	unknown	4
+P1c	60	request	doMove	wounded	C	moving	other	3
+P1c	60	request	doMove	wounded	C	still	ready	3
+P1c	60	request	doMove	wounded	P	moving	other	7
+P1c	60	request	doMove	wounded	P	still	other	4
+P1c	60	request	doMove	wounded	P	still	ready	8
+P1c	60	request	doMove	wounded	S	moving	other	4
+P1c	60	request	doMove	wounded	S	moving	ready	1
+P1c	60	request	doMove	wounded	S	still	ready	1
+P1c	60	request	doMove	wounded	unknown	unknown	unknown	10
+P1c	60	request	moveTo	no room to blend	unknown	unknown	unknown	2
+P1c	60	request	moveTo	obstacle	S	still	ready	1
+P1c	60	request	moveTo	obstacle	unknown	unknown	unknown	1
+P1d	30	opening			S	moving	other	384
+P1d	30	request	direct hop		C	moving	other	5
+P1d	30	request	direct hop		C	moving	ready	6
+P1d	30	request	direct hop		C	still	other	9
+P1d	30	request	direct hop		C	still	ready	29
+P1d	30	request	direct hop		P	moving	other	13
+P1d	30	request	direct hop		P	moving	ready	1
+P1d	30	request	direct hop		P	still	other	27
+P1d	30	request	direct hop		P	still	ready	16
+P1d	30	request	direct hop		S	moving	other	5
+P1d	30	request	direct hop		S	moving	ready	10
+P1d	30	request	direct hop		S	still	other	5
+P1d	30	request	direct hop		S	still	ready	18
+P1d	30	request	direct hop		unknown	unknown	unknown	5
+P1d	30	request	doMove		C	moving	other	3
+P1d	30	request	doMove		C	still	ready	1
+P1d	30	request	doMove		S	moving	other	4
+P1d	30	request	doMove		S	still	other	1
+P1d	30	request	doMove		S	still	ready	1
+P1d	30	request	doMove		unknown	unknown	unknown	2
+P1d	30	request	doMove	busy animation	P	still	other	1
+P1d	30	request	doMove	leader moving to cover	C	moving	other	2
+P1d	30	request	doMove	leader moving to cover	C	still	other	1
+P1d	30	request	doMove	leader moving to cover	C	still	ready	6
+P1d	30	request	doMove	leader moving to cover	P	still	other	4
+P1d	30	request	doMove	leader moving to cover	S	moving	other	1
+P1d	30	request	doMove	leader moving to cover	S	moving	ready	1
+P1d	30	request	doMove	leader moving to cover	S	still	other	1
+P1d	30	request	doMove	leader moving to cover	S	still	ready	6
+P1d	30	request	doMove	no room to blend	C	moving	other	13
+P1d	30	request	doMove	no room to blend	C	still	other	1
+P1d	30	request	doMove	no room to blend	P	moving	other	4
+P1d	30	request	doMove	no room to blend	S	moving	other	154
+P1d	30	request	doMove	no room to blend	S	moving	ready	5
+P1d	30	request	doMove	no room to blend	S	still	other	6
+P1d	30	request	doMove	no room to blend	S	still	ready	1
+P1d	30	request	doMove	no room to blend	unknown	unknown	unknown	2
+P1d	30	request	doMove	obstacle	C	moving	other	2
+P1d	30	request	doMove	obstacle	C	still	other	2
+P1d	30	request	doMove	obstacle	C	still	ready	1
+P1d	30	request	doMove	obstacle	P	still	other	2
+P1d	30	request	doMove	obstacle	S	moving	other	4
+P1d	30	request	doMove	obstacle	S	moving	ready	1
+P1d	30	request	doMove	obstacle	unknown	unknown	unknown	6
+P1d	30	request	doMove	wounded	C	moving	other	3
+P1d	30	request	doMove	wounded	C	still	other	1
+P1d	30	request	doMove	wounded	P	moving	other	6
+P1d	30	request	doMove	wounded	P	still	other	3
+P1d	30	request	doMove	wounded	P	still	ready	14
+P1d	30	request	doMove	wounded	S	moving	other	3
+P1d	30	request	doMove	wounded	S	moving	ready	1
+P1d	30	request	doMove	wounded	S	still	other	1
+P1d	30	request	doMove	wounded	S	still	ready	2
+P1d	30	request	doMove	wounded	unknown	unknown	unknown	12
+P1d	30	request	moveTo	wounded	C	moving	other	1
+P1d	30	request	no issue		S	moving	other	1
+P2a	60	opening			S	moving	other	384
+P2a	60	request	direct hop		C	moving	other	8
+P2a	60	request	direct hop		C	moving	ready	6
+P2a	60	request	direct hop		C	still	other	12
+P2a	60	request	direct hop		C	still	ready	28
+P2a	60	request	direct hop		P	moving	other	7
+P2a	60	request	direct hop		P	moving	ready	1
+P2a	60	request	direct hop		P	still	other	25
+P2a	60	request	direct hop		P	still	ready	29
+P2a	60	request	direct hop		S	moving	other	10
+P2a	60	request	direct hop		S	moving	ready	14
+P2a	60	request	direct hop		S	still	other	3
+P2a	60	request	direct hop		S	still	ready	22
+P2a	60	request	direct hop		unknown	unknown	unknown	13
+P2a	60	request	doMove		C	moving	other	1
+P2a	60	request	doMove		P	moving	other	2
+P2a	60	request	doMove		P	still	other	2
+P2a	60	request	doMove		P	still	ready	1
+P2a	60	request	doMove		S	moving	other	6
+P2a	60	request	doMove		S	moving	ready	1
+P2a	60	request	doMove		unknown	unknown	unknown	5
+P2a	60	request	doMove	leader moving to cover	C	moving	other	2
+P2a	60	request	doMove	leader moving to cover	C	moving	ready	1
+P2a	60	request	doMove	leader moving to cover	C	still	other	3
+P2a	60	request	doMove	leader moving to cover	C	still	ready	5
+P2a	60	request	doMove	leader moving to cover	P	moving	other	2
+P2a	60	request	doMove	leader moving to cover	P	still	other	10
+P2a	60	request	doMove	leader moving to cover	P	still	ready	2
+P2a	60	request	doMove	leader moving to cover	S	moving	other	1
+P2a	60	request	doMove	leader moving to cover	S	moving	ready	5
+P2a	60	request	doMove	leader moving to cover	S	still	ready	4
+P2a	60	request	doMove	man in the way	C	still	ready	1
+P2a	60	request	doMove	man in the way	unknown	unknown	unknown	1
+P2a	60	request	doMove	no room to blend	C	moving	other	8
+P2a	60	request	doMove	no room to blend	C	still	other	1
+P2a	60	request	doMove	no room to blend	P	moving	other	11
+P2a	60	request	doMove	no room to blend	S	moving	other	126
+P2a	60	request	doMove	no room to blend	S	moving	ready	5
+P2a	60	request	doMove	no room to blend	S	still	other	6
+P2a	60	request	doMove	no room to blend	unknown	unknown	unknown	5
+P2a	60	request	doMove	obstacle	C	moving	other	3
+P2a	60	request	doMove	obstacle	P	still	ready	1
+P2a	60	request	doMove	obstacle	S	moving	other	8
+P2a	60	request	doMove	obstacle	S	moving	ready	1
+P2a	60	request	doMove	obstacle	unknown	unknown	unknown	4
+P2a	60	request	doMove	wounded	C	moving	other	8
+P2a	60	request	doMove	wounded	C	moving	ready	1
+P2a	60	request	doMove	wounded	C	still	other	5
+P2a	60	request	doMove	wounded	C	still	ready	2
+P2a	60	request	doMove	wounded	P	moving	other	5
+P2a	60	request	doMove	wounded	P	still	other	10
+P2a	60	request	doMove	wounded	P	still	ready	5
+P2a	60	request	doMove	wounded	S	moving	other	2
+P2a	60	request	doMove	wounded	S	still	other	3
+P2a	60	request	doMove	wounded	S	still	ready	4
+P2a	60	request	doMove	wounded	unknown	unknown	unknown	13
+P2a	60	request	moveTo	obstacle	C	moving	other	1
+P2a	60	request	moveTo	obstacle	P	still	ready	1
+P2a	60	request	no issue		C	still	ready	2
+P2a	60	request	no issue		S	moving	other	1
+P2a	60	request	no issue		S	still	ready	1
+P2b	30	opening			S	moving	other	383
+P2b	30	opening			S	moving	ready	1
+P2b	30	request	direct hop		C	moving	other	3
+P2b	30	request	direct hop		C	moving	ready	3
+P2b	30	request	direct hop		C	still	other	7
+P2b	30	request	direct hop		C	still	ready	30
+P2b	30	request	direct hop		P	moving	other	12
+P2b	30	request	direct hop		P	moving	ready	2
+P2b	30	request	direct hop		P	still	other	30
+P2b	30	request	direct hop		P	still	ready	25
+P2b	30	request	direct hop		S	moving	other	11
+P2b	30	request	direct hop		S	moving	ready	17
+P2b	30	request	direct hop		S	still	other	3
+P2b	30	request	direct hop		S	still	ready	12
+P2b	30	request	direct hop		unknown	unknown	unknown	7
+P2b	30	request	doMove		C	moving	other	4
+P2b	30	request	doMove		C	still	other	2
+P2b	30	request	doMove		P	moving	other	1
+P2b	30	request	doMove		P	still	ready	3
+P2b	30	request	doMove		S	moving	other	3
+P2b	30	request	doMove		S	still	ready	1
+P2b	30	request	doMove		unknown	unknown	unknown	1
+P2b	30	request	doMove	busy animation	P	still	ready	1
+P2b	30	request	doMove	leader moving to cover	C	moving	other	1
+P2b	30	request	doMove	leader moving to cover	C	moving	ready	3
+P2b	30	request	doMove	leader moving to cover	C	still	other	3
+P2b	30	request	doMove	leader moving to cover	C	still	ready	8
+P2b	30	request	doMove	leader moving to cover	P	moving	other	2
+P2b	30	request	doMove	leader moving to cover	P	still	other	2
+P2b	30	request	doMove	leader moving to cover	P	still	ready	2
+P2b	30	request	doMove	leader moving to cover	S	moving	other	3
+P2b	30	request	doMove	leader moving to cover	S	moving	ready	2
+P2b	30	request	doMove	leader moving to cover	S	still	other	2
+P2b	30	request	doMove	leader moving to cover	S	still	ready	5
+P2b	30	request	doMove	man in the way	C	still	other	1
+P2b	30	request	doMove	no room to blend	C	moving	other	6
+P2b	30	request	doMove	no room to blend	C	still	other	4
+P2b	30	request	doMove	no room to blend	C	still	ready	1
+P2b	30	request	doMove	no room to blend	P	moving	other	11
+P2b	30	request	doMove	no room to blend	S	moving	other	132
+P2b	30	request	doMove	no room to blend	S	moving	ready	2
+P2b	30	request	doMove	no room to blend	S	still	other	5
+P2b	30	request	doMove	no room to blend	S	still	ready	1
+P2b	30	request	doMove	no room to blend	unknown	unknown	unknown	2
+P2b	30	request	doMove	obstacle	C	moving	other	2
+P2b	30	request	doMove	obstacle	C	still	ready	2
+P2b	30	request	doMove	obstacle	P	moving	other	1
+P2b	30	request	doMove	obstacle	P	still	ready	3
+P2b	30	request	doMove	obstacle	S	moving	other	5
+P2b	30	request	doMove	obstacle	S	still	ready	1
+P2b	30	request	doMove	obstacle	unknown	unknown	unknown	5
+P2b	30	request	doMove	wounded	C	moving	other	1
+P2b	30	request	doMove	wounded	C	still	other	2
+P2b	30	request	doMove	wounded	C	still	ready	4
+P2b	30	request	doMove	wounded	P	moving	other	5
+P2b	30	request	doMove	wounded	P	still	other	9
+P2b	30	request	doMove	wounded	P	still	ready	12
+P2b	30	request	doMove	wounded	S	moving	other	6
+P2b	30	request	doMove	wounded	S	moving	ready	2
+P2b	30	request	doMove	wounded	S	still	ready	3
+P2b	30	request	doMove	wounded	unknown	unknown	unknown	20
+P2b	30	request	moveTo		unknown	unknown	unknown	1
+P2b	30	request	moveTo	wounded	C	still	ready	1
+P2b	30	request	moveTo	wounded	P	still	other	1
+P2b	30	request	moveTo	wounded	P	still	ready	1
+P2b	30	request	moveTo	wounded	unknown	unknown	unknown	2
+P2b	30	request	no issue		unknown	unknown	unknown	1
+P2c	30	opening			S	moving	other	384
+P2c	30	request	direct hop		C	moving	other	9
+P2c	30	request	direct hop		C	moving	ready	1
+P2c	30	request	direct hop		C	still	other	9
+P2c	30	request	direct hop		C	still	ready	30
+P2c	30	request	direct hop		P	moving	other	12
+P2c	30	request	direct hop		P	moving	ready	1
+P2c	30	request	direct hop		P	still	other	28
+P2c	30	request	direct hop		P	still	ready	10
+P2c	30	request	direct hop		S	moving	other	7
+P2c	30	request	direct hop		S	moving	ready	17
+P2c	30	request	direct hop		S	still	other	6
+P2c	30	request	direct hop		S	still	ready	20
+P2c	30	request	direct hop		unknown	unknown	unknown	8
+P2c	30	request	doMove		C	still	other	1
+P2c	30	request	doMove		C	still	ready	1
+P2c	30	request	doMove		P	moving	other	1
+P2c	30	request	doMove		P	still	other	2
+P2c	30	request	doMove		P	still	ready	1
+P2c	30	request	doMove		S	moving	other	8
+P2c	30	request	doMove		S	moving	ready	1
+P2c	30	request	doMove		unknown	unknown	unknown	1
+P2c	30	request	doMove	busy animation	P	still	other	1
+P2c	30	request	doMove	leader moving to cover	C	moving	other	2
+P2c	30	request	doMove	leader moving to cover	C	moving	ready	3
+P2c	30	request	doMove	leader moving to cover	C	still	other	4
+P2c	30	request	doMove	leader moving to cover	C	still	ready	8
+P2c	30	request	doMove	leader moving to cover	P	moving	other	2
+P2c	30	request	doMove	leader moving to cover	P	still	other	5
+P2c	30	request	doMove	leader moving to cover	P	still	ready	1
+P2c	30	request	doMove	leader moving to cover	S	moving	other	2
+P2c	30	request	doMove	leader moving to cover	S	moving	ready	4
+P2c	30	request	doMove	leader moving to cover	S	still	ready	2
+P2c	30	request	doMove	man in the way	C	moving	ready	1
+P2c	30	request	doMove	man in the way	C	still	ready	1
+P2c	30	request	doMove	man in the way	P	moving	other	1
+P2c	30	request	doMove	man in the way	P	still	ready	1
+P2c	30	request	doMove	no room to blend	C	moving	other	14
+P2c	30	request	doMove	no room to blend	C	still	other	3
+P2c	30	request	doMove	no room to blend	P	moving	other	2
+P2c	30	request	doMove	no room to blend	S	moving	other	133
+P2c	30	request	doMove	no room to blend	S	moving	ready	2
+P2c	30	request	doMove	no room to blend	S	still	other	6
+P2c	30	request	doMove	no room to blend	S	still	ready	2
+P2c	30	request	doMove	no room to blend	unknown	unknown	unknown	7
+P2c	30	request	doMove	obstacle	C	moving	other	1
+P2c	30	request	doMove	obstacle	C	still	ready	1
+P2c	30	request	doMove	obstacle	P	moving	other	1
+P2c	30	request	doMove	obstacle	P	still	ready	3
+P2c	30	request	doMove	obstacle	S	moving	other	4
+P2c	30	request	doMove	obstacle	S	still	other	1
+P2c	30	request	doMove	obstacle	unknown	unknown	unknown	4
+P2c	30	request	doMove	wounded	C	moving	other	6
+P2c	30	request	doMove	wounded	C	moving	ready	1
+P2c	30	request	doMove	wounded	C	still	other	2
+P2c	30	request	doMove	wounded	C	still	ready	3
+P2c	30	request	doMove	wounded	P	moving	other	9
+P2c	30	request	doMove	wounded	P	still	other	11
+P2c	30	request	doMove	wounded	P	still	ready	10
+P2c	30	request	doMove	wounded	S	moving	other	3
+P2c	30	request	doMove	wounded	S	still	other	1
+P2c	30	request	doMove	wounded	S	still	ready	1
+P2c	30	request	doMove	wounded	unknown	unknown	unknown	12
+P2c	30	request	moveTo	wounded	P	moving	other	1
+P2d	60	opening			S	moving	other	384
+P2d	60	request	direct hop		C	moving	other	5
+P2d	60	request	direct hop		C	moving	ready	2
+P2d	60	request	direct hop		C	still	other	10
+P2d	60	request	direct hop		C	still	ready	23
+P2d	60	request	direct hop		P	moving	other	13
+P2d	60	request	direct hop		P	still	other	25
+P2d	60	request	direct hop		P	still	ready	19
+P2d	60	request	direct hop		S	moving	other	10
+P2d	60	request	direct hop		S	moving	ready	12
+P2d	60	request	direct hop		S	still	other	7
+P2d	60	request	direct hop		S	still	ready	20
+P2d	60	request	direct hop		unknown	unknown	unknown	3
+P2d	60	request	doMove		C	moving	other	4
+P2d	60	request	doMove		P	moving	other	1
+P2d	60	request	doMove		S	moving	other	4
+P2d	60	request	doMove		S	moving	ready	1
+P2d	60	request	doMove		unknown	unknown	unknown	1
+P2d	60	request	doMove	leader moving to cover	C	moving	other	1
+P2d	60	request	doMove	leader moving to cover	C	moving	ready	1
+P2d	60	request	doMove	leader moving to cover	C	still	other	4
+P2d	60	request	doMove	leader moving to cover	C	still	ready	7
+P2d	60	request	doMove	leader moving to cover	P	moving	other	2
+P2d	60	request	doMove	leader moving to cover	P	still	other	10
+P2d	60	request	doMove	leader moving to cover	P	still	ready	1
+P2d	60	request	doMove	leader moving to cover	S	moving	other	4
+P2d	60	request	doMove	leader moving to cover	S	moving	ready	3
+P2d	60	request	doMove	leader moving to cover	S	still	ready	3
+P2d	60	request	doMove	man in the way	P	moving	other	2
+P2d	60	request	doMove	man in the way	S	still	ready	1
+P2d	60	request	doMove	no room to blend	C	moving	other	7
+P2d	60	request	doMove	no room to blend	C	moving	ready	1
+P2d	60	request	doMove	no room to blend	P	moving	other	13
+P2d	60	request	doMove	no room to blend	S	moving	other	124
+P2d	60	request	doMove	no room to blend	S	moving	ready	6
+P2d	60	request	doMove	no room to blend	S	still	other	7
+P2d	60	request	doMove	no room to blend	unknown	unknown	unknown	6
+P2d	60	request	doMove	obstacle	C	moving	other	3
+P2d	60	request	doMove	obstacle	C	moving	ready	1
+P2d	60	request	doMove	obstacle	C	still	ready	1
+P2d	60	request	doMove	obstacle	P	still	ready	1
+P2d	60	request	doMove	obstacle	S	moving	other	5
+P2d	60	request	doMove	obstacle	unknown	unknown	unknown	3
+P2d	60	request	doMove	wounded	C	moving	other	5
+P2d	60	request	doMove	wounded	C	still	other	3
+P2d	60	request	doMove	wounded	C	still	ready	3
+P2d	60	request	doMove	wounded	P	moving	other	10
+P2d	60	request	doMove	wounded	P	still	other	15
+P2d	60	request	doMove	wounded	P	still	ready	10
+P2d	60	request	doMove	wounded	S	moving	other	3
+P2d	60	request	doMove	wounded	S	moving	ready	1
+P2d	60	request	doMove	wounded	S	still	other	1
+P2d	60	request	doMove	wounded	S	still	ready	2
+P2d	60	request	doMove	wounded	unknown	unknown	unknown	12
+P2d	60	request	moveTo		C	moving	other	1
+P2d	60	request	moveTo	obstacle	S	moving	other	1
+P2d	60	request	no issue		P	still	other	1
+P2d	60	request	no issue		S	still	other	1
+P4a	60	opening			S	moving	other	384
+P4a	60	request	direct hop		C	moving	other	7
+P4a	60	request	direct hop		C	moving	ready	2
+P4a	60	request	direct hop		C	still	other	8
+P4a	60	request	direct hop		C	still	ready	20
+P4a	60	request	direct hop		P	moving	other	6
+P4a	60	request	direct hop		P	moving	ready	1
+P4a	60	request	direct hop		P	still	other	26
+P4a	60	request	direct hop		P	still	ready	14
+P4a	60	request	direct hop		S	moving	other	3
+P4a	60	request	direct hop		S	moving	ready	17
+P4a	60	request	direct hop		S	still	other	3
+P4a	60	request	direct hop		S	still	ready	25
+P4a	60	request	direct hop		unknown	unknown	unknown	5
+P4a	60	request	doMove		C	moving	other	3
+P4a	60	request	doMove		C	still	other	1
+P4a	60	request	doMove		C	still	ready	2
+P4a	60	request	doMove		P	moving	other	2
+P4a	60	request	doMove		P	still	ready	1
+P4a	60	request	doMove		S	moving	other	2
+P4a	60	request	doMove		S	moving	ready	1
+P4a	60	request	doMove		unknown	unknown	unknown	4
+P4a	60	request	doMove	leader moving to cover	C	moving	ready	2
+P4a	60	request	doMove	leader moving to cover	C	still	other	3
+P4a	60	request	doMove	leader moving to cover	C	still	ready	2
+P4a	60	request	doMove	leader moving to cover	P	moving	other	3
+P4a	60	request	doMove	leader moving to cover	P	still	other	4
+P4a	60	request	doMove	leader moving to cover	P	still	ready	1
+P4a	60	request	doMove	leader moving to cover	S	moving	other	3
+P4a	60	request	doMove	leader moving to cover	S	moving	ready	2
+P4a	60	request	doMove	leader moving to cover	S	still	other	1
+P4a	60	request	doMove	leader moving to cover	S	still	ready	6
+P4a	60	request	doMove	man in the way	P	moving	other	1
+P4a	60	request	doMove	no room to blend	C	moving	other	10
+P4a	60	request	doMove	no room to blend	C	still	other	3
+P4a	60	request	doMove	no room to blend	P	moving	other	4
+P4a	60	request	doMove	no room to blend	S	moving	other	144
+P4a	60	request	doMove	no room to blend	S	moving	ready	11
+P4a	60	request	doMove	no room to blend	S	still	other	3
+P4a	60	request	doMove	no room to blend	unknown	unknown	unknown	2
+P4a	60	request	doMove	obstacle	C	moving	other	1
+P4a	60	request	doMove	obstacle	C	still	other	1
+P4a	60	request	doMove	obstacle	C	still	ready	2
+P4a	60	request	doMove	obstacle	P	moving	other	1
+P4a	60	request	doMove	obstacle	P	still	other	2
+P4a	60	request	doMove	obstacle	S	moving	other	8
+P4a	60	request	doMove	obstacle	unknown	unknown	unknown	2
+P4a	60	request	doMove	wounded	C	moving	other	3
+P4a	60	request	doMove	wounded	C	still	other	2
+P4a	60	request	doMove	wounded	C	still	ready	3
+P4a	60	request	doMove	wounded	P	moving	other	6
+P4a	60	request	doMove	wounded	P	still	other	7
+P4a	60	request	doMove	wounded	P	still	ready	8
+P4a	60	request	doMove	wounded	S	moving	other	3
+P4a	60	request	doMove	wounded	S	moving	ready	1
+P4a	60	request	doMove	wounded	S	still	ready	1
+P4a	60	request	doMove	wounded	unknown	unknown	unknown	7
+P4a	60	request	moveTo		C	moving	other	1
+P4a	60	request	moveTo	man in the way	C	still	ready	1
+P4a	60	request	moveTo	no room to blend	C	moving	other	2
+P4a	60	request	no issue		unknown	unknown	unknown	1
+P4b	30	opening			S	moving	other	384
+P4b	30	request	direct hop		C	moving	other	5
+P4b	30	request	direct hop		C	moving	ready	2
+P4b	30	request	direct hop		C	still	other	7
+P4b	30	request	direct hop		C	still	ready	29
+P4b	30	request	direct hop		P	moving	other	6
+P4b	30	request	direct hop		P	still	other	32
+P4b	30	request	direct hop		P	still	ready	19
+P4b	30	request	direct hop		S	moving	other	8
+P4b	30	request	direct hop		S	moving	ready	21
+P4b	30	request	direct hop		S	still	other	9
+P4b	30	request	direct hop		S	still	ready	16
+P4b	30	request	direct hop		unknown	unknown	unknown	11
+P4b	30	request	doMove		C	moving	other	1
+P4b	30	request	doMove		C	still	other	1
+P4b	30	request	doMove		P	still	other	1
+P4b	30	request	doMove		S	moving	other	4
+P4b	30	request	doMove		S	still	ready	3
+P4b	30	request	doMove		unknown	unknown	unknown	4
+P4b	30	request	doMove	leader moving to cover	C	moving	other	1
+P4b	30	request	doMove	leader moving to cover	C	moving	ready	1
+P4b	30	request	doMove	leader moving to cover	C	still	other	1
+P4b	30	request	doMove	leader moving to cover	C	still	ready	2
+P4b	30	request	doMove	leader moving to cover	P	still	other	4
+P4b	30	request	doMove	leader moving to cover	P	still	ready	1
+P4b	30	request	doMove	leader moving to cover	S	moving	other	5
+P4b	30	request	doMove	leader moving to cover	S	moving	ready	2
+P4b	30	request	doMove	leader moving to cover	S	still	other	2
+P4b	30	request	doMove	leader moving to cover	S	still	ready	8
+P4b	30	request	doMove	man in the way	P	still	ready	1
+P4b	30	request	doMove	no room to blend	C	moving	other	10
+P4b	30	request	doMove	no room to blend	C	moving	ready	2
+P4b	30	request	doMove	no room to blend	C	still	other	7
+P4b	30	request	doMove	no room to blend	P	moving	other	5
+P4b	30	request	doMove	no room to blend	S	moving	other	143
+P4b	30	request	doMove	no room to blend	S	moving	ready	5
+P4b	30	request	doMove	no room to blend	S	still	other	6
+P4b	30	request	doMove	no room to blend	S	still	ready	1
+P4b	30	request	doMove	no room to blend	unknown	unknown	unknown	3
+P4b	30	request	doMove	obstacle	C	moving	other	4
+P4b	30	request	doMove	obstacle	C	still	ready	1
+P4b	30	request	doMove	obstacle	P	still	other	2
+P4b	30	request	doMove	obstacle	S	moving	other	4
+P4b	30	request	doMove	obstacle	unknown	unknown	unknown	5
+P4b	30	request	doMove	wounded	C	moving	other	3
+P4b	30	request	doMove	wounded	C	still	other	4
+P4b	30	request	doMove	wounded	C	still	ready	1
+P4b	30	request	doMove	wounded	P	moving	other	7
+P4b	30	request	doMove	wounded	P	still	other	7
+P4b	30	request	doMove	wounded	P	still	ready	5
+P4b	30	request	doMove	wounded	S	moving	other	4
+P4b	30	request	doMove	wounded	S	still	ready	1
+P4b	30	request	doMove	wounded	unknown	unknown	unknown	8
+P4b	30	request	moveTo	obstacle	C	still	ready	1
+P4b	30	request	moveTo	obstacle	unknown	unknown	unknown	1
+P4b	30	request	moveTo	wounded	P	moving	other	1
+P4b	30	request	no issue		P	still	other	2
+P4b	30	request	no issue		S	moving	other	3

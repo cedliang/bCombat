@@ -38,3 +38,16 @@ part	action	arm	stance	method	server fps	machine	valid	attempted	median s	min s	
 Use `floor`, `arma` or `bcombat`, `server` or `headless client`, and separate actions for different endpoints. Include the angle and any other condition in the method. Run 16 or more trials per cell at 30 and 60, with both roles for B through D. Keep author and independent replay results separate.
 
 For HC, the server row gives frames and real seconds from dispatch through return. Check for the normal pre-mission Linux content notice separately from script warnings. The probe verdict covers harness diagnostics and BCT failures. Check the expected measurements too.
+
+## Historical frequencies
+
+[frequencies.tsv](frequencies.tsv) contains aggregate counts for the two shipped squads in each of the 320 single-wave, 80 m close-contact missions. The source is `195a6c2:docs/research/close_contact.md`, “The still second of a run”, panels P1, P2 and P4, observed gameplay `883316b`. Only the original archive supports an exact recount. With its directory in `ARCHIVE`, run
+
+```sh
+python3 docs/research/probes/body_floor/frequencies.py "$ARCHIVE"
+diff -u docs/research/probes/body_floor/frequencies.tsv .hemttout/test/body-floor/frequencies.tsv
+```
+
+The reader joins each cover request to its first moving record before release, hold, abandonment or another request. A later snap cannot become the first order. Opening is the first living sample within 0.35 s of ambusher placement. For request rows take the last living sample strictly before the request, at most 0.35 s old. The original records round to hundredths. A sample tied to the request is ambiguous. Sampling slows after 20 s, so later starts more often lack a recent sample.
+
+S, C and P are standing, crouched and prone. Still means speed below 0.5 m/s. Ready requires the exact raised rifle stop state for one of those poses. Idle requires a state beginning with `aidl`. Missing recent samples stay unknown. Speed alone cannot distinguish a settled stance from a transition. These are opportunities in one archive. The goal direction, passable clearance and facing at the exact issue frame cannot be recovered from these counts.
