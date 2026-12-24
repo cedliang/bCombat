@@ -1,6 +1,6 @@
 # Keep moving to cover under fire
 
-[Roadmap](../decision_roadmap.md#mission-compatibility-and-reliability) · Merged in `9dedbdf` on 23 December 2026, unreleased · [Integration](#integration-on-master) · Base `9c64f6f` (`codex/voluntary_positioning_synthesis`), merged with master `b77d682` · Work `claude/movement_execution` at `3763ed8` · Follow-up `claude/route_planner_agent` on master `c95a855`, [who plans a route](#follow-up-who-plans-a-route)
+[Roadmap](../decision_roadmap.md#mission-compatibility-and-reliability) · Merged in `9dedbdf` on 23 December 2026, released in v1.29 · [Integration](#integration-on-master) · Base `9c64f6f` (`codex/voluntary_positioning_synthesis`), merged with master `b77d682` · Work `claude/movement_execution` at `3763ed8` · Follow-up `claude/route_planner_agent` on master `c95a855`, [who plans a route](#follow-up-who-plans-a-route)
 
 ## Decision and scope
 
