@@ -1,0 +1,643 @@
+source	figure	arm	stance	method	server fps	machine	original valid	original attempted	original median	original min	original max	fresh valid	fresh attempted	fresh median	fresh min	fresh max	median delta	tolerance	verdict	range change
+cells	first matching state	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.166	0.033	0.364	16	16	0.166	0.066	0.366	0.0	0.08275	reproduced	within
+cells	first 0.5m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.364	0.232	0.564	16	16	0.3825	0.299	0.565	0.0185	0.083	reproduced	within
+cells	first 2m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.7785	0.63	0.96	16	16	0.797	0.697	0.963	0.0185	0.0825	reproduced	within
+cells	brake to rest	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.597	0.596	0.631	16	16	0.6	0.599	0.601	0.003	0.0666667	reproduced	within
+cells	issue to rest	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	2.787	2.655	2.952	16	16	2.797	2.697	2.963	0.01	0.07425	reproduced	within
+cells	first matching state	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.199	0.033	0.298	16	16	0.166	0.066	0.299	-0.033	0.0666667	reproduced	within
+cells	first 0.5m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.415	0.331	0.498	16	16	0.4485	0.366	0.631	0.0335	0.0666667	reproduced	max+
+cells	first 2m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.795	0.696	0.894	16	16	0.83	0.697	0.929	0.035	0.0666667	reproduced	within
+cells	brake to rest	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.596	0.596	0.629	16	16	0.602	0.568	0.604	0.006	0.0666667	reproduced	within
+cells	issue to rest	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	2.4055	2.29	2.522	16	16	2.431	2.297	2.532	0.0255	0.0666667	reproduced	within
+cells	first matching state	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.7125	0.597	1.727	16	16	0.7135	0.598	1.662	0.001	0.2825	reproduced	within
+cells	first 0.5m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.5145	0.398	1.527	16	16	0.515	0.399	1.462	0.0005	0.28225	reproduced	within
+cells	first 2m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.9105	0.795	1.925	16	16	0.9125	0.797	1.862	0.002	0.2825	reproduced	within
+cells	brake to rest	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.598	0.596	0.829	16	16	0.604	0.6	0.802	0.006	0.0666667	reproduced	within
+cells	issue to rest	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	2.8365	2.488	3.714	16	16	2.6475	2.499	3.664	-0.189	0.3065	reproduced	within
+cells	first matching state	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.132	0.033	0.364	16	16	0.133	0.033	0.233	0.001	0.08275	reproduced	max-
+cells	first 0.5m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.597	0.432	0.762	16	16	0.598	0.465	0.73	0.001	0.0825	reproduced	within
+cells	first 2m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	1.128	0.894	1.262	16	16	1.146	0.863	1.262	0.018	0.092	reproduced	within
+cells	brake to rest	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.597	0.594	0.795	16	16	0.6005	0.568	0.601	0.0035	0.0666667	reproduced	max-
+cells	issue to rest	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	3.531	3.381	3.747	16	16	3.5465	3.431	3.664	0.0155	0.0915	reproduced	within
+cells	first matching state	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.828	0.63	0.927	16	16	0.8135	0.631	0.929	-0.0145	0.07425	reproduced	within
+cells	first 0.5m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.498	0.331	0.531	16	16	0.498	0.333	0.664	0.0	0.0666667	reproduced	max+
+cells	first 2m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	1.027	0.828	1.128	16	16	1.0135	0.83	1.129	-0.0135	0.075	reproduced	within
+cells	brake to rest	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.994	0.994	1.027	16	16	1.0005	0.999	1.202	0.0065	0.0666667	reproduced	max+
+cells	issue to rest	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	3.084	2.952	3.15	16	16	3.096	2.963	3.365	0.012	0.0666667	reproduced	max+
+cells	first matching state	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.232	0.033	0.397	16	16	0.1165	0.033	0.266	-0.1155	0.091	outside	max-
+cells	first 0.5m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	1.2415	1.092	1.39	16	16	1.257	1.092	1.423	0.0155	0.0745	reproduced	within
+cells	first 2m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	3.6425	3.476	3.808	16	16	3.649	3.484	3.815	0.0065	0.083	reproduced	within
+cells	brake to rest	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.597	0.597	0.796	16	16	0.597	0.596	0.796	0.0	0.0666667	reproduced	within
+cells	issue to rest	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	5.83	5.697	6.128	16	16	5.873	5.675	6.073	0.043	0.10775	reproduced	within
+cells	first matching state	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.1155	0.033	0.364	16	16	0.133	0.033	0.332	0.0175	0.08275	reproduced	within
+cells	first 0.5m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	1.125	0.993	1.191	16	16	1.125	0.927	1.224	0.0	0.0666667	reproduced	within
+cells	first 2m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	3.112	3.012	3.178	16	16	3.117	2.918	3.251	0.005	0.0666667	reproduced	min- max+
+cells	brake to rest	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.596	0.596	0.795	16	16	0.599	0.598	0.6	0.003	0.0666667	reproduced	max-
+cells	issue to rest	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	4.934	4.802	5.366	16	16	4.976	4.81	5.144	0.042	0.141	reproduced	max-
+cells	first matching state	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.149	0.066	0.331	16	16	0.166	0.033	0.365	0.017	0.0666667	reproduced	within
+cells	first 0.5m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.86	0.728	0.926	16	16	0.8775	0.729	1.026	0.0175	0.0666667	reproduced	max+
+cells	first 2m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	2.052	1.919	2.118	16	16	2.022	1.722	2.155	-0.03	0.0666667	reproduced	min-
+cells	brake to rest	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.598	0.597	0.599	16	16	0.5985	0.597	0.798	0.0005	0.0666667	reproduced	max+
+cells	issue to rest	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	3.311	3.112	3.443	16	16	3.334	3.117	3.583	0.023	0.08275	reproduced	max+
+cells	first matching state	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.298	0.066	0.893	16	16	0.166	0.033	0.927	-0.132	0.20675	reproduced	within
+cells	first 0.5m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.9425	0.695	1.291	16	16	0.8775	0.696	1.323	-0.065	0.149	reproduced	within
+cells	first 2m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	2.085	1.919	2.283	16	16	2.0715	1.722	2.32	-0.0135	0.091	reproduced	min-
+cells	brake to rest	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.598	0.597	0.631	16	16	0.599	0.597	0.6	0.001	0.0666667	reproduced	within
+cells	issue to rest	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	3.4265	3.277	3.709	16	16	3.384	3.117	3.749	-0.0425	0.108	reproduced	min-
+cells	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.216	0.033	0.3	16	16	0.233	0.034	0.365	0.017	0.06675	reproduced	within
+cells	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.8505	0.665	0.933	16	16	0.83	0.697	0.963	-0.0205	0.067	reproduced	within
+cells	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	2.0115	1.829	2.095	16	16	2.024	1.891	2.157	0.0125	0.0666667	reproduced	within
+cells	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	2.0115	1.829	2.095	16	16	2.024	1.891	2.157	0.0125	0.0666667	reproduced	within
+cells	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.132	0.033	0.366	16	16	0.133	0.034	0.299	0.001	0.08325	reproduced	within
+cells	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.8505	0.699	1.033	16	16	0.864	0.697	1.03	0.0135	0.0835	reproduced	within
+cells	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	1.995	1.863	2.161	16	16	1.958	1.858	2.091	-0.037	0.0745	reproduced	within
+cells	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	1.995	1.863	2.161	16	16	1.958	1.858	2.091	-0.037	0.0745	reproduced	within
+cells	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0.132	0.033	0.333	16	16	0.133	0.067	0.398	0.001	0.075	reproduced	within
+cells	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0.801	0.632	1.066	16	16	0.847	0.664	1.063	0.046	0.1085	reproduced	within
+cells	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	1.995	1.896	2.128	16	16	2.041	1.891	2.224	0.046	0.0666667	reproduced	max+
+cells	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	1.995	1.896	2.128	16	16	2.041	1.891	2.224	0.046	0.0666667	reproduced	max+
+cells	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0.132	0.033	0.233	16	16	0.133	0.034	0.233	0.001	0.0666667	reproduced	within
+cells	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	0	16				0	16						reproduced miss	n/a
+cells	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	0	16				0	16						reproduced miss	n/a
+cells	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0.2485	0.199	0.365	16	16	0.2	0.066	0.332	-0.0485	0.0666667	reproduced	min-
+cells	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0.8455	0.796	0.962	16	16	0.831	0.698	0.931	-0.0145	0.0666667	reproduced	min-
+cells	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	2.056	1.989	2.156	16	16	1.993	1.893	2.126	-0.063	0.0666667	reproduced	min-
+cells	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	2.056	1.989	2.156	16	16	1.993	1.893	2.126	-0.063	0.0666667	reproduced	min-
+cells	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0.166	0.033	0.365	16	16	0.116	0.033	0.299	-0.05	0.083	reproduced	within
+cells	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	0	16				0	16						reproduced miss	n/a
+cells	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	0	16				0	16						reproduced miss	n/a
+cells	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0.1825	0.066	0.332	16	16	0.116	0.033	0.233	-0.0665	0.0666667	reproduced	max-
+cells	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0.8455	0.63	0.995	16	16	0.831	0.731	1.031	-0.0145	0.09125	reproduced	min+
+cells	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	2.056	1.923	2.156	16	16	1.993	1.926	2.06	-0.063	0.0666667	reproduced	max-
+cells	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	2.056	1.923	2.156	16	16	1.993	1.926	2.06	-0.063	0.0666667	reproduced	max-
+cells	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0.1165	0.033	0.265	16	16	0.1495	0.033	0.233	0.033	0.0666667	reproduced	within
+cells	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	0	16				0	16						reproduced miss	n/a
+cells	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	0	16				0	16						reproduced miss	n/a
+cells	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0.199	0.066	0.332	16	16	0.2155	0.1	0.365	0.0165	0.0666667	reproduced	within
+cells	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0.861	0.728	0.927	16	16	0.8125	0.697	0.961	-0.0485	0.0666667	reproduced	within
+cells	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	2.0025	1.886	2.119	16	16	2.0055	1.89	2.154	0.003	0.0666667	reproduced	within
+cells	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	2.0025	1.886	2.119	16	16	2.0055	1.89	2.154	0.003	0.0666667	reproduced	within
+cells	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0.166	0.033	0.332	16	16	0.1825	0.034	0.265	0.0165	0.07475	reproduced	within
+cells	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	0	16				0	16						reproduced miss	n/a
+cells	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	0	16				0	16						reproduced miss	n/a
+cells	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0.1495	0.1	0.398	16	16	0.133	0.034	0.232	-0.0165	0.0745	reproduced	max-
+cells	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0.828	0.662	0.993	16	16	0.829	0.664	1.027	0.001	0.08275	reproduced	within
+cells	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	2.036	1.953	2.186	16	16	1.989	1.856	2.055	-0.047	0.0666667	reproduced	min- max-
+cells	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0.1495	0.033	0.232	16	16	0.1495	0.067	0.265	0.0	0.0666667	reproduced	within
+cells	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	0	16				0	16						reproduced miss	n/a
+cells	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	0	16				0	16						reproduced miss	n/a
+cells	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0.234	0.033	0.366	16	16	0.232	0.066	0.332	-0.002	0.08325	reproduced	within
+cells	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0.8485	0.731	0.965	16	16	0.865	0.764	0.931	0.0165	0.0666667	reproduced	within
+cells	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	2.027	1.861	2.159	16	16	2.027	1.861	2.126	0.0	0.0745	reproduced	within
+cells	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0.133	0.033	0.3	16	16	0.132	0.033	0.332	-0.001	0.06675	reproduced	within
+cells	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	0	16				0	16						reproduced miss	n/a
+cells	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	0	16				0	16						reproduced miss	n/a
+cells	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	16	16	0.15	0.033	0.234	16	16	0.132	0.033	0.232	-0.018	0.0666667	reproduced	within
+cells	first 0.5m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	16	16	0.498	0.333	0.698	16	16	0.532	0.332	0.632	0.034	0.09125	reproduced	within
+cells	land beyond slab	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	16	16	1.099	0.932	1.298	16	16	1.13	0.965	1.33	0.031	0.0915	reproduced	within
+cells	both foot points above slab	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.225	0.033	0.322	16	16	0.152	0.032	0.338	-0.073	0.07225	outside	within
+cells	first 0.5m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.466	0.37	0.547	16	16	0.509	0.387	0.613	0.043	0.04425	reproduced	max+
+cells	first 2m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.869	0.772	0.935	16	16	0.91	0.79	1.016	0.041	0.04075	outside	max+
+cells	brake to rest	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.597	0.596	0.613	16	16	0.596	0.594	0.612	-0.001	0.0333333	reproduced	within
+cells	issue to rest	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	2.851	2.683	2.907	16	16	2.887	2.695	2.983	0.036	0.056	reproduced	max+
+cells	first matching state	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.129	0.033	0.354	16	16	0.088	0.032	0.224	-0.041	0.08025	reproduced	max-
+cells	first 0.5m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.547	0.402	0.595	16	16	0.597	0.42	0.678	0.05	0.04825	outside	max+
+cells	first 2m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.8285	0.708	0.984	16	16	0.79	0.662	1.0	-0.0385	0.069	reproduced	within
+cells	brake to rest	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.598	0.597	0.615	16	16	0.6	0.599	0.6	0.002	0.0333333	reproduced	within
+cells	issue to rest	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	2.4335	2.215	2.586	16	16	2.389	2.211	2.597	-0.0445	0.09275	reproduced	within
+cells	first matching state	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.732	0.595	0.935	16	16	0.734	0.565	1.66	0.002	0.085	reproduced	max+
+cells	first 0.5m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.523	0.386	0.628	16	16	0.533	0.355	1.466	0.01	0.0605	reproduced	max+
+cells	first 2m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.9265	0.788	1.033	16	16	0.934	0.758	1.869	0.0075	0.06125	reproduced	max+
+cells	brake to rest	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.598	0.596	0.806	16	16	0.6	0.597	0.806	0.002	0.0525	reproduced	within
+cells	issue to rest	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	2.626	2.458	2.94	16	16	2.6945	2.485	3.66	0.0685	0.1205	reproduced	max+
+cells	first matching state	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.137	0.049	0.354	16	16	0.176	0.064	0.24	0.039	0.07625	reproduced	max-
+cells	first 0.5m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.579	0.483	0.756	16	16	0.621	0.485	0.742	0.042	0.06825	reproduced	within
+cells	first 2m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	1.122	0.951	1.243	16	16	1.153	0.902	1.273	0.031	0.073	reproduced	within
+cells	brake to rest	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.599	0.599	0.615	16	16	0.5965	0.595	0.613	-0.0025	0.0333333	reproduced	within
+cells	issue to rest	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	3.531	3.362	3.636	16	16	3.5715	3.466	3.676	0.0405	0.0685	reproduced	min+
+cells	first matching state	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0.804	0.644	0.951	16	16	0.79	0.726	0.918	-0.014	0.07675	reproduced	min+
+cells	first 0.5m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0.426	0.306	0.644	16	16	0.436	0.338	0.597	0.01	0.0845	reproduced	within
+cells	first 2m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	1.009	0.853	1.146	16	16	1.0	0.918	1.129	-0.009	0.07325	reproduced	within
+cells	brake to rest	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	1.0	0.999	1.001	16	16	1.001	0.997	1.013	0.001	0.0333333	reproduced	within
+cells	issue to rest	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	3.021	2.907	3.183	16	16	3.031	2.935	3.191	0.01	0.069	reproduced	within
+cells	first matching state	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.08	0.032	0.371	16	16	0.122	0.017	0.373	0.042	0.08475	reproduced	within
+cells	first 0.5m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	1.1995	1.127	1.372	16	16	1.257	1.064	1.369	0.0575	0.06125	reproduced	min-
+cells	first 2m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	3.593	3.529	3.772	16	16	3.653	3.458	3.783	0.06	0.06075	reproduced	min-
+cells	brake to rest	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.596	0.595	0.79	16	16	0.608	0.593	0.61	0.012	0.04875	reproduced	max-
+cells	issue to rest	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	5.793	5.736	6.172	16	16	5.862	5.654	5.976	0.069	0.109	reproduced	max-
+cells	first matching state	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.144	0.032	0.322	16	16	0.138	0.065	0.373	-0.006	0.0725	reproduced	within
+cells	first 0.5m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	1.159	0.999	1.273	16	16	1.168	1.0	1.273	0.009	0.0685	reproduced	within
+cells	first 2m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	3.16	2.999	3.272	16	16	3.16	3.008	3.265	0.0	0.06825	reproduced	within
+cells	brake to rest	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.596	0.595	0.612	16	16	0.596	0.595	0.612	0.0	0.0333333	reproduced	within
+cells	issue to rest	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	5.019	4.802	5.124	16	16	5.009	4.832	5.173	-0.01	0.0805	reproduced	within
+cells	first matching state	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.112	0.048	0.371	16	16	0.154	0.033	0.211	0.042	0.08075	reproduced	max-
+cells	first 0.5m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.815	0.695	0.999	16	16	0.872	0.71	1.0	0.057	0.076	reproduced	within
+cells	first 2m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	1.977	1.76	2.178	16	16	1.995	1.819	2.139	0.018	0.1045	reproduced	within
+cells	brake to rest	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.5955	0.595	0.611	16	16	0.602	0.593	0.61	0.0065	0.0333333	reproduced	within
+cells	issue to rest	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	3.248	3.095	3.401	16	16	3.289	3.12	3.426	0.041	0.0765	reproduced	within
+cells	first matching state	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.775	0.08	1.015	16	16	0.4765	0.098	0.872	-0.2985	0.23375	outside	within
+cells	first 0.5m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.991	0.727	1.208	16	16	0.968	0.856	1.16	-0.023	0.12025	reproduced	min+
+cells	first 2m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	2.161	1.776	2.404	16	16	2.099	1.883	2.268	-0.062	0.157	reproduced	within
+cells	brake to rest	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.595	0.594	0.612	16	16	0.597	0.595	0.612	0.002	0.0333333	reproduced	within
+cells	issue to rest	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	3.561	3.176	3.804	16	16	3.491	3.265	3.669	-0.07	0.157	reproduced	within
+cells	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.128	0.064	0.321	16	16	0.153	0.017	0.337	0.025	0.06425	reproduced	within
+cells	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.869	0.723	1.014	16	16	0.86	0.594	1.028	-0.009	0.07275	reproduced	min-
+cells	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	2.005	1.901	2.112	16	16	2.021	1.884	2.144	0.016	0.05275	reproduced	within
+cells	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	2.005	1.901	2.112	16	16	2.021	1.884	2.144	0.016	0.05275	reproduced	within
+cells	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.104	0.032	0.24	16	16	0.153	0.017	0.353	0.049	0.052	reproduced	max+
+cells	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.779	0.61	1.03	16	16	0.811	0.659	0.98	0.032	0.105	reproduced	within
+cells	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	2.013	1.869	2.079	16	16	1.989	1.852	2.16	-0.024	0.0525	reproduced	max+
+cells	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	2.013	1.869	2.079	16	16	1.989	1.852	2.16	-0.024	0.0525	reproduced	max+
+cells	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.152	0.048	0.386	16	16	0.121	0.017	0.177	-0.031	0.0845	reproduced	max-
+cells	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.836	0.626	0.998	16	16	0.731	0.659	0.868	-0.105	0.093	outside	max-
+cells	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	2.046	1.901	2.192	16	16	2.0715	1.852	2.144	0.0255	0.07275	reproduced	within
+cells	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	2.046	1.901	2.192	16	16	2.0715	1.852	2.144	0.0255	0.07275	reproduced	within
+cells	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.128	0.048	0.224	16	16	0.081	0.033	0.241	-0.047	0.044	outside	within
+cells	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	0	16				0	16						reproduced miss	n/a
+cells	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	0	16				0	16						reproduced miss	n/a
+cells	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0.161	0.064	0.355	16	16	0.145	0.049	0.37	-0.016	0.07275	reproduced	within
+cells	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0.888	0.725	1.0	16	16	0.843	0.627	1.047	-0.045	0.06875	reproduced	min-
+cells	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	2.006	1.884	2.158	16	16	2.036	1.964	2.173	0.03	0.0685	reproduced	min+
+cells	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	2.006	1.884	2.158	16	16	2.036	1.964	2.173	0.03	0.0685	reproduced	min+
+cells	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0.121	0.032	0.355	16	16	0.121	0.017	0.354	0.0	0.08075	reproduced	within
+cells	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	0	16				0	16						reproduced miss	n/a
+cells	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	0	16				0	16						reproduced miss	n/a
+cells	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0.121	0.032	0.355	16	16	0.145	0.033	0.226	0.024	0.08075	reproduced	max-
+cells	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0.789	0.613	1.032	16	16	0.771	0.643	0.981	-0.018	0.10475	reproduced	within
+cells	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	2.022	1.932	2.158	16	16	2.0685	1.898	2.141	0.0465	0.0565	reproduced	within
+cells	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	2.022	1.932	2.158	16	16	2.0685	1.898	2.141	0.0465	0.0565	reproduced	within
+cells	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0.145	0.048	0.242	16	16	0.137	0.081	0.21	-0.008	0.0485	reproduced	within
+cells	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	0	16				0	16						reproduced miss	n/a
+cells	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	0	16				0	16						reproduced miss	n/a
+cells	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.17	0.032	0.227	16	16	0.112	0.048	0.192	-0.058	0.04875	outside	within
+cells	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.878	0.614	1.0	16	16	0.809	0.64	0.978	-0.069	0.0965	reproduced	within
+cells	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	2.007	1.934	2.111	16	16	1.985	1.913	2.058	-0.022	0.04425	reproduced	max-
+cells	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	2.007	1.934	2.111	16	16	1.985	1.913	2.058	-0.022	0.04425	reproduced	max-
+cells	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.089	0.016	0.243	16	16	0.136	0.048	0.336	0.047	0.05675	reproduced	max+
+cells	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	0	16				0	16						reproduced miss	n/a
+cells	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	0	16				0	16						reproduced miss	n/a
+cells	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0.154	0.032	0.211	16	16	0.128	0.032	0.24	-0.026	0.04475	reproduced	within
+cells	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0.766	0.694	0.984	16	16	0.817	0.608	0.994	0.051	0.0725	reproduced	min-
+cells	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	2.039	1.901	2.161	16	16	2.066	1.929	2.155	0.027	0.065	reproduced	within
+cells	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0.138	0.032	0.243	16	16	0.16	0.048	0.224	0.022	0.05275	reproduced	within
+cells	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	0	16				0	16						reproduced miss	n/a
+cells	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	0	16				0	16						reproduced miss	n/a
+cells	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0.16	0.048	0.24	16	16	0.121	0.032	0.307	-0.039	0.048	reproduced	max+
+cells	first 0.5m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0.835	0.69	1.029	16	16	0.822	0.613	1.031	-0.013	0.08475	reproduced	within
+cells	land beyond slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	2.016	1.887	2.096	16	16	2.004	1.915	2.11	-0.012	0.05225	reproduced	within
+cells	both foot points above slab	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0.12	0.032	0.368	16	16	0.121	0.048	0.226	0.001	0.084	reproduced	max-
+cells	first 0.5m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	0	16				0	16						reproduced miss	n/a
+cells	land beyond slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	0	16				0	16						reproduced miss	n/a
+cells	both foot points above slab	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	0.184	0.032	0.24	16	16	0.113	0.016	0.226	-0.071	0.052	outside	within
+cells	first 0.5m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	0.529	0.32	0.706	16	16	0.5	0.307	0.693	-0.029	0.0965	reproduced	within
+cells	land beyond slab	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	1.134	0.932	1.303	16	16	1.103	0.967	1.402	-0.031	0.09275	reproduced	max+
+cells	both foot points above slab	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	0	16				0	16						reproduced miss	n/a
+cells	first matching state	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.1	0.033	0.333	16	16	0.165	0.033	0.331	0.065	0.075	reproduced	within
+cells	first 0.5m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.5	0.366	0.668	16	16	0.514	0.364	0.63	0.014	0.0755	reproduced	within
+cells	first 2m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.899	0.767	1.064	16	16	0.9115	0.763	1.027	0.0125	0.07425	reproduced	within
+cells	brake to rest	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.6	0.569	0.63	16	16	0.598	0.597	0.631	-0.002	0.0666667	reproduced	within
+cells	issue to rest	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	2.696	2.564	2.861	16	16	2.723	2.557	2.822	0.027	0.07425	reproduced	within
+cells	first matching state	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.1	0.033	0.201	16	16	0.165	0.033	0.231	0.065	0.0666667	reproduced	within
+cells	first 0.5m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.5	0.433	0.635	16	16	0.6135	0.464	0.73	0.1135	0.0666667	outside	max+
+cells	first 2m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	1.064	0.866	1.231	16	16	1.1095	0.895	1.292	0.0455	0.09125	reproduced	within
+cells	brake to rest	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.597	0.596	0.797	16	16	0.6	0.599	0.601	0.003	0.0666667	reproduced	max-
+cells	issue to rest	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	3.3095	3.259	3.427	16	16	3.4055	3.289	3.523	0.096	0.0666667	outside	max+
+cells	first matching state	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.145	0.049	0.226	16	16	0.147	0.034	0.355	0.002	0.04425	reproduced	max+
+cells	first 0.5m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.5395	0.435	0.628	16	16	0.524	0.339	0.678	-0.0155	0.04825	reproduced	min- max+
+cells	first 2m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.9425	0.837	1.032	16	16	0.92	0.743	1.081	-0.0225	0.04875	reproduced	min- max+
+cells	brake to rest	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.597	0.595	0.613	16	16	0.598	0.596	0.614	0.001	0.0333333	reproduced	within
+cells	issue to rest	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	2.713	2.497	2.836	16	16	2.72	2.511	2.866	0.007	0.08475	reproduced	within
+cells	first matching state	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.097	0.032	0.242	16	16	0.163	0.051	0.227	0.066	0.0525	outside	within
+cells	first 0.5m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.531	0.451	0.724	16	16	0.597	0.435	0.694	0.066	0.06825	reproduced	within
+cells	first 2m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	1.056	0.87	1.304	16	16	1.057	0.888	1.274	0.001	0.1085	reproduced	within
+cells	brake to rest	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.597	0.596	0.613	16	16	0.595	0.594	0.611	-0.002	0.0333333	reproduced	within
+cells	issue to rest	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	3.335	3.254	3.528	16	16	3.396	3.235	3.493	0.061	0.0685	reproduced	within
+motion	final north m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	8.46399	8.46399	8.46399	16	16	8.46399	8.46399	8.69824	0.0	0.05	reproduced	max+
+motion	max lateral m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	31.59	31.44	31.68	16	16	31.59	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	2.11011	2.11011	2.11011	16	16	2.11011	2.11011	2.34436	0.0	0.05	reproduced	max+
+motion	forward m/s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	3.90904	3.86664	3.95165	16	16	3.93681	3.85716	3.93681	0.02777	0.05	reproduced	within
+motion	slide m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.84924	0.84924	0.84924	16	16	0.84924	0.84924	0.84924	0.0	0.05	reproduced	within
+motion	peak stamina spent	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.22001	0.22001	0.22001	16	16	0.22001	0.22001	0.22601	0.0	0.05	reproduced	within
+motion	peak fatigue	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.00696	0.00694	0.007	16	16	0.00696	0.00694	0.00719	0.0	0.002	reproduced	within
+motion	stamina spent +1s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +1s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	stamina spent +3s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	8.67004	8.27954	8.67004	16	16	8.67004	8.27954	8.96802	0.0	0.097625	reproduced	max+
+motion	max lateral m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	31.65	31.44	31.68	16	16	31.65	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	2.52625	2.13574	2.52625	16	16	2.52625	2.13574	2.82422	0.0	0.0976275	reproduced	max+
+motion	forward m/s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	5.06939	4.93327	5.07363	16	16	5.06093	4.92526	5.06515	-0.00846	0.05	reproduced	within
+motion	slide m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	1.0913	1.0913	1.09131	16	16	1.0913	1.0913	1.09131	0.0	0.05	reproduced	within
+motion	peak stamina spent	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	1.80001	1.72001	1.80001	16	16	1.80001	1.72001	1.86001	0.0	0.05	reproduced	max+
+motion	peak fatigue	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.05687	0.05429	0.05725	16	16	0.05698	0.05429	0.05916	0.00011	0.002	reproduced	within
+motion	stamina spent +1s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.745	0.664	0.75201	16	16	0.74701	0.664	0.812	0.00201	0.05	reproduced	max+
+motion	fatigue +1s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.02354	0.02096	0.02392	16	16	0.02365	0.02096	0.02583	0.00011	0.002	reproduced	within
+motion	stamina spent +3s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	8.50031	7.98877	9.28455	16	16	8.4972	7.98962	9.28455	-0.00311	0.323945	reproduced	within
+motion	max lateral m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.89172	0.81372	0.94019	16	16	0.81458	0.8042	0.93945	-0.07714	0.05	outside	within
+motion	max reverse m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	31.56	31.44	31.68	16	16	31.56	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	2.17932	2.13977	2.62378	16	16	2.28162	2.13977	2.62378	0.1023	0.1210025	reproduced	within
+motion	forward m/s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	4.32308	4.22319	4.42746	16	16	4.32366	4.22677	4.57248	0.00058	0.0510675	reproduced	max+
+motion	slide m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	1.0741	1.06335	1.94922	16	16	1.07031	1.06372	1.94922	-0.00379	0.2214675	reproduced	within
+motion	peak stamina spent	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	1.10001	0.91201	1.12001	16	16	1.01301	0.91201	1.27801	-0.087	0.052	outside	max+
+motion	peak fatigue	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.03492	0.02879	0.03562	16	16	0.03207	0.02879	0.04065	-0.00285	0.002	outside	max+
+motion	stamina spent +1s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.05001	0.0	0.2816	16	16	0.024	0.0	0.2816	-0.02601	0.0704	reproduced	within
+motion	fatigue +1s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.00159	0.0	0.00896	16	16	0.00076	0.0	0.00896	-0.00083	0.00224	reproduced	within
+motion	stamina spent +3s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	8.29413	8.07446	8.66113	16	16	8.43384	8.07544	8.56555	0.13971	0.1466675	reproduced	within
+motion	max lateral m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	31.56	31.44	31.68	16	16	31.56	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	2.33569	2.06531	2.52026	16	16	2.47284	2.06531	2.52026	0.13715	0.1137375	outside	within
+motion	forward m/s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	2.94674	2.89714	2.94674	16	16	2.93335	2.89129	2.93468	-0.01339	0.05	reproduced	within
+motion	slide m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.63355	0.63354	1.22021	16	16	0.63355	0.63354	0.63355	0.0	0.1466675	reproduced	max-
+motion	peak stamina spent	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.28601	0.27801	0.30001	16	16	0.29101	0.27801	0.29201	0.005	0.05	reproduced	within
+motion	peak fatigue	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.00906	0.00879	0.00954	16	16	0.00922	0.00878	0.00929	0.00016	0.002	reproduced	within
+motion	stamina spent +1s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +1s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	stamina spent +3s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	9.28845	9.10925	9.83228	16	16	9.28845	8.93372	10.7672	0.0	0.1807575	reproduced	max+
+motion	max lateral m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.01733	0.01392	0.01758	16	16	0.0166	0.01392	0.01758	-0.00073	0.05	reproduced	within
+motion	max reverse m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	31.62	31.44	31.68	16	16	31.62	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	2.60486	2.29895	2.69446	16	16	2.42603	2.29895	2.69446	-0.17883	0.0988775	outside	within
+motion	forward m/s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	4.32001	4.22011	4.56984	16	16	4.42356	4.30149	4.56003	0.10355	0.0874325	outside	within
+motion	slide m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	1.91931	1.91931	1.91932	16	16	1.91931	1.91931	2.85424	0.0	0.05	reproduced	max+
+motion	peak stamina spent	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	1.49201	1.48601	1.67801	16	16	1.49201	1.48001	1.87801	0.0	0.05	reproduced	max+
+motion	peak fatigue	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.04726	0.04691	0.05317	16	16	0.04746	0.04672	0.05951	0.0002	0.002	reproduced	max+
+motion	stamina spent +1s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.85961	0.85241	1.04681	16	16	0.86321	0.8464	1.45721	0.0036	0.05	reproduced	max+
+motion	fatigue +1s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.02726	0.02691	0.03317	16	16	0.02746	0.02672	0.04617	0.0002	0.002	reproduced	max+
+motion	stamina spent +3s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	3.24341	3.19531	3.36816	16	16	3.26184	3.19531	3.36816	0.01843	0.05	reproduced	within
+motion	max lateral m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	31.56	31.44	31.68	16	16	31.56	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	2.05835	2.01025	2.05835	16	16	2.05835	2.01025	2.09521	0.0	0.05	reproduced	within
+motion	forward m/s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.62106	0.62087	0.62751	16	16	0.62593	0.61952	0.62632	0.00487	0.05	reproduced	within
+motion	slide m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.18701	0.18701	0.31176	16	16	0.18701	0.18701	0.31176	0.0	0.05	reproduced	within
+motion	peak stamina spent	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.52001	0.51201	0.54001	16	16	0.52301	0.51201	0.54001	0.003	0.05	reproduced	within
+motion	peak fatigue	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.01646	0.01616	0.01711	16	16	0.01659	0.01616	0.01705	0.00013	0.002	reproduced	within
+motion	stamina spent +1s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +1s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	stamina spent +3s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	3.27319	3.24414	3.50391	16	16	3.29248	3.24414	3.37231	0.01929	0.0649425	reproduced	max-
+motion	max lateral m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	31.62	31.44	31.68	16	16	31.62	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	2.10156	2.05664	2.1499	16	16	2.10156	2.05347	2.1499	0.0	0.05	reproduced	within
+motion	forward m/s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.76614	0.75619	0.76614	16	16	0.75576	0.75504	0.76555	-0.01038	0.05	reproduced	within
+motion	slide m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.22852	0.22851	0.38086	16	16	0.22852	0.22851	0.22852	0.0	0.05	reproduced	max-
+motion	peak stamina spent	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.42901	0.42401	0.46001	16	16	0.43201	0.42401	0.44001	0.003	0.05	reproduced	within
+motion	peak fatigue	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.01359	0.01341	0.01463	16	16	0.0137	0.01345	0.01393	0.00011	0.002	reproduced	within
+motion	stamina spent +1s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +1s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	stamina spent +3s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	3.46289	3.40088	3.62622	16	16	3.54126	3.45752	3.82495	0.07837	0.056335	outside	min+ max+
+motion	max lateral m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	31.56	31.44	31.68	16	16	31.56	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	2.23047	2.07617	2.26416	16	16	2.16113	2.03345	2.26416	-0.06934	0.05	outside	within
+motion	forward m/s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	1.34209	1.3121	1.3433	16	16	1.33656	1.30476	1.33764	-0.00553	0.05	reproduced	within
+motion	slide m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.39966	0.39966	0.39966	16	16	0.39966	0.39965	0.66602	0.0	0.05	reproduced	max+
+motion	peak stamina spent	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	2.60001	2.50001	2.72001	16	16	2.64001	2.56001	2.84001	0.04	0.055	reproduced	min+ max+
+motion	peak fatigue	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.08207	0.07891	0.08651	16	16	0.08381	0.08081	0.09033	0.00174	0.002	reproduced	max+
+motion	stamina spent +1s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	1.54401	1.444	1.67201	16	16	1.59001	1.504	2.00161	0.046	0.0570025	reproduced	min+ max+
+motion	fatigue +1s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.04874	0.04558	0.05318	16	16	0.05048	0.04747	0.06366	0.00174	0.002	reproduced	max+
+motion	stamina spent +3s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	3.51404	3.40527	3.62378	16	16	3.58289	3.41211	3.625	0.06885	0.0546275	outside	within
+motion	max lateral m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.47205	0.4436	0.54346	16	16	0.46216	0.44727	0.49463	-0.00989	0.05	reproduced	within
+motion	max reverse m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	31.59	31.44	31.68	16	16	31.59	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	2.13488	2.03223	2.21973	16	16	2.15711	1.99023	2.21533	0.02223	0.05	reproduced	within
+motion	forward m/s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	1.30515	1.28406	1.33224	16	16	1.32659	1.29699	1.32851	0.02144	0.05	reproduced	within
+motion	slide m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.39941	0.39916	0.39965	16	16	0.39941	0.39917	0.39966	0.0	0.05	reproduced	within
+motion	peak stamina spent	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	2.58001	2.44401	2.72001	16	16	2.58001	2.44401	2.70001	0.0	0.069	reproduced	within
+motion	peak fatigue	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.08159	0.07759	0.08651	16	16	0.08152	0.07734	0.08588	-7e-05	0.00223	reproduced	within
+motion	stamina spent +1s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	1.52601	1.39601	1.67201	16	16	1.52501	1.39201	1.652	-0.001	0.069	reproduced	within
+motion	fatigue +1s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.04826	0.04426	0.05318	16	16	0.04818	0.044	0.05254	-8e-05	0.00223	reproduced	within
+motion	stamina spent +3s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	1.32129	1.32129	1.42944	16	16	1.32129	1.32129	1.42944	0.0	0.05	reproduced	within
+motion	max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.04211	0.04126	0.04468	16	16	0.04126	0.04126	0.04468	-0.00085	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.91201	0.88969	0.92984	16	16	0.91521	0.89735	0.92524	0.0032	0.05	reproduced	within
+motion	largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.33447	0.18555	0.34888	16	16	0.33557	0.18481	0.35278	0.0011	0.05	reproduced	within
+motion	final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	1.40844	1.32129	1.42944	16	16	1.38745	1.32129	1.42944	-0.02099	0.05	reproduced	within
+motion	max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.04407	0.04126	0.04468	16	16	0.04346	0.04126	0.04468	-0.00061	0.05	reproduced	within
+motion	max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.91175	0.88437	0.94016	16	16	0.91164	0.90244	0.92975	-0.00011	0.05	reproduced	within
+motion	largest foot step m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	30	server	16	16	0.3252	0.18018	0.36719	16	16	0.32336	0.18042	0.36426	-0.00184	0.05	reproduced	within
+motion	final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	1.42932	1.32129	1.42944	16	16	1.42932	1.32129	1.42944	0.0	0.05	reproduced	within
+motion	max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0.04468	0.04126	0.04468	16	16	0.04468	0.04126	0.04468	0.0	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0.90684	0.8871	0.93934	16	16	0.92067	0.86493	0.93913	0.01383	0.05	reproduced	within
+motion	largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0.31055	0.17896	0.36377	16	16	0.33008	0.17847	0.36475	0.01953	0.05	reproduced	within
+motion	final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	1.32129	1.32129	1.32129	16	16	1.32129	1.32129	1.42944	0.0	0.05	reproduced	max+
+motion	max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0.04126	0.04126	0.04211	16	16	0.04211	0.04126	0.04468	0.00085	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0.92097	0.90294	0.92624	16	16	0.90969	0.88439	0.9237	-0.01128	0.05	reproduced	within
+motion	largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0.34375	0.33008	0.35376	16	16	0.33276	0.18262	0.35205	-0.01099	0.05	reproduced	min-
+motion	final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	1.42932	1.32129	1.42944	16	16	1.42944	1.38745	1.42944	0.00012	0.05	reproduced	min+
+motion	max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0.04468	0.04126	0.04468	16	16	0.04468	0.04346	0.04468	0.0	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0.90933	0.8874	0.93967	16	16	0.92105	0.87743	0.94019	0.01172	0.05	reproduced	within
+motion	largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0.3158	0.18188	0.36426	16	16	0.32898	0.18408	0.36865	0.01318	0.05	reproduced	within
+motion	final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	1.32129	1.32129	1.42944	16	16	1.32129	1.32129	1.32129	0.0	0.05	reproduced	max-
+motion	max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0.04169	0.04126	0.04541	16	16	0.04126	0.04126	0.04211	-0.00043	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0.91229	0.8958	0.92456	16	16	0.9116	0.89663	0.92473	-0.00069	0.05	reproduced	within
+motion	largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0.33154	0.1792	0.35156	16	16	0.33484	0.32202	0.35791	0.0033	0.05	reproduced	min+
+motion	final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	1.42944	1.32129	1.42944	16	16	1.42944	1.38745	1.42944	0.0	0.05	reproduced	min+
+motion	max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0.04468	0.04126	0.04468	16	16	0.04468	0.04346	0.04468	0.0	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0.91167	0.89123	0.9339	16	16	0.90609	0.86589	0.94001	-0.00558	0.05	reproduced	within
+motion	largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0.32373	0.18579	0.36499	16	16	0.31055	0.18335	0.37036	-0.01318	0.05	reproduced	within
+motion	final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	1.32129	1.32129	1.42944	16	16	1.32129	1.32129	1.42944	0.0	0.05	reproduced	within
+motion	max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0.04169	0.04126	0.04468	16	16	0.04169	0.04126	0.04468	0.0	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0.90853	0.89718	0.92234	16	16	0.91543	0.89528	0.9213	0.0069	0.05	reproduced	within
+motion	largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0.33081	0.18457	0.34814	16	16	0.33203	0.18286	0.35107	0.00122	0.05	reproduced	within
+motion	final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	final north m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	16	16	1.74097	1.38794	2.04443	16	16	1.67944	1.38794	2.52734	-0.06153	0.1641225	reproduced	max+
+motion	max lateral m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	16	16	-0.0075	-0.00893	0.0171	16	16	-0.00789	-0.00892	0.00091	-0.00039	0.05	reproduced	within
+motion	largest foot step m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	30	server	16	16	0.93042	0.70337	1.00366	16	16	0.91858	0.68237	1.00366	-0.01184	0.0750725	reproduced	within
+motion	final north m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	8.46399	8.15894	8.69824	16	16	8.46454	8.15894	8.69824	0.00055	0.134825	reproduced	within
+motion	max lateral m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	31.59	31.44	31.68	16	16	31.59	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	2.11011	2.11011	2.59143	16	16	2.22778	2.11011	2.59143	0.11767	0.12033	reproduced	within
+motion	forward m/s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	3.92453	3.92452	3.9641	16	16	3.93681	3.89778	3.93927	0.01228	0.05	reproduced	within
+motion	slide m	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.84924	0.84924	0.84925	16	16	0.84924	0.84924	0.84925	0.0	0.05	reproduced	within
+motion	peak stamina spent	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.22001	0.21201	0.22601	16	16	0.22001	0.21201	0.22601	0.0	0.05	reproduced	within
+motion	peak fatigue	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.00696	0.00669	0.00719	16	16	0.007	0.0067	0.00719	4e-05	0.002	reproduced	within
+motion	stamina spent +1s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +1s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	stamina spent +3s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	floor	STAND	playMoveNow amovpercmrunsraswrfldf 0deg brake 7.15m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	8.65949	8.02246	8.96802	16	16	8.35736	8.02246	8.96802	-0.30213	0.23639	outside	within
+motion	max lateral m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	31.65	31.44	31.68	16	16	31.65	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	2.52625	2.13574	2.88916	16	16	2.29138	2.13574	2.88916	-0.23487	0.188355	outside	within
+motion	forward m/s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	5.05249	4.99012	5.06093	16	16	5.07451	5.01903	5.09067	0.02202	0.05	reproduced	within
+motion	slide m	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	1.09131	1.0913	1.09131	16	16	1.09131	1.09131	1.09131	0.0	0.05	reproduced	within
+motion	peak stamina spent	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	1.79001	1.64	1.86001	16	16	1.72001	1.64	1.86001	-0.07	0.0550025	outside	within
+motion	peak fatigue	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.0565	0.05196	0.05916	16	16	0.0546	0.05177	0.05882	-0.0019	0.002	reproduced	within
+motion	stamina spent +1s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.734	0.588	0.812	16	16	0.67	0.584	0.806	-0.064	0.056	outside	within
+motion	fatigue +1s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.02317	0.01863	0.02583	16	16	0.02127	0.01843	0.02549	-0.0019	0.002	reproduced	within
+motion	stamina spent +3s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	floor	STAND	playMoveNow amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	8.55078	7.98792	9.28442	16	16	8.73169	7.98962	9.28455	0.18091	0.324125	reproduced	within
+motion	max lateral m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.81567	0.75269	0.95337	16	16	0.81799	0.7522	0.93921	0.00232	0.05017	reproduced	within
+motion	max reverse m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	31.56	31.44	31.68	16	16	31.56	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	2.38397	2.06665	2.8009	16	16	2.28155	2.13977	2.8009	-0.10242	0.1835625	reproduced	within
+motion	forward m/s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	4.31651	4.10563	4.91486	16	16	4.34519	4.21773	4.75569	0.02868	0.2023075	reproduced	within
+motion	slide m	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	1.07068	1.06335	1.94922	16	16	1.07507	1.06372	1.94922	0.00439	0.2214675	reproduced	within
+motion	peak stamina spent	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.93301	0.91201	1.45001	16	16	1.12001	0.91201	1.45001	0.187	0.1345	outside	within
+motion	peak fatigue	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.02959	0.02884	0.04594	16	16	0.03545	0.02901	0.04577	0.00586	0.004275	outside	within
+motion	stamina spent +1s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.0484	0.0	0.39801	16	16	0.22301	0.0	0.394	0.17461	0.0995025	outside	within
+motion	fatigue +1s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.00153	0.0	0.01261	16	16	0.00707	0.0	0.01244	0.00554	0.0031525	outside	within
+motion	stamina spent +3s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	arma	STAND	forceSpeed 20 doMove 50m amovpercmevasraswrfldf 0deg brake 6.9m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	8.24927	8.07446	8.56555	16	16	8.29413	8.07544	8.56555	0.04486	0.1227725	reproduced	within
+motion	max lateral m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	31.56	31.44	31.68	16	16	31.56	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	2.24878	2.06531	2.52026	16	16	2.33569	2.06531	2.52026	0.08691	0.1137375	reproduced	within
+motion	forward m/s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	2.93335	2.92311	2.94957	16	16	2.94271	2.9214	2.94271	0.00936	0.05	reproduced	within
+motion	slide m	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.63355	0.63354	0.63355	16	16	0.63355	0.63354	0.63355	0.0	0.05	reproduced	within
+motion	peak stamina spent	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.28401	0.27801	0.29201	16	16	0.28601	0.27801	0.29201	0.002	0.05	reproduced	within
+motion	peak fatigue	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.00898	0.00878	0.00929	16	16	0.00908	0.00879	0.00929	0.0001	0.002	reproduced	within
+motion	stamina spent +1s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +1s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	stamina spent +3s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	floor	CROUCH	playMoveNow amovpknlmrunsraswrfldf 0deg brake 7.37m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	9.28845	8.93372	9.83228	16	16	9.28845	9.10632	9.83228	0.0	0.22464	reproduced	within
+motion	max lateral m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0.01733	0.01416	0.01758	16	16	0.0166	0.01416	0.01758	-0.00073	0.05	reproduced	within
+motion	max reverse m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	31.62	31.44	31.68	16	16	31.62	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	2.51526	2.30334	2.7074	16	16	2.51233	2.30334	2.7074	-0.00293	0.101015	reproduced	within
+motion	forward m/s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	4.32001	4.27099	4.52952	16	16	4.29842	4.2923	4.5896	-0.02159	0.0646325	reproduced	within
+motion	slide m	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	1.91931	1.91931	1.91932	16	16	1.91931	1.91931	1.91932	0.0	0.05	reproduced	within
+motion	peak stamina spent	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	1.49101	1.48001	1.67801	16	16	1.49101	1.48401	1.67801	0.0	0.05	reproduced	within
+motion	peak fatigue	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0.04714	0.04684	0.05307	16	16	0.04714	0.04684	0.05317	0.0	0.002	reproduced	within
+motion	stamina spent +1s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0.85841	0.84881	1.04561	16	16	0.85781	0.85041	1.04681	-0.0006	0.05	reproduced	within
+motion	fatigue +1s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0.02714	0.02684	0.03307	16	16	0.02714	0.02684	0.03317	0.0	0.002	reproduced	within
+motion	stamina spent +3s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	floor	CROUCH	playMoveNow amovpknlmevasraswrfldf 0deg brake 7m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	3.24097	3.19531	3.36816	16	16	3.28027	3.19531	3.28833	0.0393	0.05	reproduced	max-
+motion	max lateral m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	31.56	31.44	31.68	16	16	31.56	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	2.05591	2.01025	2.10327	16	16	2.09521	2.01025	2.10327	0.0393	0.05	reproduced	within
+motion	forward m/s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.62319	0.6228	0.62632	16	16	0.62475	0.62164	0.62515	0.00156	0.05	reproduced	within
+motion	slide m	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.18701	0.18701	0.31176	16	16	0.18701	0.18701	0.18701	0.0	0.05	reproduced	max-
+motion	peak stamina spent	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.51801	0.51201	0.54001	16	16	0.52401	0.51001	0.52601	0.006	0.05	reproduced	within
+motion	peak fatigue	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.01646	0.01616	0.01718	16	16	0.01659	0.0161	0.01673	0.00013	0.002	reproduced	within
+motion	stamina spent +1s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +1s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	stamina spent +3s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	floor	PRONE	playMoveNow amovppnemrunslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	3.29248	3.24414	3.35156	16	16	3.29248	3.24414	3.35156	0.0	0.05	reproduced	within
+motion	max lateral m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	31.62	31.44	31.68	16	16	31.62	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	2.11133	2.05347	2.1499	16	16	2.10644	2.05347	2.1499	-0.00489	0.05	reproduced	within
+motion	forward m/s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.75982	0.75967	0.76437	16	16	0.76085	0.75822	0.76348	0.00103	0.05	reproduced	within
+motion	slide m	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.22852	0.22851	0.22852	16	16	0.22852	0.22851	0.22852	0.0	0.05	reproduced	within
+motion	peak stamina spent	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.43201	0.42401	0.44001	16	16	0.43201	0.42401	0.44001	0.0	0.05	reproduced	within
+motion	peak fatigue	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.01366	0.01338	0.01393	16	16	0.01365	0.01341	0.014	-1e-05	0.002	reproduced	within
+motion	stamina spent +1s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +1s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	stamina spent +3s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	floor	PRONE	playMoveNow amovppnemsprslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	3.46021	3.40088	3.62622	16	16	3.49939	3.40088	3.62622	0.03918	0.056335	reproduced	within
+motion	max lateral m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	31.56	31.44	31.68	16	16	31.56	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	2.20215	2.03345	2.26416	16	16	2.18164	2.07617	2.25879	-0.02051	0.0576775	reproduced	within
+motion	forward m/s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	1.32894	1.32705	1.34233	16	16	1.33369	1.32599	1.34016	0.00475	0.05	reproduced	within
+motion	slide m	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.39966	0.39965	0.39966	16	16	0.39966	0.39965	0.39966	0.0	0.05	reproduced	within
+motion	peak stamina spent	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	2.58001	2.50001	2.72001	16	16	2.61001	2.50001	2.72001	0.03	0.055	reproduced	within
+motion	peak fatigue	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.08167	0.07891	0.08651	16	16	0.0827	0.07906	0.08651	0.00103	0.002	reproduced	within
+motion	stamina spent +1s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	1.52701	1.444	1.67201	16	16	1.55801	1.446	1.67201	0.031	0.0570025	reproduced	within
+motion	fatigue +1s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.04834	0.04558	0.05318	16	16	0.04936	0.04573	0.05318	0.00102	0.002	reproduced	within
+motion	stamina spent +3s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	floor	PRONE	playMoveNow amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	3.58362	3.4541	3.625	16	16	3.52845	3.41235	3.62012	-0.05517	0.05	outside	within
+motion	max lateral m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.48474	0.44702	0.50659	16	16	0.47583	0.45312	0.49951	-0.00891	0.05	reproduced	within
+motion	max reverse m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	31.59	31.44	31.68	16	16	31.59	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	2.12024	1.99023	2.16113	16	16	2.10474	2.03149	2.21436	-0.0155	0.05	reproduced	max+
+motion	forward m/s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	1.32442	1.31326	1.32713	16	16	1.32257	1.30945	1.33079	-0.00185	0.05	reproduced	within
+motion	slide m	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.39941	0.39917	0.39966	16	16	0.39941	0.39917	0.39942	0.0	0.05	reproduced	within
+motion	peak stamina spent	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	2.45701	2.44401	2.70001	16	16	2.51901	2.44401	2.72001	0.062	0.064	reproduced	within
+motion	peak fatigue	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.07783	0.07715	0.08588	16	16	0.07981	0.07715	0.08619	0.00198	0.0021825	reproduced	within
+motion	stamina spent +1s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	1.40301	1.38801	1.652	16	16	1.467	1.38801	1.66801	0.06399	0.0659975	reproduced	within
+motion	fatigue +1s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.0445	0.04381	0.05254	16	16	0.04648	0.04381	0.05285	0.00198	0.0021825	reproduced	within
+motion	stamina spent +3s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	arma	PRONE	forceSpeed 20 doMove 50m amovppnemevaslowwrfldf 0deg brake 3m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	1.40844	1.32129	1.42944	16	16	1.4292	1.32129	1.42944	0.02076	0.05	reproduced	within
+motion	max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.04443	0.04126	0.04541	16	16	0.04468	0.04211	0.04541	0.00025	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.9218	0.9027	0.93829	16	16	0.9188	0.85213	0.94091	-0.003	0.05	reproduced	min-
+motion	largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.24756	0.08984	0.26929	16	16	0.23755	0.08984	0.26904	-0.01001	0.05	reproduced	within
+motion	final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	1.42944	1.38745	1.42944	16	16	1.42932	1.32129	1.42944	-0.00012	0.05	reproduced	min-
+motion	max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.04468	0.04346	0.04468	16	16	0.04468	0.04126	0.04468	0.0	0.05	reproduced	within
+motion	max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.92338	0.85124	0.94102	16	16	0.91845	0.886	0.94087	-0.00493	0.05	reproduced	within
+motion	largest foot step m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0m	60	server	16	16	0.24438	0.08984	0.27539	16	16	0.24255	0.09033	0.27222	-0.00183	0.05	reproduced	within
+motion	final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	1.4292	1.32129	1.42944	16	16	1.4292	1.4292	1.42944	0.0	0.05	reproduced	min+
+motion	max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.04468	0.04126	0.04468	16	16	0.04468	0.04468	0.04468	0.0	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.91013	0.86534	0.94106	16	16	0.90345	0.87755	0.94104	-0.00668	0.05	reproduced	within
+motion	largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.24438	0.08984	0.27197	16	16	0.23401	0.09009	0.26782	-0.01037	0.05	reproduced	within
+motion	final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.25m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	1.38745	1.32129	1.42944	16	16	1.42932	1.32129	1.42944	0.04187	0.05	reproduced	within
+motion	max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0.04382	0.04126	0.04468	16	16	0.04468	0.04126	0.04541	0.00086	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0.9184	0.90203	0.93774	16	16	0.91638	0.90119	0.94	-0.00202	0.05	reproduced	within
+motion	largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0.24316	0.08984	0.2561	16	16	0.24573	0.08984	0.2688	0.00257	0.05	reproduced	within
+motion	final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.5m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	1.4292	1.32129	1.42944	16	16	1.42932	1.38745	1.42944	0.00012	0.05	reproduced	min+
+motion	max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0.04468	0.04126	0.04468	16	16	0.04468	0.04346	0.04468	0.0	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0.92101	0.87106	0.9459	16	16	0.93457	0.86949	0.94441	0.01356	0.05	reproduced	within
+motion	largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0.2478	0.0896	0.27051	16	16	0.24902	0.08984	0.27612	0.00122	0.05	reproduced	within
+motion	final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.65m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	1.42944	1.38745	1.42944	16	16	1.42944	1.38745	1.42944	0.0	0.05	reproduced	within
+motion	max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.04468	0.04346	0.04541	16	16	0.04468	0.04346	0.04541	0.0	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.9228	0.87066	0.9375	16	16	0.91987	0.90188	0.93766	-0.00293	0.05	reproduced	within
+motion	largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.24731	0.09009	0.27441	16	16	0.24304	0.08984	0.27319	-0.00427	0.05	reproduced	within
+motion	final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.8m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	1.4292	1.38745	1.42944	16	16	1.42932	1.38745	1.42944	0.00012	0.05	reproduced	within
+motion	max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0.04468	0.04346	0.04468	16	16	0.04468	0.04346	0.04468	0.0	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0.90342	0.8574	0.94461	16	16	0.91984	0.88206	0.94111	0.01642	0.05	reproduced	within
+motion	largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0.22449	0.08984	0.27051	16	16	0.24182	0.08984	0.27612	0.01733	0.05	reproduced	within
+motion	final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 0.95m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	final north m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	1.42944	1.38745	1.42944	16	16	1.4292	1.32129	1.42944	-0.00024	0.05	reproduced	min-
+motion	max lateral m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0.04468	0.04346	0.04541	16	16	0.04468	0.04126	0.04541	0.0	0.05	reproduced	within
+motion	max reverse m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0.92163	0.85374	0.93998	16	16	0.9186	0.88296	0.94099	-0.00303	0.05	reproduced	within
+motion	largest foot step m	floor	STAND	playMoveNow aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0.24402	0.09033	0.26953	16	16	0.16272	0.08984	0.26782	-0.0813	0.05	outside	within
+motion	final north m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max lateral m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	arma	STAND	GetOver aovrpercmstpsraswrfldf 0deg wall 1.2m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	final north m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	1.80456	1.38794	2.04443	16	16	1.74097	1.38794	2.52734	-0.06359	0.1641225	reproduced	max+
+motion	max lateral m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	lower foot m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	-0.00751	-0.00881	-0.00284	16	16	-0.00761	-0.00893	-0.00284	-0.0001	0.05	reproduced	within
+motion	largest foot step m	floor	STAND	run through amovpercmrunsraswrfldf 0deg wall 1.2m brake 0.5m	60	server	16	16	0.79199	0.73438	0.90112	16	16	0.86072	0.72949	0.90088	0.06873	0.05	outside	within
+motion	final north m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	7.91187	7.67761	8.15894	16	16	7.79529	7.67761	8.15894	-0.11658	0.1203325	reproduced	within
+motion	max lateral m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	31.59	31.44	31.68	16	16	31.59	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	2.34436	2.11011	2.59143	16	16	2.22778	2.11011	2.59143	-0.11658	0.12033	reproduced	within
+motion	forward m/s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	3.94244	3.85209	3.94881	16	16	3.94598	3.94315	3.94881	0.00354	0.05	reproduced	min+
+motion	slide m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.84925	0.84924	0.84925	16	16	0.84924	0.84924	0.84925	-1e-05	0.05	reproduced	within
+motion	peak stamina spent	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.20501	0.19801	0.21201	16	16	0.20201	0.19801	0.21201	-0.003	0.05	reproduced	within
+motion	peak fatigue	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.0065	0.00625	0.00674	16	16	0.00643	0.00625	0.00674	-7e-05	0.002	reproduced	within
+motion	stamina spent +1s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +1s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	stamina spent +3s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	7.79974	7.6626	8.33899	16	16	7.91303	7.6626	8.07544	0.11329	0.1690975	reproduced	max-
+motion	max lateral m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	31.65	31.44	31.68	16	16	31.65	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	2.42542	2.06531	2.52026	16	16	2.24878	2.06531	2.52026	-0.17664	0.1137375	outside	within
+motion	forward m/s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	2.9407	2.89142	2.9407	16	16	2.94365	2.89427	2.94365	0.00295	0.05	reproduced	within
+motion	slide m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.63355	0.63354	1.22022	16	16	0.63355	0.63354	0.63355	0.0	0.14667	reproduced	max-
+motion	peak stamina spent	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.26801	0.26401	0.28401	16	16	0.27201	0.26401	0.27801	0.004	0.05	reproduced	within
+motion	peak fatigue	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.00846	0.00833	0.00898	16	16	0.00859	0.00833	0.00884	0.00013	0.002	reproduced	within
+motion	stamina spent +1s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +1s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	stamina spent +3s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	30	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	7.79529	7.54919	8.15894	16	16	7.91187	7.54919	8.15894	0.11658	0.1524375	reproduced	within
+motion	max lateral m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	31.59	31.44	31.68	16	16	31.59	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	2.52795	2.11121	2.76807	16	16	2.40442	2.11011	2.76807	-0.12353	0.164215	reproduced	within
+motion	forward m/s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	3.92908	3.90261	3.94421	16	16	3.93751	3.8902	3.95661	0.00843	0.05	reproduced	within
+motion	slide m	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.84924	0.84924	0.84925	16	16	0.84924	0.84924	0.84925	0.0	0.05	reproduced	within
+motion	peak stamina spent	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.20101	0.19001	0.21201	16	16	0.20401	0.19001	0.21201	0.003	0.05	reproduced	within
+motion	peak fatigue	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.00639	0.006	0.00674	16	16	0.00646	0.00602	0.00674	7e-05	0.002	reproduced	within
+motion	stamina spent +1s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +1s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	stamina spent +3s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	bcombat	STAND	8m direct hop amovpercmrunsraswrfldf 0deg	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	final north m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	7.91303	7.75232	8.16077	16	16	7.91303	7.6626	8.07544	0.0	0.1021125	reproduced	within
+motion	max lateral m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	max reverse m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	starting stamina	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	31.65	31.44	31.68	16	16	31.65	31.44	31.68	0.0	0.06	reproduced	within
+motion	north at 2m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	2.3363	2.06531	2.52026	16	16	2.24878	2.06531	2.52026	-0.08752	0.1137375	reproduced	within
+motion	forward m/s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	2.93555	2.91295	2.94406	16	16	2.94218	2.91875	2.94365	0.00663	0.05	reproduced	within
+motion	slide m	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.63355	0.63354	0.63355	16	16	0.63355	0.63354	0.63355	0.0	0.05	reproduced	within
+motion	peak stamina spent	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.27101	0.26401	0.27801	16	16	0.27001	0.26401	0.27801	-0.001	0.05	reproduced	within
+motion	peak fatigue	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.00856	0.00833	0.00884	16	16	0.00852	0.00837	0.00878	-4e-05	0.002	reproduced	within
+motion	stamina spent +1s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +1s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within
+motion	stamina spent +3s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.05	reproduced	within
+motion	fatigue +3s	bcombat	CROUCH	8m direct hop amovpknlmrunsraswrfldf 0deg	60	server	16	16	0.0	0.0	0.0	16	16	0.0	0.0	0.0	0.0	0.002	reproduced	within

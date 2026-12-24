@@ -1,0 +1,83 @@
+scope	server fps	figure	original valid	original attempted	fresh valid	fresh attempted	verdict
+all	30	alive and local	416	416	416	416	reproduced
+all	30	ready pose, north, no fatigue, stamina on	416	416	416	416	reproduced
+all	30	specified state and stance observed	416	416	416	416	reproduced
+all	30	MOVE on and forced speed released	416	416	416	416	reproduced
+hop	30	arrived	32	32	32	32	reproduced
+order	30	STOP retained	32	32	32	32	reproduced
+unobstructed	30	stationary in starting stance	176	176	176	176	reproduced
+unobstructed	30	backwards travel	0	176	0	176	reproduced
+unobstructed	30	at baseline after 3 s	176	176	176	176	reproduced
+solid wall	30	all three geometry rays within 2 mm	208	208	208	208	reproduced
+solid wall	30	GetOver zero horizontal travel	96	96	96	96	reproduced
+step 0 m	30	landed beyond	16	16	16	16	reproduced
+step 0 m	30	both foot points clear	16	16	16	16	reproduced
+step 0.25 m	30	landed beyond	16	16	16	16	reproduced
+step 0.25 m	30	both foot points clear	16	16	16	16	reproduced
+step 0.5 m	30	landed beyond	16	16	16	16	reproduced
+step 0.5 m	30	both foot points clear	16	16	16	16	reproduced
+step 0.65 m	30	landed beyond	16	16	16	16	reproduced
+step 0.65 m	30	both foot points clear	16	16	16	16	reproduced
+step 0.8 m	30	landed beyond	16	16	16	16	reproduced
+step 0.8 m	30	both foot points clear	16	16	16	16	reproduced
+step 0.95 m	30	landed beyond	16	16	16	16	reproduced
+step 0.95 m	30	both foot points clear	0	16	0	16	reproduced
+step 1.2 m	30	landed beyond	16	16	16	16	reproduced
+step 1.2 m	30	both foot points clear	0	16	0	16	reproduced
+over 0 m	30	landed beyond	16	16	16	16	reproduced
+over 0 m	30	both foot points clear	16	16	16	16	reproduced
+over 0.25 m	30	landed beyond	0	16	0	16	reproduced
+over 0.25 m	30	both foot points clear	0	16	0	16	reproduced
+over 0.5 m	30	landed beyond	0	16	0	16	reproduced
+over 0.5 m	30	both foot points clear	0	16	0	16	reproduced
+over 0.65 m	30	landed beyond	0	16	0	16	reproduced
+over 0.65 m	30	both foot points clear	0	16	0	16	reproduced
+over 0.8 m	30	landed beyond	0	16	0	16	reproduced
+over 0.8 m	30	both foot points clear	0	16	0	16	reproduced
+over 0.95 m	30	landed beyond	0	16	0	16	reproduced
+over 0.95 m	30	both foot points clear	0	16	0	16	reproduced
+over 1.2 m	30	landed beyond	0	16	0	16	reproduced
+over 1.2 m	30	both foot points clear	0	16	0	16	reproduced
+through 1.2 m	30	landed beyond	16	16	16	16	reproduced
+through 1.2 m	30	both foot points clear	0	16	0	16	reproduced
+all	60	alive and local	416	416	416	416	reproduced
+all	60	ready pose, north, no fatigue, stamina on	416	416	416	416	reproduced
+all	60	specified state and stance observed	416	416	416	416	reproduced
+all	60	MOVE on and forced speed released	416	416	416	416	reproduced
+hop	60	arrived	32	32	32	32	reproduced
+order	60	STOP retained	32	32	32	32	reproduced
+unobstructed	60	stationary in starting stance	176	176	176	176	reproduced
+unobstructed	60	backwards travel	0	176	0	176	reproduced
+unobstructed	60	at baseline after 3 s	176	176	176	176	reproduced
+solid wall	60	all three geometry rays within 2 mm	208	208	208	208	reproduced
+solid wall	60	GetOver zero horizontal travel	96	96	96	96	reproduced
+step 0 m	60	landed beyond	16	16	16	16	reproduced
+step 0 m	60	both foot points clear	16	16	16	16	reproduced
+step 0.25 m	60	landed beyond	16	16	16	16	reproduced
+step 0.25 m	60	both foot points clear	16	16	16	16	reproduced
+step 0.5 m	60	landed beyond	16	16	16	16	reproduced
+step 0.5 m	60	both foot points clear	16	16	16	16	reproduced
+step 0.65 m	60	landed beyond	16	16	16	16	reproduced
+step 0.65 m	60	both foot points clear	16	16	16	16	reproduced
+step 0.8 m	60	landed beyond	16	16	16	16	reproduced
+step 0.8 m	60	both foot points clear	16	16	16	16	reproduced
+step 0.95 m	60	landed beyond	16	16	16	16	reproduced
+step 0.95 m	60	both foot points clear	0	16	0	16	reproduced
+step 1.2 m	60	landed beyond	16	16	16	16	reproduced
+step 1.2 m	60	both foot points clear	0	16	0	16	reproduced
+over 0 m	60	landed beyond	16	16	16	16	reproduced
+over 0 m	60	both foot points clear	16	16	16	16	reproduced
+over 0.25 m	60	landed beyond	0	16	0	16	reproduced
+over 0.25 m	60	both foot points clear	0	16	0	16	reproduced
+over 0.5 m	60	landed beyond	0	16	0	16	reproduced
+over 0.5 m	60	both foot points clear	0	16	0	16	reproduced
+over 0.65 m	60	landed beyond	0	16	0	16	reproduced
+over 0.65 m	60	both foot points clear	0	16	0	16	reproduced
+over 0.8 m	60	landed beyond	0	16	0	16	reproduced
+over 0.8 m	60	both foot points clear	0	16	0	16	reproduced
+over 0.95 m	60	landed beyond	0	16	0	16	reproduced
+over 0.95 m	60	both foot points clear	0	16	0	16	reproduced
+over 1.2 m	60	landed beyond	0	16	0	16	reproduced
+over 1.2 m	60	both foot points clear	0	16	0	16	reproduced
+through 1.2 m	60	landed beyond	16	16	16	16	reproduced
+through 1.2 m	60	both foot points clear	0	16	0	16	reproduced
