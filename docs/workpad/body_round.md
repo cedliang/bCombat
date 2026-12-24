@@ -49,7 +49,7 @@ The maintainer asked for every branch that awaits a playtest or a decision to ta
 | --- | --- | --- | --- |
 | `claude/close_contact` | `ba233a5` | 101 of 102 at `c6022be`: `test_answer_fire`. 6 of 6 alone after the move below | Holds the updated `claude/contact_posture`. `test_answer_fire` moved from 200 m beside an attack-test lane to (2950, 3900) |
 | `claude/contact_posture` | `d6aa981` | Not run alone; both moved tests passed in the suite above | `test_contact_look` to (4700, 7800), `test_hold_fight` to (400, 6500), out of the attack test's band |
-| `claude/handback_keeps_order` | `5c5b767` | 99 of 100: `test_c3_hop_guards`, G9 | Two limits its own fix closed were dropped from the cover-leg plan, which listed them as open and as fixed |
+| `claude/handback_keeps_order` | `5c5b767`, since moved to `ac4eb8a` | 99 of 100: `test_c3_hop_guards`, G9 | Two limits its own fix closed were dropped from the cover-leg plan, which listed them as open and as fixed |
 | `claude/leaderless_cover` | `e63e5e0` | 99 of 100: `test_c3_hop_guards`, G8 | Both new lanes of `test_hc_framework_guards` kept. Its lane moved east of the map's edge |
 | `claude/wounded_cover_time` | `85541fb` | 100 of 100 | Nothing |
 | `claude/first_contact_review` | `44f46e4` | Not run: it changes no code | A benchmark comment that described the removed fallback |
@@ -58,9 +58,9 @@ No run had a script error, and `test_hc_locality` passed in each.
 
 - **`test_c3_hop_guards` failed once in two of four suites, at different cases.** Alone, six missions each: 6 of 6 on master `58724f7`, on `claude/leaderless_cover` and on `claude/handback_keeps_order`. The rule written before the run asked for 3 failures of 6 on a branch against at most 1 on master. So it is the test that [fails by turns in a full suite](evening_round.md), not the branches.
 - **A test placed beyond the map's edge can fail for the place alone.** The coordinator first moved `test_answer_fire` to (9200, 6800). There the soldier found no cover to run to, and three cases failed. `test_fallback_scope` stands out there and passes, because it needs no cover. *A lane of `test_hc_framework_guards` on `claude/leaderless_cover` is out there too and passed once.*
-- **Still against the ground rule.** `test_handback_order` has four lanes 550 to 750 m from attack-test lanes, and `test_leaderless_cover` shares ground with other fighting tests. Neither shares a mission with the attack test under the written plan. Both need a place before a merge.
+- **Still against the ground rule.** `test_handback_order` has four lanes 550 to 750 m from attack-test lanes, and `test_leaderless_cover` shares ground with other fighting tests. Neither shares a mission with the attack test under the written plan. Both need a place before a merge. *Since then `ac4eb8a` moved the lanes of `test_handback_order`.*
 - **One merge commit names its model.** The contributor on `claude/wounded_cover_time` signed with a model name against its brief. It is pushed; changing it needs a forced push, which nobody has asked for.
-- **The branches are two documentation commits and one merge behind master again.** None of it conflicts with them.
+- **The branches were two documentation commits and one merge behind master again when this was written.** None of it conflicted with them.
 
 **The two that were blocked** conflicted with master in the route planner itself. An Opus contributor resolved both: `claude/route_planner_agent` to `b78c2b4` and `claude/combat_handback_playtest`, which contains it, to `f06a616` (full suite 100 of 101, the failure G9 of `test_c3_hop_guards`, which it then ran 40 times a build: 1 failure on master, 0 on the branch).
 
@@ -112,7 +112,7 @@ No run had a script error, and `test_hc_locality` passed in each.
 | Moving | 2,483 | 431, 17% |
 | No recent sample | 287 | 67 |
 
-Of the 1,748 refused for no room, 1,620 were moving and 1,443 of those upright: the squad walking when the ambush opens. The rule that refuses them (`bcombat_fnc_hop_can_join`) is a safety rule: a moving man carries his stride into the new animation and can leave the cleared lane. It refuses any sideways or backward gait, any goal nearer than one second of travel, and any goal more than about 43° off his heading at a run. So a walking soldier whose cover is beside or behind him, or close in front, gets `doMove`. From rest `doMove` gains 2 m toward a goal ahead in 0.9 s, beside in 1.7 to 2.5 s, behind in 3.1 to 3.4 s. **Nobody has measured it from a moving start**, and that is where a third of all requests are.
+Of the 1,748 refused for no room, 1,620 were moving and 1,443 of those upright: the squad walking when the ambush opens. The rule that refuses them (`bcombat_fnc_hop_can_join`) is a safety rule: a moving man carries his stride into the new animation and can leave the cleared lane. It refuses any sideways or backward gait, any goal nearer than one second of travel, and any goal more than about 43° off his heading at a run. So a walking soldier whose cover is beside or behind him, or close in front, gets `doMove`. From rest `doMove` gains 2 m toward a goal ahead in 0.9 to 2.3 s, beside in 1.7 to 2.5 s, behind in 3.1 to 3.4 s. **Nobody has measured it from a moving start**, and that is where a third of all requests are.
 
 **Accepted**
 
@@ -120,7 +120,7 @@ Of the 1,748 refused for no room, 1,620 were moving and 1,443 of those upright: 
 - A hop from standing pays for its crouch: 0.98 s to the first half metre against 0.40 s upright, 1.34 s to 2 m against 0.90 s, and then 2.9 against 3.9 m/s. Whether a soldier under fire should run upright and crouch on arrival is a question of exposure against time, to be measured with the moving start.
 - The hop's refusal of the wounded is wider than the body's limit. Overall damage of 0.7 with sound legs still runs at full speed; the hop refuses at overall damage 0.5. Leg damage of 0.5 makes him limp, 2 m in 2.0 s, and driving the limp gains nothing. *How many of the 495 wounded requests had sound legs is not known.*
 - Closed: idle exit, explicit rise, a driven limp, crawling to near cover (1.33 m/s at best), firing during a driven run (no shot by the soldier's own decision in any driven stride), driven turning for the sake of the shot (he fires before he is square, and the wait is in finding the target).
-- Low: a sprint (5.05 against 3.93 m/s, a slide of 1.1 m upright and up to 2.9 m crouched, 5% of hops are 7 m or more) and stepping over (feet clear 0.80 m, the look of the body unconfirmed).
+- Low: a sprint (5.05 against 3.93 m/s, a slide of 1.1 m upright and up to 2.9 m crouched, hops of 7 m or more are 5% of requests) and stepping over (feet clear 0.80 m, the look of the body unconfirmed).
 
 **Costs for the decision model.** These can price an option now, in place of distance over speed:
 
@@ -196,7 +196,7 @@ Then 2.9 m/s crouched and 3.9 m/s upright, and a slide of 0.6 to 0.9 m at the st
 - **Wait for a posture change:** covering fire at a remembered place, once a soldier has a reason to rise or step out to fire. This meets the design above (rising from cover) and the roadmap's open candidate of stepping out from cover that hides him.
 - **Seven stay closed.**
 
-**Its limit.** No prototype logged how often its action was offered, the time from order to first step, or whether the man was moving when he chose. So the page cannot say what the start delays cost, only that most moves arrived in spite of them.
+**Its limit.** The bound, both covering fires in their bench and the look never logged how often they were offered, and no prototype logged the time from order to first step or whether the man was moving when he chose. So the page cannot say what the start delays cost, only that most moves arrived in spite of them.
 
 **Checked.** The stride records of both raw runs, recounted by outcome and reason: 14 and 6 planned, one of them a defender's; 15 paths found and 5 timeouts; 55 refusals for having just fired, 20 for a target Arma held, 10 in his pause. All as the page has them. Without its filter for attacking leaders I count 160 refusals against its 133. Nothing else was recounted. The history holds no private data.
 
