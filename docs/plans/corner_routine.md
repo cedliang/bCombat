@@ -1,6 +1,6 @@
 # Fighting from a corner: the driven step and the corner routine
 
-[Roadmap: what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · In progress, 26 December 2026 · Base `271fdcd8` · Work `claude/corner_routine`
+[Roadmap: what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · Built and through its test, 26 December 2026, not watched yet · Base `271fdcd8` · Work `claude/corner_routine`
 
 ## Decision and scope
 
@@ -134,7 +134,9 @@ Panel `1713c27a` (`ab1-255f71960b18`, code `b90e1a63`, the dev feature off → o
 | Defenders alive | 0.16 → 0.15, −0.01 [−0.08, +0.05] | 0.16 → 0.21, +0.04 [−0.05, +0.14] | −0.071, village −0.099 |
 | Ground gained, m | 67 → 64 | 51 → 42 | (coarse, ±11 to 12) |
 
-**One of the six named measures passes its limit:** the attackers in the village stood longer. It does not look like the routine's work. There 74 of the attackers' 366 holds had a corner, they lasted 14.8 s, the others beside them 13.5 s, and 11.4 s was the mean without the feature. If all that difference were the routine's, it would be some 12 s of standing in a fight of about 3,000 soldier-seconds, 0.4 points of the 2.3. The rule was written beforehand all the same, so the village is run once more: 20 pairs, the same build. **The loss stands if the 40 pairs together lie above +0.013,** the floor for that many.
+**One of the six named measures passes its limit:** the attackers in the village stood longer. It does not look like the routine's work. There 74 of the attackers' 366 holds had a corner, they lasted 14.8 s, the others beside them 13.5 s, and 11.4 s was the mean without the feature. If all that difference were the routine's, it would be some 12 s of standing in a fight of about 3,000 soldier-seconds, 0.4 points of the 2.3. The rule was written beforehand all the same, so the village was run once more, 20 pairs of the same build (`ab1-a17567b7c7c5`, 1.8 server hours), with this rule: **the loss stands if the 40 pairs together lie above +0.013,** the floor for that many.
+
+The second run gave +0.001, both together +0.012 [−0.006, +0.030]. **The loss does not stand, by a narrow margin.** Over the 40 pairs attackers alive +0.02 [−0.08, +0.11], defenders alive −0.03 [−0.11, +0.04], ground gained −3 m [−13, +7]. A whole fight shows neither harm nor gain, which is what was expected of it: one hold in five gets a corner.
 
 ### At a corner he chose himself
 
@@ -154,6 +156,35 @@ The last two are the scenes where nothing should change. One mission on the side
 
 A kneeling lean carries the body 0.22 to 0.27 m aside. A solid face in front can keep it where it is, and only the head comes over. In a probe without bCombat this happened up to 1.4 to 1.6 m from the face and depended on the object and on how it slants: a concrete wall turned by 8 to 45 degrees, a stone wall by 30 and more, a container or an H-barrier almost never, though both did it in fights at 1.2 to 1.5 m. No rule was found that predicts it, so the routine asks for 1.2 m of room, sees after the lean whether his feet moved, and takes steps from then on.
 
+### What it costs the machine
+
+One look for a corner takes 3.4 ms by the mean and up to 10 in one of twenty, in fights on a host shared with other runs (0.6 to 2.4 ms in the test). One soldier a frame looks, four times a hold at most, five seconds apart.
+
+### What it lacks to be offered to a blind holder
+
+The trace of blind soldiers (`docs/plans/cover_to_cover.md` on `claude/cover_to_cover`) found that a step of up to 3 m to the side would show them an enemy in 47% of looks in dense cover, 79% in the open scene and 23% in a village, and that another cover seldom would. That is this routine's ground. Nothing of that branch is used here yet. Two of its answers this one had come to by itself: he stays in the middle of the face until a turn is worth it, and a corner is asked about up to five other enemies he can place.
+
+Four things are missing:
+
+1. **It looks for a corner against one enemy only,** the one he fights. In 8 fights (run `ab1-484139dbea66`, [others.sqf](../research/probes/corner_routine/others.sqf)) 841 looks found none, and 243 of them, 29%, would have found one against one of the four others he could place, hidden from the first as well in all but 4. With them 433 looks in place of 190 end in an offer. **This is the largest thing to be had.**
+2. **He may not look at those others.** In 213 of the 243 the rule for every look from a hold (`bcombat_fnc_may_raise_in_cover`) says no, because Arma has given him another man to attack or hold against. The blind hold's branch has the answer: a man without a view may look at another (`bcombat_fnc_may_look_at` with its last argument).
+3. **Whom he came for is forgotten once he is seated.** The turn is then weighed against the enemy he fights at that moment.
+4. **Two triggers.** With `bcombat_blind_offers` the "watch" state has to leave the going to that comparison: `bcombat_fnc_corner_bid` takes the enemy, his place and the age of the squad's sighting from the caller, and `bcombat_fnc_corner_go` commits.
+
+### Checked
+
+- `hemtt check` and build without a warning, `self-test` passing.
+- The suite with a Headless Client: 111 of 111, no script error, `test_hc_locality` passing. After it only the bid's third argument was added, which nothing uses yet, and the tests of the step and the corner were run again.
+- `test_step`, `test_corner_find`, `test_corner`, `test_corner_moment`, `test_hc_corner` are new.
+- The mission to watch runs on a server with "bCombat's corner routine" as the one who fights.
+
+### Open
+
+- **Nobody has watched it.** The questions are under [to watch in play](#proposed-change).
+- One turn in three finds nobody to fire at. Part of it is Arma's rule of looking again only after a while beyond 50 m, part an enemy in cover himself.
+- What makes a lean go nowhere in front of some objects.
+- Between squads that stand in dense cover without an order it won nothing: 0.42 hits dealt without and 0.35 with it [−0.23, +0.09], and as many taken.
+
 ## Next action
 
-The panel of whole fights, for harm.
+The coordinator reviews the branch. After it and the blind hold are on `master`: corners against the other enemies he knows of, offered through the blind hold's comparison, tried with the same coin.

@@ -4,6 +4,7 @@ For [the plan](../../../plans/corner_routine.md). A whole fight says little abou
 
 - [arms.sqf](arms.sqf) — the coin. It is put at the end of `addons/main/lib/corner.sqf` in a scratch build and never committed there.
 - [arms.py](arms.py) — hits dealt, hits taken, men killed and own death in the 30 s after the toss, with 95% intervals by soldier.
+- [others.sqf](others.sqf) — how often a look that finds no corner would find one against another enemy he knows of. Put in the same way, changes nothing.
 
 ```sh
 cat docs/research/probes/corner_routine/arms.sqf >> addons/main/lib/corner.sqf
