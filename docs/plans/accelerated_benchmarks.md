@@ -40,9 +40,16 @@ Report mean real seconds from Docker launch through teardown, cumulative contain
 
 The live test ran on both the mission branch and integrated `0b9ee76`, six fresh missions each. Counts are changed delays / periods / explicit timeouts / steering deltas. `527e4d9` gave 2/3/0/2. `72629aa`, `6eb6de8` and v1.29 (`67a037c`) each gave 7/3/1/2. Master gave 6/3/1/2. For `hop_steer` in the two movement builds the respective runtime hashes were `9FQzI74rv54` → `cBqDA5MZCPM` and `oYxRZaFfzys` → `acHb1H9rfhg`. These fingerprints check distinct text. The test of effects uses the actual CBA timers. No human, hosted, JIP, Zeus or transferred-AI playtest.
 
-The full normal run on `140751b`, `python3 tools/run_tests.py --hc -j 4 --save-log tmp/suite.rpt`, ID `387721b0`, passed all 99 tests in 501.1 s over 12 shards, including HC locality. No skips, timeouts or RPT script errors or warnings. The final integration adds only opt-in observer imports and offline tests to that runner path.
+The full normal run on `140751b`, `python3 tools/run_tests.py --hc -j 4 --save-log tmp/suite.rpt`, ID `387721b0`, passed all 99 tests in 501.1 s over 12 shards, including HC locality. No skips, timeouts or RPT script errors or warnings under the harness rules. The 12 logs contain the existing allowlisted Linux startup warning for `a3_characters_f`. The final integration adds only opt-in observer imports and offline tests to that runner path.
 
 Two CLI checks on `22c96bc` used `ab --base ee20d0a --head ee20d0a --time-scale 2 -k bench_hop --scenario long_turn`. With `--server-fps 120 -j 1` the requested client connected and both workers passed (`fast1-97fc28183ee9`). Deliberately asking for `--server-fps 15 -j 2` produced 1.507× and 66/67 ceiling steps. Both missions were marked, all six raw rows remained, and neither reader offered a comparison (`fast1-a91aa4affdd2`). These diagnostics do not qualify any scene.
+
+## Experiment record
+
+The [report](../research/benchmark_acceleration.md) and [mission table](../research/probes/benchmark_acceleration/missions.csv) use pinned Git builds. Two reservation attempts before the ambush ended with zero launches. A shared host rarely freed 28 slots at once or even four in the same moment. The collector now reserves each process separately and charges it as booting until ready. Launch waits for the full block. All four client processes in the route experiment, and eight in each ambush block, stayed idle. Public 60 FPS requests always run without a client. C is a research-only control, because a public client at 60 would contradict that interface.
+
+- **Routes** on `22c96bc`. All 10 missions counted. D missed the 60-frame reference, E matched it in both copies. E uses two processes for 43.36 wall s per mission against 64.78 s for B's single process.
+- **Ambush** on `223e0b0f`. D retained 8/10 A/B, gained 25.75 points and kept control SD at 12.23 points. B gained 21.40 across ten and 20.625 on the same eight. E retained 10/10 and gained 23.05. Both fast modes passed, so use D only for screening this large effect. D's two losses hit the limit.
 
 ## Resume note
 
@@ -50,6 +57,6 @@ Two CLI checks on `22c96bc` used `ab --base ee20d0a --head ee20d0a --time-scale 
 | --- | --- | --- |
 | Mode | Verified on branch. Normal suite 99/99, no skips or script errors, HC locality passed | Keep the release and regression path at 1× |
 | Route answers | Recount confirmed E only. A/B/C/D/E unanswered 11/1/1/10/1 in each copy of 120. No exclusions | [Report](../research/benchmark_acceleration.md#route-answers) and [replay](../research/probes/benchmark_acceleration/README.md) |
-| Ambush | 200/200 complete. Recount in progress. Two D workers hit the ceiling | Check independent denominators, drift and control spread |
+| Ambush | Recount confirmed D and E passed, D at exclusion limit. All 200 costs retained | [Report](../research/benchmark_acceleration.md#ambush) |
 | 24v24 | Collecting ten synchronized blocks at the same settings, B/D/E | Use `tmp/step3`, check both stop definitions, then independent recount |
 | Delivery | Pending | Recounts, evidence, verification, push |
