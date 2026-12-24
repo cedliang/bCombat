@@ -7,9 +7,10 @@ chest is still behind the lowest cover bCombat uses. A place is open when a line
 "wholly" open when it reaches the middle. The offsets are along his last leg, + past the spot.
 """
 import argparse
-from collections import Counter, defaultdict
+from collections import Counter
+from math import hypot
 from pathlib import Path
-from statistics import mean, median, quantiles
+from statistics import mean
 
 LAND = ("n who time trigger way note stance ordered along across stride kind height object place spot line foes seenPlace seenSpot").split()
 
@@ -91,6 +92,14 @@ def main():
     for scene in sorted({r["scene"] for r in runs}):
         s = [r for r in runs if r["scene"] == scene]
         table(scene, [("all", lambda r: True)] + [(w, lambda r, w=w: how(r) == w) for w in ways], s)
+    print("\n### Walks, by how far from the spot he holds\n\n| | Held | Open at the hold, a shoulder | the middle | A second later, a shoulder | the middle | Spot itself screened | Hits in 10 s | Dead |\n| --- |" + " ---: |" * 8)
+    for name, big in (("24 against 24", True), ("the ambush", False)):
+        for a, b in ((0, .5), (.5, 1.05), (1.05, 3), (0, 99)):
+            s = [r for r in runs if how(r) == "walk" and ("24v24" in r["scene"]) == big and a <= hypot(r["along"], r["across"]) < b and "after" in r]
+            if s:
+                e = [r for r in s if "hits" in r]
+                print(f"| {name}, {a} to {b} m | {len(s)} | {pct(s, lambda r: wide(r['place']))} | {pct(s, lambda r: whole(r['place']))} | {pct(s, lambda r: wide(r['after']))} | {pct(s, lambda r: whole(r['after']))} | "
+                      f"{pct(s, lambda r: not wide(r['spot']))} | {mean(r['hits'] for r in e):.2f} | {pct(e, lambda r: not r['alive'])} |")
     hops = [r for r in runs if how(r) != "walk"]
     for name, some in (("24 against 24", [r for r in hops if "24v24" in r["scene"]]), ("the ambush", [r for r in hops if "24v24" not in r["scene"]])):
         if not some:

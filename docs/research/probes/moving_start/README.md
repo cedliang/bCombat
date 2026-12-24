@@ -77,6 +77,19 @@ python3 $P/run.py 12 --kind cover --range 80 --halt --fps 60 --first 6000 --jobs
 python3 -I $P/arrival.py AW
 ```
 
+### Where any hop or walk leaves him
+
+[landing.sqf](fights/landing.sqf) asks the mod's own cover test at every hold, at the soldier's place and at the spot, with nothing changed. It runs in front of the scene, or at the end of `XEH_postInit.sqf` in a scratch build for a fight of `run_tests.py ab`. [landing.py](fights/landing.py) reads both. [stop_arms.sqf](fights/stop_arms.sqf) adds the two arms for the last stride of an ordinary hop: both arms ask, every second squad obeys, and [stop_arms.py](fights/stop_arms.py) compares only the runs in which the answer was yes. The panel of the [landing](../../../plans/landing_of_hops.md) is `--first 8000`, `8030`, `8060` and `8090`, eight missions each of the halted squad at 80 m, the same at 40 m and the walking squad at 80 m, at offsets 0, 8 and 16.
+
+```bash
+python3 $P/run.py 8 --kind cover --range 40 --halt --fps 60 --first 9920 --jobs 8 --ref HEAD --extra $P/landing.sqf --out LAND
+python3 -I $P/landing.py LAND
+python3 $P/run.py 8 --kind cover --range 80 --fps 60 --first 8016 --jobs 8 --ref HEAD --extra $P/landing.sqf $P/stop_arms.sqf --out ARMS
+python3 -I $P/stop_arms.py ARMS
+```
+
+[blocked.py](fights/blocked.py) counts hops that end as `blocked` in fights with action records.
+
 ## Lanes
 
 [start/run.py](start/run.py) runs [start.sqf](start/start.sqf), 96 lanes a wave. [plans.sqf](start/plans.sqf) lists the panels, [prototype.sqf](start/prototype.sqf) holds the methods and [arc.sqf](start/arc.sqf) the check of the ground they need. A panel is spread over the missions of one call.

@@ -99,7 +99,7 @@ Places open at the hold with the change: 6 of 106 taken over, 16 of 87 who walke
 
 ### The crouched hop has the same fault, but not visibly in large fights
 
-At 40 m every fourth crouched soldier who holds stands beside his barrier, 18 of the 20 on the run along the barriers. In the held records of 24 against 24, 3,341 hops that arrived, the enemies who see him at the landing are 76 to 80% whether he ended 0.1 or 0.4 m from the spot. **So there is no case yet for giving ordinary hops the same choice.** It would take one line, behind the same switch, and a panel of its own.
+At 40 m every fourth crouched soldier who holds stands beside his barrier, 18 of the 20 on the run along the barriers. In the held records of 24 against 24, 3,341 hops that arrived, the enemies who see him at the landing are 76 to 80% whether he ended 0.1 or 0.4 m from the spot. **So there is no case yet for giving ordinary hops the same choice.** It would take one line, behind the same switch, and a panel of its own. *Since built: [where a hop leaves the soldier](landing_of_hops.md).*
 
 ## Tests and handoff
 
