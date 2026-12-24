@@ -69,15 +69,15 @@ Commit to `codex/body_floor` and push that branch. No merge into `master` and no
 
 ## Resume
 
-Base `58724f7`, [shared probe instructions](probes/body_floor/README.md). Use the main checkout's small queue and at most three active Arma workers. Start B, C and D after A, then E through H. Each part needs a fresh independent replay before merging. A dash means no branch cut yet.
+Base `58724f7`, [shared probe instructions](probes/body_floor/README.md). Use the main checkout's small queue and at most three active Arma workers. The worktrees share a parent directory and match the branch suffixes, e.g. `body_floor_c`. A dash means waiting for a slot. Continue E through H as slots free up. On each handoff start a fresh Astra 6.3 xhigh reviewer with only the part branch and README, give it an Arma slot before replay, preserve its numbers under `probes/body_floor/review/<letter>/` and merge with `--no-ff`. Each author branch owns only its lower-case part directory.
 
 | Part | Branch | State | Last commit |
 | --- | --- | --- | --- |
-| A | `codex/body_floor_a` | handed back | `b05f777355` |
+| A | `codex/body_floor_a` | replayed | `b05f777355` |
 | B | `codex/body_floor_b` | running | `d898289e5d` |
 | C | `codex/body_floor_c` | running | `d898289e5d` |
 | D | `codex/body_floor_d` | running | `d898289e5d` |
-| E | `codex/body_floor_e` | — | — |
-| F | `codex/body_floor_f` | — | — |
-| G | `codex/body_floor_g` | — | — |
-| H | `codex/body_floor_h` | — | — |
+| E | `codex/body_floor_e` | — | `d898289e5d` |
+| F | `codex/body_floor_f` | — | `d898289e5d` |
+| G | `codex/body_floor_g` | — | `d898289e5d` |
+| H | `codex/body_floor_h` | — | `d898289e5d` |
