@@ -10,6 +10,7 @@
 // is the least certain. Its two scenes show the walk he gets instead.
 //   _wounded  overall damage 0.7 with the legs sound
 //   stand, idle, kneel  he stands upright and ready, stands in one of Arma's idle animations, or is going down on a knee
+//   idle_shut  the cover is a low barrier straight ahead of his run, from 0.6 m past the spot on
 // A build from before the takeover gives today's behaviour in every scene, which makes it the control. Read it by cell: a
 // mean over a scenario mixes them.
 // Metrics: steady is 1 when he reached his gait and was asked. taken says that a hop took him over in his run and first
@@ -51,7 +52,8 @@ private _scenarios = [
 	["crouch_side_wounded", 55, 36, "crouch", [90, 135, 180], true, 0.7],
 	["stand", 60, 45, "stand", [0, 45, 90, 135, 180], true, 0],
 	["idle", 60, 45, "idle", [0, 45, 90, 135, 180], true, 0],
-	["kneel", 60, 45, "kneel", [0, 45, 90, 135, 180], true, 0]
+	["kneel", 60, 45, "kneel", [0, 45, 90, 135, 180], true, 0],
+	["idle_shut", 60, 45, "idle", [0, 45, 90, 135, 180], true, 0]
 ];
 private _lengths = [3, 6, 10];
 
@@ -65,9 +67,10 @@ BCB_msAsk = {
 	private _dir = _course + _side * (_s get "bearing");
 	private _goal = (getPosATL _u) vectorAdd [(_s get "length") * sin _dir, (_s get "length") * cos _dir, 0];
 	_goal set [2, 0];
-	private _east = _course + 90 * _side;
-	private _at = _goal vectorAdd [2.4 * sin _east, 2.4 * cos _east, 0];
-	private _wall = createVehicle ["Land_CncWall4_F", _at, [], 0, "CAN_COLLIDE"];
+	private _east = [_course + 90 * _side, _dir] select BCB_msShut;
+	private _beyond = [2.4, 0.85] select BCB_msShut;
+	private _at = _goal vectorAdd [_beyond * sin _east, _beyond * cos _east, 0];
+	private _wall = createVehicle [["Land_CncWall4_F", "Land_CncBarrier_F"] select BCB_msShut, _at, [], 0, "CAN_COLLIDE"];
 	_wall setDir _east;
 	_wall setPosATL _at;
 	BCB_msThings pushBack _wall;
@@ -111,6 +114,7 @@ BCB_msFollow = {
 	if !([_name] call BCB_runScenario) then { continue; };
 	bcombat_dev_body = _dev;
 	bcombat_hop_takeover_bearing = [90, 45] select ("_ahead" in _name);
+	BCB_msShut = "_shut" in _name;
 	BCB_msThings = [];
 	BCB_msRuns = [];
 	BCB_msNext = 0;

@@ -611,7 +611,13 @@ bcombat_fnc_hop_probe = {
 			};
 		};
 		if (_geo != "") exitWith { _geo };
-		if (_upright && { ([_unit, _fromASL, _toASL, 1.3, _heights, _boxes] call bcombat_fnc_hop_past_spot) isEqualTo [] }) exitWith { "not clear past the spot" };
+		// Where something stands behind the spot, as it does behind most cover, he aims half a metre short of it. That and
+		// the half metre behind it hold the longest upright stop out of a run from rest (0.82 m in 720 lanes).
+		if (_upright && { ([_unit, _fromASL, _toASL, 1.3, _heights, _boxes] call bcombat_fnc_hop_past_spot) isEqualTo [] }) then {
+			if (_straight < 2.5 || { ([_unit, _fromASL, _toASL, 0.5, _heights, _boxes] call bcombat_fnc_hop_past_spot) isEqualTo [] }) exitWith { _geo = "not clear past the spot"; };
+			_plan set ["short", 0.5];
+		};
+		if (_geo != "") exitWith { _geo };
 
 		private _legMoves = [_df];
 		private _moveOff = 0;
@@ -1000,6 +1006,7 @@ bcombat_fnc_hop_start = {
 		{ _hop set _x; } forEach [["takeover", "stop"], ["haltAt", -1], ["turned", false], ["ground", _ground]];
 	};
 	if ("kneel" in _plan) then { _hop set ["kneel", true]; };
+	_hop set ["short", _plan getOrDefault ["short", 0]];
 	if (_taken || { "kneel" in _plan }) then { _hop set ["gaitStop", [_plan get "stop", _plan get "slide"]]; };
 	_unit setVariable ["bcombat_hop", _hop];
 	// Chain the run cycle only when the run animation itself completes (not intermediate idle/stance transitions,
@@ -1016,7 +1023,7 @@ bcombat_fnc_hop_start = {
 			&& { toLowerANSI _anim == (_h get "moveL") }
 		) then {
 			private _p = _h get "path";
-			if ((_h get "leg") == (count _p) - 1 && { (_u distance2D (_p select -1)) <= (_h get "slide") + 0.45 }) then {
+			if ((_h get "leg") == (count _p) - 1 && { (_u distance2D (_p select -1)) <= (_h get "slide") + (_h get "short") + 0.45 }) then {
 				[_u, _h, "arrived"] call bcombat_fnc_hop_end;
 			} else {
 				_h set ["lastPlay", time];
@@ -1136,7 +1143,7 @@ bcombat_fnc_hop_tick = {
 	// between samples even at high frame rates. Start braking about two thirds of that step earlier.
 	if (_last && { (_hop getOrDefault ["takeover", "run"]) != "slide" } && {
 		private _step = (_minDist - _dist) min ((_hop get "speed") * 0.2);
-		_dist <= (_hop get "slide") + 0.65 * (_step max 0) || { _dist < 1.2 && { _dist > _minDist + 0.1 } }
+		_dist <= (_hop get "slide") + (_hop get "short") + 0.65 * (_step max 0) || { _dist < 1.2 && { _dist > _minDist + 0.1 } }
 	}) exitWith {
 		[_unit, _hop, "arrived"] call bcombat_fnc_hop_end;
 	};

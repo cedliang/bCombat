@@ -16,7 +16,7 @@ from pathlib import Path
 
 GAITS = {"sprint": ["sprint"], "run": ["run"], "crouch": ["crouchup"], "slow": ["tactical"]}
 
-STANDING = ("stand", "idle", "kneel")
+STANDING = ("stand", "idle", "kneel", "idle_shut")
 
 
 def number(value):

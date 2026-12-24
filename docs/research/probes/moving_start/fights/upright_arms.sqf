@@ -26,7 +26,9 @@ MS_ask = {
 		_why = switch (true) do {
 			case ((_plan get "why") != ""): { _plan get "why" };
 			case ("kneel" in _plan && { !("takeover" in _plan) }): { "" };
-			default { "crouched" };
+			case ("takeover" in _plan): { "takeover" };
+			case ("request" in _plan && { count (_plan get "path") > 1 }): { "crouched, corner" };
+			default { "crouched, the ground past the spot" };
 		};
 	};
 	{ _r set _x; } forEach [["dryWhy", _why], ["why", _r get "what"]];
