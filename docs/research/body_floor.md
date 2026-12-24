@@ -73,7 +73,7 @@ Base `58724f7`, [shared probe instructions](probes/body_floor/README.md). Use th
 
 | Part | Branch | State | Last commit |
 | --- | --- | --- | --- |
-| A | `codex/body_floor_a` | — | — |
+| A | `codex/body_floor_a` | running | `5157512fb4` |
 | B | `codex/body_floor_b` | — | — |
 | C | `codex/body_floor_c` | — | — |
 | D | `codex/body_floor_d` | — | — |
