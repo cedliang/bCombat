@@ -1,8 +1,8 @@
 # Back from a blind hold
 
-[Moving between positions](../decision_roadmap.md#moving-between-positions) · **Draft for the coordinator and the maintainer, 25 December 2026. Not reviewed, not agreed, nothing built.** · Base `27917665` · Evidence on `claude/holds_groundwork`: [holds and places](../research/holds_and_places.md)
+[Moving between positions](../decision_roadmap.md#moving-between-positions) · **The first step, a trace, is built; its counts are [below](#the-trace). Steps 2 and 3 are not begun.** · Base `9b2ac597` · Work `claude/blind_hold` · Evidence: [holds and places](../research/holds_and_places.md)
 
-This draft was written by the contributor who did the groundwork and was handed on before anyone read it. Every figure is from the report linked above. The build order and the decisions at the end are proposals.
+The plan was drafted by the contributor who did the groundwork, and its six decisions were [answered](#decisions-for-the-maintainer) on 25 December. The contributor who builds it checked its premises against the code. Where they did not hold, [corrections](#corrections-to-the-draft) says so and the draft's text is left as it was. Figures up to "Implementation and verification" are from the report linked above.
 
 ## Decision and scope
 
@@ -32,14 +32,14 @@ This draft was written by the contributor who did the groundwork and was handed 
 
 | Hypothesis | What would rule it out |
 | --- | --- |
-| Today's rise is refused mostly because the sight time is not the soldier's own | The trace shows another gate refusing most blind moments, such as pressure or the stance rule in `bcombat_fnc_may_raise_in_cover` |
+| Today's rise is refused mostly because the sight time is not the soldier's own. **Refuted by the [trace](#the-trace)** | The trace shows another gate refusing most blind moments, such as pressure or the stance rule in `bcombat_fnc_may_raise_in_cover` |
 | A view of the place he holds for the enemy is, often enough, a view of the man | In the trial, soldiers who rise or step out on a squadmate's report see an enemy no more often than those sent back today, 62% to 66% within 10 s on VR |
 | Staying costs less than walking off and coming back | Hits and deaths in the 10 s after the decision are not lower for those who stay |
 
 **Verify**
 
-- Which gate refuses each blind moment today. Not measured. The first step below.
-- The place is clamped to 1.5 m above the ground by `bcombat_fnc_anchor_from_knowledge`. A view of that point over a low wall need not be a view of a kneeling man. Not measured.
+- Which gate refuses each blind moment today. **Measured:** [the trace](#the-trace).
+- The place is clamped to 1.5 m above the ground by `bcombat_fnc_anchor_from_knowledge`. A view of that point over a low wall need not be a view of a kneeling man. **Measured:** about a quarter of the rises that show the one do not show the other on broken ground, one in ten in a village.
 - Ways round a corner. The dry run counted straight ways only, so "none of these" in a village is an upper bound.
 - All Altis figures are from one village.
 
@@ -111,4 +111,97 @@ Answered on 25 December 2026. Those marked *maintainer* are the maintainer's, th
 
 ## Results and handoff
 
-Nothing built. The evidence, the readers and the commands are in the [report](../research/holds_and_places.md) and its [probe guide](../research/probes/holds_and_places/README.md). Next action: the coordinator and the maintainer read this draft and settle decision 1.
+### Corrections to the draft
+
+| The draft says | The code and the engine |
+| --- | --- |
+| "Threat lost" compares nothing | True for a squad on a route. In a squad without a waypoint `bcombat_fnc_task_rejoin` puts the ending off for one call of `bcombat_fnc_initiative_try` after a run to cover, and there going back to his duty competes with a rise |
+| The edge walk is an option today | Only in the hold of a halted squad without a waypoint, to his right, once a hold, to 1.8 m. Those holds are 1% of blind looks on the VR maps and 14% in the Altis village |
+| "Threat lost" after 10 s | 60 s in the hold of a halted squad |
+| The nearest known enemy | `findNearestEnemy` gives nothing for a soldier whose squad alone knows the enemy, until his own flag turns true some seconds later. The draft's "enemy his squad knows best" therefore needs a list of its own: `targetsQuery` has it |
+
+### The trace
+
+`lib/blind_hold.sqf` writes one line for each look the mod takes at a begun hold, at level 2 of the [action records](funnel_logging.md) and never otherwise. It says how the hold ends, what he and his squad know, what his spot would show of an enemy's place by a rise and by a step to the edge, at 1.5 m and at the height of a kneeling man's eyes, and **every** rule that refuses each. The questions about the spot are the mod's own (`bcombat_fnc_cover_rises`, `bcombat_fnc_cover_find_peek_pos`), asked as if the squad's sight time were his. It gives no command, rolls no die and leaves no variable. `tools/blind_holds.py` reads it.
+
+24 against 24, both sides the same build: 12 fights on broken ground and 12 in the village (`ab1-2ba46cdd2a79`), 8 in the Altis village (`ab1-643fc88cb594`). No script error. A soldier is looked at about every 3 s, so looks of one hold are not independent; the counts of holds are the ones to rest on.
+
+| | Broken ground | Village | Altis village |
+| --- | --- | --- | --- |
+| Holds, looks | 1,192, 4,662 | 545, 2,573 | 537, 2,057 |
+| Blind looks (no enemy in view within 1 s) | 3,804 (82%) | 2,296 (89%) | 1,931 (94%) |
+| Holds blind at every look | 815 (68%) | 392 (72%) | 469 (87%) |
+| Blind looks on a route to a waypoint | 61% | 54% | 53% |
+| Holds that end as "threat lost", at the longest time | 38%, 37% | 29%, 35% | 39%, 14% |
+| Sight of the threat under 10 s old at a blind look: his own, any squadmate's | 44%, 76% | 46%, 78% | 54%, 75% |
+| **Blind looks at which his spot shows the place of one of the eight enemies his squad saw last** | | | |
+| already in view, by a rise, from the edge, any of them | 15, 19, 14, 42% | 9, 11, 11, 29% | 12, 14, 1, 23% |
+
+**What refuses a rise that would show an enemy's place.** The first rule in the mod's order:
+
+| | Broken ground, 712 looks | Village, 256 | Altis village, 264 |
+| --- | --- | --- | --- |
+| Under pressure | 28% | 18% | 3% |
+| He fired lately | 26% | 21% | 23% |
+| He was shot at lately | 9% | 18% | 12% |
+| He never had contact himself, or too long ago | 9% (too old) | 9% (never) | 17% (both) |
+| Nothing: the rise was open to him | 7% | 6% | 8% |
+| Refused by his own knowledge and nothing else, all rules counted | 1% to 2% | 1% to 2% | 7% |
+
+**The sight time is not what keeps him down.** In the same terms by holds:
+
+| Holds in which, at a blind look, a rise would show an enemy's place | Broken ground | Village | Altis village |
+| --- | --- | --- | --- |
+| at all | 272 (23%), 22.7 a fight | 94 (17%), 7.8 | 115 (21%), 14.4 |
+| and no rule but his own knowledge is against it: **what the squad's clock alone would open** | 35 (3%), 2.9 | 14 (3%), 1.2 | 15 (3%), 1.9 |
+| and today's choice of enemy and the pause between two actions are set aside too: **the most a comparison could open** with pressure, rounds come in lately, orders and locks kept | 97 (8%), 8.1 | 36 (7%), 3.0 | 44 (8%), 5.5 |
+
+On the VR maps 3 and 2 blind holders rose in 12 fights each. Of the looks the last row counts, those in the middle of a hold outnumber those at "threat lost": 137 to 36 on broken ground, 42 to 7 in the village.
+
+**The moment "threat lost" is said to a blind holder:**
+
+| | Broken ground, 412 | Village, 148 | Altis village, 204 |
+| --- | --- | --- | --- |
+| His own sight of the threat under 10 s old | 1% | 1% | 5% |
+| **A squadmate's sight of that threat under 10 s old** | **58%** | **59%** | **40%** |
+| His spot would show an enemy's place: by a rise, from the edge, any with those in view | 15, 10, 33% | 7, 6, 20% | 7, 0, 17% |
+
+Median time left of the hold's longest time: 15 s on broken ground, 11 s in the village. About three quarters of these soldiers are on a route.
+
+**A step to the edge** was refused in every look where it would have shown an enemy's place, on all three maps. The rule that refused all of them on the VR maps, and 9 of 10 on Altis, is that his squad is not halted.
+
+**The two heights (decision 5).** Toward the threat itself, a rise shows the 1.5 m point in 250 looks and a kneeling man in 193 on broken ground, 75 and 68 in the village, 110 and 102 on Altis.
+
+**What the trace cannot say.** A view of the place is not a view of the man. The rules were asked at the pace of the sweep, 3 s, and a pause of a few seconds may open between two looks. Altis is one village.
+
+### What this means for the next steps
+
+- **The squad's clock** changes how holds end more than what a soldier does from them. It would keep about half of the blind holds that end as "threat lost", for 11 to 15 s more at the median, and would open one to three rises a fight.
+- **The comparison** is worth building if it weighs the enemy whose place his spot can show and not only the nearest or assigned one, and if it is asked while the hold goes on and not only at its end. Its ceiling is then 3 to 8 holds a fight. Asked at "threat lost" alone it is a fifth of that or less. The build order's step 3 names the end of the hold; its trigger paragraph already allows the hold tick.
+- **The edge walk** adds nothing to a comparison unless its permission is widened beyond halted squads. That is not in the plan's decisions.
+- **The heights:** test the view of a kneeling man for the rise. It costs one more line of sight and drops the views most likely to show nobody.
+
+### Engine facts found on the way
+
+Engine 2.22.154089, plain Arma ([probe](../research/probes/blind_hold/README.md), one field a case):
+
+- After a wall cuts the view, the spotter's sight time is renewed for some seconds more: 3.5 s in the probe, 12 to 14 s in the test's fixture. A sight time under 10 s old is not proof of a view within 10 s.
+- `targetsQuery` gives the squad's youngest sight time less 1 s. In the fights this matched the living members' youngest within 0.1 s in 89% of looks; in the rest the list was younger. **It keeps the date of a dead squadmate**, so it can sort enemies but cannot answer "has a living member seen him".
+- When the spotter leaves the squad he loses his sight time and the soldier who stays has it as his own, with his personal flag set.
+- One `targetsQuery` costs 1 µs, one `targetKnowledge` 7.5 µs, each with one enemy known.
+
+### Engineering choices
+
+- "Threat" in the trace is the hold's own threat, or the nearest enemy the squad has seen within 60 s where it has lost that one. Judging only the enemy seen last, as a first version did, understated what a rise offers.
+- Endings are read before the mod acts on them. Where a comparison then puts one off, the reader takes the hold as going on.
+- `ab --action-trace` raises the level on the sides that record. It costs 0.5 to 1.1 ms a look, so a traced run counts decisions and compares no builds.
+- The dev feature is not registered yet: nothing exists for it to switch.
+
+### Verification of the first step
+
+- Tier 1 clean. Tier 2 passes, with four tests of the reader and seven of the record reader.
+- Tier 3: 106 of 107 tests, no script error. `test_hc_locality` failed ("LOF fire task should enter LOF-inhibited state before HC transfer"), before any handover. Repeated alone it passed 17 of 18, the other failure being "observed a real stride before transfer"; `9b2ac597` passed 12 of 12 beside 12 of those 18. The trace runs only at level 2, which no line of that test sets.
+- `test_blind_hold_trace` covers what the line says, that a look leaves owner record, variables, stance and command as they were, that level 1 writes none, and the cost.
+- Not run: a comparison of fights with the trace on and off. That it changes nothing rests on the test and on reading the code.
+
+**Next action:** the squad's clock behind `bcombat_dev_cover`, then the comparison, once the coordinator has read the counts above and answered whether the comparison is asked during the hold and whether the edge walk's permission is widened.
