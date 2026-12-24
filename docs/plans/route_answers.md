@@ -1,6 +1,6 @@
 # Wait for the route that was asked for
 
-No roadmap item. It comes from the frame-rate audit on `claude/clock_margins` (finding 2) and belongs to [steady travel](steady_travel.md) · Built and measured, 24 December 2026, waits for the maintainer · Base `00bf89f` · Work `claude/sweep_and_routes`
+No roadmap item. It comes from the frame-rate audit on `claude/clock_margins` (finding 2) and belongs to [steady travel](steady_travel.md) · Merged in `9ce69fa`, 24 December 2026 · Base `00bf89f` · Work `claude/sweep_and_routes`
 
 ## Decision and scope
 
