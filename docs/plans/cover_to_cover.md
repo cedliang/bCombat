@@ -1,8 +1,10 @@
 # Cover to cover with no order
 
-[Moving between positions](../decision_roadmap.md#moving-between-positions) · **Stopped by its own rule after step 1, 25 December 2026: [the trace](#the-trace). Only the trace is built, and nothing a soldier does has changed.** · Work `claude/cover_to_cover` · Base `c116da01` · Grows out of [Back from a blind hold](blind_hold_return.md) · To be judged on the close-cover fights (`docs/plans/cover_scenes.md` on `claude/cover_scenes`)
+[Moving between positions](../decision_roadmap.md#moving-between-positions) · **Two steps taken, both stopped by their own rules, 25 December 2026: [the trace](#the-trace) and [the trial of trips in RED](#the-trial-of-trips-in-red).** The trips are built behind `bcombat_dev_cover`, not for `master` as they stand · Work `claude/cover_to_cover` (trace), `claude/cover_to_cover_assumed_1` (trips) · Base `c116da01` · Grows out of [Back from a blind hold](blind_hold_return.md) · To be judged on the close-cover fights (`docs/plans/cover_scenes.md` on `claude/cover_scenes`)
 
 > **What the trace found.** Another cover is not where the missing view is. A soldier who is hidden and sees nobody has a cover within 15 m that would show him an enemy in 8%, 3% and 13% of the looks on three scenes, where the rule written beforehand asks for 15%. **The view is at the end of the cover he already has:** a step of at most 3 m to the side shows an enemy's place in 47%, 79% and 23%. That is the ground of the corner routine.
+>
+> **What the trial found.** A soldier in RED who goes from cover to cover while a squadmate covers him gains 14 m in 30 s and arrives in 63% of the trips. **He pays for it with one more hit in eight trips, and neither he nor his squad hits more for it.** On arrival he hides again: he sees an enemy in 11% of the time that follows, like the one who stayed. Trips whose whole way is out of view cost less than half as much.
 
 ## Decision and scope
 
@@ -219,14 +221,144 @@ The coordinator took the plan's six assumptions as answered, as they are written
 - He gets there by the driven route run where a direct run cannot, which `task_move_to_cover` offers for incoming fire only. That needs one condition widened there. A place under a roof counts 2 s more.
 - One toss a soldier at the moment of the offer, both arms in the same fights.
 
-### The choice now
+### The choice, answered for the maintainer
 
-| | What | For | Against |
-| --- | --- | --- | --- |
-| **A. Recommended** | Stop here. The view is a matter of the end of his own cover: the corner routine's reach of 2.2 m covers steps of up to 2 m. Give it the forecast and the squad's sightings. Come back to trips between covers when it has shown that a turn out of an end earns more than it costs | Serves the larger share on every ground. No second builder on the same few metres | Trips wait on another branch |
-| B. Trips to the ends of other covers | A collector that offers ends, the trip as planned, the corner routine at its end | 33% of blind time in dense cover | 4% in the open. Rests on the corner routine, which found that ends of runs at a corner cost men |
-| C. RED closes from cover to cover for its own sake | The trip with "nearer" as its worth, no view promised | The aggression wanted in RED | No view when he arrives, by the same trace. It would have to prove itself in lost men |
+The trace left three ways on: stop here and leave the view to the corner routine (A), trips to the ends of other covers (B), or RED closing from cover to cover for its own sake (C). The coordinator took **A for the question of the view**. `lib/places.sqf` is handed over [below](#handed-over-the-step-beside-his-cover) and nothing is built on those metres here. The aim of the line is wider than the view: a squad without an order that fights forward by itself. A trace says what a place offers and not what a trip earns, since none was driven. So **C is tried next**, the smallest trial that drives trips, on `claude/cover_to_cover_assumed_1`.
 
-**Checked** — `hemtt check` and build without a warning, the self-test, and the suite with a Headless Client: 109 of 109, no script error, `test_hc_locality` passing, twice. `test_places` holds the cases above as numbers, the questions against real walls and that the trace changes nothing.
+## Handed over: the step beside his cover
 
-**Next action** — the maintainer's choice above. Until then the coordinator can send the next item of the line. Keep `lib/places.sqf`: it is inert, and B or C would start from it.
+For the corner routine or whoever takes it up. Everything is in `lib/places.sqf` and gives no command.
+
+| Call | Returns |
+| --- | --- |
+| `[_unit] call bcombat_fnc_place_against` | Whom a place is judged against: `[enemy, place of a standing man, place of a kneeling man, seconds since a squadmate had him in view]`, the latest first. At most five his squad has seen in the last 30 s, and whoever last shot at him. The list is kept a second for each squad |
+| `[_unit, _posASL, _against] call bcombat_fnc_place_ask_step` | `[metres, which, others]`: the shortest step of 1, 2 or 3 m to either side from which a kneeling man would see the place of one of the **first three** enemies, 0 for none. Which of them. How many of **all the others** in the list have a man kneeling there in view, by hard cover |
+| `[_unit, _posASL, _against, _stances, _blockers, _range] call bcombat_fnc_place_ask` | One number for each enemy: open without and with a view, low cover to fire over, cover to fire over standing, hidden kneeling, hidden standing |
+
+**Cost.** One call of the step takes 0.02 ms in VR where the first try shows an enemy, and is 18 tests at most: three lengths, two sides, three enemies, each a line and a `checkVisibility`. With the answers for his own place against up to six enemies before it, a look at one soldier takes 1.4 ms by the mean in the dense scene and 1.7 on Altis, on a shared host.
+
+**Whether another enemy has him open there** was the question the trace could not answer. It was asked in 8 further fights in VR (`ab1-ff90bac1b970`) and 4 in the Altis village (`ab1-dc9eef88e474`). Of the steps that show an enemy, with more than one enemy known, another known enemy has the kneeling man open there in **27% in dense cover (268 of 1,005), 70% in the open (721 of 1,030) and 37% in the village (69 of 187)**. A step itself is on offer in 42, 83 and 19% of the blind looks, as in the first trace. So the end of a wall mostly faces one enemy among cover, and in the open it mostly does not. The builder should ask it, and `others` is what to ask.
+
+As an option of a blind holder it would read as follows. The entry point calls every module with the comparison and the blind situation, and carries out the winner by its own code ([blind hold](blind_hold_return.md)).
+
+```sqf
+bcombat_blind_offers pushBack {
+	params ["_s", "_blind"];
+	private _unit = _s get "unit";
+	private _against = [_unit] call bcombat_fnc_place_against;
+	([_unit, getPosASL _unit, _against] call bcombat_fnc_place_ask_step) params ["_metres", "_which", "_others"];
+	if (_metres == 0 || { _others > 0 }) exitWith {};
+	(_s get "options") pushBack ["corner", _worth, [_against select _which, _metres], _code];
+};
+```
+
+It knows nothing about standing room, reservations, a friend in the way or how he gets back. Those are the routine's own questions.
+
+## The trial of trips in RED
+
+### What is built
+
+Behind `bcombat_dev_cover`. A soldier of an AI-led squad in RED that has nowhere to go adds one option to the comparison he already makes at each sweep: a cover nearer to the enemy.
+
+| | |
+| --- | --- |
+| **Who** | In RED himself, in COMBAT, no waypoint being travelled, no order of a player or mission, no lock, not under Arma's attack order, leader alive, squad halted. Not shot at or hit for 3 s, suppression at most 25, has not fired for 2 s |
+| **While** | A squadmate has an enemy in view or has fired in the last 3 s, and no more than a third of those within 25 m are moving. This is all that makes one move while others fire |
+| **Where** | A cover outdoors that is at least 5 m nearer to the nearest known enemy, within 25 m (leader 6 m), within 50 m of a squadmate, no nearer than 30 m to any known enemy's place. Something close by hides him there from the enemy the squad knows best |
+| **Worth** | By [the one rule](#one-question-asked-of-every-place-by-the-same-rule), against the four enemies seen last, with 0.45 for each metre nearer. It must beat his own place by 2.5 after the price of the way. In the common comparison it then starts from what waiting is worth at most |
+| **Not** | With a working shot within 100 m |
+| **Then** | One search in 6 s, 12 s of pause after a trip, longer after one that came to nothing. No place left in the last 45 s |
+| **Body** | The existing cover move in the halt's keeping, with its hop. The driven route run, so far for incoming fire alone, is open to this trip too. The hold at the end is a halt's, which ends when the squad moves on |
+| **Price of thinking** | One search at a time on a machine and one place a frame: the covers, his own place, then one after another, eight looked at and three judged at most. He compares again as soon as the answer is there. Buildings are left out, a spot's answers are kept 6 s for the squad |
+| **On the way** | The trip was for the ground, so it goes on when the enemy he went by dies |
+
+### Rules, written before the first fight
+
+1. **Lane** (`test_closer_cover`): he goes, arrives, holds, and does not go under each excluded condition. Else no fight.
+2. **Count**, 12 fights with the coin in: at least one trip a RED squad and fight, half of the trips arrive, the 99th percentile of a search at most 8 ms. If trips are missing or do not arrive, the step at fault is mended once and counted again.
+3. **Coin**: each time he would go a coin decides whether he does. Tails: the next best option of the same comparison, and no offer for 30 s. Read for 30 s from the toss, in blocks of 48 fights on `close_free`, `close_red` (the same with three RED squads) and `altis_free` (the village with attackers without waypoints), at most two blocks.
+   - **Passes** if the ground he gains and the hits his squad deals (his own with it) rise with a 95% interval above nought, and his own hits taken and deaths do not.
+   - **Fails** if his own hits taken or deaths rise with an interval above nought and the squad's hits dealt do not.
+   - Else a second block, and then it is told as it stands.
+4. **Whole fights**, only if the coin does not fail: switch off against on, five pairs a scene and then up to 20. *Wanted:* ground toward the enemy, less living time screened without a view, enemy dead. *Must not get worse:* own dead, the squad's spread from its leader. Squads with a waypoint and YELLOW squads the same within the floor.
+
+### The count
+
+Rounds of 8 fights in VR (`close_free`, `close_red`) and 4 on Altis (`altis_free`), the coin in, so half of the trips he would make. Two rounds in between served the mending (`ab1-0ffe0d010969`, `ab1-b4c976bbe663`, `ab1-b5817fd373ef`, `ab1-5af515e16735`).
+
+| | First | After the mend |
+| --- | ---: | ---: |
+| Runs | `ab1-4a19c6c667c5`, `ab1-a558fc891703` | `ab1-41e86eff039c`, `ab1-73a2a90f7b3a` |
+| Searches a fight in VR, and of them won | 31, 10 | 29, 10 |
+| Trips a fight in VR | 5.0 | 3.6 |
+| **Trips that arrive** (wanted: half) | **38%**, 15 of 40 | **69%**, 20 of 29 |
+| A search, mean and 99th percentile, all its frames | 5.8 and 16 ms | 6.4 and 19 ms |
+| **Its longest frame**, mean and 99th percentile (wanted: 8 ms) | 5.8 and 16 ms | **1.9 and 5 ms**, 6 on Altis |
+| Trips a fight on Altis | 0.2 | 0.2 |
+
+**What was mended,** in three goes and not the one the rule allows. (1) 18 of the first 40 trips ended as "opening or duty lost". In the fights where the reason was logged (`ab1-eec01ba43cd6`) it was each time that the enemy he went by had died. They go on now. (2) A trip inherited the anchor of the hold it left, and a dead one ended it at the first step. (3) A search is spread over frames, up to five covers and his own place, one a frame. The rule was written for a frame's time and is read so. (4) An answer waited three seconds for his next sweep, and by then most had lost their moment: 79 won searches made 14 offers. He compares again as soon as the answer is there.
+
+**How the others end:** the squad begins to move, the engine's walk swings wide, he reacts to fire, he is hit.
+
+**Altis is not measured by this trial.** Six soldiers in ten stand under Arma's attack order there and are left alone, two in ten are on a route. Five trips in 16 fights are not enough to compare. The coin is tossed in VR alone.
+
+### The coin
+
+96 fights in VR in two blocks (`ab1-187ba81dcc4b`, `ab1-06385874bcb0`), 48 each on `close_free` and `close_red`, 669 tosses. What follows in the 30 s after a toss, per toss.
+
+| | Stayed (338) | Went (331) | Difference, 95% |
+| --- | ---: | ---: | ---: |
+| **Metres nearer to the enemy** | −2.3 | 11.3 | **+13.6** [12.0, 15.2] |
+| **Hits dealt by the squad, his own with it** | 2.54 | 2.64 | +0.10 [−0.26, +0.53] |
+| Hits dealt by himself | 0.33 | 0.25 | −0.08 [−0.20, +0.02] |
+| Rounds of his own | 1.6 | 1.2 | −0.33 [−0.58, −0.04] |
+| Enemies killed by his squadmates | 0.68 | 0.82 | +0.15 [+0.02, +0.30] |
+| Enemies killed by the squad, his own with it | 0.77 | 0.90 | +0.13 [−0.01, +0.30] |
+| **His own hits taken** | 0.13 | 0.26 | **+0.12** [+0.03, +0.22] |
+| Of them in the first 10 s | 0.05 | 0.15 | +0.10 [+0.02, +0.17] |
+| **His own death** | 0.038 | 0.066 | +0.028 [−0.008, +0.063] |
+| Dead of the squad, himself included | 0.44 | 0.44 | +0.01 [−0.10, +0.11] |
+| Time screened without a view | 89% | 86% | −3 points [−6, +1] |
+| Metres from his squad | 27.4 | 29.5 | +2.1 [−0.1, +4.3] |
+
+**Failed by rule 3:** his own hits taken rise and the squad's hits dealt do not. The first block was undecided and the second settled it. Over 60 s it reads the same. **So no whole fights were run** (rule 4), and nothing is known of what these trips do to the outcome of a fight, to YELLOW squads or to squads on a route. By construction the last two are left alone: only a soldier in RED with nowhere to go is ever asked.
+
+### What the body did
+
+| | Trips | Seconds | Left to go | Hits while running | Hits in the rest of the 30 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All | 331 | 6.7 | 0.3 m | 0.09 | 0.17 |
+| Arrived | 208 (63%) | 7.2 | 0.2 m | 0.04 | 0.15 |
+| Called off | 114 | 4.6 | 13.6 m | 0.01 | 0.18 |
+| Killed on the way | 9 | 5.9 | 11.3 m | 2.22 | |
+| No metre of the way in view of an enemy, by the forecast | 230 | 6.6 | | 0.06 | 0.13 |
+| Up to 5 m in view | 48 | 6.9 | | 0.10 | 0.25 |
+| More | 53 | 6.4 | | 0.19 | 0.25 |
+
+- **He arrives in time.** The body delivers what was promised, 7.2 s against 8.5 forecast. A third of the hits fall while he runs, 29 in 35 minutes of running. That is three times the rate of one who stays.
+- **Then he does what he did before.** In the rest of the 30 s he is hidden in 96% of the living time, has a view in 11% and fires 1.2 rounds. The trace said so: a cover that hides him also hides the enemy. **The ground is gained and not used.**
+- **Called off, he is not left in the open.** 114 trips end early, 68 of them as "opening or duty lost". Of 11 such ends looked into, the squad began to move in five, the anchor of the walk had died in three, and an order, a place outside his area and a landing without cover made one each. He is hidden in 94% of the time after it.
+- **His squad** goes on as before while he runs. It fires as much and loses as many. Its kills rise a little. That is the one sign that a moving man draws or fixes somebody, and it did not come with more hits.
+- **The first step round his own cover is a weak point.** In the lane, whose soldier starts behind the middle of a 4 m wall, the driven run round the corner is stopped as `blocked` after 1 m in nearly every run. He then walks by the engine for 5 s before the last 8 m are driven. That belongs to `hop.sqf` and `route.sqf`, which are untouched. In the fights a quarter of the trips have more than one leg, and those take 0.22 hits while running against 0.05.
+
+### What the same fights hint at
+
+The length of way in view and the worth of a trip are known at the toss, so the coin splits these groups as fairly as the whole. They were not named beforehand. These are reasons for a next question and no results.
+
+| 30 s after the toss | Way out of view (449) | Partly in view (220) | Worth 8 points or more (218) | Worth less (451) |
+| --- | ---: | ---: | ---: | ---: |
+| Metres nearer | +13.8 | +12.8 | +14.3 | +13.2 |
+| His own hits taken | +0.08 [−0.02, +0.18] | **+0.23** [+0.04, +0.42] | +0.10 [−0.04, +0.25] | **+0.13** [+0.01, +0.26] |
+| Hits dealt by the squad and himself | +0.15 [−0.26, +0.56] | +0.05 [−0.60, +0.71] | +0.69 [−0.03, +1.43] | −0.17 [−0.58, +0.26] |
+| Kills of the squad and himself | +0.13 [−0.04, +0.32] | +0.16 [−0.09, +0.45] | **+0.32** [+0.06, +0.59] | +0.05 [−0.11, +0.21] |
+| Dead of the squad and himself | −0.08 [−0.19, +0.05] | **+0.18** [0.00, +0.33] | +0.08 [−0.10, +0.25] | −0.03 [−0.17, +0.11] |
+
+### What is open
+
+1. **A second trial with one thing changed**, on new fights and with the same rule: only a way that is out of view the whole length. Two trips in three remain, so two blocks of 48 fights give some 450 tosses. Recommended before the idea is closed, and better after point 2. The worth of 8 points besides would leave 108 tosses of the 669, one a fight, and is too rare to test by itself.
+2. **What he does on arrival.** Going nearer pays only if he then fights from there. The step to the end of his new cover is the corner routine's. Trips and that step belong in one trial once the routine is there.
+3. **Arma's attack order.** It holds three in ten looks in VR and six in ten on Altis, and by the maintainer's assumed answer such a soldier is left alone. The trial says nothing about Altis for that reason. Whether bCombat may offer a trip to a soldier under it is the maintainer's to say.
+4. **The hop that ends as `blocked` at the corner of his own wall**, for the line that owns the body.
+5. The short rushes of a squad under a move order would use the same trip. What is measured here speaks for ways out of view only.
+
+**Cost of the trial:** 160 servers and 7.2 server hours for the fights, 12 of them for the step beside his cover, and some 25 runs of the lane.

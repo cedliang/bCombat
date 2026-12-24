@@ -114,6 +114,11 @@ def main():
                         continue
                     ages = [a[1] for a in look["against"]]
                     answers, sides, step = look["here"]
+                    if isinstance(step, list):
+                        step, _, others = step
+                        if answers[0] >= 2 and not view and 0 < step <= 3 and len(ages) > 1:
+                            tally[scene]["steps with others known"] += 1
+                            tally[scene]["steps open to another"] += others > 0
                     view = sees(look)
                     if view:
                         blind_since[who] = look["t"]
@@ -140,9 +145,9 @@ def main():
                             tally[scene]["1 strict, no enemy has him open"] += 1
                         if 0 < step <= 3:
                             tally[scene]["1 a step of 3 m at his own place shows"] += 1
-                        elif any(p[7] for p in short):
+                        elif any(p[7][0] if isinstance(p[7], list) else p[7] for p in short):
                             tally[scene]["1 only one at another place within 15 m does"] += 1
-                        elif any(p[7] for p in look["places"]):
+                        elif any(p[7][0] if isinstance(p[7], list) else p[7] for p in look["places"]):
                             tally[scene]["1 only one at a place within 25 m does"] += 1
                         if any(rule.points(p[3], ages, p[4]) - p[5][0] - here > o.margin for p in short):
                             tally[scene]["1 by worth"] += 1
@@ -196,6 +201,9 @@ def main():
         for k in ("1 place shows and hides", "1 strict, no enemy has him open", "1 by worth", "1 a step of 3 m at his own place shows",
                   "1 only one at another place within 15 m does", "1 only one at a place within 25 m does"):
             print(f"  {k}: {t[k]} of {n} = {t[k] / n:.0%}")
+        if t["steps with others known"]:
+            print(f"  1 of the steps at his own place with more than one enemy known, open to another as well: "
+                  f"{t['steps open to another']} of {t['steps with others known']} = {t['steps open to another'] / t['steps with others known']:.0%}")
         for says in ("shows", "does not"):
             f = forecast[scene, says]
             print(f"  2 his place {says} an enemy: a view within 12 s in {f['view']} of {f['n']} = {f['view'] / max(f['n'], 1):.0%}")
