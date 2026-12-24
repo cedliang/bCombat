@@ -361,4 +361,6 @@ The length of way in view and the worth of a trip are known at the toss, so the 
 4. **The hop that ends as `blocked` at the corner of his own wall**, for the line that owns the body.
 5. The short rushes of a squad under a move order would use the same trip. What is measured here speaks for ways out of view only.
 
+**Tests** at `fad77405`: `hemtt check` and build clean, self-test passed, the whole suite with a Headless Client passed twice, 110 of 110 each, no script errors. A first run had failed `test_blind_hold`, whose clean-up took the new module's entry off the list of offers in place of its own. It is mended. By itself that test then passed 25 of 26 times. In the one failure the holder saw the enemy himself. At `34a9f637` it passed 20 of 20.
+
 **Cost of the trial:** 160 servers and 7.2 server hours for the fights, 12 of them for the step beside his cover, and some 25 runs of the lane.
