@@ -5,6 +5,7 @@
 ## Where we are
 
 - **Master is played and accepted** by the maintainer on 24 December, as it stood: v1.29.1 and the COMBAT hand-back.
+- **Master was verified on 24 December before the word to start,** at `ed0f7b56`. `hemtt check`, the build and the self-test pass. The full suite with a Headless Client passed once and failed once: `test_cover_intents` and `test_fallback_scope`, no script errors, the locality test passed. Both pass 12 of 12 when repeated alone. The host had 14 GiB in swap at the time. *A contributor who meets a red suite repeats the failed test alone before reading it as his change.*
 - **The last three days were fixes, research and tooling.** Five prototypes closed negative, all on one question: getting a squad forward under contact by something said to single soldiers.
 - **Three measured losses are open.**
   1. **A third of all cover requests come from a moving soldier who is refused a hop.** He needs 2.5 s to be 2 m nearer his cover. 0.7 to 0.8 s of it can be taken back ([moving start](../research/moving_start.md)).
@@ -77,6 +78,8 @@ All behind the dev feature **Body** (`bcombat_dev_body`). **Three lines:** the r
 - **Today's behaviour is the fallback,** wherever the place is not recognised or a routine gives up. At first that will be most places.
 - **A routine is built from tools and holds no way of moving of its own.** Otherwise each special case repeats the ground check and the hand-back, and one of them gets it wrong.
 - **No setting for each.** All behind the body dev feature. At release they are the mod's behaviour, and the lean's own experimental setting goes.
+
+**The corner comes first.** *The maintainer, 24 December:* it is the simple case, and a great deal of fighting among buildings comes out of it.
 
 **The first routines.**
 
@@ -180,6 +183,7 @@ A first statement for the maintainer to correct, not a design.
 | --- | --- | --- |
 | C2 | **Funnel records, stage 1:** the run to cover, end to end ([design](../plans/funnel_logging.md)) | A2 is the first feature that needs the time to the first metre. Lands before A2 starts |
 | C1 | **Comparing a dev feature with itself switched off, in one command,** and the standard panel as a preset. Also the release guard: the harness refuses a release heading in the changelog while a dev feature exists | `ab` gives a forced setting to both sides today, so every such comparison needs a hand-edited checkout |
+| C4 | **Getting more out of the machine** ([below](#how-experiments-are-run)): rules for every assignment from the first day, three measurements by the coordinator, and two small additions to the tools | Asked for by the maintainer on 24 December. The machine was a tenth busy over the last hours of research and review |
 | C3 | **A scene with cover every 10 to 20 m, lanes at a corner and at a doorway, and the dry runs on a real map** | The panel's open scenes have 45 to 50 m between covers. Its village has streets and houses, and no record of what the body does at them. B4 and A6 cannot show there, and A2's ground check has only seen flat lanes |
 
 ### D. Branches that wait
@@ -203,20 +207,51 @@ Four assignments, each a Claude session, on the maintainer's word. They touch di
 | --- | --- | --- | --- |
 | 1 | **Body.** A1, then A2, behind `bcombat_dev_body` | The hop and the cover move. Starts with A1 while assignment 2 builds the records, takes A2 up when they are in | A handoff for each: tests, the fight run with the switch on against off, the funnel |
 | 2 | **Records.** C2, then C1 | Logging in the mod, `tools/` | Stage 1 merged, then the one-command comparison and the release guard |
-| 3 | **Blind holds.** B2's groundwork: the count and the engine probe | `docs/research/` only | A report that says where the chances are, and a draft plan for B2 |
-| 4 | **The body at his cover.** A5's measurement, taken as the first entries of [A6](#a6-a-toolkit-for-moving-round-structures-and-ground)'s catalogue: the driven step to the side and back in each stance. And the count of the kinds of place soldiers hold at on a real map | `docs/research/` only | A report with the times, whether he can fire during a step, the placement a driven step reaches and what shows in each pose, a mission in which the maintainer can watch each, and a method to build, written as the first two [routines](#a5-routines-by-the-kind-of-place): behind a low top and at an end |
+| 3 | **Holds.** B2's groundwork: the count of soldiers who went blind in cover, the engine probe on what a squad knows, and the count of the kinds of place soldiers hold at on a real map, with how many of them have an end or a low top | `docs/research/` only | A report that says where the chances are and how often a corner is there to use, and a draft plan for B2 |
+| 4 | **The step and the corner.** A5's measurement, taken as the first entries of [A6](#a6-a-toolkit-for-moving-round-structures-and-ground)'s catalogue: the driven step to the side and back in each stance, then the corner as the first routine | `docs/research/` only | A report with the times, whether he can fire during a step, the placement a driven step reaches and what shows in each pose, a mission in which the maintainer can watch each, and a method to build, written as the first [routine](#a5-routines-by-the-kind-of-place): at an end, which is the corner. Behind a low top follows |
 
 - **Assignments 1 and 2 meet in the run to cover.** The records land first. A1 is small enough not to wait.
 - **The second implementer, for B2,** starts when assignments 3 and 4 have reported. B4's design follows. Who builds A5 is settled then: it sits in the hold, which is that implementer's module.
-- **The coordinator** reviews and merges, runs the larger trial for the wounded walk, and reads the queue's usage when panels begin to fill it.
+- **The coordinator** reviews and merges, keeps the control on the shelf, runs the larger trial for the wounded walk and the [three measurements of the machine](#how-experiments-are-run).
 
 ## The machine
 
 - **dev2:** 32 CPUs, 62 GiB. The queue starts servers up to 70% of the CPUs, which is room for about 27 at once. Over the last hours it was 10% busy. The second host is free.
-- **The limit today is how much we ask of it.** The queue's share is worth tuning only when panels fill it. Then: the same-build panel at 70% and at 85%, and the frame rates decide.
+- **The limit today is how much we ask of it,** not the queue. See [how experiments are run](#how-experiments-are-run).
 - **The standard panel** (C1): the ambush at 80 and 200 m, 24 against 24 on broken ground and in the village at 30 and 60 frames a second, steady travel, and for the body the moving-start fight run. Twenty mirrored pairs a scene where ten were run, each beside a same-build control.
 - **Twice the speed** stays a screen for the one scene cleared for it. Normal speed supports a merge.
 - **Marginal results are settled by size,** not argued: the wounded walk first.
+
+## How experiments are run
+
+**Asked for by the maintainer on 24 December:** faster first answers, and a machine that is used.
+
+**What the queue shows.**
+
+- **It already follows the machine.** It reads the CPUs in use over the last ten seconds, adds what booting servers will take, and has learned what each kind of run costs. Nothing waited: the median wait over three hours was 0 s.
+- **For cheap runs the limit is memory, not CPUs.** A server takes 9 s to boot and then very little: 0.1 to 0.2 CPUs in the test suite and the travel benchmark, about one in a fight. Each process is booked at 1.3 GiB with 8 GiB kept back, which is room for about 30. The full suite with fifteen servers up was seen at 13% of the CPUs.
+- **So more cheap servers do not fill the machine. Fuller missions do:** more lanes side by side in one server.
+- **For fights the limit is CPUs:** about 22 at once at the 70% share.
+- **Twice the speed holds for small scenes and fails for large ones.** The ambush kept 8 of 10 pairs and found its effect. In 24 against 24, 27 of 40 missions lost the clock. A mission that loses time is excluded with its partner, so trying costs little. But while a fast run is up, every session on the machine is held to 40% of the CPUs.
+
+**Rules for every assignment, from the first day.**
+
+1. **A ladder, and the cheap rung first.** A count from records already held. Then lanes. Then a screen in fights of four or five mirrored pairs, which looks for a large effect or a breakage and decides nothing. Then the deciding panel.
+2. **Ask for everything at once.** The whole grid in one command with `-j auto`. The queue paces it. No run is held to a handful of servers by hand.
+3. **Lanes get their first pass at twice the speed.** At that speed the engine has about 30 frames to a mission second, which is the low-frame condition the body studies run anyway. The figures a report rests on are taken again at normal speed, for the cells that matter. *Whether a probe's own mission keeps its clock at twice the speed is shown on its first run, one mission both ways.*
+4. **A screen compares with the control on the shelf.** Half of every panel is its same-build control. The coordinator keeps one for each revision of master. A deciding panel still runs its own beside it.
+5. **A deciding panel runs in blocks of five pairs and stops when it has decided.** The effect worth having, and the rule for stopping either way, are written down before the first block.
+6. **Every handoff states what it cost:** process hours, and how many runs were thrown away.
+
+**The coordinator measures, in the first days.**
+
+| Question | How | Changes what |
+| --- | --- | --- |
+| Do fast lanes keep their clock beside a full machine? | Fast lanes while a fight panel holds the machine at its share. Count the missions that lose time | If they do, a fast run of a small scene no longer holds everyone to 40% |
+| Does a fight panel hold its frame rate at 85% of the CPUs? | The same-build panel at 70% and at 85% | The share for fights: about a fifth more at once |
+| What do 1.3 GiB a process and 8 GiB kept back rest on, and does swap on the host cost us tests? | Read what servers took and what else the host runs. Other services hold 14 GiB in swap, and one of two full suites failed two tests that pass alone | The number of cheap servers at once, and whether a suite can be trusted on a host that swaps |
+
+**Two additions to the tools,** for assignment 2 after the comparison command: a class of run that starts only when nobody waits, for the control on the shelf and for repeats, so that idle hours do useful work; and a limit that depends on the kind of run, since one soldier in a lane bears a fuller machine than 48 in a fight. Both keep to shares, which mean the same on any host.
 
 ## What is decided, and what is open
 
@@ -248,3 +283,4 @@ Each with where it stands: the [second version of the position comparison](body_
 - **24 December 2026, later.** A5 added at the maintainer's request: fighting from cover by lean, stance and a driven sidestep, with a measurement as its first step and a fourth assignment for it.
 - **24 December 2026, later still.** A6 added at the maintainer's request: a toolkit for moving a soldier round structures and ground, as a standing aim, with the ways rejected before read again. Rule 6 added: in the body line a benchmark that shows nothing, or a soldier who ended elsewhere, closes nothing by itself. Assignment 4 and C3 widened.
 - **24 December 2026, after that.** A5 takes the shape the maintainer proposed: a routine for each kind of place, as the how under the decision's what, built from A6's tools, with today's behaviour as the fallback. Assignment 4 adds the count of the kinds of place and writes its method as the first two routines.
+- **24 December 2026, before the word to start.** The corner is the first routine, on the maintainer's word. The count of the kinds of place moves to assignment 3, so that assignment 4 is the step and the corner. C4 added at the maintainer's request, with rules for how experiments are run: the cheap rung first, everything asked at once, lanes first at twice the speed, a control on the shelf, deciding panels that stop when decided.
