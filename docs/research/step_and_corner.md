@@ -11,7 +11,7 @@ Can bCombat drive a soldier's body through a small step that ends where asked, a
 
 ## The answers
 
-**The step works.** A driven sideways, backward or diagonal step of 0.2 to 1.5 m ends within 0.05 m of its mark kneeling, 0.03 prone and 0.07 standing, by the median. The worst of 1,080 steps was 0.14 m off (`step_switch`). It takes 1.1 to 1.4 s, prone 2.2 s. He does not fire while he strides.
+**The step works.** A driven sideways, backward or diagonal step of 0.2 to 1.5 m ends within 0.05 m of its mark kneeling, 0.03 prone and 0.07 standing, by the median. The worst of 1,080 steps was 0.14 m off (`step_switch`, `step_switch_near`). It takes 1.1 to 1.4 s, prone 2.2 s. He does not fire while he strides.
 
 **The corner routine works in the lanes.** From a spot 1.3 m behind the wall and 0.30 to 0.42 m inside its edge he comes out, fires his first round 0.7 s after the word by a lean or 1.2 to 1.6 s by a step, and stands at his spot again 1.5 to 1.7 s after the word back, 0.02 to 0.08 m from it, also after ten turns. While he waits nothing of him shows, or at most the edge of him.
 
@@ -412,4 +412,4 @@ Rows that no reader covers (`throw2`, `watch_…`) are printed as they stand, an
 
 **Records:** `.hemttout/sc/NAME` in the worktree of this branch, not tracked. The first line of each file holds its settings, build and time.
 
-**Cost:** the first contributor 57 missions, 1.23 process hours. This part 107 missions, 3.4 process hours, all at normal speed. Discarded: three missions of the first part and one of this one, in which the server's soldiers were stuck in one animation ("drag pose"), three runs off their clock, and about a dozen runs of scenes and of the recogniser that a later version replaced.
+**Cost:** the first contributor 57 missions, 1.23 process hours. This part 108 missions, about 3.5 process hours, all at normal speed. Discarded: three missions of the first part and one of this one, in which the server's soldiers were stuck in one animation ("drag pose"), three runs off their clock, and about a dozen runs of scenes and of the recogniser that a later version replaced.
