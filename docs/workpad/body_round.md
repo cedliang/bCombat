@@ -167,7 +167,7 @@ Then 2.9 m/s crouched and 3.9 m/s upright, and a slide of 0.6 to 0.9 m at the st
 - **In code:** the squad of six, the window in `bcombat_fnc_bullet_incoming`, and return fire asked only when `bcombat_fnc_evasive_cover` says so in `bcombat_fnc_bullet_react`. The other rows of its table of what decides what today were not checked.
 - **Its table of run lengths, recomputed from its formula:** 1.40, 2.56, 3.14 and 3.33 s to a hiding cover, 1.96 and 2.61 s to a fightable one at the two better odds, and 3.72 s with a worthless shot. The two lower rows of the fightable column equal the hiding ones because a cover is worth the better of hiding and rising there.
 - **The sum gives the measured fight.** At one enemy to two friends a run pays only under 1.4 s. The measured run took 2.5 s.
-- **The logs its replay needs exist:** 840 MB with the close-contact study's worktree on this host.
+- **The logs its replay needs exist:** the close-contact panels, 973 MB of mission logs, with the worktree that ran them on this host. The moving-start session now works in that worktree, so they are read and never written.
 
 **Where I disagree or add.**
 
@@ -177,7 +177,7 @@ Then 2.9 m/s crouched and 3.9 m/s upright, and a slide of 0.6 to 0.9 m at the st
 4. **Its question 1, to merge Answer Close Fire first: not now.** The maintainer deferred that branch on the same day. The replay needs no change to the mod, and stage 1 can be cut from `claude/close_contact` when it starts.
 5. **The panels are large:** nine scenes at 128 missions each. A pilot must size them. If [benchmarks at twice the speed](#benchmarks-at-twice-the-speed-a-second-look) are validated, this is where they would pay.
 
-**Next step I recommend:** commission the replay. One contributor, no change to the mod, no Arma runs. Only its last part needs the table of the moving start.
+**The replay is commissioned,** on the maintainer's word of 24 December about 17:30: one contributor on `claude/position_replay`, no change to the mod, no Arma runs. It writes its criteria down and commits them before it compares outcomes. It is asked for seven things: what the logs let it join to each run; predicted against actual time; whether slow runs end worse; the four weights estimated again as hazards; the explanation of the fights against ambushers who cannot be killed; the price and the interval, fitted on half the missions and tested on the other; and a verdict against the design's stop rule. Its hand-back will be `docs/research/position_replay.md`.
 
 ## The closed prototypes, read again with the funnel
 
@@ -220,7 +220,7 @@ The maintainer asked on 24 December for a reassessment of the [recommendation ag
 
 ## What waits for the maintainer
 
-- **The [position comparison](#the-position-comparison-a-design-reviewed):** its questions 1 to 3, and whether to commission the replay that comes before anything is built.
+- **The [position comparison](#the-position-comparison-a-design-reviewed):** its questions 1 to 3. The replay that comes before anything is built is commissioned.
 - **Formation renewal while the alarm is up:** the [funnel page](../research/closed_prototypes_funnel.md#recommendations) asks for ten pairs of 24 against 24 at each frame rate on a branch of its own. It was already among the choices still open.
 - **A playtest of master:** as Zeus, take over and release a soldier in contact; watch an armed captive and a hostile civilian-side fighter meet an enemy. They should keep moving.
 - **The playtests of the [morning's list](evening_round.md#playtests)** stand, except that Answer Close Fire is no longer first. The maintainer expects the body work to put the six branches in a new light, so none of them is urgent before it.
