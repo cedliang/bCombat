@@ -101,10 +101,14 @@ def missions(folder, scenes):
             r["path"] = [(float(t), float(x), float(y), float(v), float(c), float(d), names[a]) for t, x, y, v, c, d, a in r["path"]]
             hits = events[r["field"], r["who"], "taken"]
             r["hits"] = sum(r["t"] <= h <= r["t"] + r["endT"] for h in hits)
+            # Whatever became of the run. None where the scene ended before.
+            r["hits20"] = sum(r["t"] <= h <= r["t"] + 20 for h in hits) if r["t"] + 20 <= meta["window"] else None
+            r["dead10"] = any(r["t"] <= d <= r["t"] + 10 for d in events[r["field"], r["who"], "death"]) if r["t"] + 10 <= meta["window"] else None
             out.append(r)
         # A fault of the test host puts every soldier of a mission into the drag pose from the start, and he cannot walk
         # (docs/research/suite_reliability.md, "soldiers stuck in the drag pose").
         meta["stuck"] = sum(r["anim"].startswith("acin") for r in out) > len(out) / 2
+        meta["lost"] = Counter(int(field) for (field, who, what) in events if what == "death" and int(who) < 10)
         yield meta, float(perf["fps"]), out
 
 
