@@ -79,6 +79,13 @@ The six choices of the research are answered for now by the coordinator on the m
 
 **It should come in if** hits a hold rise, hits taken a hold rise by less, and no hold lasts longer than its rules say. Read first how many holds were offered a corner, seated and turned. A nought in the fights with few seats says nothing about the routine. A nought with many seats says the routine is not worth its turns, and it is then revised at the step that fails.
 
+**What decides it, written down before the runs.** A whole fight shows little of a feature that few holds get and that helps whoever uses it. So the soldiers offered a corner are compared with each other within the same fights: a coin decides whether the routine takes him or he goes on as without it ([arms](../research/probes/corner_routine/README.md)).
+
+- 48 fights, 24 against 24: `close_free`, `close_attack` and `broken_ground`, from both ends, four of each on both sides of `ab`, the dev feature on everywhere.
+- Measured for 30 s from the toss: hits he deals, hits he takes, whether he is killed.
+- It passes if hits dealt rise with a 95% interval above nought and hits taken rise by less. It fails if hits taken or men lost rise with an interval above nought and hits dealt do not. Else 48 more fights, once, and then it is reported as it stands.
+- After that the coordinator's panel of whole fights, 20 pairs a scene, looks for harm: a loss counts if it was named beforehand (attackers' sustained stops, men alive on either side) and passes the [floors](../research/pair_symmetry.md).
+
 **To watch in play:** whether the walk to the spot and the way back look like a soldier's own, whether he comes out in the right place, and whether two men at one house get in each other's way.
 
 ## Results and handoff
