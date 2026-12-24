@@ -7,7 +7,7 @@
 //       of, he stays where he is and nothing of his is touched. From 2 m along the face he goes. The end of a run to cover is
 //       moved to the corner only with the switch for it, which is off.
 
-// On the ground of test_corner, which goes before it: there is no other room left.
+// On the ground of test_corner: there is no other room left, and neither minds the other.
 private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades];
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;

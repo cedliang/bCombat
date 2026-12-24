@@ -123,6 +123,19 @@ What keeps him from going, in counts: no turn worth it 2,908, not permitted 1,00
 
 What spoils a turn, of 609: he was out and fired at nobody in time 199 (Arma did not look, or the enemy was in cover too), something in front kept a lean from moving him 60, incoming fire 26, a better cover 26.
 
+### Whole fights, for harm
+
+Panel `1713c27a` (`ab1-255f71960b18`, code `b90e1a63`, the dev feature off → on, 20 pairs a scene, 60 frames a second, 3.7 server hours).
+
+| | Broken ground | Village | Counts as a loss from |
+| --- | --- | --- | --- |
+| Attackers' sustained stops | 0.405 → 0.394, −0.012 [−0.032, +0.008] | 0.381 → 0.404, **+0.023** [−0.003, +0.049] | +0.021, village +0.018 |
+| Attackers alive | 0.84 → 0.81, −0.03 [−0.13, +0.06] | 0.67 → 0.60, −0.07 [−0.20, +0.07] | −0.083, village −0.14 |
+| Defenders alive | 0.16 → 0.15, −0.01 [−0.08, +0.05] | 0.16 → 0.21, +0.04 [−0.05, +0.14] | −0.071, village −0.099 |
+| Ground gained, m | 67 → 64 | 51 → 42 | (coarse, ±11 to 12) |
+
+**One of the six named measures passes its limit:** the attackers in the village stood longer. It does not look like the routine's work. There 74 of the attackers' 366 holds had a corner, they lasted 14.8 s, the others beside them 13.5 s, and 11.4 s was the mean without the feature. If all that difference were the routine's, it would be some 12 s of standing in a fight of about 3,000 soldier-seconds, 0.4 points of the 2.3. The rule was written beforehand all the same, so the village is run once more: 20 pairs, the same build. **The loss stands if the 40 pairs together lie above +0.013,** the floor for that many.
+
 ### At a corner he chose himself
 
 `bench_corner`, 24 lanes a scene from three repeats, the dev feature off → on (run `ab1-ff5323e3c66c`, code `b90e1a63`). Less than about seven lanes is within the spread of one build.

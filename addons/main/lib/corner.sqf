@@ -860,10 +860,11 @@ bcombat_fnc_corner_tick_ask = {
 // What the corner he knows is worth to him now, as an option beside others: [why not or "", lean or step, its score, the score of
 // staying down], on the scale of the initiative (bcombat_fnc_initiative_try). Gives no command and claims nothing, so that another
 // comparison can ask it, and commit to it with bcombat_fnc_corner_go. The score is that of a turn at once, the walk included.
+// _threat: the enemy it is about, [enemy, ASL at aim height, seconds since he was seen or -1], if the caller knows better than he.
 bcombat_fnc_corner_bid = {
-	params ["_r", "_unit"];
+	params ["_r", "_unit", ["_threat", []]];
 	private _none = { [_this, "", 0, 0] };
-	private _threat = [_unit, [_unit, _r get "hold"] call bcombat_fnc_corner_enemies] call bcombat_fnc_corner_threat;
+	if (_threat isEqualTo []) then { _threat = [_unit, [_unit, _r get "hold"] call bcombat_fnc_corner_enemies] call bcombat_fnc_corner_threat; };
 	if (_threat isEqualTo []) exitWith { "no threat placed" call _none };
 	_threat params ["_enemy", "_point", "_seen"];
 	private _offer = _r get "offer";
