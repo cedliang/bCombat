@@ -21,7 +21,7 @@ Use a scratch worktree, so that nothing here is registered in the suite.
 1. `git worktree add --detach tmp/probe <build>`
 2. Copy the `.sqf` files into `tools/test_harness/bcombat_test.VR/tests/`.
 3. Add each `test_*.sqf` to the list in `initServer.sqf` and to `HC_TESTS` in `tools/run_tests.py`.
-4. For the fallback, `git apply docs/research/probes/locality_audit/danger_trace.patch`.
+4. For the fallback, `git apply docs/research/probes/locality_audit/danger_trace.patch`. It needs a build that still has the fallback, up to `ea2cb9d`.
 5. `python3 tools/run_tests.py --hc -k probe_locality_states -j 1 --timeout 900 --save-log states.rpt`
 
 ## Reading the results

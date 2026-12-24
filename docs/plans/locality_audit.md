@@ -17,7 +17,7 @@ There is no new setting. What a soldier does in a fight is unchanged.
 | State | Where it lives | When he leaves | On the new owner | When he comes back | Verdict |
 | --- | --- | --- | --- | --- | --- |
 | Speed cap of a fire pause, cover pause, throw, stop | Calling machine. Snapshot on the soldier there | Kept | No cap | Restored from the snapshot. Probed: 22 of 22. With the handler out the cap stays, 22 of 22 | No fault |
-| Speed cap of the danger fallback, 4 to 8 s | Calling machine. No snapshot, the danger FSM releases it | Cap and FSM both stand still | No cap | The FSM goes on in the next frame and releases it. Probed: 25 of 25 after 21 to 46 s away, all walked 60 m when told | No fault |
+| Speed cap of the danger fallback, 4 to 8 s ([removed since](fallback_scope.md#who-is-left)) | Calling machine. No snapshot, the danger FSM releases it | Cap and FSM both stand still | No cap | The FSM goes on in the next frame and releases it. Probed: 25 of 25 after 21 to 46 s away, all walked 60 m when told | No fault |
 | `MOVE`, `PATH`, `TARGET`, `AUTOTARGET`, `FSM` off | As the first row. Snapshots for task, stop, cover pause, hop, and locks owed to a mission | Kept | All on | Restored. Probed for `MOVE`: 22 of 22. A hop cut in stride leaves nothing on either machine: 5 of 5, and `test_hc_framework_guards` | No fault |
 | `FIREWEAPON` off (line of fire) | As above | Kept | On | Restored. Probed: 16 of 16. With the handler out it stays off, 22 of 22 | No fault |
 | Weak stance | Calling machine. Own tag, kept as a note | Kept | `Auto` | `Auto` again. Probed: 16 of 16. With the handler out he still has the old stance, 16 of 16 | No fault since the framework guards |

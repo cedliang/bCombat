@@ -2,7 +2,7 @@
 
 [Results](../../../plans/fallback_scope.md#who-is-left) · [Test guide](../../../../tools/AGENTS.md)
 
-These probes run in the normal harness on the VR map and are in no suite. Engine 2.22, December 2026.
+These probes run in the normal harness on the VR map and are in no suite. Engine 2.22, December 2026. The fallback was removed after them: on a later build the reach probe shows no signal at all, and holds only where bCombat itself runs the soldier.
 
 | File | Question | Machine |
 | --- | --- | --- |

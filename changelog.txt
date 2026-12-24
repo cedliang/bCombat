@@ -19,6 +19,8 @@ Unreleased
 
 * Switching off **Enable bCombat**, or leaving soldiers out with `bcombat_allowed_sides`, `bcombat_allowed_groups` or `bcombat_allowed_units`, now gives them Arma's own behaviour in a fight. Until now they still stopped for four to eight seconds to fire when they met an enemy, and sometimes signalled a halt. They keep moving now and fire a little less in the first seconds. The same now holds for soldiers beyond **Detail LOD Distance**, which with the default means everyone more than 1,250 m from the nearest player and everyone on a server without players: far from players a fight plays like the unmodded game.
 
+* Soldiers whom bCombat leaves alone in a fight no longer stop for four to eight seconds to fire or signal a halt, wherever they are. This concerns prisoners who still carry a weapon, fleeing soldiers, soldiers on the civilian side whom a mission has made hostile, and soldiers riding in vehicles, who only gave the signal. They now act as in plain Arma.
+
 * A soldier under fire whose run to cover is broken off by Arma's own attack order looks for cover once more about two seconds later. One long server frame, as when a mission saves or spawns units, no longer makes him forget it and stay in the open.
 
 * A soldier who has just moved to a second position weighs it against others within a second, also right after a long server frame. Before, he could wait three more seconds or longer.

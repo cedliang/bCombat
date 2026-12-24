@@ -123,8 +123,6 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 | `hearing.sqf:39, 76`, `suppression.sqf:74` | `danger`, `soundalert`, `react_safe_ambush` | group `setBehaviour COMBAT`/`AWARE` | `group_can_escalate` | not restored (escalation by design, as with `AUTOCOMBAT`) |
 | [voluntary.sqf](../addons/main/lib/voluntary.sqf) | `voluntary_commit` handback | `doTarget` | no task at all; owner: background, `"move"` (the engine's attack moves the soldier) | nothing (gives the engine its own target back) |
 | `unit.sqf:89` | `unit_setup_local` | `selectWeapon` primary (repairs a unit left on `Throw`) | — | not restored. The `enableFatigue false` call went with G4 |
-| `fsm.sqf` | `danger_signal_enemy` (the danger FSM's fallback) | `playAction "gestureFreeze"` | only for a soldier in bCombat's scope (`in_scope`) and within the detail distance that it is not handling | — |
-| `danger.fsm:127, 149` | `Stop_to_fire` / `Continue_after_stop` (the danger FSM's fallback, only for units in bCombat's scope and within the detail distance that it is not handling) | `forceSpeed 0`, then `forceSpeed -1` | entered only with `getForcedSpeed < 0` and no bCombat task | Not through `save_ai_state`. *By reading*: the resume clears any `forceSpeed 0` that a mission sets during the 4–8 s pause |
 
 ### 2.3 By engine resource
 
@@ -132,7 +130,7 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 | --- | --- | --- | --- |
 | **Movement order** (`doMove`/`moveTo`/`doStop`/`doFollow`) | cover, sidestep and peek tasks, `task_rejoin`, `search_rejoin`, unstuck, chase, formation refresh, hearing scouts, `stop_clear` overwatch exit | none. Each task stops its own walk; the cover hold relies on the handoff record (since B3a step 1, the `"move"` claim in the owner record) | Ownership is inferred from `currentCommand`/`expectedDestination` (`task_cover_order_intact`, `task.sqf:849-857`; now `owner_move_intact`). bCombat cannot tell its own `STOP` from a mission's (§4.1) |
 | **Behaviour** (`setBehaviour`, `setCombatBehaviour`) | group escalation in `danger`, `soundalert` and `react_safe_ambush`, long strides for one soldier | `stride_restore` for long strides only | Escalation is an order and stays. Arma's own alarm lapses after a quiet spell. `combatBehaviour` reads the order on a soldier and the alarm on a group, and `behaviour` the stronger of the two |
-| **Forced speed** | fire pause, throw, cover sprint, direct hop, vanilla `Stop_to_fire` | `save_ai_state`/`restore_ai_state` with `bcombat_task_ai_state`, `bcombat_stop_ai_state`, `bcombat_lof_ai_state` and `bcombat_hop_ai_state` | Restores only if the speed is still the value bCombat set (`unit.sqf:30`). The danger-FSM fallback bypasses this |
+| **Forced speed** | fire pause, throw, cover sprint, direct hop | `save_ai_state`/`restore_ai_state` with `bcombat_task_ai_state`, `bcombat_stop_ai_state`, `bcombat_lof_ai_state` and `bcombat_hop_ai_state` | Restores only if the speed is still the value bCombat set (`unit.sqf:30`). |
 | **AI features** (`TARGET`, `AUTOTARGET`, `FSM`, `FIREWEAPON`, plus `MOVE` for a direct hop) | cover, fire, throw, fire pause, LOF inhibit, direct hop | same keys, plus `bcombat_owed_ai_state` | Never disables a feature the mission already disabled. If the mission locks ANIM during the action, all but `FIREWEAPON` are owed until it is free again (§4.11). Locality loss keeps the snapshot on the departing machine, and it is restored if locality comes back (`unit.sqf:149-163`) |
 | **Engine target** (`doTarget`) | fire engage, standalone suppress, initiative handback | `lof_cancel_fire_order` (some paths) | Last writer wins |
 | **Watch direction** (`doWatch`/`glanceAt`/`lookAt`/`setDir`) | cover move (clear) and arrival, fire engage, sight loss, throw, peek, standalone suppress | none | Last writer wins; most writers never clear it. The checkpoint TL;DR lists `doWatch objNull` blindness as a self-inflicted stall |
@@ -246,8 +244,9 @@ When cover captures the still-planned personal point, its existing movement clai
 
 ### 4.5 Danger-FSM fallback speed — *confirmed (probe); unconscious case fixed*
 
-- `Stop_to_fire` and `Continue_after_stop` (`danger.fsm:125-149`) set `forceSpeed` directly, outside `save_ai_state`.
-- They run only for units bCombat is not handling, and only when the speed is unforced on entry. The unconscious, those outside bCombat's scope and those beyond the detail distance are refused (below). [Measured](plans/fallback_scope.md#who-is-left): captives, soldiers not yet initialised and hostile soldiers of the civilian side get the stop and the signal. Fleeing soldiers and passengers got only the signal.
+- **Removed** for everyone ([record](plans/fallback_scope.md#who-is-left)). `danger.fsm` issues no command. It hands the danger events of a soldier bCombat runs to `danger_handle_queue` and does nothing for anyone else. Test: `test_fallback_scope`. What follows describes builds before that.
+- `Stop_to_fire` and `Continue_after_stop` set `forceSpeed` directly, outside `save_ai_state`.
+- They ran only for units bCombat was not handling, and only when the speed was unforced on entry. The unconscious, those outside bCombat's scope and those beyond the detail distance were refused in the end (below). [Measured](plans/fallback_scope.md#who-is-left): captives, soldiers not yet initialised and hostile soldiers of the civilian side got the stop and the signal. Fleeing soldiers and passengers got only the signal.
 - A mission `forceSpeed 0` issued during the 4–8 s window is cleared by the resume.
 - **Probe** (B3a step 1, commit 3): an unconscious soldier is one of these units.
   - The case: the fire task exits because its soldier went down during a fire pause. Its cleanup restores the speed to -1. The fallback can then pick a queued "can fire" event (cause 8) and stop the soldier again.
@@ -259,10 +258,10 @@ When cover captures the still-planned personal point, its existing movement clai
   - Effect: a soldier revived inside that window keeps a cover hold (*retained*, "speed lock") until the resume, and the next rejoin releases it. This is the cause of Lead2b's rare failure, which waits only 2 s for the release.
 - **Fixed** (B3a step 1, after commit 4): the Cause 8 link now calls `bcombat_fnc_danger_fallback_may_stop` (`lib/fsm.sqf`), which refuses an incapacitated soldier, who cannot fire. Its other checks are the link's old ones plus `alive`.
 - **Fixed** with [route hops](plans/steady_travel.md): the fallback also leaves a soldier with a bCombat task alone. Its pause used to fall between the request and the first step of a walk to cover, which then ended as “speed lock”. This only concerned soldiers outside the detail range.
-  - Test: `test_danger_queue` §10 checks the predicate for a conscious, an unconscious and a revived soldier, and for a forced speed. Lead2b passed 20 of 20 copies afterwards; at the probe's 3-in-200 rate that is evidence, not proof.
-- **Fixed** with [the scope of the fallback](plans/fallback_scope.md): a soldier outside bCombat's scope (the setting off, or left out by side, group or unit) gets neither the stop nor the signal, because Arma's own infantry has neither. Test: `test_fallback_scope`.
-- **Extended** on the maintainer's decision of 24 December 2026: a soldier beyond the detail distance gets neither as well. Same test, cases F5 and F6.
-- The mission `forceSpeed 0` case above remains; note it for B2, which replaces this FSM.
+  - Test, until the removal: `test_danger_queue` §10 checked the predicate for a conscious, an unconscious and a revived soldier, and for a forced speed. Lead2b passed 20 of 20 copies afterwards; at the probe's 3-in-200 rate that is evidence, not proof.
+- **Fixed** with [the scope of the fallback](plans/fallback_scope.md): a soldier outside bCombat's scope (the setting off, or left out by side, group or unit) gets neither the stop nor the signal, because Arma's own infantry has neither.
+- **Extended** on the maintainer's decision of 24 December 2026: a soldier beyond the detail distance gets neither as well.
+- The mission `forceSpeed 0` case above went with the stop.
 - **Engine fact** (*probe*, [who is left](plans/fallback_scope.md#who-is-left)): the engine does not run the danger FSM for a soldier under `remoteControl`. No call from it in 4 turns of 15 s with an enemy in view and a grenade nearby, 28 to 30 calls in each turn after release. Given on a Headless Client, without a curator or a human.
 - **A change of machine during the pause is safe** — *confirmed (probe)*. The FSM of a soldier who becomes remote stands still on the machine he left, with its state and variables. It goes on in the frame after he returns and releases the cap: 25 of 25 soldiers, away for 21 to 46 s, in both directions. The new owner has no cap. The `!local _this` in the condition of `Stop_to_fire` is therefore never evaluated while it is true.
 
@@ -363,7 +362,6 @@ At the existing unscheduled release, `bcombat_fnc_task_rejoin` issues `doFollow`
 
   Step 2 also routed fast move (`"stance"`). The reveal watch has since been removed.
 - **The rest of §2.2 stays outside the owner by design** (*decided in B3a step 2*). None of these rows starts an action that another bCombat action could be in the way of:
-  - the vanilla FSM fallback (`danger_signal_enemy`, `Stop_to_fire`), which runs only for units bCombat is not handling
   - knowledge from `reveal` (no glance or watch)
   - group escalation (`setBehaviour`), behind `group_can_escalate`
   - skills (`suppression_apply_skills`) and unit setup (`unit_setup_local`)
