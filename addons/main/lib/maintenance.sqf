@@ -269,6 +269,8 @@ bcombat_fnc_maintenance_tick = {
 				};
 			};
 			[_unit] call bcombat_fnc_scout_expire;
+			// Once per squad, before the block below reads his behaviour.
+			if (_unit == leader _unit) then { [group _unit] call bcombat_fnc_combat_order_return; };
 
 			if (behaviour _unit == "COMBAT") then {
 				// A player's squad can opt into Halt alone. Give a fresh hand-back time to take effect.
@@ -326,12 +328,16 @@ bcombat_fnc_maintenance_release_out_of_scope = {
 	} forEach (allUnits select { local _x });
 };
 
+// Rounds of the loop below, counted while bCombat is off too, so that a missed pass can be told from a long one.
+bcombat_maintenance_pass = 0;
+
 bcombat_fnc_maintenance_start = {
 	if (!isNil "bcombat") exitWith {};
 	bcombat = true;
 
 	bcombat_maintenance_handle = [] spawn {
 		while { true } do {
+			bcombat_maintenance_pass = bcombat_maintenance_pass + 1;
 			if (bcombat_enable) then {
 				call bcombat_fnc_maintenance_tick;
 			};

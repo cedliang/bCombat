@@ -75,6 +75,7 @@ bcombat_fnc_react_safe_ambush = {
 	private _isCareless = behaviour _leader == "CARELESS";
 
 	if ([_grp] call bcombat_fnc_group_can_escalate) then {
+		[_grp, "COMBAT"] call bcombat_fnc_combat_order_note;
 		_grp setBehaviour "COMBAT";
 	};
 

@@ -56,6 +56,15 @@ private _catCoreAdv = ["bCombat Advanced", "Core & Performance"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_combat_handback",
+	"CHECKBOX",
+	["Give COMBAT Back After Contact", "When bCombat has put an AI-led squad on a Move waypoint into COMBAT because it came under fire or heard shots close by, it gives the squad its earlier behaviour back once Arma's own alarm has lapsed and for 45 s no enemy round has hit or passed close to its soldiers and no shot or explosion has been close by. The squad then walks on at its normal pace and goes back into COMBAT at the next contact, but it is less ready for an ambush. Squads holding a place, squads that were in COMBAT before, squads on a waypoint that sets COMBAT and squads given another behaviour since keep theirs. A COMBAT order that Zeus or a script gives while bCombat's own still stands looks the same and goes back with it. A waypoint that sets COMBAT keeps the squad there. Turn this off to keep bCombat's COMBAT order until the mission changes it."],
+	_catCore,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_danger_distance",
 	"SLIDER",
 	["Combat Escalation Distance (m)", "Maximum distance to a heard gunshot or spotted threat that escalates an AI-led SAFE or AWARE group into COMBAT behaviour. Respects CARELESS and disabled AUTOCOMBAT."],

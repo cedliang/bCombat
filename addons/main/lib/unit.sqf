@@ -187,6 +187,9 @@ bcombat_fnc_on_unit_local = {
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 		[_unit] call bcombat_fnc_owner_clear;
 		[group _unit, _unit] call bcombat_fnc_owner_unwatch_group;
+		// What stirred the squad while it was away is not known here (lib/combat_order.sqf).
+		(group _unit) setVariable ["bcombat_combat_order_stir", nil];
+		(group _unit) setVariable ["bcombat_combat_order_down", nil];
 		_unit setVariable ["bcombat_cover_meta", nil];
 		_unit setVariable ["bcombat_cover_decision", nil];
 		_unit setVariable ["bcombat_throw_override", nil];

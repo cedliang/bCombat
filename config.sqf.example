@@ -50,6 +50,7 @@
 // Distances are in metres and times are in seconds. Danger event distance
 // is measured from the soldier to the event. A value of -1 removes the cap.
 // force bcombat_enable = true;
+// force bcombat_allow_combat_handback = true;
 // force bcombat_danger_max_distance = 1250;
 // force bcombat_danger_distance = 250;
 // force bcombat_features_clock = 3;

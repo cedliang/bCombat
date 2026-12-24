@@ -31,6 +31,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Movement execution under fire](movement_execution/README.md)
 - [Simulation speed, frame rate and an idle Headless Client](time_acceleration/README.md)
 - [Harness speed: frame cap, shard plan and launch pacing](harness_speed/HANDOFF.md)
+- [How long Arma's combat alarm lasts](combat_alarm/README.md)
 - [Cover departures](cover_departures/README.md), [stance at release](cover_departures/exit/README.md), [native group turns](group_turn/README.md) and [recognising a productive position](position_value/README.md)
 - [Same-batch competing contact opportunities](contact_opportunities/README.md)
 - [Squad movement in towns](town_fluidity/README.md) on Altis streets, with its own launcher

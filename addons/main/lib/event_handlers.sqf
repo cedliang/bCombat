@@ -111,6 +111,13 @@ bcombat_fnc_eh_hit = {
 	if (canSuspend) exitWith { [bcombat_fnc_eh_hit, _this] call CBA_fnc_directCall };
 	params ["_unit", "_source", "_damage", ["_instigator", objNull]];
 
+	// The round that kills arrives here with the man already dead, and civilian. It stirs his squad all the same.
+	if (!alive _unit) exitWith {
+		private _by = [_source, _instigator] select (!isNull _instigator);
+		if (_damage > .01 && { isNull _by || { (side group _unit) getFriend (side group _by) < 0.6 } }) then {
+			[group _unit] call bcombat_fnc_combat_order_stir;
+		};
+	};
 	if (!([_unit] call bcombat_fnc_is_ai_unit) || { _damage <= .01 }) exitWith {};
 
 	// A vehicle source alone does not identify who caused the hit. Prefer the engine's instigator.
