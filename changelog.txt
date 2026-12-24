@@ -7,6 +7,8 @@ Unreleased
 
 * bCombat now gives back the COMBAT behaviour it gave an AI-led squad on a Move waypoint. It used to keep the order after contact until the mission changed it. Once Arma's own alarm has been down for 15 s and for 45 s no enemy round has hit or passed close to a soldier of the squad, from any range, and no shot has been heard nearby, the squad gets its earlier behaviour back and walks on at its normal pace. Arma keeps its alarm up for about six minutes while the squad still knows a living enemy nearby, so the lull in a fight that is not over is unchanged. A squad caught by a second ambush after the hand-back is standing, gets down about 3 s later and fires back far less effectively. Squads holding a place, squads that were in COMBAT before the contact, squads on a waypoint that sets COMBAT, player-led squads and squads given another behaviour since keep theirs. If Zeus or a script orders COMBAT while bCombat's own order still stands, bCombat cannot tell the two apart and gives that back too: use a waypoint that sets COMBAT to keep the squad there. Turn it off with **Give COMBAT Back After Contact** under **Core & Performance**.
 
+* The variable behind **Developer Visual Overlays** is now `bcombat_diagnostic_overlays`. It was `bcombat_dev_mode`, which read like one of the switches of the new section. The setting itself is unchanged: same place, off by default, for your own machine only. If you had it on, or force it in `cba_settings.sqf` or a config, set it again under the new name.
+
 v1.29.1
 -------
 

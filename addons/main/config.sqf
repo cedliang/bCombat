@@ -940,7 +940,7 @@ private _catDiagAdv = ["bCombat Advanced", "Diagnostics"];
 ] call CBA_fnc_addSetting;
 
 [
-	"bcombat_dev_mode",
+	"bcombat_diagnostic_overlays",
 	"CHECKBOX",
 	["Developer Visual Overlays", "Enable local Draw3D/map developer overlays (showing behaviour, combat mode, command, task, suppression, and move/attack lines) and bcombat_stats telemetry counters."],
 	_catDiagAdv,

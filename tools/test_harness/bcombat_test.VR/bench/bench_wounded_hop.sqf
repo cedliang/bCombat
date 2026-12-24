@@ -5,6 +5,7 @@
 // a scenario mixes the cells.
 //   _on    sets the dev feature Body, so a soldier with sound legs may hop
 //   _off   clears it: today's rule, a walk from overall damage 0.5
+//   _asrun leaves the dev feature as the run set it, for `ab --base . --head . --head-setting bcombat_dev_body=true`
 //   _walk  switches direct hops off, for the walk of a sound soldier
 // A build from before the dev feature ignores its variable and gives today's behaviour in _on and _off alike, which makes
 // it the control.
@@ -38,7 +39,8 @@ private _scenarios = [
 	["body070_legs045_on", 22, 18, 0.7, 0.45, true, true],
 	["legs060_off", 26, 18, 0, 0.6, false, true],
 	["legs060_on", 26, 18, 0, 0.6, true, true],
-	["body070_legs060_on", 26, 18, 0.7, 0.6, true, true]
+	["body070_legs060_on", 26, 18, 0.7, 0.6, true, true],
+	["body070_asrun", 22, 18, 0.7, 0, "as run", true]
 ];
 private _stances = [["DOWN", "PRONE", "AmovPpneMstpSrasWrflDnon"], ["MIDDLE", "CROUCH", "AmovPknlMstpSrasWrflDnon"], ["UP", "STAND", "AmovPercMstpSrasWrflDnon"]];
 private _bearings = [90, 135, 180];
@@ -46,7 +48,7 @@ private _lengths = [4, 8];
 {
 	_x params ["_name", "_window", "_trials", "_damage", "_legs", "_dev", "_hops"];
 	if !([_name] call BCB_runScenario) then { continue; };
-	bcombat_dev_body = _dev;
+	bcombat_dev_body = if (_dev isEqualType true) then { _dev } else { _savedDev };
 	bcombat_allow_direct_hop = _hops;
 	private _row = _forEachIndex;
 	private _units = [];

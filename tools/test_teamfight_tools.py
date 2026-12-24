@@ -33,6 +33,7 @@ def make_synthetic_ab_run(
     fail_last_head: bool = False,
     v125_missing_fields: bool = False,
     forced: dict | None = None,
+    head_setting: dict | None = None,
     clock: dict | None = None,
     lost_pair: int | None = None,
 ) -> Path:
@@ -204,6 +205,10 @@ def make_synthetic_ab_run(
     }
     if forced is not None:
         meta["forced_settings"] = forced
+    if head_setting is not None:
+        meta["forced_settings"] = forced or {}
+        meta["sides"] = {side: {"settings": own, "records": None, "mission_sha256": digit * 64, "worker_pbos": ["5" * 64 for _ in plan]}
+                         for side, own, digit in (("base", {}, "3"), ("head", head_setting, "6"))}
     if clock:
         client = clock.get("idle_client", False)
         fps = clock.get("server_fps", 60)
@@ -305,6 +310,19 @@ class TeamfightToolsTest(unittest.TestCase):
         self.assertEqual(len(tfa.analyze_runs([old, suite])["runs"]), 2)
         with self.assertRaisesRegex(ValueError, "different set of forced settings"):
             tfa.analyze_runs([old, shipped])
+
+    def test_a_switch_on_one_side_is_named_and_never_pooled_with_anything_else(self):
+        plain, on, again, other = (make_synthetic_ab_run(self.root, f"ab1-ab000000000{i}", repeats=1, forced={}, head_setting=own)
+                                   for i, own in enumerate((None, {"bcombat_dev_body": "true"}, {"bcombat_dev_body": "true"}, {"bcombat_dev_other": "true"})))
+        result = tfa.analyze_runs([on, again])
+        self.assertEqual([r["is_aa"] for r in result["runs"]], [False, False])
+        text = tfa.render_markdown(result)
+        self.assertIn("| A/B | `0aa4540` | `0aa4540` with bcombat_dev_body=true |", text)
+        self.assertIn("each side's own setup · base: nothing of its own · head: bcombat_dev_body=true", text)
+        self.assertTrue(tfa.analyze_runs([plain])["runs"][0]["is_aa"])
+        for run in (plain, other):
+            with self.assertRaisesRegex(ValueError, "different setup of base and head"):
+                tfa.analyze_runs([on, run])
 
     def test_accelerated_teamfight_reports_and_exclusions(self):
         fast = make_synthetic_ab_run(self.root, "fast1-example", clock={"server_fps": 60}, lost_pair=3)

@@ -417,7 +417,9 @@ def load_ab_run(run_dir: Path, *, parse_logs: bool = True) -> dict[str, Any]:
             builds_meta.get("base") and builds_meta.get("head")
             and builds_meta["base"].get("pbo_sha256") == builds_meta["head"].get("pbo_sha256")
             and builds_meta["base"].get("revision") == builds_meta["head"].get("revision")
+            and ba_manifest.side_setup(meta, "base") == ba_manifest.side_setup(meta, "head")
         ),
+        "setups": {side: ba_manifest.side_setup(meta, side) for side in ba_manifest.SIDES},
         "missions": missions,
     }
 
@@ -732,6 +734,7 @@ def check_poolable(runs: Sequence[dict[str, Any]], minimal_runs: Sequence[dict[s
         ("kind of mission", lambda r: "several scenes chained" if ba_manifest.chained(r["plan"]) else "one scene each"),
         ("server config", lambda r: (r.get("manifest") or {}).get("metadata", {}).get("server_cfg_sha256")),
         ("set of forced settings", lambda r: ba_manifest.forced_settings((r.get("manifest") or {}).get("metadata", {}))),
+        ("setup of base and head", lambda r: [r["setups"]["base"] or "none", r["setups"]["head"] or "none"]),
     ):
         seen = {}
         for r in runs:
@@ -853,6 +856,7 @@ def analyze_runs(run_dirs: Sequence[Path], *, minimal_dirs: Sequence[Path] = ())
                 "head_rev": r["head_rev"],
                 "base_pbo": r["base_pbo"],
                 "head_pbo": r["head_pbo"],
+                "setups": r["setups"],
                 "mission_sha256": (r["manifest"] or {}).get("metadata", {}).get("mission_sha256"),
                 "server_cfg_sha256": (r["manifest"] or {}).get("metadata", {}).get("server_cfg_sha256"),
                 **({"clock": r["manifest"]["metadata"]["clock"]} if r["manifest"]
@@ -902,10 +906,10 @@ def render_markdown(result: dict[str, Any]) -> str:
     for r in result["runs"]:
         sch = r.get("schedule") or {}
         role = "A/A" if r["is_aa"] else "A/B"
-        brev = (r["base_rev"] or "?")[:7]
-        hrev = (r["head_rev"] or "?")[:7]
+        brev, hrev = (f"`{(r[f'{side}_rev'] or '?')[:7]}`" + (f" with {setup.replace('+', ', ')}" if setup else "")
+                      for side, setup in r["setups"].items())
         lines.append(
-            f"| `{r['run_id']}` | {role} | `{brev}` | `{hrev}` | {r['health']} | "
+            f"| `{r['run_id']}` | {role} | {brev} | {hrev} | {r['health']} | "
             f"{sch.get('world', 'VR')} | {sch.get('fresh_missions', '?')} | "
             f"{sch.get('randomize_order', '?')} | {sch.get('order_seed', '-')} |"
         )
