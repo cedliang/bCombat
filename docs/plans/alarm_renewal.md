@@ -65,7 +65,11 @@ The maintenance pass, every three seconds, asks `bcombat_fnc_try_refresh_formati
 - **A cost only counts beyond the control.** If the control of the same panel meets the same mark, the mark says nothing and that is reported.
 - **Ten pairs see only large costs in lives.** One standard error is 5 to 8 points of attackers alive ([floor](../research/larger_fights_baseline.md#same-build-floor)). "None seen" will not mean there is none.
 - **Reported but not deciding:** the squad's standing after 90 s and while a defender lives, ground gained, damage on both sides, the lead broken down by phase.
-- **Contact lanes** (`bench_stride`, two of the lanes bare with an enemy, 16 blocks an arm and as many for the control, at 30 fps like the earlier study) support or weaken the verdict. They cannot carry it. Support is at least 5 m more ground on the bare contact lanes in at least 12 of 16 blocks, with no fewer shots.
+- **Contact lanes** (`bench_stride`, two of its six lanes bare with an enemy, 16 blocks an arm and as many for the control, at 30 fps like the earlier study) support or weaken the verdict. They cannot carry it. Support is at least 5 m more ground on the bare contact lanes in at least 12 of 16 blocks, with no fewer shots.
+- **Small counts.** Two pilots, not counted, came before these three rules and after the table: nine mission pairs in all, `ab1-3464413a07e6` for setting 1 and `ab1-d8e0b5ecf162` for setting 2. In them the guards held for attackers 0 to 181 times a mission, typically fewer than 30.
+  - Measures 3 and 6 use only pairs with at least three such men on each side. With fewer than six such pairs the panel has not met measure 3 and says nothing on 6.
+  - If the median mission of a panel has fewer than five orders to attackers, a difference in that panel is not credited to the renewal.
+  - Men are watched afresh every three seconds, so one man standing long counts several times. That is the same on both sides.
 - **One revision** is allowed if the first panel shows a clear fault: orders that go mostly to men who cannot use them, or a man ordered again and again without gaining. It is written here before it runs. Otherwise nothing is tuned.
 - **A panel is void**, and is run again with fewer missions at once, if a script error appears, a mission is lost, the mean frame rate is under 95 % of the cap or simulated time falls below 0.85 of real time.
 

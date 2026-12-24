@@ -109,6 +109,32 @@ def table(per, label):
             print(f'     {k:48s} {cells[0]:>24s} {cells[1]:>24s}')
 
 
+def compared(per, least=3):
+    """The two measures the criteria use, pair by pair: men whose order was given against men in the same state on the other
+    side, whose order was not. Only pairs with at least `least` such men on each side."""
+    for name, gait in (('gained 2 m in 5 s', 'standing'), ('halted within 1.5 s', 'walking')):
+        d, both = [], []
+        for b, h in zip(per['base'], per['head']):
+            sides = []
+            for m in (b, h):
+                order = max(('ordered', 'off'), key=lambda o: m[f'{o}, was {gait}'])
+                n = m[f'{order}, was {gait}']
+                sides.append(m[f'{order}, was {gait}: {name}'] if n >= least else None)
+            if None not in sides:
+                d.append(sides[1] - sides[0])
+                both.append(sides)
+        line = f'     PAIRS {gait:8s} {name:20s} '
+        if len(d) < 2:
+            print(f'{line}{len(d)} of {len(per["base"])} pairs have {least} such men on both sides')
+            continue
+        se = statistics.stdev(d) / len(d) ** 0.5
+        print(f'{line}{statistics.mean(b for b, _ in both):.2f} -> {statistics.mean(h for _, h in both):.2f}  {statistics.mean(d):+.2f} '
+              f'SE {se:.2f}  lower/equal/higher {sum(x < 0 for x in d)}/{sum(x == 0 for x in d)}/{sum(x > 0 for x in d)}  '
+              f'({len(d)} of {len(per["base"])} pairs)')
+    for b in ('base', 'head'):
+        print(f'     {b}: orders a mission {sorted(m["ordered"] for m in per[b])}, conditions held {sorted(m["held"] for m in per[b])}')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('runs', nargs='+', type=Path)
@@ -126,6 +152,8 @@ def main():
                     groups[fam, side][b].append(measures(asked, after, side))
         for (fam, side), per in groups.items():
             table(per, f'{fam}, {side}')
+            if side != 'defenders':
+                compared(per)
             out.setdefault(run.name, {})[f'{fam}/{side}'] = per
     if args.json:
         args.json.write_text(json.dumps(out, indent=1) + '\n')
