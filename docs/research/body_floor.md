@@ -77,7 +77,7 @@ Base `58724f7`, [shared probe instructions](probes/body_floor/README.md). Use th
 | B | `codex/body_floor_b` | replayed | `69ac534136` |
 | C | `codex/body_floor_c` | handed back | `40d174c398` |
 | D | `codex/body_floor_d` | handed back | `645469bc54` |
-| E | `codex/body_floor_e` | running | `d898289e5d` |
+| E | `codex/body_floor_e` | handed back | `ed0623d5d0` |
 | F | `codex/body_floor_f` | running | `d898289e5d` |
 | G | `codex/body_floor_g` | running | `d898289e5d` |
 | H | `codex/body_floor_h` | — | `d898289e5d` |
