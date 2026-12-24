@@ -40,11 +40,15 @@ Report mean real seconds from Docker launch through teardown, cumulative contain
 
 The live test ran on both the mission branch and integrated `0b9ee76`, six fresh missions each. Counts are changed delays / periods / explicit timeouts / steering deltas. `527e4d9` gave 2/3/0/2. `72629aa`, `6eb6de8` and v1.29 (`67a037c`) each gave 7/3/1/2. Master gave 6/3/1/2. For `hop_steer` in the two movement builds the respective runtime hashes were `9FQzI74rv54` → `cBqDA5MZCPM` and `oYxRZaFfzys` → `acHb1H9rfhg`. These fingerprints check distinct text. The test of effects uses the actual CBA timers. No human, hosted, JIP, Zeus or transferred-AI playtest.
 
+The full normal run on `140751b`, `python3 tools/run_tests.py --hc -j 4 --save-log tmp/suite.rpt`, ID `387721b0`, passed all 99 tests in 501.1 s over 12 shards, including HC locality. No skips, timeouts or RPT script errors or warnings. The final integration adds only opt-in observer imports and offline tests to that runner path.
+
+Two CLI checks on `22c96bc` used `ab --base ee20d0a --head ee20d0a --time-scale 2 -k bench_hop --scenario long_turn`. With `--server-fps 120 -j 1` the requested client connected and both workers passed (`fast1-97fc28183ee9`). Deliberately asking for `--server-fps 15 -j 2` produced 1.507× and 66/67 ceiling steps. Both missions were marked, all six raw rows remained, and neither reader offered a comparison (`fast1-a91aa4affdd2`). These diagnostics do not qualify any scene.
+
 ## Resume note
 
 | Work | State | Next check |
 | --- | --- | --- |
-| Mode | Integrated at `0b9ee76`. Six live clock missions and real accelerated A/B smoke passed. Default digests match | Finish normal suite on `140751b` |
+| Mode | Verified on branch. Normal suite 99/99, no skips or script errors, HC locality passed | Keep the release and regression path at 1× |
 | Route answers | Collecting A–E with repeats via the shared queue | Use `tmp/step1` and corresponding raw runs for the independent recount |
 | Ambush | Criteria fixed | After routes, collect A–E with controls |
 | 24v24 | Criteria fixed | Last, collect B, D, E with controls |
