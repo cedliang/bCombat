@@ -1,6 +1,6 @@
 #!/bin/sh
 # fight.sh REF SCENARIOS [BENCH WORLD]: whole 24 against 24 fights with fight_watch.sqf, the same build REF on both sides, so every
-# fight counts. Run from the repository root through the queue (heavy). It works in a clone under tmp/, so the
+# fight counts. Run from the repository root. It queues itself. It works in a clone under tmp/, so the
 # working tree stays as it is while other runs read it.
 set -e
 H=$(cd "$(dirname "$0")" && pwd)

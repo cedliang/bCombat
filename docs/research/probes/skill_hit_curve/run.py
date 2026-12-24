@@ -5,7 +5,7 @@
 CASE is a JSON file of cases/ (see README.md): the arm (`native`, no mods at all, or `bcombat`, CBA and the build of
 --ref), whether a Headless Client joins, and the cells. Every cell is one combination of range and skill value with
 `n` shooters. The lanes of all cells are shuffled over the waves and the firing positions from the seed, so that the
-cells share the server's load and the ground. Launch through the shared queue: one server process, two with a client.
+cells share the server's load and the ground. One server process, two with a client. It queues itself.
 
 The launcher follows docs/research/probes/fire_effect/run.py of the fire-effect study.
 """
