@@ -533,6 +533,19 @@ bcombat_fnc_edge_permitted = {
 		&& { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) }
 };
 
+// True when a wound keeps _unit from a direct hop, before its start and while it runs. A hop plays the run of a man
+// with sound legs, so it may not carry a soldier whom Arma lets limp: that begins at leg damage 0.5.
+// Dev feature Body: nothing else refuses him. Overall damage slows the run a hop plays as it slows Arma's own, a fifth
+// at 0.97, and up to there he reached his cover in every lane and sooner than on foot (bench_wounded_hop).
+// Off, a soldier at overall damage 0.5 is refused as well, whatever his legs.
+bcombat_fnc_hop_wounded = {
+	params ["_unit"];
+
+	!canMove _unit
+		|| { (_unit getHitPointDamage "hitLegs") >= 0.5 }
+		|| { !bcombat_dev_body && { damage _unit >= 0.5 } }
+};
+
 // A dry run can yield before the first animation request. Recheck these permissions at the
 // actual handover as well. Returns [refusal] or ["", mission stance, weapon].
 bcombat_fnc_hop_eligibility = {
@@ -545,7 +558,7 @@ bcombat_fnc_hop_eligibility = {
 	if ([_unit] call bcombat_fnc_hop_active) exitWith { ["already hopping"] };
 	if !(_unit checkAIFeature "ANIM") exitWith { ["animation locked"] };
 	if !([_unit] call bcombat_fnc_can_reposition) exitWith { ["cannot reposition"] };
-	if (damage _unit >= 0.5 || { (_unit getHitPointDamage "hitLegs") >= 0.5 }) exitWith { ["wounded"] };
+	if ([_unit] call bcombat_fnc_hop_wounded) exitWith { ["wounded"] };
 
 	private _stance = toUpper (unitPos _unit);
 	if (_stance == toUpper (_unit getVariable ["bcombat_stance", ""])) then { _stance = "AUTO"; };

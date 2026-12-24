@@ -940,7 +940,7 @@ bcombat_fnc_hop_check = {
 	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { "not eligible" };
 	if (!isNull objectParent _unit) exitWith { "vehicle" };
 	// A hit to the legs mid-run hands the limp back to the engine instead of running on at full speed.
-	if (!canMove _unit || { damage _unit >= 0.5 } || { (_unit getHitPointDamage "hitLegs") >= 0.5 }) exitWith { "wounded" };
+	if ([_unit] call bcombat_fnc_hop_wounded) exitWith { "wounded" };
 	if (currentWeapon _unit != (_hop get "weapon")) exitWith { "weapon" };
 	if !(_unit checkAIFeature "PATH") exitWith { "cannot reposition" };
 
