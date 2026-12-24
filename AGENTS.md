@@ -29,15 +29,18 @@ Work as a contributor unless the maintainer explicitly designates you as bCombat
 - changing group `setSpeedMode`, `enableAttack`, `setFormation`, skills or loadouts, or world settings (fatigue and similar)
 - anything that cheats: `setAnimSpeedCoef`, `HandleDamage` caps, reading the ground-truth position of an enemy the soldier has not perceived
 
+**Driving the body is not cheating.** The test is: could a player's soldier do this, at this speed, knowing only what this soldier knows? Where Arma does not carry out a decision in the time a player would need, bCombat may start, steer, turn and change the posture of the soldier itself, as direct hops do with the crouched run. It may not make the body faster than its animations, turn it faster than a player turns, or aim for the soldier.
+
 **Guiding principles**
 
 1. **Mission tangentiality.** Missions, Eden, Zeus and frameworks (Antistasi, Liberation, campaigns) own the unit. bCombat yields to `disableAI` locks (`PATH`, `MOVE`, `AUTOCOMBAT`, `COVER`, `SUPPRESSION`, `FIREWEAPON`, `HEARING`, …), to waypoint semantics (`HOLD`/`GUARD`/`SENTRY`/`GET IN`…), to player orders (`STOP`, `Move`, return-to-formation), to hold-fire combat modes, to mission `doStop` and `forceSpeed`, and to `captive`/`fleeing`/incapacitated states. When in doubt, do less.
 2. **Perceived knowledge only.** Decisions use `targetKnowledge`, `getHideFrom`, `knowsAbout`, `checkVisibility` and incoming-fire cues. Never use the position of an enemy the unit has not perceived.
-3. **Engine first.** If Arma has a native mechanism (event handler, native FSM, command, config parameter), use, read or tune it before scripting a parallel one. Scripts fill the gaps. Note that the engine floor is 2.22, so newer commands are available.
+3. **Engine first.** If Arma has a native mechanism (event handler, native FSM, command, config parameter), use, read or tune it before scripting a parallel one. Scripts fill the gaps. Note that the engine floor is 2.22, so newer commands are available. The same holds for carrying a decision out: measure what Arma's own handling takes against what the animation itself takes, and drive the action directly where the gap is large (see the test under the anti-goals).
 4. **Orders > formation > initiative.** Every repositioning feature respects one leash hierarchy: explicit orders first, then the formation slot or waypoint area, then the soldier's own initiative.
 5. **Decide once, act decisively.** Avoid per-event dice rolls and self-cancelling commands (`doFollow` fighting `doStop`, re-issued `doMove`). Use persistent state and hysteresis. Exactly one controller owns a unit's actions at any moment.
 6. **Measure the qualitative.** A behaviour change ships with a test or scenario that shows the intended outcome. Write playtest observations down.
 7. **Compare eligible alternatives together.** For a soldier with competing choices, build one perceived situation and use a common utility comparison, including continuing the current action. Keep permissions hard. Task priority governs interruption. Commit the winner through the existing owner and explain any difference between the choice and what actually ran. See the [decision model](docs/decision_roadmap.md#1-decision-model).
+8. **A decision is worth what the body delivers.** A benchmark measures the decision and its execution together, and a poor result does not say which failed. Report how many choices started, arrived and took effect, and how long each step took. Price each option by what the soldier can physically do from where and how he stands. See [what the body can deliver](docs/decision_roadmap.md#what-the-body-can-deliver).
 
 ---
 

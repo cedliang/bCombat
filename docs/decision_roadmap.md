@@ -64,7 +64,7 @@ Use the cover comparison as the starting scale. Keep specialised geometry, perce
 
 For each new rival, write down two situations in which the preferred choice should reverse, changing one input where possible. Also name a case where the outcome must stay the same. Use those cases to calibrate the terms before tuning against noisy live fights. Avoid paying twice for the same benefit through a gate, a score and a dispatch rule.
 
-When time to benefit differs, [compare over a fixed interval](research/utility_ai_literature.md) justified by the opportunity. Include the transition, possible interruption and remaining benefit. Compare with today's rule before adding terms. Test late successes and failures separately. Keep uncertain outcomes explicit until a measurement supports a probability.
+When time to benefit differs, [compare over a fixed interval](research/utility_ai_literature.md) justified by the opportunity. Include the transition, possible interruption and remaining benefit. Take the transition from [measurement](#what-the-body-can-deliver), not from distance over speed: at 80 m a run to cover lasted 2.5 s, 1.1 s of it nearly still. Compare with today's rule before adding terms. Test late successes and failures separately. Keep uncertain outcomes explicit until a measurement supports a probability.
 
 Keep explicit, stable tie rules and a reason to finish a good action. Commitment can fade or end when material evidence changes. A fresh order, a lost permission or an invalid destination cannot be held off by a commitment bonus. Use the existing per-soldier disposition for persistent variation. Review randomness that chooses actions separately from variation in execution timing.
 
@@ -122,8 +122,54 @@ Check the current checkout before scoping work. Function names in this document 
 13. **What a soldier keeps when he changes machine.** An audit of every state bCombat puts on a soldier, probed between a server and a Headless Client, found one fault: a watch bCombat meant to end came back with the soldier, and he faced the old point for good. **Fixed and merged on 24 December** (`f2b122f`) with a test that fails without it ([review](workpad/evening_round.md#the-locality-audit-under-review)). Everything else is given back, harmless or the engine's own. The audit also found the fault of the next item.
 14. **A soldier bCombat told to shoot ignored hold fire.** The fire task gave `doFire`, which the engine lets outrank hold fire until the target dies: 18 of 18 soldiers fired on after their group was told to hold fire, on v1.29 too. **Fixed and merged on 24 December** (`9268903`) by one line, an assigned target in place of the order to fire, with a test that fails on master. [Reviewed](workpad/evening_round.md#the-fire-order-that-outlived-hold-fire-under-review): fights at 24 against 24 lose no fire. The coordinator's check under RED found no fire lost over 28 s and as many soldiers firing. The first round comes a third of a second to a second later under RED, indicated and not shown.
 15. **Benchmarks that play several scenes in one mission.** Arma routes a side round places where it believes enemies are, and an enemy deleted alive is believed in for the rest of the mission: squads then detour up to 600 m round ground an earlier scene used, with or without the mod ([study](research/used_ground.md), [review](workpad/evening_round.md#ground-that-has-seen-a-fight-the-cause-and-what-it-touches)). On master's benchmarks one later scene of 25 was bent by it, and no merged decision needs reopening by a reading of the records. **Decided on 24 December**: `ab` runs one fresh mission a scene, and `--chained` gives the old behaviour. The analysers refuse to pool the two kinds (`bdc2640`).
+16. **[What the body can deliver](#what-the-body-can-deliver).** Direction set by the maintainer on 24 December: decisions and their execution are judged together, and bCombat may drive a soldier's body wherever a player's soldier could do the same at normal speed. Nothing is commissioned yet.
 
 One owner handles free formation travel: long strides while the setting is on, the formation refresh while it is off. The cover owner handles the choice and execution while a hold exists.
+
+### What the body can deliver
+
+**Direction from the maintainer, 24 December 2026.** Two things decide how a soldier plays: what he chooses, and whether his body carries it out. The work so far was driven by the first. A benchmark measures both multiplied together, so a choice can only be judged with its execution known.
+
+**The line** ([charter](../AGENTS.md#1-charter-what-bcombat-is-and-is-not)). bCombat may drive a soldier's movement, turning and posture itself where a player's soldier could do the same at normal speed, knowing only what this soldier knows. Direct hops already do: a crouched run at its own speed, started and steered by the mod because Arma's planner holds the soldier under fire. Faster animations, turning faster than a player and aiming for the soldier stay out.
+
+**Why now.** In the [close-contact study](workpad/evening_round.md) on `claude/close_contact`, over 4,481 runs to cover at 80 m:
+
+| What he is doing | Seconds a run | Share of the deaths on a run |
+| --- | ---: | ---: |
+| Moving | 1.38 | 46% |
+| Walk ordered, body not yet moving (a third of it turning) | 0.45 | 25% |
+| Changing posture, mostly getting up from prone | 0.37 | 22% |
+| Direct hop turning or starting | 0.27 | 5% |
+
+A run of 6 m was chosen as if it took 1.4 s and took 2.5 s. 23% of runs were called off on the way, and 45% of those soldiers were dead within ten seconds, against 23% of those who arrived. The study concluded that the run should not have started. That holds for three against three, where the shot he gives up would have removed a third of the fire. Against a larger force the run may be right, and then its execution decides whether he lives. *Uneven odds with usable cover were not measured.*
+
+**How to judge a behaviour from now on.**
+
+- **Report the funnel.** Chosen, admitted, started, arrived, effective (he has a shot or is protected), with the time between each. The [decision model](#from-evidence-to-action) already names these steps; benchmarks rarely print them. A negative result must say at which step the idea failed before the idea is closed.
+- **Measure against the player's floor.** For each action, compare what bCombat's soldier takes with what the animation itself takes. The difference is waste that may be removed; what is left is a cost the decision must price. *Whether the animation lengths can be read from Arma's configuration is not yet confirmed.*
+- **Close the gap first, then adapt the decision** to what remains.
+- **Read the [closed prototypes](research/closed_contact_prototypes.md) again with the funnel** before repeating any of them.
+
+**What the line reopens.** None of this is commissioned. Each row needs the guards hops already have: one owner at a time, mission locks (`ANIM`, `PATH`, `MOVE`), a soldier who changes machine in mid-action, and a look that is right for other players.
+
+| Candidate | What happens today | Evidence | State |
+| --- | --- | --- | --- |
+| Leave the idle animation at once | From an AI idle animation every start took 1.8 to 2.3 s to the first half metre, from a ready stance 0.6 s. A soldier in contact could be kept ready, as a player is | [Hop probes](checkpoint_roadmap_2026_12.md), December 2026 | Taken as an engine fact, never challenged |
+| Get up from prone into the run | The hop waits until Arma has stood him up: 0.37 s a run, 22% of the deaths on a run | Close-contact study | Not tried. *Whether a direct transition exists must be probed* |
+| Start without the planner where a hop refuses | 1,748 of 4,481 runs fell back to `doMove` for "no room to blend": 0.45 s still against a hop's 0.27 s | Close-contact study | Hop coverage, not tried |
+| A gait for the wounded | Hops refuse a wounded man. He walks by `doMove`, and 53% of those runs end in his death | Close-contact study, `claude/wounded_cover_time` | Only his time limit was studied |
+| Crawling to cover that is very near | No prone gait exists. He gets up to run 3 m | None yet | Not tried |
+| Sprint on long open legs | The upright run is 3.9 m/s; a sprint was never used | [Movement study](research/movement_execution.md#not-tried) | Listed as not tried |
+| Skip the 0.6 to 1 s wait on walks not launched by fire | The wait remains | [Movement study](research/movement_execution.md#not-tried) | Listed as not tried |
+| Step over a low obstacle | A hop ends at one and hands back to the planner | `hop.sqf` | Not tried |
+| Turn the body to a perceived threat | Arma turns him. Immediate Return Fire is refused for a moving soldier whose shooter is more than 104° off | `suppression.sqf` | Not tried. Facing only, never aim |
+| Step out from cover that hides him, and back | Behind a wall that hides a standing man he sees nothing for 15 s of the minute | Close-contact study | Peeks exist; their reach here is not measured |
+| Fire during a driven run | Target handling is off while a hop runs | `hop.sqf` | Not tried. *Feasibility unknown* |
+| Finish the leg when an order replaces the run | 23% of runs are called off in the open | Close-contact study | A question of commitment, not of animation |
+
+Routes indoors, on bridges and piers remain limited by what the path checks can prove, not by the charter.
+
+**The decision side of the same study.** Answer Close Fire on `claude/close_contact` is one case of a wider comparison and is no longer a merge candidate by itself. Every position, the one he stands on included, has protection against the threats he perceives, a shot or none in a given stance, and a cost to reach it. How outnumbered he perceives himself to be sets the weight between protection and shot. Immediate Return Fire, Fight From Cover, the stance rules and a later move to better cover are parts of that one comparison, built separately.
 
 ### Movement fluidity
 
