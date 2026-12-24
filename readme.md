@@ -109,6 +109,16 @@ Turn on **Enable Debug Logging**, turn off **Mirror Debug to Chat** and enter a 
 
 For a private playtest, enable **Developer Visual Overlays**. The map can show both sides. Above nearby soldiers, `sup` shows suppression, `alert` shows alertness and `decide` shows the latest cover choice. For example, `decide press` means the soldier chose to carry on.
 
+The overlay also draws where a soldier is going:
+
+| Line | Meaning |
+| --- | --- |
+| Solid | A run bCombat steers itself, with every bend. The marker says `hop` for a short one and `direct route` for a long one round obstacles |
+| Dashed | The path Arma planned for him: `cover`, `move` or `attack`. In combat Arma plans about 25 m at a time |
+| Faint, straight, dashed | The way on from the end of a path, or the direction to the destination when no path is known. He will not walk this line |
+
+The marker shows the metres left along the path, and the straight distance where there is none. Soldiers who keep step with their leader have no path. One who was already walking when you switched the overlay on, or came within 150 m, gets his when Arma next plans.
+
 To trace a move, follow one soldier's `L70` entries. A `requested` entry records the decision to try for cover. Look for `moving` and then `arrived`, `holding` or `abandoned` to see what happened. A later `released` entry can tell you why the soldier left.
 
 When reporting a problem, include the version, game mode, other AI mods, settings you changed, orders in effect and a short log excerpt around the event. Return **Debug Levels** to `0` after testing.
