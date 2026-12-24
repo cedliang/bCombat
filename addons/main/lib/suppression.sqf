@@ -298,6 +298,8 @@ bcombat_fnc_cover_dispatch = {
 	private _trigger = _s get "trigger";
 	private _position = _cover select 0;
 	private _asl = AGLToASL _position;
+	// Out of his corner he has his cover a step away (lib/corner.sqf).
+	if ((_s get "incoming") && { ([_unit] + (_s get "anchor")) call bcombat_fnc_corner_duck }) exitWith { "" };
 	if !([_unit, _position] call bcombat_fnc_can_move_to_cover
 		&& { [_unit, _priority] call bcombat_fnc_owner_may_act }
 		&& { !([group _unit, _asl] call bcombat_fnc_cover_is_reserved) }
@@ -326,6 +328,7 @@ bcombat_fnc_cover_dispatch_reason = {
 		case (!([_unit, _s get "priority"] call bcombat_fnc_owner_may_act)): { "may not act" };
 		case ([group _unit, _asl] call bcombat_fnc_cover_is_reserved): { "place reserved" };
 		case ([_asl, _unit] call bcombat_fnc_cover_is_occupied): { "place occupied" };
+		case (([_unit] call bcombat_fnc_corner_state) == "back"): { "back to his corner" };
 		default { "task refused" };
 	}
 };
