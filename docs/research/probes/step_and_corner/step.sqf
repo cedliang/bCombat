@@ -2,7 +2,8 @@
 // under a stop order with his rifle up. Each lane: one soldier, one mark SC_dists metres away at one of SC_bearings from
 // the way he faces (to his right is positive), which he is to face again afterwards. With SC_turns he then goes back to
 // where he stood and out again, that many times. Afterwards MOVE is his again for two seconds: does anything pull him?
-// SC_classes are the soldiers (a machine gunner, a man with a launcher on his back), SC_gait "walk" or "tac".
+// SC_classes are the soldiers (a machine gunner, a man with a launcher on his back), SC_gait "walk" or "tac", SC_stopBy
+// "move" or "switch" (how the tool stops the stride).
 // Records, read by read.py:
 //   T <n> stance bearing metres rep class metres-from-(1000,1000) | the first leg | pulled m, turned deg | anim, frames, longest frame s
 //   D <n> every leg, where there are several
@@ -18,6 +19,7 @@ if (isNil "SC_classes") then { SC_classes = ["B_Soldier_F"]; };
 if (isNil "SC_turns") then { SC_turns = 0; };
 if (isNil "SC_gait") then { SC_gait = "walk"; };
 if (isNil "SC_again") then { SC_again = 1; };
+if (isNil "SC_stopBy") then { SC_stopBy = "move"; };
 if (isNil "SC_origin") then { SC_origin = [1000, 1000, 0]; };
 call compile preprocessFileLineNumbers "sc_tool.sqf";
 private _cells = [];
@@ -32,7 +34,7 @@ private _cells = [];
 	} forEach SC_classes;
 } forEach SC_stances;
 _cells = _cells select { ((_x select 3) mod SC_missions) == (SC_mission mod SC_missions) };
-["PANEL step cells=%1 reps=%2 turns=%3 gait=%4 origin=%5", count _cells, SC_reps, SC_turns, SC_gait, SC_origin] call SC_log;
+["PANEL step cells=%1 reps=%2 turns=%3 gait=%4 origin=%5 stopBy=%6", count _cells, SC_reps, SC_turns, SC_gait, SC_origin, SC_stopBy] call SC_log;
 
 private _make = {
 	params ["_cell", "_at", "_n"];
@@ -80,7 +82,7 @@ private _tick = {
 			_rec set ["home", _home];
 			_rec set ["mark", _mark];
 			_rec set ["facing", getDir _u];
-			_rec set ["step", [_u, _mark, getDir _u, createHashMapFromArray [["gait", SC_gait], ["again", SC_again]]] call SCT_step_start];
+			_rec set ["step", [_u, _mark, getDir _u, createHashMapFromArray [["gait", SC_gait], ["again", SC_again], ["stopBy", SC_stopBy]]] call SCT_step_start];
 			_rec set ["phase", 1];
 		};
 		case 1: {
@@ -100,7 +102,7 @@ private _tick = {
 			if (time - (_rec get "paused") < 0.5) exitWith {};
 			private _left = _rec get "left";
 			_rec set ["left", _left - 1];
-			_rec set ["step", [_u, [_rec get "mark", _rec get "home"] select (_left mod 2 == 0), _rec get "facing", createHashMapFromArray [["gait", SC_gait], ["again", SC_again]]] call SCT_step_start];
+			_rec set ["step", [_u, [_rec get "mark", _rec get "home"] select (_left mod 2 == 0), _rec get "facing", createHashMapFromArray [["gait", SC_gait], ["again", SC_again], ["stopBy", SC_stopBy]]] call SCT_step_start];
 			_rec set ["phase", 1];
 		};
 		case 2: {

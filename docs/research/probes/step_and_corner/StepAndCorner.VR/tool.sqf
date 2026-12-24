@@ -11,6 +11,8 @@
 // - A stop asked for before the stride shows cancels the stride, or lets it make its first jump only.
 // - He does not fire while a stride plays that was asked for by script, in any gait. He fires again about 0.7 s after the
 //   stop was asked for.
+// - A stop given with switchMove takes hold in the same frame and he goes no further. The other machines see it. His pose
+//   changes without a passage, which is for an eye to judge: the option "stopBy" chooses.
 // - One playMoveNow plays one cycle of the stride and then stops by itself: 1.6 m for the kneeling walk sideways, 2.9 m
 //   for the standing one, 0.6 m for the crawl.
 //
@@ -72,18 +74,21 @@ SCT_runOn = createHashMapFromArray [["stand frame", 0.2], ["stand near", 0.19], 
 	["prone frame", 0.4], ["prone near", 0.4], ["prone far", 0.4]];
 SCT_gap_class = { params ["_gap", "_stance"]; _stance + " " + (if (_gap < 0.06) then { "frame" } else { ["far", "near"] select (_gap < 0.15) }) };
 
-// The stance his animation shows, if it is the rifle stop of one: "stand", "kneel", "prone", else "".
+// The stance his animation shows, if it is the rifle stop of one: "stand", "kneel", "prone", else "". With _leaned a settled lean
+// counts as its stance: a stride can be asked for straight out of it.
 SCT_stance = {
-	params ["_unit"];
+	params ["_unit", ["_leaned", false]];
 	private _a = toLowerANSI (animationState _unit);
 	private _found = "";
 	{ if (_y == _a) exitWith { _found = _x; }; } forEach SCT_stops;
+	if (_leaned && { _found == "" }) then { { if ((_y get "R") select 1 == _a || { (_y get "L") select 1 == _a }) exitWith { _found = _x; }; } forEach SCT_leans; };
 	_found
 };
 
 // Why this soldier may not be driven now, "" if he may. A played animation ignores every lock a mission can set, so the
 // tool reads them itself. _command is the order he must be under, or an array of those he may be under: the caller's own,
-// a hold's STOP as a rule. "" asks for none.
+// a hold's STOP as a rule. "" asks for none. A feature the caller has switched off itself stands in the soldier's variable
+// "SCT_own" and does not count.
 SCT_order_ok = {
 	params ["_unit", "_command"];
 	_command isEqualTo "" || { if (_command isEqualType []) then { currentCommand _unit in _command } else { currentCommand _unit == _command } }
@@ -96,7 +101,8 @@ SCT_locked = {
 	if !(lifeState _unit in ["HEALTHY", "INJURED"]) exitWith { "incapacitated" };
 	if (captive _unit) exitWith { "captive" };
 	private _why = "";
-	{ if !(_unit checkAIFeature _x) exitWith { _why = _x + " locked"; }; } forEach ["MOVE", "PATH", "ANIM"];
+	private _own = _unit getVariable ["SCT_own", []];
+	{ if !(_unit checkAIFeature _x || { _x in _own }) exitWith { _why = _x + " locked"; }; } forEach ["MOVE", "PATH", "ANIM"];
 	if (_why != "") exitWith { _why };
 	if ((getForcedSpeed _unit) == 0) exitWith { "speed zero" };
 	if !([_unit, _command] call SCT_order_ok) exitWith { "order " + currentCommand _unit };
@@ -202,7 +208,7 @@ SCT_step_plan = {
 	private _plan = createHashMapFromArray [["why", ""], ["mark", _markASL], ["at", time]];
 	private _why = [_unit, _command] call SCT_locked;
 	if (_why != "") exitWith { _plan set ["why", _why]; _plan };
-	private _stance = [_unit] call SCT_stance;
+	private _stance = [_unit, true] call SCT_stance;
 	if (_stance == "") exitWith { _plan set ["why", "pose"]; _plan };
 	private _missionStance = toLowerANSI (unitPos _unit);
 	if !(_missionStance in ["auto", ["up", "middle", "down"] select (["stand", "kneel", "prone"] find _stance)]) exitWith { _plan set ["why", "mission stance"]; _plan };
@@ -244,7 +250,14 @@ SCT_step_eh = -1;
 
 // Starts the step of a plan and returns its record. The plan is made again if it is older than half a second or he has
 // moved. _options: "command" (the order he must stay under, default "STOP"), "gait", "boxes", "turnBack" (face _facing
-// again afterwards, default true), "again" (how often a step that missed its mark is taken once more, default 1).
+// again afterwards, default true), "again" (how often a step that missed its mark is taken once more, default 1), "stopBy"
+// ("move" for playMoveNow of the stop, "switch" for switchMove of it, default SCT_stop_by).
+if (isNil "SCT_stop_by") then { SCT_stop_by = "move"; };
+SCT_ask_stop = {
+	params ["_unit", "_rec"];
+	private _stop = (_rec get "plan") get "stop";
+	if ((_rec get "stopBy") == "switch") then { _unit switchMove _stop; } else { _unit playMoveNow _stop; };
+};
 SCT_step_start = {
 	params ["_unit", "_markASL", ["_facing", -1], ["_options", createHashMap]];
 	private _command = _options getOrDefault ["command", "STOP"];
@@ -254,7 +267,7 @@ SCT_step_start = {
 		["pos", getPosASL _unit], ["jump", 0], ["jumps", 0], ["jumpAt", -1], ["stops", 0], ["stopAt", -1], ["orderAt", -1], ["shownAt", -1],
 		["firstAt", -1], ["restAt", -1], ["orders", 0], ["stillAt", time], ["turnAt", time], ["moveOff", false], ["gap", _plan getOrDefault ["gap", 0.2]],
 		["stopPos", []], ["stopOnJump", false], ["stopShown", -1], ["again", _options getOrDefault ["again", 1]], ["gait", _options getOrDefault ["gait", "walk"]],
-		["boxes", _options getOrDefault ["boxes", true]]];
+		["boxes", _options getOrDefault ["boxes", true]], ["stopBy", _options getOrDefault ["stopBy", SCT_stop_by]]];
 	if ((_plan get "why") != "") exitWith { _rec set ["end", time]; _rec };
 	_unit setVariable ["SCT_step", _rec];
 	SCT_steps pushBack _rec;
@@ -286,7 +299,7 @@ SCT_step_end = {
 		_rec set ["moved", _at distance2D (_rec get "from")];
 		// What this step showed is kept for the next: the interval between his moves, and how far the stride ran on.
 		if ((_rec get "jumps") >= 2 && { (_rec get "stopOnJump") }) then { _unit setVariable ["SCT_gap", [_rec get "gap", time]]; };
-		if ((_rec get "stopOnJump") && { _result == "arrived" }) then {
+		if ((_rec get "stopOnJump") && { _result == "arrived" } && { (_rec get "stopBy") != "switch" }) then {
 			private _class = [_rec get "gap", (_rec get "plan") get "stance"] call SCT_gap_class;
 			private _ran = ((_at distance2D (_rec get "stopPos")) / ((_rec get "plan") get "speed")) min 0.8;
 			_rec set ["ranOn", _ran];
@@ -333,7 +346,7 @@ SCT_steps_tick = {
 		// A lock or an order that came while he steps ends the step at once.
 		if (_state in ["wait", "go"] && { (_rec get "stopAt") < 0 } && { isNil { _rec get "abort" } }) then {
 			private _why = "";
-			{ if !(_unit checkAIFeature _x) exitWith { _why = _x + " locked"; }; } forEach ["PATH", "ANIM"];
+			{ if !(_unit checkAIFeature _x || { _x in (_unit getVariable ["SCT_own", []]) }) exitWith { _why = _x + " locked"; }; } forEach ["PATH", "ANIM"];
 			if (_why == "" && { !([_unit, _rec get "command"] call SCT_order_ok) }) then { _why = "order " + currentCommand _unit; };
 			if (_why == "" && { captive _unit || { !(lifeState _unit in ["HEALTHY", "INJURED"]) } || { isPlayer _unit } }) then { _why = "not ours"; };
 			if (_why != "") then { _rec set ["abort", _why]; };
@@ -360,8 +373,8 @@ SCT_steps_tick = {
 					_rec set ["state", "go"];
 					// A mark one jump away or nearer: the stop now lets him make the first jump only.
 					private _left = _pos distance2D (_rec get "mark");
-					if (!isNil { _rec get "abort" } || { _left <= 1.5 * (_plan get "gap") * (_plan get "speed") }) then {
-						_unit playMoveNow (_plan get "stop");
+					if (!isNil { _rec get "abort" } || { (_rec get "stopBy") != "switch" && { _left <= 1.5 * (_plan get "gap") * (_plan get "speed") } }) then {
+						[_unit, _rec] call SCT_ask_stop;
 						_rec set ["stopAt", _now];
 						_rec set ["stopPos", _pos];
 						_rec set ["stops", 1];
@@ -371,7 +384,7 @@ SCT_steps_tick = {
 					// Whatever ends a step, he is turned back to the way he faced before it is handed back.
 					if ((_rec get "orders") >= 2 || { !isNil { _rec get "abort" } }) exitWith {
 						if (isNil { _rec get "abort" }) then { _rec set ["abort", "no start"]; };
-						_unit playMoveNow (_plan get "stop");
+						[_unit, _rec] call SCT_ask_stop;
 						_rec set ["state", "face"];
 						_rec set ["turnAt", _now];
 					};
@@ -392,12 +405,12 @@ SCT_steps_tick = {
 					private _ask = !isNil { _rec get "abort" };
 					// Asked for in the frame of a jump, when what the stride still runs on would carry him to within half a
 					// jump of the mark.
-					private _ranOn = (SCT_runOn get ([_rec get "gap", _plan get "stance"] call SCT_gap_class)) * (_plan get "speed");
+					private _ranOn = if ((_rec get "stopBy") == "switch") then { 0 } else { (SCT_runOn get ([_rec get "gap", _plan get "stance"] call SCT_gap_class)) * (_plan get "speed") };
 					if (_jumped && { _left <= _ranOn + 0.5 * _jump }) then { _ask = true; _rec set ["stopOnJump", true]; };
 					// Between two updates only when he is past the mark already, or the stride has run for too long.
 					if (_left <= 0 || { _now - (_rec get "orderAt") > 2 + (_plan get "dist") / (_plan get "speed") * 1.5 }) then { _ask = true; };
 					if (_ask) then {
-						_unit playMoveNow (_plan get "stop");
+						[_unit, _rec] call SCT_ask_stop;
 						_rec set ["stopAt", _now];
 						_rec set ["stopPos", _pos];
 						_rec set ["stops", 1];
@@ -415,13 +428,15 @@ SCT_steps_tick = {
 				} else {
 					// The stop is asked for. It shows within two updates; if it does not, it is asked for once more.
 					if (_anim != (_plan get "stop") && { _now - _stopAt > 0.45 * (_rec get "stops") } && { (_rec get "stops") < 4 }) then {
-						_unit playMoveNow (_plan get "stop");
+						[_unit, _rec] call SCT_ask_stop;
 						_rec set ["stops", (_rec get "stops") + 1];
 					};
 					// His place follows his animation by one of the engine's moves: the last jump can come after the stop
 					// shows. He is at rest when the stop has shown and he has stood still for more than one interval since.
 					if (_anim == (_plan get "stop") && { (_rec get "stopShown") < 0 }) then { _rec set ["stopShown", _now]; };
-					if ((_rec get "stopShown") >= 0 && { _now - ((_rec get "stillAt") max (_rec get "stopShown")) > 1.3 * (_rec get "gap") + 0.04 }) then {
+					// After a switchMove nothing more comes.
+					private _wait = if ((_rec get "stopBy") == "switch") then { 0 } else { 1.3 * (_rec get "gap") + 0.04 };
+					if ((_rec get "stopShown") >= 0 && { _now - ((_rec get "stillAt") max (_rec get "stopShown")) >= _wait }) then {
 						_rec set ["restAt", (_rec get "stillAt") max (_rec get "stopShown")];
 						_rec set ["state", "face"];
 						_rec set ["turnAt", _now];

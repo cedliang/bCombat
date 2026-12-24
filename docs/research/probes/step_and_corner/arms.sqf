@@ -6,15 +6,24 @@
 //            lean setting is on. Only in a run with bCombat loaded, which is made to act with no player near.
 //   "lean"   the prototype's routine, a turn by the lean every SC_rest seconds
 //   "step"   the same by a step out
+//            each may carry "+switch" (the tool stops a stride with switchMove) and one of the ways of keeping him at the corner
+//            in RED, "+yellow", "+pulse" ... (corner.sqf, SCR_keep_begin)
+// kind "corner", "wall"; "crate" the corner with a container where he would come out; "crateE" the same container with the enemy
+// on its other side; "jog" the step in a wall. His squad SC_squad is "solo" or "led" (a leader 25 m behind who takes no part).
 // know "seen" he knows what he saw; "told" the mission also tells him every three seconds where the enemy is.
 // enemy "quiet" does nothing; "firing" fights back, and the soldier cannot be hurt either: his hits are counted.
 // Records:
 //   A <n> kind mirror stance arm enemy know rep | the corner offered: kind, side, m to its anchor, or what is missing | turns begun, done
 //     | rounds, hits, s to the first round, s to the first hit | hits taken | where he ends: m from the anchor, his order, anim
-//     | how the routine ended | most he knows of another lane's enemy
+//     | how the routine ended | most he knows of another lane's enemy | s until his order was another than STOP, s he stood more than
+//     1.5 m from the anchor, farthest from it, how often the routine had to act to keep him | 8 s after the routine or the lane
+//     ended: m from the anchor, his order, his own combat mode
+//   Y <n> the routine's turns: method, s from the start of the routine, s until out, s until the first round, rounds, s until the word back,
+//     why it came, s from it until at the anchor, m from it, degrees off his facing
 //   R <n> rounds: t from the frame the cover appeared, 1 if it struck the enemy
-//   E <n> what the enemy could hit: t, cells of 63, of them head
+//   E <n> what the enemy could hit: t, cells of 63, of them head, m he stood from the anchor
 //   U <n> the routine's funnel: t, what
+//   K <n> grenades: t, "threw <magazine>" or what burst near him, how much of him it would have taken
 call compile preprocessFileLineNumbers "sc_tool.sqf";
 call compile preprocessFileLineNumbers "sc_corner.sqf";
 if (isNil "SC_reps") then { SC_reps = 3; };
@@ -31,6 +40,9 @@ if (isNil "SC_rest") then { SC_rest = 4; };
 if (isNil "SC_window") then { SC_window = 5; };
 if (isNil "SC_mode") then { SC_mode = "YELLOW"; };
 if (isNil "SC_perWave") then { SC_perWave = 48; };
+if (isNil "SC_squad") then { SC_squad = "solo"; };
+// Where he stands and where his enemy is, by kind, in the lane's frame. Behind the crate the place is the one the recogniser gives.
+SC_places = createHashMapFromArray [["crateE", [-1.09, -2.26, "E"]], ["jog", [0.6, -0.3, "W"]]];
 if (SC_mod) then {
 	// bCombat stands down far from every player. Here there is none.
 	bcombat_degradation_distance = -1;
@@ -55,14 +67,16 @@ private _cells = [];
 	} forEach SC_mirrors;
 } forEach SC_kinds;
 _cells = _cells select { ((_x select 6) mod SC_missions) == (SC_mission mod SC_missions) };
-["PANEL arms cells=%1 reps=%2 range=%3 time=%4 rest=%5 window=%6 mode=%7 mod=%8 lean=%9 inside=%10 standoff=%11", count _cells, SC_reps, SC_range, SC_time, SC_rest, SC_window, SC_mode,
-	SC_mod, SC_lean, SCC_inside, SCC_standoff] call SC_log;
+["PANEL arms cells=%1 reps=%2 range=%3 time=%4 rest=%5 window=%6 mode=%7 mod=%8 lean=%9 spots=%10 standoff=%11 squad=%12", count _cells, SC_reps, SC_range, SC_time, SC_rest, SC_window, SC_mode,
+	SC_mod, SC_lean, toArray SCC_spots, SCC_standoff, SC_squad] call SC_log;
 SC_enemiesAll = [];
 
 SC_fired = {
 	params ["_u"];
 	private _rec = _u getVariable "SC_rec";
 	if (isNil "_rec") exitWith {};
+	// A grenade is no round. What he threw, and what burst near him, has rows of its own.
+	if ((_this select 1) == "Throw") exitWith { (_rec get "bangs") pushBack [time, "threw " + (_this select 5), 0]; };
 	private _shot = [time, 0];
 	(_rec get "shots") pushBack _shot;
 	_u setAmmo [_this select 1, 30];
@@ -81,11 +95,20 @@ private _make = {
 	// The lane's frame without its things: they come when he has seen the enemy.
 	private _lane = ["open", _at, _mirror] call SCL_build;
 	_lane set ["kind", _kind];
-	[_lane, SC_range] call SCL_screen;
+	(SC_places getOrDefault [_kind, [-(([_stance, _mirror] call SCC_spot) select 0), -SCC_standoff, "N"]]) params ["_ax", "_ay", "_side"];
+	[_lane, SC_range, _side] call SCL_screen;
 	SC_things append (_lane get "things");
-	private _anchor = [_lane, -SCC_inside, -SCC_standoff] call SCL_at;
-	private _where = [_lane, "N", SC_range] call SCL_threat;
+	private _anchor = [_lane, _ax, _ay] call SCL_at;
+	private _where = [_lane, _side, SC_range] call SCL_threat;
 	private _u = [ASLToATL _anchor, _anchor getDir _where, _stance, "BLUE"] call SC_soldier;
+	if (SC_squad == "led") then {
+		private _lead = [ASLToATL ([_lane, -3, -12] call SCL_at), 0, "kneel", "BLUE"] call SC_soldier;
+		{ _lead disableAI _x; } forEach ["PATH", "TARGET", "AUTOTARGET"];
+		[_u] joinSilent (group _lead);
+		(group _lead) selectLeader _lead;
+		doStop _u;
+		SC_units pushBack _lead;
+	};
 	if (SC_mod) then {
 		_u setUnitPos "AUTO";
 		_u setUnitPosWeak (["Middle", "Up"] select (_stance == "stand"));
@@ -101,8 +124,14 @@ private _make = {
 	_e disableAI "PATH";
 	(group _e) setBehaviourStrong "COMBAT";
 	(group _e) setCombatMode "BLUE";
+	// Nobody can die in a lane: what would have hurt him is counted.
+	_u allowDamage false;
+	_u addEventHandler ["Explosion", {
+		params ["_who", "_damage", "_source"];
+		private _r = _who getVariable "SC_rec";
+		if (!isNil "_r") then { (_r get "bangs") pushBack [time, "burst of " + (["another", "his own"] select (_source == _who || { isNull _source })), _damage]; };
+	}];
 	if (_enemy == "quiet") then { { _e disableAI _x; } forEach ["MOVE", "TARGET", "AUTOTARGET", "FSM", "COVER", "SUPPRESSION"]; } else {
-		_u allowDamage false;
 		_e addEventHandler ["Fired", { (_this select 0) setAmmo [_this select 1, 30]; }];
 	};
 	// Smoke would hide the one from the other for the rest of the lane.
@@ -110,7 +139,8 @@ private _make = {
 	SC_units append [_u, _e];
 	SC_enemiesAll pushBack _e;
 	private _rec = createHashMapFromArray [["u", _u], ["e", _e], ["n", _n], ["cell", _cell], ["phase", 0], ["born", time], ["shots", []], ["lane", _lane], ["anchor", _anchor],
-		["seen", []], ["taken", 0], ["sample", 0], ["told", 0], ["offer", "-"], ["routine", "-"], ["funnel", []], ["begun", 0], ["turns", 0], ["at", _at], ["mirror", _mirror]];
+		["seen", []], ["taken", 0], ["sample", 0], ["told", 0], ["offer", "-"], ["routine", "-"], ["funnel", []], ["begun", 0], ["turns", 0], ["at", _at], ["mirror", _mirror],
+		["bangs", []], ["leftStop", -1], ["away", 0], ["farthest", 0]];
 	_u setVariable ["SC_rec", _rec];
 	_u addEventHandler ["Fired", { _this call SC_fired }];
 	_e addEventHandler ["HitPart", { (_this select 0) call SC_struck }];
@@ -128,8 +158,14 @@ private _tick = {
 	if (_phase >= 1 && { time - (_rec get "sample") >= 0.4 }) then {
 		_rec set ["sample", time];
 		([_u, eyePos _e, _e] call SCO_cells) params ["_cells", "_head"];
-		(_rec get "seen") pushBack (format ["%1,%2,%3", (time - (_rec get "t0")) toFixed 2, _cells, _head]);
+		private _d = _u distance2D (_rec get "anchor");
+		if (_phase < 3) then {
+			(_rec get "seen") pushBack (format ["%1,%2,%3,%4", (time - (_rec get "t0")) toFixed 2, _cells, _head, _d toFixed 2]);
+			if (_d > 1.5) then { _rec set ["away", (_rec get "away") + 0.4]; };
+			_rec set ["farthest", (_rec get "farthest") max _d];
+		};
 	};
+	if (_phase in [1, 2] && { (_rec get "leftStop") < 0 } && { currentCommand _u != "STOP" }) then { _rec set ["leftStop", time - (_rec get "t0")]; };
 	switch (_phase) do {
 		// He has seen the enemy himself for three seconds, in the stop of his stance.
 		case 0: {
@@ -140,13 +176,16 @@ private _tick = {
 			};
 			if (time - (_rec getOrDefault ["since", time]) < 3) exitWith {};
 			// The cover, the leave to fire and the arm, in one frame.
-			private _lane = [_kind, _rec get "at", _mirror] call SCL_build;
+			private _lane = [[_kind, "crate"] select (_kind == "crateE"), _rec get "at", _mirror] call SCL_build;
 			SC_things append (_lane get "things");
 			_rec set ["lane", _lane];
 			_rec set ["t0", time];
 			(group _u) setCombatMode SC_mode;
 			if (_enemy == "firing") then { (group _e) setCombatMode "RED"; };
-			switch (_arm) do {
+			(_arm splitString "+") params ["_method"];
+			private _extra = (_arm splitString "+") select [1, 9];
+			_rec set ["method", _method];
+			switch (_method) do {
 				case "mod": {
 					private _epoch = ([group _u] call bcombat_fnc_group_halt_state) select 1;
 					private _at = getPosATL _u;
@@ -166,7 +205,8 @@ private _tick = {
 						_rec set ["offer", format ["none: %1", (_all apply { _x get "why" }) joinString ", "]];
 					} else {
 						_rec set ["offer", format ["%1 %2 %3", _offer get "kind", _offer get "side", (_offer get "reach") toFixed 2]];
-						_rec set ["scr", [_u, _offer] call SCR_begin];
+						private _keeps = _extra - ["switch"];
+						_rec set ["scr", [_u, _offer, createHashMapFromArray [["keep", _keeps param [0, "none"]], ["stopBy", ["move", "switch"] select ("switch" in _extra)]]] call SCR_begin];
 						_rec set ["restFrom", time];
 					};
 				};
@@ -179,15 +219,25 @@ private _tick = {
 				if ((_scr get "result") != "") exitWith {};
 				if ((_scr get "state") == "hold") then {
 					if (isNil { _rec get "restFrom" }) then { _rec set ["restFrom", time]; };
-					if (time - (_rec get "restFrom") >= SC_rest && { [_u, _arm, SC_window] call SCR_turn }) then { _rec set ["restFrom", nil]; };
+					// Where he believes the enemy now is asked before every turn.
+					if (time - (_rec get "restFrom") >= SC_rest && { ([_u, _rec get "method", SC_window, (_u targetKnowledge _e) select 6] call SCR_turn) == "" }) then { _rec set ["restFrom", nil]; };
 				};
 			};
 			if (time - (_rec get "t0") > SC_time) then {
-				if (!isNil "_scr" && { (_scr get "result") == "" }) then { [_u, "time"] call SCR_stop; _rec set ["phase", 2]; _rec set ["closing", time]; } else { _rec set ["done", true]; };
+				if (!isNil "_scr" && { (_scr get "result") == "" }) then { [_u, "time"] call SCR_stop; _rec set ["phase", 2]; _rec set ["closing", time]; } else { _rec set ["phase", 3]; };
 			};
 		};
 		// The routine is told to stop, and is given three seconds to be behind cover.
-		case 2: { if (((_rec get "scr") get "result") != "" || { time - (_rec get "closing") > 4 }) then { _rec set ["done", true]; }; };
+		case 2: { if (((_rec get "scr") get "result") != "" || { time - (_rec get "closing") > 4 }) then { _rec set ["phase", 3]; }; };
+		case 3: {
+			if (isNil { _rec get "endAt" }) exitWith {
+				_rec set ["endAt", time];
+				_rec set ["last", format ["%1 %2 %3", (_u distance2D (_rec get "anchor")) toFixed 2, [currentCommand _u, "none"] select (currentCommand _u == ""), animationState _u]];
+			};
+			if (time - (_rec get "endAt") < 8) exitWith {};
+			_rec set ["later", format ["%1 %2 %3", (_u distance2D (_rec get "anchor")) toFixed 2, [currentCommand _u, "none"] select (currentCommand _u == ""), unitCombatMode _u]];
+			_rec set ["done", true];
+		};
 	};
 };
 
@@ -200,23 +250,26 @@ private _report = {
 	{ if (_x != _e) then { _cross = _cross max (_u knowsAbout _x); }; } forEach SC_enemiesAll;
 	if (isNil { _rec get "t0" }) exitWith { ["NOT %1 %2 %3 %4 %5 %6 %7 %8 | %9", _rec get "n", _kind, _mirror, _stance, _arm, _enemy, _know, _rep, _rec get "routine"] call SC_log; };
 	private _t0 = _rec get "t0";
-	private _shots = (_rec get "shots") select { (_x select 0) >= _t0 };
+	private _shots = (_rec get "shots") select { (_x select 0) >= _t0 && { (_x select 0) <= (_rec getOrDefault ["endAt", 1e9]) } };
 	private _hits = _shots select { (_x select 1) > 0 };
 	private _scr = _rec get "scr";
 	private _turns = [0, 0];
 	if (!isNil "_scr") then {
 		_turns = [_scr get "begun", _scr get "turns"];
 		_rec set ["routine", [_scr get "result", "running in " + (_scr get "state")] select ((_scr get "result") == "")];
+		[format ["Y %1", _rec get "n"], (_scr get "log") apply { (_x apply { if (_x isEqualType 0) then { _x toFixed 2 } else { _x } }) joinString "," }, 8] call SC_rows;
 		[format ["U %1", _rec get "n"], (_scr get "funnel") apply { format ["%1,%2", (_x select 0) toFixed 2, _x select 1] }, 12] call SC_rows;
 	};
-	["A %1 %2 %3 %4 %5 %6 %7 %8 | %9 | %10 | %11 | %12 | %13 | %14 | %15", _rec get "n", _kind, _mirror, _stance, _arm, _enemy, _know, _rep, _rec get "offer", _turns joinString " ",
+	["A %1 %2 %3 %4 %5 %6 %7 %8 | %9 | %10 | %11 | %12 | %13 | %14 | %15 | %16 | %17", _rec get "n", _kind, _mirror, _stance, _arm, _enemy, _know, _rep, _rec get "offer", _turns joinString " ",
 		format ["%1 %2 %3 %4", count _shots, count _hits, if (_shots isEqualTo []) then { -1 } else { (((_shots select 0) select 0) - _t0) toFixed 2 },
 			if (_hits isEqualTo []) then { -1 } else { (((_hits select 0) select 0) - _t0) toFixed 2 }],
-		_rec get "taken", format ["%1 %2 %3", ((getPosASL _u) distance2D (_rec get "anchor")) toFixed 2, [currentCommand _u, "none"] select (currentCommand _u == ""), animationState _u],
-		_rec get "routine", _cross toFixed 2] call SC_log;
+		_rec get "taken", _rec getOrDefault ["last", "- - unfinished"], _rec get "routine", _cross toFixed 2,
+		format ["%1 %2 %3 %4", (_rec get "leftStop") toFixed 2, (_rec get "away") toFixed 1, (_rec get "farthest") toFixed 2, if (isNil "_scr") then { 0 } else { _scr get "kept" }],
+		_rec getOrDefault ["later", "- - -"]] call SC_log;
+	[format ["K %1", _rec get "n"], (_rec get "bangs") apply { format ["%1,%2,%3", ((_x select 0) - _t0) toFixed 2, _x select 1, (_x select 2) toFixed 2] }, 8] call SC_rows;
 	[format ["R %1", _rec get "n"], _shots apply { format ["%1,%2", ((_x select 0) - _t0) toFixed 2, _x select 1] }] call SC_rows;
 	[format ["E %1", _rec get "n"], _rec get "seen"] call SC_rows;
 };
 
-[_cells, SC_perWave, 300, 24, _make, _tick, _report, 45 + SC_time, [400, 400, 0]] call SC_waves;
+[_cells, SC_perWave, 300, 24, _make, _tick, _report, 55 + SC_time, [400, 400, 0]] call SC_waves;
 true

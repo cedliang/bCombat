@@ -7,6 +7,11 @@
     python3 -I docs/research/probes/step_and_corner/read.py guards DIR [DIR ...]
     python3 -I docs/research/probes/step_and_corner/read.py lean DIR [DIR ...]
     python3 -I docs/research/probes/step_and_corner/read.py resight DIR [DIR ...] [--by method,aid,hide,enemy]
+    python3 -I docs/research/probes/step_and_corner/read.py seat DIR [DIR ...]
+    python3 -I docs/research/probes/step_and_corner/read.py bodies DIR [DIR ...]
+    python3 -I docs/research/probes/step_and_corner/read.py leanwall DIR [DIR ...]
+    python3 -I docs/research/probes/step_and_corner/read.py arms DIR [DIR ...] [--by arm,enemy,know,kind,side,stance,mode,squad]
+    python3 -I docs/research/probes/step_and_corner/read.py detect DIR [DIR ...]
     python3 -I docs/research/probes/step_and_corner/read.py clock DIR [DIR ...]
 
 Each DIR holds the .rpt files run.py wrote: a first line of JSON about the mission, then the server's log.
@@ -404,12 +409,13 @@ def resight_trials(dirs):
             n = int(n)
             inside, face, mirror = (float(more[0]), float(more[1]), int(more[2])) if len(more) >= 3 else (None, None, 1)
             lst = lambda text: [v.strip().strip('"') for v in text.strip("[]").split(",")]
+            past = float(more[3]) if len(more) > 3 else None
             know = lst(parts[3])
             back = lst(parts[5])
             t_hidden, t_out, t_reached, t_back, t_done = marks.get(n, [-1] * 5)
             mine, cells = shots.get(n, []), seen.get(n, [])
             t = dict(meta=meta, clock=ck, ok=True, n=n, lane=lane, stance=stance, method=method, aid=aid, hide=float(hide), enemy=enemy, why=parts[8],
-                     inside=inside, face=face, side="R" if mirror > 0 else "L",
+                     inside=inside, face=face, out=past, side="R" if mirror > 0 else "L",
                      acquired=float(parts[1]), age=float(know[0]), believed=float(know[1]), target=know[2] == "true", knows=float(know[3]),
                      command=know[4] if len(know) > 4 else "?", taken=int(parts[6]), cross=float(parts[7]), back_error=float(back[1]), back_s=float(back[0]),
                      reach=float(parts[4]), came_out=t_out >= 0 and "no lean" not in parts[8] and "step in" not in parts[8])
@@ -458,6 +464,198 @@ def resight(args):
                          med([t.get("out_cells") for t in out], 0), med([t.get("first_exposed") for t in out]), med([t.get("exposed_s") for t in out], 1),
                          med([t.get("rehidden") for t in out]), med([t["taken"] for t in out], 0), span([t["back_error"] for t in out if t["back_error"] >= 0]),
                          "; ".join(f"{k} {v}" for k, v in wrong.items())]))
+
+
+# --- the same corner fought three ways --------------------------------------------------------------------------------------
+
+def rows_of(rows, kind, sep=";"):
+    """Rows of text by lane number, in order."""
+    out = defaultdict(list)
+    for k, rest in rows:
+        if k == kind:
+            n, _, body = rest.partition(" ")
+            out[int(n)] += [r.split(",") for r in body.split(sep) if r]
+    return out
+
+
+def arms_trials(dirs):
+    for meta, rows in missions(dirs):
+        ck = clock(meta, rows)
+        panel = next((rest for kind, rest in rows if kind == "PANEL"), "")
+        seen, turns, fired, bangs = paths(rows, "E"), rows_of(rows, "Y"), paths(rows, "R"), rows_of(rows, "K")
+        lean = "lean=true" in panel
+        mode = re.search(r"mode=(\w+)", panel)
+        squad = re.search(r"squad=(\w+)", panel)
+        for kind, rest in rows:
+            if kind == "NOT":
+                yield dict(ok=False, clock=ck, why=rest)
+            if kind != "A":
+                continue
+            p = [x.strip() for x in rest.split("|")]
+            n, lane, mirror, stance, arm, enemy, know, rep = p[0].split()
+            n = int(n)
+            begun, done = [int(v) for v in p[2].split()]
+            shots, hits, first, first_hit = [float(v) for v in p[3].split()]
+            end = p[5].split()
+            left, away, far, kept = [float(v) for v in p[8].split()]
+            later = p[9].split()
+            cells = seen.get(n, [])
+            # A round counts as blind when the samples on either side of it show nothing of him.
+            blind = 0
+            for shot in fired.get(n, []):
+                near = [c[1] for c in cells if abs(c[0] - shot[0]) <= 0.45]
+                blind += bool(near) and max(near) == 0
+            log = [dict(method=t[0], at=float(t[1]), out=float(t[2]), first=float(t[3]), rounds=int(float(t[4])), word=float(t[5]), why=t[6], back=float(t[7]),
+                        error=float(t[8]), facing=float(t[9])) for t in turns.get(n, []) if len(t) == 10]
+            yield dict(ok=True, clock=ck, n=n, kind=lane, side="R" if int(mirror) > 0 else "L", stance=stance, arm=arm + ("+lean setting" if lean and arm == "mod" else ""), enemy=enemy, know=know,
+                       mode=mode[1] if mode else "?", squad=squad[1] if squad else "?", offer=p[1], begun=begun, done=done, shots=int(shots), hits=int(hits), first=first, first_hit=first_hit,
+                       taken=int(p[4]), end_m=float(end[0]) if end[0] != "-" else None, end_order=end[1], ended=p[6], cross=float(p[7]), left=left, away=away, far=far, kept=int(kept),
+                       later_m=float(later[0]) if later[0] != "-" else None, later_order=later[1], later_mode=later[2],
+                       shown=sum(c[1] for c in cells) / len(cells) if cells else None, open_share=100 * sum(1 for c in cells if c[1] > 1) / len(cells) if cells else None,
+                       seconds=0.4 * len(cells), blind=blind, log=log,
+                       threw=sum(1 for b in bangs.get(n, []) if b[1].startswith("threw")), burst=sum(1 for b in bangs.get(n, []) if b[1].startswith("burst")),
+                       worst_burst=max((float(b[2]) for b in bangs.get(n, []) if b[1].startswith("burst")), default=0))
+
+
+def arms(args):
+    trials = list(arms_trials(args.dirs))
+    good = [t for t in trials if t["ok"]]
+    print(f"{len(trials)} lanes, {len(trials) - len(good)} never began; most a soldier knew of another lane's enemy: {max((t['cross'] for t in good), default=0):.2f}; "
+          f"missions that kept their clock: {sorted({t['clock']['ok'] for t in good if t['clock']})}")
+    never = defaultdict(int)
+    for t in trials:
+        if not t["ok"]:
+            head, _, why = t["why"].partition("|")
+            never[" ".join(head.split()[3:5]) + ":" + re.sub(r"[\d.]+", "", why)] += 1
+    for why, n in never.items():
+        print(f"  never began: {n} lanes, {why}")
+    keys = [k for k in args.by.split(",") if k]
+    groups = defaultdict(list)
+    for t in good:
+        groups[tuple(t[k] for k in keys)].append(t)
+    count = lambda vs: "; ".join(f"{k} {v}" for k, v in sorted(((k, vs.count(k)) for k in set(vs)), key=lambda kv: -kv[1]))
+    print("\t".join(keys + ["lanes", "offered", "turns begun, done a lane", "rounds a minute", "of them while nothing of him shows", "hits a minute", "lanes that hit", "first hit s", "cells shown, mean of the time", "% of the time shown",
+                            "hits taken a minute", "his order left STOP: lanes", "after s", "s more than 1.5 m off", "farthest m", "acts to keep him", "at the end: m off", "order", "ended", "8 s later: m off", "order", "mode", "grenades he threw", "lanes in which one burst by him", "its damage to him: worst"]))
+    for key, ts in sorted(groups.items()):
+        minutes = sum(t["seconds"] for t in ts) / 60 or 1
+        print("\t".join([str(v) for v in key] + [str(len(ts)), str(sum(1 for t in ts if t["offer"] not in ("-",) and not t["offer"].startswith("none"))),
+              f"{med([t['begun'] for t in ts], 0)}, {med([t['done'] for t in ts], 0)}", f"{sum(t['shots'] for t in ts) / minutes:.1f}", f"{sum(t['blind'] for t in ts) / minutes:.1f}", f"{sum(t['hits'] for t in ts) / minutes:.1f}",
+              f"{sum(1 for t in ts if t['hits'])}/{len(ts)}", span([t["first_hit"] for t in ts if t["first_hit"] >= 0], 1), med([t["shown"] for t in ts]), med([t["open_share"] for t in ts], 0),
+              f"{sum(t['taken'] for t in ts) / minutes:.1f}", str(sum(1 for t in ts if t["left"] >= 0)), med([t["left"] for t in ts if t["left"] >= 0], 1), med([t["away"] for t in ts], 1), span([t["far"] for t in ts], 1),
+              med([t["kept"] for t in ts], 0), span([t["end_m"] for t in ts]), count([t["end_order"] for t in ts]), count([re.sub(r"[\d.]+", "", t["ended"])[:24] for t in ts]),
+              med([t["later_m"] for t in ts]), count([t["later_order"] for t in ts]), count([t["later_mode"] for t in ts]),
+              str(sum(t["threw"] for t in ts)), str(sum(1 for t in ts if t["burst"])), f"{max(t['worst_burst'] for t in ts):.1f}"]))
+    offers = defaultdict(int)
+    for t in good:
+        if t["offer"] != "-":
+            offers[(t["kind"], re.sub(r" [\d.]+$", "", t["offer"]))] += 1
+    print("\noffers:", "; ".join(f"{k}: {o} {v}" for (k, o), v in sorted(offers.items())))
+    turns = defaultdict(list)
+    for t in good:
+        for i, turn in enumerate(t["log"]):
+            turns[tuple(t[k] for k in keys)].append(dict(turn, nth=i + 1))
+    if turns:
+        print("\nthe turns\n" + "\t".join(keys + ["turns", "s until out", "s until the first round", "turns without a round", "rounds", "s out until the word back", "why", "s from the word until at the anchor",
+                                                  "m from it: median", "worst", "of the tenth and later: median", "degrees off his facing: median", "worst"]))
+        for key, ts in sorted(turns.items()):
+            tenth = [t["error"] for t in ts if t["nth"] >= 10]
+            print("\t".join([str(v) for v in key] + [str(len(ts)), span([t["out"] for t in ts if t["out"] >= 0]), span([t["first"] for t in ts if t["first"] >= 0]), str(sum(1 for t in ts if t["first"] < 0)),
+                  med([t["rounds"] for t in ts], 0), med([t["word"] for t in ts], 1), count([t["why"] for t in ts]), span([t["back"] for t in ts]), med([t["error"] for t in ts], 3), fmt(max(t["error"] for t in ts)),
+                  med(tenth, 3), med([abs(t["facing"]) for t in ts], 1), fmt(max(abs(t["facing"]) for t in ts), 1)]))
+
+
+# --- the recogniser checked with bodies ----------------------------------------------------------------------------------
+
+def bodies(args):
+    things, moved, none = defaultdict(list), [], defaultdict(int)
+    for meta, rows in missions(args.dirs):
+        for kind, rest in rows:
+            if kind == "PANEL":
+                moved = re.findall(r"\[(-?\d+),(-?\d+)\]", rest)
+            if kind == "T":
+                print("cost:", rest)
+            if kind != "O":
+                continue
+            head = rest.split("|")[0].split()
+            if head[-1] == "none":
+                none[head[1]] += 1
+                continue
+            p = [x.strip() for x in rest.split("|")]
+            things[head[1]].append(dict(side=head[3], hidden=int(p[1]), moved=[int(v) for v in p[2].split()], shown=int(p[3]), sees=[float(v) for v in p[4].split()]))
+    every = [t for ts in things.values() for t in ts]
+    print("\t".join(["thing", "threat bearings without a corner", "corners", "cells the threat sees at the anchor: none", "1 or 2", "more", "cells at the place out: median", "out and he does not see the threat"]))
+    for name, ts in list(things.items()) + [("all", every)]:
+        print("\t".join([name, str(none[name] if name != "all" else sum(none.values())), str(len(ts)), str(sum(1 for t in ts if t["hidden"] == 0)), str(sum(1 for t in ts if 1 <= t["hidden"] <= 2)),
+                         str(sum(1 for t in ts if t["hidden"] > 2)), med([t["shown"] for t in ts], 0), str(sum(1 for t in ts if min(t["sees"]) < 0.5))]))
+    print("\nthe threat is not where he believes it: corners still hidden (at most 2 cells), of those hidden before\n" + "\t".join(["across m, along m", "towards his open side", "away from it"]))
+    base = [t for t in every if t["hidden"] <= 2]
+    for i, (across, along) in enumerate(moved):
+        toward = [t for t in base if int(t["side"]) * int(across) > 0]
+        away = [t for t in base if int(t["side"]) * int(across) < 0]
+        cell = lambda ts: f"{sum(1 for t in ts if t['moved'][i] <= 2)}/{len(ts)}"
+        print(f"{across}, {along}\t" + (f"{cell(base)}" if int(across) == 0 else f"{cell(toward)}\t{cell(away)}"))
+
+
+# --- seating him, and the word to stop -------------------------------------------------------------------------------------
+
+def seat(args):
+    trials = []
+    for meta, rows in missions(args.dirs):
+        for kind, rest in rows:
+            if kind != "J":
+                continue
+            p = [x.strip() for x in rest.split("|")]
+            n, lane, mirror, stance, dist, bearing, off = p[0].split()
+            took, result, error, facing, cells = [v.strip() for v in p[2].split(";")]
+            turn = p[3].split()
+            hidden, over, end, ended = [v.strip() for v in p[4].split(";")]
+            trials.append(dict(kind=lane, side="R" if int(mirror) > 0 else "L", stance=stance, dist=float(dist), bearing=int(float(bearing)), off=int(float(off)), offer=p[1],
+                               took=float(took), result=result, error=float(error), facing=abs(float(facing)), cells=float(cells),
+                               method=turn[0], word=float(turn[1]) if len(turn) == 4 else None, state=turn[2] if len(turn) == 4 else p[3],
+                               hidden=float(hidden), over=float(over), end=float(end)))
+    print(f"{len(trials)} lanes")
+    for keys in (["dist"], ["bearing"], ["stance", "off"]):
+        groups = defaultdict(list)
+        for t in trials:
+            groups[tuple(t[k] for k in keys)].append(t)
+        print("\n" + "\t".join(keys + ["lanes", "a corner offered", "seated", "s", "m from the anchor: median", "90%", "worst", "degrees off: worst", "lanes the threat still sees", "not offered or not seated, and why"]))
+        for key, ts in sorted(groups.items()):
+            ok = [t for t in ts if t["result"] in ("arrived", "there")]
+            why = defaultdict(int)
+            for t in ts:
+                if t not in ok:
+                    why[t["offer"] if t["offer"].startswith(("none", "never")) else t["result"]] += 1
+            print("\t".join([str(k) for k in key] + [str(len(ts)), str(sum(1 for t in ts if not t["offer"].startswith(("none", "never")))), str(len(ok)), span([t["took"] for t in ok]),
+                  med([t["error"] for t in ok], 3), fmt(pct([t["error"] for t in ok], 0.9) if ok else None), fmt(max((t["error"] for t in ok), default=None) if ok else None),
+                  fmt(max((t["facing"] for t in ok), default=0), 1), str(sum(1 for t in ok if t["cells"] > 0)), "; ".join(f"{k} {v}" for k, v in why.items())]))
+    print("\nthe word to stop\n" + "\t".join(["method", "stance", "state at the word", "lanes", "s until hidden: median", "worst", "s until the routine is over: median", "worst", "m from the anchor then: median", "worst"]))
+    groups = defaultdict(list)
+    for t in trials:
+        if t["word"] is not None:
+            groups[(t["method"], t["stance"], t["state"])].append(t)
+    for key, ts in sorted(groups.items()):
+        hid, over = [t["hidden"] for t in ts if t["hidden"] >= 0], [t["over"] for t in ts if t["over"] >= 0]
+        print("\t".join(list(key) + [str(len(ts)), med(hid), fmt(max(hid, default=None) if hid else None, 2) + ("" if len(hid) == len(ts) else f" ({len(ts) - len(hid)} never)"), med(over), fmt(max(over) if over else None, 2),
+              med([t["end"] for t in ts if t["end"] >= 0], 3), fmt(max((t["end"] for t in ts if t["end"] >= 0), default=0))]))
+
+
+# --- a wall ahead of a lean --------------------------------------------------------------------------------------------------
+
+def leanwall(args):
+    """By cover, weapon, stance and side: the nearest distance from which his place moves as in the open."""
+    cells = defaultdict(list)
+    for meta, rows in missions(args.dirs):
+        for kind, rest in rows:
+            if kind == "Q":
+                p = [x.strip() for x in rest.split("|")]
+                n, stance, side, cover, weapon, dist, rep = p[0].split()
+                aside, ahead, eye, up = [float(v) for v in p[2].split()]
+                face = [float(v) for v in p[1].split()]
+                held, length = p[4].split()
+                cells[(cover, weapon, float(length), stance, side)].append((float(dist), face, aside, eye, float(p[3]), held))
+    print("\t".join(["cover", "weapon", "its length m", "stance", "side", "m from the face: his place moved aside m, his eye m"]))
+    for key, ts in sorted(cells.items(), key=lambda kv: (kv[0][0], kv[0][2], kv[0][1], kv[0][3], kv[0][4])):
+        print("\t".join([str(k) for k in key] + ["  ".join(f"{d:.1f}: {aside:.2f}, {eye:.2f}" for d, face, aside, eye, reached, held in sorted(ts))]))
 
 
 # --- what a driven step must read for itself ---------------------------------------------------------------------------------
@@ -547,12 +745,14 @@ def clocks(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="what", required=True)
-    for name, fn in (("survey", survey), ("fire", fire), ("stop", stop), ("clock", clocks), ("step", step), ("lean", lean), ("resight", resight), ("guards", guards), ("detect", detect)):
+    for name, fn in (("survey", survey), ("fire", fire), ("stop", stop), ("clock", clocks), ("step", step), ("lean", lean), ("resight", resight), ("arms", arms), ("seat", seat), ("bodies", bodies), ("leanwall", leanwall), ("guards", guards), ("detect", detect)):
         p = sub.add_parser(name)
         p.add_argument("dirs", nargs="+")
         p.add_argument("--tsv")
         if name == "stop":
             p.add_argument("--by", choices=["stance", "stride"], default="stance")
+        if name == "arms":
+            p.add_argument("--by", default="arm,enemy,know")
         if name == "resight":
             p.add_argument("--by", default="method,aid,hide,enemy")
         if name == "step":

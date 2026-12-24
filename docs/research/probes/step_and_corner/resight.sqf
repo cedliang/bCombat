@@ -1,7 +1,8 @@
 // Out again after a time behind cover: how soon does he fire, and at what, once his own sighting has aged?
 // One rifleman a lane at the end of a wall (or SC_kind), an enemy SC_range metres beyond it who stands and cannot be hurt.
 // The soldier begins at the place he will come out to, finds the enemy himself and fires two rounds. The tool then steps
-// him behind the wall, to one of SC_anchors = [metres inside the edge, metres from the face], with the open side on his
+// him behind the wall, to one of SC_anchors = [metres inside the edge, metres from the face, metres past the edge that he comes
+// out to (default SC_out)], with the open side on his
 // right or, for SC_mirrors -1, on his left. After the cell's time there he comes
 // out for SC_window seconds and goes back:
 //   method "lean"  the lean towards the open side; "step" the tool's step to the place he began at
@@ -14,13 +15,17 @@
 //          "forget"   forgetTarget when he has gone behind the wall
 //   enemy  "quiet" does nothing; "firing" fights back (the soldier cannot be hurt either, his hits are counted)
 // Records:
-//   X <n> kind stance method aid hidden-s enemy rep inside-m from-the-face-m mirror | s until his second round | the step in: s, error m | at the order to
+//   X <n> kind stance method aid hidden-s enemy rep inside-m from-the-face-m mirror out-m | s until his second round | the step in: s, error m | at the order to
 //     come out: age of his sighting s, error of the place he believes m, is the enemy his target, knowsAbout, his order | s until out
 //     (lean settled or step arrived) | back: s until at rest behind the wall, error m | hits he took | most he knows of
 //     another lane's enemy | what went wrong or ok
 //   R <n> rounds: t from the order to go behind the wall, 1 if it struck the enemy
 //   E <n> what the enemy could hit: t, cells of 63, of them head
 //   M <n> marks: t of hidden, of the order out, of out reached, of the order back, of back
+//   W <n> with SC_trace, five times a second from the order to come out: t from that order, how freely his eye sees the enemy's
+//         middle (0 to 1), how freely a point half a metre along the barrel from his right hand does, age of his sighting, degrees between
+//         barrel and enemy, how far his eye is past the edge, his animation's number, degrees between the way his eyes look and the enemy, how
+//         freely his eye sees the enemy's eye, how far his head bone and his place are past the edge
 //   S <n> a second after he is out: how far his place and his eye have gone towards the open side, and where his place and
 //         his eye then are from the edge (past it is positive)
 call compile preprocessFileLineNumbers "sc_tool.sqf";
@@ -43,6 +48,7 @@ if (isNil "SC_squad") then { SC_squad = "soloNoAttack"; };
 if (isNil "SC_perWave") then { SC_perWave = 48; };
 if (isNil "SC_anchors") then { SC_anchors = [SC_anchor]; };
 if (isNil "SC_mirrors") then { SC_mirrors = [1]; };
+if (isNil "SC_trace_on") then { SC_trace_on = false; };
 private _cells = [];
 {
 	private _stance = _x;
@@ -89,7 +95,7 @@ private _make = {
 	private _lane = [SC_kind, _at, _mirror] call SCL_build;
 	[_lane, SC_range] call SCL_screen;
 	SC_things append (_lane get "things");
-	private _out = [_lane, SC_out, -(_anchor select 1)] call SCL_at;
+	private _out = [_lane, _anchor param [2, SC_out], -(_anchor select 1)] call SCL_at;
 	private _u = [ASLToATL _out, 0, _stance, SC_mode] call SC_soldier;
 	if (SC_squad in ["led", "ledNoAttack"]) then {
 		private _lead = [ASLToATL ([_lane, -3, -25] call SCL_at), 0, "kneel", SC_mode] call SC_soldier;
@@ -189,6 +195,16 @@ private _tick = {
 			_rec set ["phase", 3];
 		};
 		case 3: {
+			if (SC_trace_on && { time - (_rec getOrDefault ["traced", 0]) >= 0.2 }) then {
+				_rec set ["traced", time];
+				private _hand = (_u modelToWorldVisualWorld (_u selectionPosition "righthand")) vectorAdd ((_u weaponDirection (currentWeapon _u)) vectorMultiply 0.5);
+				(_rec getOrDefaultCall ["watch", { [] }, true]) pushBack (format ["%1,%2,%3,%4,%5,%6,%7,%8,%9,%10,%11", (time - (_rec get "outAt")) toFixed 2, ([_u, "VIEW", _e] checkVisibility [eyePos _u, aimPos _e]) toFixed 2,
+					([_u, "FIRE", _e] checkVisibility [_hand, aimPos _e]) toFixed 2, (time - ((_u targetKnowledge _e) select 2)) toFixed 1,
+					(acos (((_u weaponDirection (currentWeapon _u)) vectorDotProduct (vectorNormalized ((aimPos _e) vectorDiff _hand))) min 1 max -1)) toFixed 1,
+					([_rec get "lane", eyePos _u] call SCL_rel) select 0 toFixed 2, SC_names getOrDefaultCall [toLowerANSI (animationState _u), { count SC_names }, true],
+					(acos (((eyeDirection _u) vectorDotProduct (vectorNormalized ((aimPos _e) vectorDiff (eyePos _u)))) min 1 max -1)) toFixed 1, ([_u, "VIEW", _e] checkVisibility [eyePos _u, eyePos _e]) toFixed 2,
+					(([_rec get "lane", _u modelToWorldVisualWorld (_u selectionPosition "head")] call SCL_rel) select 0) toFixed 2, (([_rec get "lane", getPosASL _u] call SCL_rel) select 0) toFixed 2]);
+			};
 			if ((_marks select 2) < 0) then {
 				private _reached = if (_method == "lean") then { toLowerANSI (animationState _u) == (((SCT_leans get _stance) get (_rec get "side")) select 1) } else { ((_rec get "step") get "result") != "" };
 				if (_reached) then { _marks set [2, time - (_rec get "t0")]; };
@@ -244,14 +260,16 @@ private _report = {
 	["X %1 %2 %3 %4 %5 %6 %7 %8 %17 %18 %19 | %9 | %10 | %11 | %12 | %13 | %14 | %15 | %16", _rec get "n", SC_kind, _stance, _method, _aid, _hide, _enemy, _rep, (_rec get "acquired") toFixed 1,
 		(_rec getOrDefault ["stepIn", [-1, -1]]) apply { _x toFixed 2 }, (_rec getOrDefault ["know", [-1, -1, false, -1, "-"]]) apply { if (_x isEqualType 0) then { _x toFixed 2 } else { _x } },
 		(((_rec get "marks") select 2) - ((_rec get "marks") select 1)) toFixed 2, (_rec getOrDefault ["back", [-1, -1, "-"]]) apply { if (_x isEqualType 0) then { _x toFixed 2 } else { _x } },
-		_rec get "taken", _cross toFixed 2, _why, _anchor select 0, _anchor select 1, _mirror] call SC_log;
+		_rec get "taken", _cross toFixed 2, _why, _anchor select 0, _anchor select 1, str _mirror + " " + str (_anchor param [2, SC_out])] call SC_log;
 	["S %1 %2", _rec get "n", ((_rec getOrDefault ["shift", [-9, -9, -9, -9]]) apply { _x toFixed 3 }) joinString ","] call SC_log;
 	private _t0 = _rec get "t0";
 	[format ["R %1", _rec get "n"], (_rec get "shots") apply { format ["%1,%2", ((_x select 0) - _t0) toFixed 2, _x select 1] }] call SC_rows;
 	[format ["E %1", _rec get "n"], _rec get "seen"] call SC_rows;
+	if (SC_trace_on) then { [format ["W %1", _rec get "n"], _rec getOrDefault ["watch", []], 10] call SC_rows; };
 	["M %1 %2", _rec get "n", ((_rec get "marks") apply { _x toFixed 2 }) joinString ","] call SC_log;
 };
 
 // 300 m between lanes and walls round each: a soldier is to fight his own enemy and no other lane's.
 [_cells, SC_perWave, 300, 24, _make, _tick, _report, 60 + (selectMax SC_hides) + SC_window, [400, 400, 0]] call SC_waves;
+if (SC_trace_on) then { call SC_logNames; };
 true
