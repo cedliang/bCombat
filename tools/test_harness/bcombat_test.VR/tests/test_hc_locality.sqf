@@ -477,7 +477,7 @@ _unit setVariable ["bcombat_fire_bearing", [time, getPosASL _unit, [0, 1, 0], _w
 _unit setVariable ["bcombat_fire_bearing_draws", [[_watchTarget, 0, 1]]];
 _unit setVariable ["bcombat_contact_next", time + 5];
 _unit setVariable ["bcombat_last_hit", time];
-_unit setVariable ["bcombat_cover_retry", [time + 2, time + 4, _grp, _watchTarget, "hit", []]];
+_unit setVariable ["bcombat_cover_retry", [time + 2, _grp, _watchTarget, "hit", []]];
 [_grp setGroupOwner _hcOwner, "suppression transfer _unit to HC1 should return true"] call BCT_assertTrue;
 private _t9OnHc = [{ !local _unit && { owner _unit == _hcOwner } }, 10, 0.1] call BCT_waitUntil;
 [_t9OnHc, "suppression _unit should arrive on HC1"] call BCT_assertTrue;

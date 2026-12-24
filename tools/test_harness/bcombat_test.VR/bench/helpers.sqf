@@ -5,8 +5,10 @@
 
 BCB_runScenario = {
 	params ["_name"];
-	if (isNil "BCB_scenarioManifest") exitWith { true };
-	[BCT_currentTest, _name] in BCB_scenarioManifest
+	private _run = isNil "BCB_scenarioManifest" || { [BCT_currentTest, _name] in BCB_scenarioManifest };
+	// initServer.sqf logs the settings that differ from the shipped defaults under this name.
+	if (_run) then { BCB_scenario = _name; };
+	_run
 };
 
 BCB_countForeignEvent = {

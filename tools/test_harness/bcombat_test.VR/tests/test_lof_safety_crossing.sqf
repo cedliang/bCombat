@@ -204,7 +204,7 @@ private _supExpReleased = [{
 [_supExpReleased, "expired standalone suppress must release FIREWEAPON even while ally remains on lane"] call BCT_assertTrue;
 
 // Late-entering ally after danger_handle_queue dispatch (sidestep off, no fire order issued):
-// final gate must withhold doFire, exit cleanly, and NEVER disable/hold FIREWEAPON.
+// final gate must withhold the order to fire, exit cleanly, and NEVER disable/hold FIREWEAPON.
 bcombat_allow_lof_sidestep = false;
 _liveFriend setPosATL [4420, 4220, 0];
 _liveShooter setVariable ["bcombat_suppression_level", 0];
@@ -224,7 +224,7 @@ isNil {
 [_lateTaskName, "bcombat_fnc_task_fire", "clear danger_handle_queue dispatch should queue task_fire before ally steps in"] call BCT_assertEqual;
 private _lateExited = [{ !([_liveShooter] call bcombat_fnc_has_task) }, 2, 0.05] call BCT_waitUntil;
 [_lateExited, "rejected task_fire with no issued fire order should exit immediately"] call BCT_assertTrue;
-[_lateState getOrDefault ["directActive", false], "late-entry final gate must withhold doFire"] call BCT_assertFalse;
+[_lateState getOrDefault ["directActive", false], "late-entry final gate must withhold the order to fire"] call BCT_assertFalse;
 [_lateState getOrDefault ["lofRejected", false], "late-entry rejected request should mark lofRejected=true"] call BCT_assertTrue;
 [_liveShooter checkAIFeature "FIREWEAPON", "rejected shot with no fire order must NOT disable FIREWEAPON"] call BCT_assertTrue;
 [_liveShooter getVariable ["bcombat_lof_blocked", false], "rejected shot with no fire order must NOT leave bcombat_lof_blocked set"] call BCT_assertFalse;
