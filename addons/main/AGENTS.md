@@ -33,7 +33,7 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | `lib/task.sqf` | Task registry (`fire`, `move_to_cover`, `throw`, `peek`), priorities, cleanup, rejoin |
 | `lib/initiative.sqf` | Initiative in lulls: per-soldier disposition, the one-action picker (fire, suppress, shift, handback) |
 | `lib/contact.sqf` | Experimental voluntary cover on fresh contact, admission costs and ongoing eligibility |
-| `lib/corner.sqf` | Fighting from a corner: recognises one beside a holder, seats him inside its edge and takes turns out of it (dev feature Body) |
+| `lib/corner.sqf` | Fighting from a corner: recognises one beside a holder, seats him inside its edge and takes turns out of it (dev feature Body). With the dev feature Cover on also against the other enemies his squad has seen, as an option of the blind holder's comparison ([plan](../../docs/plans/corner_known_enemies.md)) |
 | `lib/halt.sqf` | Halt posture (and its opt-in for player squads): when a halted squad's soldiers take cover near their slots (the move and hold are `task_move_to_cover`'s) |
 | `lib/maintenance.sqf` | Periodic sweep (chase, combat actions, halt posture, initiative) |
 

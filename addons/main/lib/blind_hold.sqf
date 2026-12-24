@@ -238,10 +238,12 @@ bcombat_fnc_blind_offer = {
 	private _contact = _blind get "contact";
 	private _look = [_s, _blind] call bcombat_fnc_blind_look;
 	private _may = _look isNotEqualTo [] && { _look select 5 };
-	if (_may) then {
-		_options pushBack ["look", _look select 0, _look select [1, 4], bcombat_fnc_blind_look_commit];
-	} else {
-		// With a look to be had at once there is nothing to wait for.
+	if (_may) then { _options pushBack ["look", _look select 0, _look select [1, 4], bcombat_fnc_blind_look_commit]; };
+	private _own = count _options;
+	{ [_s, _blind] call _x; } forEach bcombat_blind_offers;
+	// Something to be had at once, by a look or by what another module offers: there is nothing to wait for.
+	_may = _may || { count _options > _own };
+	if (!_may) then {
 		private _worth = if (_contact < 0) then { 0 } else { bcombat_blind_wait_worth * (1 - _contact / bcombat_initiative_memory_seconds) };
 		_options pushBack ["stay", _worth - bcombat_blind_wait_price * _seconds + ([0, bcombat_blind_wait_soon] select (_look isNotEqualTo []))];
 	};
@@ -252,10 +254,9 @@ bcombat_fnc_blind_offer = {
 		{ if (_x select 0 == "recover") then { _x set [1, 0]; }; } forEach _options;
 		private _gap = if ((_hold select 7) < 0) then { 0 } else { (_unit distance2D (_hold select 0)) - (_hold select 7) };
 		// The terms of the going back in bcombat_fnc_position_compare. The time without a view counts for leaving a place that
-		// has nothing to show. With a look to be had now it has.
+		// has nothing to show. With something to be had now it has.
 		_options pushBack ["resume", 4 + ((_gap max 0) min 7) + ([0.3 * (_seconds min 12), 0] select _may)];
 	};
-	{ [_s, _blind] call _x; } forEach bcombat_blind_offers;
 };
 
 bcombat_fnc_blind_look_commit = {

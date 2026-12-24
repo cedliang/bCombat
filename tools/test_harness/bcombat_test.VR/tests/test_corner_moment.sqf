@@ -152,7 +152,7 @@ isNil { {
 	_all pushBack _second;
 } forEach _seconds; };
 private _free = createHashMap;
-[{ { if ([_x select 0] call bcombat_fnc_corner_state == "hold" && { (_x select 0) checkAIFeature "FIREWEAPON" }) then { _free set [str (_x select 0), true]; }; } forEach _seconds; count _free == count _seconds }, 12, 0.02] call BCT_waitUntil;
+[{ { if ([_x select 0] call bcombat_fnc_corner_state == "hold" && { !([_x select 0] call bcombat_fnc_corner_down) }) then { _free set [str (_x select 0), true]; }; } forEach _seconds; count _free == count _seconds }, 12, 0.02] call BCT_waitUntil;
 [count _free, count _seconds, "M3 seated, and in view of another, he may fire. " + str (_lanes apply { [_x] call BCT_cornerState })] call BCT_assertEqual;
 bcombat_fnc_corner_enemies = _enemies;
 [_all select { !isNull _x }] call BCT_cleanup;

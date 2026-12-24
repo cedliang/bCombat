@@ -161,7 +161,7 @@ isNil {
 	bcombat_blind_offers pushBack { params ["_s"]; (_s get "options") pushBack ["other", 50, "data", { params ["", "_chosen"]; BCT_blindOther = _chosen select 2; "other" }]; };
 	[[_u, objNull, true, false, true] call bcombat_fnc_initiative_try, "other", "C5 an option of another module can win"] call BCT_assertEqual;
 	[BCT_blindOther, "data", "C5 and its own code carries it out"] call BCT_assertEqual;
-	bcombat_blind_offers deleteAt 0;
+	bcombat_blind_offers deleteAt (count bcombat_blind_offers - 1);
 
 	call _ready;
 	((_u getVariable "bcombat_owner") get "cover") set ["blindFrom", time - 20];

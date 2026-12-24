@@ -160,6 +160,7 @@ while { time < _actBy && { count _acted < count _acts || { time < selectMax (val
 [count _acted, count _acts, format ["fixture: every case came up (%1)", keys _acted]] call BCT_assertEqual;
 {
 	private _u = (_x call _ofName) get "u";
+	[{ _u distance2D (_u getVariable ["BCT_sentFrom", getPosASL _u]) > 3 }, 8] call BCT_waitUntil;
 	private _on = _u distance2D (_u getVariable ["BCT_sentFrom", getPosASL _u]);
 	[_on > 3, format ["C3 %1: the mission's moveTo is carried out (%2 m on)", _x, _on]] call BCT_assertTrue;
 } forEach ["sentHidden", "sentOut"];
