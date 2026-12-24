@@ -72,6 +72,14 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
   - Space concurrent live trials 3 km apart and use the isolation helpers to check for cross-trial hearing, assigned targets, suppression and hits. Run separate scenarios sequentially within a mission so they can temporarily apply their own bCombat settings.
   - Scripted stimuli are deterministic. Live firefights are not: run an A/A comparison (same ref twice) and several `--repeat`s before trusting a live difference.
 
+### Accelerated screening
+
+Only normal speed can support a merge or release. **Accelerated evidence decides nothing.** Use the [measured limits](../docs/research/benchmark_acceleration.md) for the exact scene and outcome. Confirm findings at 1× with a fresh same-build control.
+
+- `ab --time-scale 2 --server-fps 60` targets 30 frames per mission second. At 120 it targets 60 with an idle Headless Client. The client owns no test soldiers. Each process consumes a CPU slot and a RAM allowance during acceleration. The suite stays at 1× and its `--hc` workers are unchanged.
+- Default speed is 1. Explicit `--server-fps N` enables observation even at 1×. From 5 to 60 it sets `--idle-fps`, above 60 through 1000 it starts the client and caps the server. The latter rejects `--idle-fps`. An explicit `--limit-fps` also caps the client and must match a connected target or be at least the idle target. A legacy cap by itself, including the internal 1000, never starts a client. At 2× without a target the runner uses the effective idle cap.
+- Read `fast1-` reports and the manifest's `clock` section. Discarded missions and their partners stay in the raw CSV. Do not use these rows unfiltered. The [plan](../docs/plans/accelerated_benchmarks.md) gives the checks and replay. Analyze each fast same-build run alone. An unfamiliar timer stops the run, so inspect the named function before proceeding.
+
 ## Manual release matrix
 
 Before tagging or merging a major milestone, check these cases with human players. Record which modes and settings were actually exercised and what remains open. A dedicated server with a Headless Client cannot establish these results.
