@@ -15,6 +15,8 @@ Unreleased
 
 * A soldier called off a run to cover during an attack no longer walks on to that cover a few seconds later. He stays with what replaced it: returning fire, dodging a grenade or your mission's new order.
 
+* Switching off **Enable bCombat**, or leaving soldiers out with `bcombat_allowed_sides`, `bcombat_allowed_groups` or `bcombat_allowed_units`, now gives them Arma's own behaviour in a fight. Until now they still stopped for four to eight seconds to fire when they met an enemy, and sometimes signalled a halt. They keep moving now and fire a little less in the first seconds. Soldiers beyond **Detail LOD Distance** still stop.
+
 v1.29
 -----
 

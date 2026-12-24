@@ -417,11 +417,12 @@ bcombat_fnc_danger_handle_queue = {
 	};
 };
 
-// Vanilla fallback gesture handler for danger.fsm Signal_enemy (used when out of detail range or bcombat_enable = false).
+// Fallback gesture for danger.fsm Signal_enemy, for a soldier in bCombat's scope that it is not handling now, such as
+// one beyond the detail distance. With bCombat off, or for a soldier the mission left out, Arma acts alone.
 bcombat_fnc_danger_signal_enemy = {
 	params [["_unit", objNull, [objNull]]];
 
-	if (isNull _unit || { !alive _unit } || { !local _unit } || { isPlayer _unit }) exitWith {};
+	if (isNull _unit || { !alive _unit } || { !local _unit } || { isPlayer _unit } || { !([_unit] call bcombat_fnc_in_scope) }) exitWith {};
 
 	private _last = _unit getVariable ["lastGestFreezeT", -1000];
 	if (_last + 25 < time) then {
@@ -436,11 +437,13 @@ bcombat_fnc_danger_signal_enemy = {
 // Vanilla fallback for danger.fsm Cause 8 (CAN FIRE): may this soldier pause its movement to fire? An
 // unconscious soldier cannot fire, and a pause taken while it is down outlives the revive (command_ownership.md
 // §4.5), so it never pauses. Nor does a soldier with a bCombat task: a pause of 4 to 8 s between the order and the
-// first step of a walk to cover read as a speed lock and called the walk off.
+// first step of a walk to cover read as a speed lock and called the walk off. Nor does a soldier outside bCombat's
+// scope: Arma's own infantry has no such stop, so switching bCombat off or leaving him out must not add one.
 bcombat_fnc_danger_fallback_may_stop = {
 	params [["_unit", objNull, [objNull]]];
 
 	local _unit
+		&& { [_unit] call bcombat_fnc_in_scope }
 		&& { alive _unit }
 		&& { lifeState _unit != "INCAPACITATED" }
 		&& { isNull objectParent _unit }
