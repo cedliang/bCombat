@@ -76,3 +76,21 @@ He is asked **2 m before the spot**, while he still walks, instead of at 1 m. Wh
 **So no second order.** Arma is told to walk past the spot *from the start*, and bCombat stops him when he is hidden. The goal of the one `doMove` that is given anyway lies 1.2 m behind the spot where the straight way would end in the open. Nothing is ordered in the last metres, so nothing can be lost there or bring him to a stand.
 
 **Second trial, rule written first, the same as above:** 24 ambush missions, fresh numbers, everybody sent past the spot. Counted are those who come within a metre while still open, as in the first panel. At most 5% of them lose the order and at most 17% of those who hold do so with a shoulder open. Otherwise the line ends here.
+
+24 missions, 28 walks came within a metre while open. One of 28 lost the order (3.6%), four of the 24 who held did so with a shoulder open (17%), three died on the way. The hold came 0.43 s after that moment (median). **Passed,** the second condition only just.
+
+## Second panel, rule written first
+
+120 fresh ambush missions in the same three scenes, the part in every second squad. Two counts, both read from outside and alike in both arms ([walk_arms.sqf](../research/probes/moving_start/fights/walk_arms.sqf)):
+
+- **The last metre:** from the first frame in which he is within a metre of the spot, open, and still walks by Arma's MOVE. About 300 are expected from four missions run to try the script. The rule is about these.
+- **Every walk:** from the `doMove`, whatever becomes of it. Most of these end in a hop or in cover anyway, so this count can show harm but hardly a gain.
+
+Changed from the first rule, before the run: "never holds" is split. In the squads without the part the hold begins at once, so nobody can die before it and every death on the way counted against the part. Now deaths are compared after the same 2 s in both arms, and missing holds are counted among the living.
+
+- **It does its job if** the share with a shoulder open a second after the hold falls by at least half.
+- **It stays behind the switch if** it does its job, the hold comes on average at most 1.5 s later, at most 5 points more are dead after 2 s, at most 5 points more are alive then without a hold, hits in 20 s are not higher with an interval above zero in either count, and dead after 20 s are at most 10 points higher.
+- **It is a gain in fights only if** hits in 20 s from the last metre are lower with an interval below zero and dead after 20 s are not higher.
+- **It goes out if** a condition for staying fails, or if he fires fewer rounds in 20 s with an interval below zero and hits are not lower.
+
+**One block of 24 against 24** as before, 48 missions, every squad draws its arm: the open share at the hold must fall by half, and hits decide nothing.
