@@ -1626,7 +1626,7 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 	_unit setVariable ["bcombat_route", nil];
 	[_unit, "cover ended"] call bcombat_fnc_hop_stop;
 	// A moveTo's travel watched the cover spot (bcombat_fnc_cover_travel); stop staring at it.
-	if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" && { local _unit } && { alive _unit } && { isNull assignedTarget _unit }) then { _unit doWatch objNull; };
+	if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo") then { [_unit] call bcombat_fnc_watch_release; };
 	// The task logs its own ending; a preempted one cannot.
 	if (_preempted && { _moving }) then {
 		[_unit, "cover", "abandoned", ["none", "doStop"] select _stopped, _reason] call bcombat_fnc_owner_log;
@@ -3124,7 +3124,7 @@ bcombat_fnc_task_peek_cleanup = {
 	_unit setVariable ["bcombat_peek_move", nil];
 	if (_unit getVariable ["bcombat_peek_watch", false]) then {
 		_unit setVariable ["bcombat_peek_watch", nil];
-		if (local _unit && { alive _unit } && { isNull assignedTarget _unit }) then { _unit doWatch objNull; };
+		[_unit] call bcombat_fnc_watch_release;
 	};
 	// Hand the walking stance back unless something else (suppression, a peek, a cover move) took it over.
 	private _stance = ((_task param [3, []]) param [2, ""]);

@@ -25,6 +25,8 @@ Unreleased
 
 * In large fights a soldier no longer gives up good cover at its time limit only because bCombat came round to him a moment too late.
 
+* A soldier who moves to another machine and back while he looks out from cover, or walks to it, no longer keeps facing the old spot.
+
 v1.29
 -----
 
