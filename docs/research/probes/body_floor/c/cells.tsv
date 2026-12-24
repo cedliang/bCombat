@@ -1,0 +1,185 @@
+part	action	arm	stance	method	server fps	machine	valid	attempted	median s	min s	max s	build	replay command
+C	rise run state	floor	prone to crouch	switchMove rise + playMove, 0 deg	30	server	18	18	0.8955	0.8290	0.9950	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to crouch	switchMove rise + playMove, 0 deg	30	server	18	18	1.2920	1.2260	1.3920	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to crouch	switchMove rise + playMove, 0 deg	30	server	18	18	1.6910	1.6250	1.7920	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to crouch	switchMove rise + playMove, 0 deg	30	server	18	18	0.2000	0.1980	0.2310	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to upright	switchMove rise + playMove, 0 deg	30	server	18	18	1.2920	1.2260	1.4250	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to upright	switchMove rise + playMove, 0 deg	30	server	18	18	1.6905	1.6240	1.8260	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to upright	switchMove rise + playMove, 0 deg	30	server	18	18	2.0885	2.0220	2.2250	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to upright	switchMove rise + playMove, 0 deg	30	server	18	18	0.1995	0.1980	0.3990	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to sprint	switchMove rise + playMove, 0 deg	30	server	18	18	1.3250	1.2590	1.3920	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to sprint	switchMove rise + playMove, 0 deg	30	server	18	18	1.5250	1.4580	1.5920	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to sprint	switchMove rise + playMove, 0 deg	30	server	18	18	1.9220	1.8560	2.0220	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to sprint	switchMove rise + playMove, 0 deg	30	server	18	18	0.2000	0.1990	0.2000	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to crouch	playMoveNow run, 0 deg	30	server	18	18	1.0280	0.8950	1.1600	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to crouch	playMoveNow run, 0 deg	30	server	18	18	1.4250	1.2930	1.5580	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to crouch	playMoveNow run, 0 deg	30	server	18	18	1.8260	1.6920	1.9590	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to crouch	playMoveNow run, 0 deg	30	server	18	18	0.1990	0.1980	0.2010	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to upright	playMoveNow run, 0 deg	30	server	18	18	1.3920	1.2260	1.5920	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to upright	playMoveNow run, 0 deg	30	server	18	18	1.7920	1.6250	1.9920	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to upright	playMoveNow run, 0 deg	30	server	18	18	1.9920	1.8230	2.1920	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to upright	playMoveNow run, 0 deg	30	server	18	18	0.1995	0.1980	0.3980	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	arma	prone to crouch	setUnitPos + doMove, 0 deg	30	server	18	18	1.3755	1.2590	1.5920	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	arma	prone to crouch	setUnitPos + doMove, 0 deg	30	server	18	18	1.5750	1.4590	1.7900	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	arma	prone to crouch	setUnitPos + doMove, 0 deg	30	server	18	18	2.1875	2.0550	2.3860	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	arma	prone to upright	setUnitPos + doMove, 0 deg	30	server	18	18	1.8740	1.6900	2.0560	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	arma	prone to upright	setUnitPos + doMove, 0 deg	30	server	18	18	1.6575	0.7280	1.9220	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	arma	prone to upright	setUnitPos + doMove, 0 deg	30	server	18	18	2.2870	2.0880	2.4530	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	30	server	18	18	0.9285	0.8280	0.9950	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	30	server	18	18	1.3250	1.2260	1.3920	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	30	server	18	18	1.7240	1.6250	1.7920	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	30	server	18	18	0.2000	0.1980	0.2330	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	crouch to crouch	playMoveNow run control, 0 deg	30	server	18	18	0.2165	0.0330	0.3980	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	crouch to crouch	playMoveNow run control, 0 deg	30	server	18	18	0.6130	0.4310	0.7960	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	crouch to crouch	playMoveNow run control, 0 deg	30	server	18	18	1.0280	0.8290	1.1930	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	crouch to crouch	playMoveNow run control, 0 deg	30	server	18	18	0.1985	0.1980	0.3990	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to sprint	switchMove rise + explicit _2 + playMove, 0 deg	30	server	0	18				plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to sprint	switchMove rise + explicit _2 + playMove, 0 deg	30	server	18	18	2.3035	2.2210	2.4250	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to sprint	switchMove rise + explicit _2 + playMove, 0 deg	30	server	18	18	5.9055	5.8080	6.0120	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to sprint	switchMove rise + explicit _2 + playMove, 0 deg	30	server	0	18				plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to crouch	switchMove rise + playMove, 0 deg	30	headless client	18	18	0.8960	0.8290	0.9640	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to crouch	switchMove rise + playMove, 0 deg	30	headless client	18	18	1.2960	1.2290	1.3640	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to crouch	switchMove rise + playMove, 0 deg	30	headless client	18	18	1.6940	1.6280	1.7600	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to crouch	switchMove rise + playMove, 0 deg	30	headless client	18	18	0.1990	0.1980	0.2000	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to upright	switchMove rise + playMove, 0 deg	30	headless client	18	18	1.3610	1.2280	1.3970	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to upright	switchMove rise + playMove, 0 deg	30	headless client	18	18	1.7580	1.6260	1.7930	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to upright	switchMove rise + playMove, 0 deg	30	headless client	18	18	2.1555	2.0240	2.1930	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to upright	switchMove rise + playMove, 0 deg	30	headless client	18	18	0.1980	0.1980	0.2310	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to sprint	switchMove rise + playMove, 0 deg	30	headless client	18	18	1.3300	1.2280	1.3940	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to sprint	switchMove rise + playMove, 0 deg	30	headless client	18	18	1.5290	1.4260	1.5930	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to sprint	switchMove rise + playMove, 0 deg	30	headless client	18	18	1.9260	1.8240	1.9910	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to sprint	switchMove rise + playMove, 0 deg	30	headless client	18	18	0.1995	0.1990	0.2010	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to crouch	playMoveNow run, 0 deg	30	headless client	18	18	1.0290	0.9620	1.1960	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to crouch	playMoveNow run, 0 deg	30	headless client	18	18	1.4260	1.3640	1.5930	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to crouch	playMoveNow run, 0 deg	30	headless client	18	18	1.8250	1.7600	1.9890	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to crouch	playMoveNow run, 0 deg	30	headless client	18	18	0.1990	0.1980	0.2320	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to upright	playMoveNow run, 0 deg	30	headless client	18	18	1.4775	1.3640	1.5930	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to upright	playMoveNow run, 0 deg	30	headless client	18	18	1.8755	1.7920	1.9890	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to upright	playMoveNow run, 0 deg	30	headless client	18	18	2.0755	1.9910	2.1880	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to upright	playMoveNow run, 0 deg	30	headless client	18	18	0.1980	0.1980	0.2000	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	arma	prone to crouch	setUnitPos + doMove, 0 deg	30	headless client	18	18	1.4600	1.3930	1.7270	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	arma	prone to crouch	setUnitPos + doMove, 0 deg	30	headless client	18	18	1.6590	1.5920	1.9260	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	arma	prone to crouch	setUnitPos + doMove, 0 deg	30	headless client	18	18	2.2555	2.1880	2.5280	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	arma	prone to upright	setUnitPos + doMove, 0 deg	30	headless client	18	18	1.8580	1.7600	1.9890	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	arma	prone to upright	setUnitPos + doMove, 0 deg	30	headless client	18	18	1.6590	1.5620	1.7910	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	arma	prone to upright	setUnitPos + doMove, 0 deg	30	headless client	18	18	2.2585	2.1590	2.3880	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	30	headless client	18	18	0.9280	0.8290	0.9970	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	30	headless client	18	18	1.3275	1.2290	1.4280	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	30	headless client	18	18	1.7255	1.6280	1.8240	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	30	headless client	18	18	0.1990	0.1980	0.2000	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	crouch to crouch	playMoveNow run control, 0 deg	30	headless client	18	18	0.2810	0.1660	0.3660	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	crouch to crouch	playMoveNow run control, 0 deg	30	headless client	18	18	0.6810	0.5640	0.7660	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	crouch to crouch	playMoveNow run control, 0 deg	30	headless client	18	18	1.0795	0.9620	1.1630	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	crouch to crouch	playMoveNow run control, 0 deg	30	headless client	18	18	0.1995	0.1990	0.2000	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to sprint	switchMove rise + explicit _2 + playMove, 0 deg	30	headless client	0	18				plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to sprint	switchMove rise + explicit _2 + playMove, 0 deg	30	headless client	18	18	2.3230	2.2210	2.4240	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to sprint	switchMove rise + explicit _2 + playMove, 0 deg	30	headless client	18	18	5.9170	5.8170	6.0160	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to sprint	switchMove rise + explicit _2 + playMove, 0 deg	30	headless client	0	18				plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to crouch	switchMove rise + playMove, 0 deg	60	server	18	18	0.9360	0.8210	0.9820	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to crouch	switchMove rise + playMove, 0 deg	60	server	18	18	1.3360	1.2220	1.3830	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to crouch	switchMove rise + playMove, 0 deg	60	server	18	18	1.7380	1.6240	1.7850	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to crouch	switchMove rise + playMove, 0 deg	60	server	18	18	0.1940	0.1920	0.2110	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to upright	switchMove rise + playMove, 0 deg	60	server	18	18	1.3000	1.2290	1.4150	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to upright	switchMove rise + playMove, 0 deg	60	server	18	18	1.7025	1.6280	1.8010	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to upright	switchMove rise + playMove, 0 deg	60	server	18	18	2.1045	2.0310	2.2040	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to upright	switchMove rise + playMove, 0 deg	60	server	18	18	0.2080	0.1920	0.3870	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to sprint	switchMove rise + playMove, 0 deg	60	server	18	18	1.3000	1.2120	1.3910	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to sprint	switchMove rise + playMove, 0 deg	60	server	18	18	1.5095	1.4150	1.5920	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to sprint	switchMove rise + playMove, 0 deg	60	server	18	18	1.9045	1.8170	1.9950	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to sprint	switchMove rise + playMove, 0 deg	60	server	18	18	0.2080	0.1920	0.3890	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to crouch	playMoveNow run, 0 deg	60	server	18	18	0.9980	0.8580	1.1580	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to crouch	playMoveNow run, 0 deg	60	server	18	18	1.3950	1.2610	1.5600	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to crouch	playMoveNow run, 0 deg	60	server	18	18	1.7980	1.6650	1.9630	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to crouch	playMoveNow run, 0 deg	60	server	18	18	0.1930	0.1920	0.2110	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to upright	playMoveNow run, 0 deg	60	server	18	18	1.4070	1.2380	1.5270	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to upright	playMoveNow run, 0 deg	60	server	18	18	1.8090	1.6400	1.9300	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to upright	playMoveNow run, 0 deg	60	server	18	18	2.0135	1.8340	2.1240	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to upright	playMoveNow run, 0 deg	60	server	18	18	0.1930	0.1920	0.2110	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	arma	prone to crouch	setUnitPos + doMove, 0 deg	60	server	18	18	1.3750	1.2700	1.7610	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	arma	prone to crouch	setUnitPos + doMove, 0 deg	60	server	18	18	1.5985	1.4790	1.9540	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	arma	prone to crouch	setUnitPos + doMove, 0 deg	60	server	18	18	2.1800	2.0760	2.5510	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	arma	prone to upright	setUnitPos + doMove, 0 deg	60	server	18	18	1.7850	1.7240	2.0500	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	arma	prone to upright	setUnitPos + doMove, 0 deg	60	server	18	18	1.5725	0.7100	1.9990	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	arma	prone to upright	setUnitPos + doMove, 0 deg	60	server	18	18	2.2125	2.1110	2.4370	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	60	server	18	18	0.8740	0.8370	0.9540	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	60	server	18	18	1.2770	1.2220	1.3590	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	60	server	18	18	1.6810	1.6240	1.7610	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	60	server	18	18	0.2080	0.1920	0.2090	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	crouch to crouch	playMoveNow run control, 0 deg	60	server	18	18	0.1780	0.0640	0.3720	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	crouch to crouch	playMoveNow run control, 0 deg	60	server	18	18	0.5815	0.4650	0.7740	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	crouch to crouch	playMoveNow run control, 0 deg	60	server	18	18	0.9820	0.8690	1.1750	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	crouch to crouch	playMoveNow run control, 0 deg	60	server	18	18	0.1930	0.1920	0.2090	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to sprint	switchMove rise + explicit _2 + playMove, 0 deg	60	server	0	18				plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to sprint	switchMove rise + explicit _2 + playMove, 0 deg	60	server	18	18	2.3465	2.2110	2.3970	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to sprint	switchMove rise + explicit _2 + playMove, 0 deg	60	server	18	18	5.9545	5.8060	5.9920	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to sprint	switchMove rise + explicit _2 + playMove, 0 deg	60	server	0	18				plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to crouch	switchMove rise + playMove, 0 deg	60	headless client	18	18	0.8760	0.8230	0.9820	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to crouch	switchMove rise + playMove, 0 deg	60	headless client	18	18	1.2800	1.2300	1.3830	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to crouch	switchMove rise + playMove, 0 deg	60	headless client	18	18	1.6775	1.6320	1.7860	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to crouch	switchMove rise + playMove, 0 deg	60	headless client	18	18	0.1945	0.1920	0.2100	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to upright	switchMove rise + playMove, 0 deg	60	headless client	18	18	1.3040	1.2080	1.4070	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to upright	switchMove rise + playMove, 0 deg	60	headless client	18	18	1.7060	1.6100	1.8090	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to upright	switchMove rise + playMove, 0 deg	60	headless client	18	18	2.1090	2.0120	2.2130	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to upright	switchMove rise + playMove, 0 deg	60	headless client	18	18	0.1950	0.1930	0.2100	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to sprint	switchMove rise + playMove, 0 deg	60	headless client	18	18	1.2950	1.2140	1.4070	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to sprint	switchMove rise + playMove, 0 deg	60	headless client	18	18	1.4965	1.4070	1.6000	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to sprint	switchMove rise + playMove, 0 deg	60	headless client	18	18	1.8990	1.8090	2.0020	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to sprint	switchMove rise + playMove, 0 deg	60	headless client	18	18	0.1960	0.1920	0.2100	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to crouch	playMoveNow run, 0 deg	60	headless client	18	18	0.9975	0.8840	1.0450	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to crouch	playMoveNow run, 0 deg	60	headless client	18	18	1.3950	1.2720	1.4480	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to crouch	playMoveNow run, 0 deg	60	headless client	18	18	1.7975	1.6740	1.8500	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to crouch	playMoveNow run, 0 deg	60	headless client	18	18	0.1940	0.1920	0.2110	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to upright	playMoveNow run, 0 deg	60	headless client	18	18	1.4080	1.3020	1.4800	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to upright	playMoveNow run, 0 deg	60	headless client	18	18	1.8100	1.7060	1.8730	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to upright	playMoveNow run, 0 deg	60	headless client	18	18	2.0120	1.8990	2.0770	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to upright	playMoveNow run, 0 deg	60	headless client	18	18	0.2020	0.1930	0.2110	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	arma	prone to crouch	setUnitPos + doMove, 0 deg	60	headless client	18	18	1.3915	1.2880	1.6160	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	arma	prone to crouch	setUnitPos + doMove, 0 deg	60	headless client	18	18	1.5970	1.4800	1.8090	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	arma	prone to crouch	setUnitPos + doMove, 0 deg	60	headless client	18	18	2.1980	2.0770	2.4060	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	arma	prone to upright	setUnitPos + doMove, 0 deg	60	headless client	18	18	1.8340	1.7130	2.0990	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	arma	prone to upright	setUnitPos + doMove, 0 deg	60	headless client	18	18	1.5760	0.6760	1.6900	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	arma	prone to upright	setUnitPos + doMove, 0 deg	60	headless client	18	18	2.2310	2.1090	2.4870	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	60	headless client	18	18	0.9105	0.8200	1.0140	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	60	headless client	18	18	1.3070	1.2220	1.4160	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	60	headless client	18	18	1.7095	1.6260	1.8020	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to crouch	switchMove rise + playMove duplicate, 0 deg	60	headless client	18	18	0.1940	0.1920	0.2100	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	crouch to crouch	playMoveNow run control, 0 deg	60	headless client	18	18	0.2100	0.1120	0.3060	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	crouch to crouch	playMoveNow run control, 0 deg	60	headless client	18	18	0.6110	0.5150	0.6940	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	crouch to crouch	playMoveNow run control, 0 deg	60	headless client	18	18	1.0135	0.9010	1.1000	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	crouch to crouch	playMoveNow run control, 0 deg	60	headless client	18	18	0.1940	0.1940	0.2110	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	floor	prone to sprint	switchMove rise + explicit _2 + playMove, 0 deg	60	headless client	0	18				plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	floor	prone to sprint	switchMove rise + explicit _2 + playMove, 0 deg	60	headless client	18	18	2.2660	2.2060	2.3900	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	floor	prone to sprint	switchMove rise + explicit _2 + playMove, 0 deg	60	headless client	18	18	5.8650	5.8150	5.9940	plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	floor	prone to sprint	switchMove rise + explicit _2 + playMove, 0 deg	60	headless client	0	18				plain 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	bcombat	prone to crouch	hop_start, 0 deg	30	server	18	18	0.9805	0.8330	1.1290	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	bcombat	prone to crouch	hop_start, 0 deg	30	server	18	18	1.3785	1.2300	1.5270	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	bcombat	prone to crouch	hop_start, 0 deg	30	server	18	18	1.7765	1.6290	1.9230	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	bcombat	prone to crouch	hop_start, 0 deg	30	server	18	18	0.2320	0.2320	0.2650	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	bcombat	prone to upright	hop_start, 0 deg	30	server	18	18	1.3290	1.2290	1.5290	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	bcombat	prone to upright	hop_start, 0 deg	30	server	18	18	1.7290	1.6260	1.9290	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	bcombat	prone to upright	hop_start, 0 deg	30	server	18	18	1.9425	1.8240	2.1280	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	bcombat	prone to upright	hop_start, 0 deg	30	server	18	18	0.1990	0.1980	0.3990	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	bcombat	prone to crouch	hop_start, 0 deg	30	headless client	18	18	1.0795	0.9960	1.1920	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	bcombat	prone to crouch	hop_start, 0 deg	30	headless client	18	18	1.4755	1.3930	1.5910	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	bcombat	prone to crouch	hop_start, 0 deg	30	headless client	18	18	1.8890	1.7900	1.9890	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	bcombat	prone to crouch	hop_start, 0 deg	30	headless client	18	18	0.2320	0.2310	0.2650	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	bcombat	prone to upright	hop_start, 0 deg	30	headless client	18	18	1.4420	1.3600	1.5580	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	bcombat	prone to upright	hop_start, 0 deg	30	headless client	18	18	1.8400	1.7570	1.9560	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	bcombat	prone to upright	hop_start, 0 deg	30	headless client	18	18	2.0550	1.9560	2.1540	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	bcombat	prone to upright	hop_start, 0 deg	30	headless client	18	18	0.2000	0.1980	0.2010	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	bcombat	prone to crouch	hop_start, 0 deg	60	server	18	18	1.0175	0.8400	1.1480	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	bcombat	prone to crouch	hop_start, 0 deg	60	server	18	18	1.4190	1.2400	1.5330	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	bcombat	prone to crouch	hop_start, 0 deg	60	server	18	18	1.8205	1.6410	1.9360	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	bcombat	prone to crouch	hop_start, 0 deg	60	server	18	18	0.2240	0.2090	0.2260	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	bcombat	prone to upright	hop_start, 0 deg	60	server	18	18	1.3850	1.2240	1.5650	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	bcombat	prone to upright	hop_start, 0 deg	60	server	18	18	1.7860	1.6250	1.9520	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	bcombat	prone to upright	hop_start, 0 deg	60	server	18	18	1.9970	1.8180	2.1630	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	bcombat	prone to upright	hop_start, 0 deg	60	server	18	18	0.2090	0.1930	0.2110	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	bcombat	prone to crouch	hop_start, 0 deg	60	headless client	18	18	1.0690	0.9490	1.1570	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	bcombat	prone to crouch	hop_start, 0 deg	60	headless client	18	18	1.4710	1.3520	1.5580	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	bcombat	prone to crouch	hop_start, 0 deg	60	headless client	18	18	1.8570	1.7540	1.9600	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	bcombat	prone to crouch	hop_start, 0 deg	60	headless client	18	18	0.2175	0.2090	0.2270	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise run state	bcombat	prone to upright	hop_start, 0 deg	60	headless client	18	18	1.4780	1.3520	1.5420	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 0.5 m	bcombat	prone to upright	hop_start, 0 deg	60	headless client	18	18	1.8800	1.7540	1.9440	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise 2 m	bcombat	prone to upright	hop_start, 0 deg	60	headless client	18	18	2.0740	1.9480	2.1380	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
+C	rise brake to stop state	bcombat	prone to upright	hop_start, 0 deg	60	headless client	18	18	0.1930	0.1920	0.2090	58724f7 2.22.154089	python3 docs/research/probes/body_floor/c/run.py
