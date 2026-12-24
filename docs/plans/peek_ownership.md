@@ -2,7 +2,7 @@
 
 [Formation and orders](../decision_roadmap.md#formation-and-orders) · [Cover and movement duties](using_cover.md#movement-duties-and-voluntary-searches) · 17 December 2026 · Contributor candidate on `codex/peek_ownership` from [search ownership](voluntary_move_ownership.md) at `12a29dc`
 
-**Accepted on master · 18 December 2026.** The maintainer playtested the combined build at `f913181` and approved [integration in `aa68412`](using_cover.md#combined-playtest-and-integration). The original contributor results below describe earlier builds. The release version remains v1.27.1.
+**Accepted on master · 18 December 2026.** The maintainer playtested the combined build at `f913181` and approved [integration in `aa68412`](using_cover.md#combined-playtest-and-integration). The original contributor results below describe earlier builds. Released in v1.28.
 
 ## Decision and scope
 
