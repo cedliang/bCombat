@@ -50,6 +50,6 @@ Two CLI checks on `22c96bc` used `ab --base ee20d0a --head ee20d0a --time-scale 
 | --- | --- | --- |
 | Mode | Verified on branch. Normal suite 99/99, no skips or script errors, HC locality passed | Keep the release and regression path at 1× |
 | Route answers | Recount confirmed E only. A/B/C/D/E unanswered 11/1/1/10/1 in each copy of 120. No exclusions | [Report](../research/benchmark_acceleration.md#route-answers) and [replay](../research/probes/benchmark_acceleration/README.md) |
-| Ambush | Reserving complete blocks in stages. Initial all-at-once reservation stopped with zero launches after waiting behind other runs | Use `tmp/step2`, check concurrent starts and controls. Rules unchanged |
+| Ambush | Two waits ended before launch. Reserving the same 28 slots one process at a time as other jobs release them | Use `tmp/step2` only. Check timestamps before comparing |
 | 24v24 | Criteria fixed | Last, collect B, D, E with controls |
 | Delivery | Pending | Recounts, evidence, verification, push |

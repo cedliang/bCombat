@@ -94,14 +94,16 @@ class Cohort:
             raise RuntimeError("This host cannot fit a simultaneous block")
         with h.exclusive(self.gate.root / "benchmark-block"):
             try:
-                for i in range(0, len(costs), 2):
-                    tickets.extend(self.gate.acquire(costs[i:i+2]))
-                    print(f"Next block reserved {sum(costs[:i+2])}/{sum(costs)} processes", flush=True)
+                for i in range(sum(costs)):
+                    tickets.extend(self.gate.acquire([1]))
+                    print(f"Next block reserved {i+1}/{sum(costs)} processes", flush=True)
             except BaseException:
                 for ticket in tickets:
                     self.gate.release(ticket)
                 raise
-        self.tickets = {k: tickets[2*i:2*i+2] for i, k in enumerate(self.keys)}
+        slots = iter(tickets)
+        self.tickets = {key: [[next(slots) for _ in range(self.costs[key])] for _ in range(2)]
+                        for key in self.keys}
         self.wave += 1
         cap = h.Capacity(*h.resources())
         with (self.folder / "capacity.jsonl").open("a") as out:
@@ -124,7 +126,10 @@ class Cohort:
         results = [None] * len(tasks)
         output = h.TEST_OUT_DIR / "ab" / run_id
 
-        def worker(index, ticket, order):
+        def worker(index, tickets, order):
+            def ready():
+                for ticket in tickets:
+                    self.gate.ready(ticket)
             spec, pbo, label, mod = tasks[index]
             try:
                 assert 1 + int(spec.use_hc) == self.costs[key]
@@ -134,7 +139,7 @@ class Cohort:
                     image=args.image, volume=args.volume, verbose=False, server_cfg=server_cfg,
                     multi_shard=True, print_lock=self.lock, cancel_event=self.cancel, world=world,
                     limit_fps=args.limit_fps, clock=args.clock,
-                    on_ready=lambda: self.gate.ready(ticket), launch_index=order)
+                    on_ready=ready, launch_index=order)
                 results[index] = result
                 (output / f"{label}.log").write_text("".join(result.captured_lines))
                 if any("[BC_CLOCK] refused " in line for line in result.captured_lines):
@@ -145,7 +150,8 @@ class Cohort:
                     if errors or any(x["mission_s"] / x["real_s"] < 1.5 and not x["lost"] for x in scenes):
                         raise RuntimeError(f"verify acceleration in {run_id}/{label}: {errors}")
             finally:
-                self.gate.release(ticket)
+                for ticket in tickets:
+                    self.gate.release(ticket)
 
         with ThreadPoolExecutor(2) as pool:
             for i, (pair, offsets) in enumerate(pair_order):
