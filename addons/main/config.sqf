@@ -459,6 +459,15 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_alarm_renewal",
+	"LIST",
+	["Experimental: Renew Formation in Contact", "While Arma itself holds an AI-led squad in COMBAT, during a contact and for a while after it, Long Strides cannot help. This tells a follower who has fallen behind on a Move waypoint to follow his leader again, every few seconds. Leaders get no order. A new order can stop a soldier who is already walking, so the last choice leaves him alone. Does nothing with Long Strides in Combat off, which renews these orders by itself."],
+	_catCover,
+	[[0, 1, 2], ["Off", "Every follower behind", "Only followers standing still"], 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_stride_leader_pause",
 	"SLIDER",
 	["Long Strides Leader Pause (s)", "Followers plan a long stride as soon as they stop. The leader keeps Arma's own stops until he has stood this long. Shorter moves the squad faster and spreads it out. Longer keeps it tighter and slower."],

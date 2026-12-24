@@ -1,6 +1,8 @@
 Unreleased
 ----------
 
+* New experimental setting, off by default: **Experimental: Renew Formation in Contact**, under Cover & Stance. While a squad on a Move waypoint is in contact, soldiers who have fallen behind are told every few seconds to follow their leader again. The leader gets no order, and squads led by a player are left alone. One choice does this for everyone behind, the other only for soldiers who are standing still.
+
 * A soldier whom bCombat told to shoot now stops when he is ordered to hold fire. He used to keep firing at that enemy until the enemy died, even when hold fire came well after the engagement. A script's own doFire still stands under hold fire, as in plain Arma.
 
 * A soldier gets his normal aiming accuracy and spotting distance back after suppression. This fixes the known issue listed under v1.29. Soldiers run by a Headless Client, or by a player's own machine on a server, were hit hardest: nearly all of them kept part of the penalty for the rest of the mission. On the server itself it was a few soldiers in a large fight. A mission or Zeus can still change a soldier's skill. Soldiers who already lost skill in a mission under way do not get it back.

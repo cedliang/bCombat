@@ -17,6 +17,7 @@
 // 50 = danger (bcombat_fnc_danger)
 // 60 = hearing (bcombat_fnc_soundalert)
 // 70 = ownership: the decision log of lib/owner.sqf (cover requested, moving, holding, released, ...)
+// 80 = renewed formation orders: who was asked about, who got one and what he did next (lib/maintenance.sqf)
 // -----------------------------------
 
 if (isNil "bcombat_stats") then {
@@ -36,6 +37,12 @@ if (isNil "bcombat_debug_marker_handle") then {
 };
 if (isNil "bcombat_fps_handle") then {
 	bcombat_fps_handle = scriptNull;
+};
+
+// True when messages of _level are written, for a message that takes work beyond formatting it.
+bcombat_fnc_debug_on = {
+	params ["_level"];
+	bcombat_debug_enable && { _level in bcombat_debug_levels }
 };
 
 // Emits filtered RPT logs and strictly local systemChat (never globalChat).

@@ -141,12 +141,97 @@ bcombat_fnc_try_chase_target = {
 
 // A follower can still have a useful leg when the leader pauses.
 // No saved destination or follow-up command survives this check.
+//
+// Long strides replace the renewal, except where they cannot act: while Arma's own alarm is up for the squad. There
+// bcombat_alarm_renewal may bring it back, for every such follower (1) or only for one who stands still (2), because a new
+// order can stop a man in his stride. Checked here, in one piece with the order, so that the two never share a soldier.
 bcombat_fnc_try_refresh_formation = {
-	if (canSuspend) exitWith { [bcombat_fnc_try_refresh_formation, _this] call CBA_fnc_directCall };
 	params ["_unit"];
-	if !([_unit] call bcombat_fnc_can_refresh_formation) exitWith { false };
+	private _beside = bcombat_allow_long_strides;
+	if (_beside && { bcombat_alarm_renewal == 0 } && { !([bcombat_renewal_log_level] call bcombat_fnc_debug_on) }) exitWith { false };
+	if (canSuspend) exitWith { [bcombat_fnc_try_refresh_formation, _this] call CBA_fnc_directCall };
+	if (_beside && { !([_unit] call bcombat_fnc_squad_alarmed) || { !isNil { _unit getVariable "bcombat_stride" } } }) exitWith { false };
+
+	private _refusal = [_unit] call bcombat_fnc_refresh_refusal;
+	private _speed = vectorMagnitude velocity _unit;
+	if (_refusal == "" && { _beside }) then {
+		_refusal = switch (bcombat_alarm_renewal) do {
+			case 1: { "" };
+			case 2: { ["", "walking"] select (_speed > 0.3) };
+			default { "off" };
+		};
+	};
+	// Before the order, which can change his plan at once.
+	[_unit, _refusal, _speed] call bcombat_fnc_renewal_note;
+	if (_refusal != "") exitWith { false };
 	_unit doFollow (leader _unit);
 	true
+};
+
+// What the renewal decided and what became of the man, for the log alone (level 80). Each follower asked about leaves one
+// line. Where the conditions held, ordered or not, he is watched for 15 s and leaves a second line:
+//   order     "ordered", or what alone kept him from it: "walking" or "off"
+//   speeds    every quarter of a second for 3 s, in dm/s, the first at the order
+//   closer    metres nearer after 5 s to the place he was making for at the order, and moved, metres from where he was
+//   reached   seconds until he was within 3 m of that place, again seconds until his next line of this kind, -1 for never
+bcombat_renewal_log_level = 80;
+bcombat_renewal_watched = [];
+bcombat_renewal_pfh = -1;
+bcombat_renewal_id = 0;
+
+bcombat_fnc_renewal_note = {
+	if !([bcombat_renewal_log_level] call bcombat_fnc_debug_on) exitWith {};
+	params ["_unit", "_refusal", "_speed"];
+	if (_refusal == "leads") exitWith {};
+	private _held = _refusal in ["", "walking", "off"];
+	[format ["renewal asked %1: %2", _unit, [_refusal, "held"] select _held], bcombat_renewal_log_level] call bcombat_fnc_debug;
+	if (!_held) exitWith {};
+
+	{ if ((_x get "unit") == _unit && { (_x get "again") < 0 }) then { _x set ["again", time - (_x get "at")] } } forEach bcombat_renewal_watched;
+	bcombat_renewal_id = bcombat_renewal_id + 1;
+	private _place = (expectedDestination _unit) select 0;
+	bcombat_renewal_watched pushBack createHashMapFromArray [
+		["id", bcombat_renewal_id], ["unit", _unit], ["name", str _unit], ["order", ["ordered", _refusal] select (_refusal != "")],
+		["at", time], ["from", getPosATL _unit], ["place", _place], ["far", _unit distance2D _place],
+		["speeds", [round (10 * _speed)]], ["closer", ""], ["moved", ""], ["reached", -1], ["again", -1],
+		["leader", vectorMagnitude velocity leader _unit]
+	];
+	if (bcombat_renewal_pfh == -1) then {
+		bcombat_renewal_pfh = [{ call bcombat_fnc_renewal_watch }, 0.25] call CBA_fnc_addPerFrameHandler;
+	};
+};
+
+bcombat_fnc_renewal_watch = {
+	{
+		private _unit = _x get "unit";
+		private _age = time - (_x get "at");
+		private _end = switch (true) do {
+			case (!alive _unit): { "died" };
+			case (!local _unit): { "remote" };
+			case (_age >= 15): { "watched" };
+			default { "" };
+		};
+		if (_end == "") then {
+			private _left = _unit distance2D (_x get "place");
+			if (_age <= 3.1) then { (_x get "speeds") pushBack round (10 * vectorMagnitude velocity _unit) };
+			if (_age >= 5 && { (_x get "closer") isEqualTo "" }) then {
+				_x set ["closer", ((_x get "far") - _left) toFixed 1];
+				_x set ["moved", (_unit distance2D (_x get "from")) toFixed 1];
+			};
+			if (_left <= 3 && { (_x get "reached") < 0 }) then { _x set ["reached", _age] };
+		} else {
+			[format ["renewal after id=%1 at=%2 who=%3 order=%4 far=%5 leader=%6 speeds=%7 closer=%8 moved=%9 reached=%10 again=%11 end=%12",
+				_x get "id", (_x get "at") toFixed 2, ((_x get "name") splitString " ") joinString "_", _x get "order", (_x get "far") toFixed 1,
+				(_x get "leader") toFixed 1, _x get "speeds", _x get "closer", _x get "moved", (_x get "reached") toFixed 1,
+				(_x get "again") toFixed 1, _end], bcombat_renewal_log_level] call bcombat_fnc_debug;
+			_x set ["done", true];
+		};
+	} forEach bcombat_renewal_watched;
+	bcombat_renewal_watched = bcombat_renewal_watched select { !("done" in _x) };
+	if (bcombat_renewal_watched isEqualTo []) then {
+		[bcombat_renewal_pfh] call CBA_fnc_removePerFrameHandler;
+		bcombat_renewal_pfh = -1;
+	};
 };
 
 bcombat_fnc_try_combat_actions = {
@@ -176,7 +261,7 @@ bcombat_fnc_try_combat_actions = {
 	};
 	if (_action == "" && { !_holdingCover }) then {
 		[_unit] call bcombat_fnc_fast_move;
-		if (!_releasedNow && { !bcombat_allow_long_strides }) then { [_unit] call bcombat_fnc_try_refresh_formation; };
+		if (!_releasedNow) then { [_unit] call bcombat_fnc_try_refresh_formation; };
 	};
 };
 

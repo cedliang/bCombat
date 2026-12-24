@@ -8,6 +8,9 @@ call compile preprocessFileLineNumbers "bench\helpers.sqf";
 // Full detail: with nobody connected every soldier is beyond the shipped detail distance, and bCombat's reactions
 // to fire, its cover search and its hearing would not run. A benchmark shows the soldier a player meets nearby.
 private _savedDetail = bcombat_degradation_distance;
+// Who was asked about a renewed formation order, who got one and what he did next (docs/plans/alarm_renewal.md).
+private _savedLevels = +bcombat_debug_levels;
+bcombat_debug_levels pushBackUnique 80;
 bcombat_degradation_distance = -1;
 private _scenarios = [
 	["stride_pause", 75, 6, "COMBAT"]
@@ -195,3 +198,4 @@ private _scenarios = [
 	BCB_lastShot = nil;
 } forEach _scenarios;
 bcombat_degradation_distance = _savedDetail;
+bcombat_debug_levels = _savedLevels;

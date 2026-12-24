@@ -8,6 +8,9 @@ call compile preprocessFileLineNumbers "bench\teamfight_observer.sqf";
 call compile preprocessFileLineNumbers "bench\teamfight_layouts.sqf";
 
 private _savedDetail = bcombat_degradation_distance;
+// Who was asked about a renewed formation order, who got one and what he did next (docs/plans/alarm_renewal.md).
+private _savedLevels = +bcombat_debug_levels;
+bcombat_debug_levels pushBackUnique 80;
 private _savedDanger = bcombat_danger_max_distance;
 private _savedSides = +bcombat_allowed_sides;
 bcombat_degradation_distance = -1;
@@ -248,6 +251,7 @@ private _scenarios = [
 } forEach _scenarios;
 
 bcombat_degradation_distance = _savedDetail;
+bcombat_debug_levels = _savedLevels;
 bcombat_danger_max_distance = _savedDanger;
 bcombat_allowed_sides = _savedSides;
 bcombat_player_positions_until = -1;
