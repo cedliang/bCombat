@@ -1,367 +1,415 @@
 # The step and the corner
 
-**Draft, handed over unfinished.** The work was stopped part way and passed to another contributor. The section
-"Handoff" below is the whole of the report so far: it says what is measured, what is half done, what failed, and what to
-do next. Nothing under `addons/` was changed. The prototype lives in the probe scenes under
-[`probes/step_and_corner/`](probes/step_and_corner/).
-
-The question: can bCombat drive a soldier's body through a small step that ends where asked, and build on it a first
-routine for fighting from a corner (out, fire, back), inside the charter: no animation faster than it plays, no turn
-faster than a player's, no aiming for him, no placing him by setting his position.
+Can bCombat drive a soldier's body through a small step that ends where asked, and build on it a first routine for fighting from a corner: out, fire, back? Inside the charter: no animation faster than it plays, no turn faster than a player's, no aiming for him, no placing him by setting his position.
 
 ## Handoff
 
-### How everything here is run and read
+- **State:** complete, 25 December 2026, on `claude/step_and_corner`. Nothing under `addons/` was changed. The prototype, the scenes, the readers and a mission to watch are under [`probes/step_and_corner/`](probes/step_and_corner/).
+- **Not done:** nobody has seen the mission to watch on a screen. Its scenes, its mission file and the compiling of its menu are checked on the server ([below](#the-mission-to-watch)). No fight between squads was run.
+- **Next:** the maintainer watches the mission and answers the [decisions](#decisions-for-the-maintainer). Then the routine is built behind `bcombat_dev_body` from [the method](#the-method-to-build).
+- **Repeating a figure:** every run has a name, given in brackets after the figure. `python3 docs/research/probes/step_and_corner/panel.py NAME` runs it and reads it, `--show NAME` prints the two commands ([more](#commands-records-and-cost)).
 
-All figures are from Arma 3 2.22 on the Linux dedicated server of the test harness, plain Arma (`--plain`, no bCombat)
-unless said. Every run went through the run queue.
+## The answers
 
-```
-python3 docs/research/probes/step_and_corner/run.py SCENE MISSIONS --fps 30|60 [--plain] [--speed 2]
-        [--client idle|owner] [--set "SC_x=...;"] [--jobs N|auto] [--timeout 900] --out .hemttout/sc/NAME
-python3 -I docs/research/probes/step_and_corner/read.py survey|fire|clock|step|lean|resight|guards|detect .hemttout/sc/NAME
-```
+**The step works.** A driven sideways, backward or diagonal step of 0.2 to 1.5 m ends within 0.05 m of its mark kneeling, 0.03 prone and 0.07 standing, by the median. The worst of 1,080 steps was 0.14 m off (`step_switch`). It takes 1.1 to 1.4 s, prone 2.2 s. He does not fire while he strides.
 
-`run.py` packs every `*.sqf` of the directory into the harness mission (`server.sqf` becomes its `initServer.sqf`) at the
-reference revision `27917665`. `--client idle` adds a Headless Client that owns nothing, `--client owner` makes it own
-the soldiers. Each mission writes a `CLOCK` line; `read.py clock DIR` says whether it kept its clock (mission seconds a
-wall second, frames a mission second). A run that did not keep it is only indicative. `read.py` skips a mission in
-which the host fault "drag pose" appears (all soldiers in `acinpknlmstpsraswrfldnon`) and says so; rerun it.
+**The corner routine works in the lanes.** From a spot 1.3 m behind the wall and 0.30 to 0.42 m inside its edge he comes out, fires his first round 0.7 s after the word by a lean or 1.2 to 1.6 s by a step, and stands at his spot again 1.5 to 1.7 s after the word back, 0.02 to 0.08 m from it, also after ten turns. While he waits nothing of him shows, or at most the edge of him.
 
-**Speed.** The clock check passed both ways (one survey mission at 1× and at 2×: the same results in mission seconds,
-`run.py survey.sqf 1 --fps 60 --plain` with and without `--speed 2`, `read.py clock`). All later runs were still made
-at 1×: a 2× run puts the shared queue into its quiet mode and holds every other session's servers back, and the machine
-was shared. Only the fire lanes (below) were run at 2× and are not retaken at 1×.
-
-**Cost.** 57 missions, 1.23 process hours. Three missions lost to the drag pose and rerun. Three runs did not keep their
-clock because the exposure observer cast too many rays (`resight_pilot`, `anchor`, `arms_pilot`); their figures are not
-used below except where marked indicative.
-
-### (a) Finished: figures and the command for each
-
-**1. How often the engine moves a soldier decides everything about a step.** On a server with no client's unit near, a
-soldier's place changes every 0.2 s. Within about 100 m of a client's unit (also a Headless Client's logic unit) it is
-0.1 s, for server-owned and for HC-owned soldiers; an HC-owned soldier far from the HC's unit is at 0.2 s. A stride
-therefore proceeds in jumps of speed × interval, and a step can end only on a jump. SP and hosted play could not be
-measured headless: **open**, the mission to watch must show the interval on the maintainer's machine.
-Commands: `run.py survey.sqf 2 --fps 60 --plain --out .hemttout/sc/survey60`, the same with `--fps 30`
-(2,496 trials each, identical at 30 and 60 fps); near and far: `run.py step.sqf 1 --fps 60 --plain --client idle --set
-'SC_reps=2;SC_origin=[945,965,0];'` and `SC_origin=[2000,2000,0]`, and with `--client owner`. `read.py survey`,
-`read.py step`.
-
-**2. The strides, rifle up, script-played with `playMoveNow` from the stance's stop, `disableAI "MOVE"`.**
-
-| stance | gait | direction | animation | speed m/s | jump at 0.2 s m |
+| Kneeling and standing at a corner and a wall's end, 40 m, 90 s | Enemy hit, a minute | Lanes that hit | Rounds into his own cover, a minute | Of 63 body cells the enemy sees, over the whole time | Hits taken a minute, from an enemy firing back |
 | --- | --- | --- | --- | --- | --- |
-| stand | walk | left, right | `AmovPercMwlkSrasWrflDl`, `…Dr` | 1.10 | 0.221 |
-| stand | walk | back, back-left, back-right | `…Db`, `…Dbl`, `…Dbr` | 0.96 | 0.192 |
-| stand | walk | forward, forward-left, forward-right | `…Df`, `…Dfl`, `…Dfr` | 1.38 | 0.276 |
-| kneel | walk | left, right | `AmovPknlMwlkSrasWrflDl`, `…Dr` | 0.91 | 0.182 |
-| kneel | walk | back and its diagonals | `…Db`, `…Dbl`, `…Dbr` | 0.80 | 0.160 |
-| kneel | walk | forward and its diagonals | `…Df`, `…Dfl`, `…Dfr` | 1.08 | 0.216 |
-| prone | crawl | all | `AmovPpneMrunSlowWrflD*` | 0.35–0.75 | 0.07–0.15 |
-| stand, kneel | tactical pace | all | `…Mtac…` | 1.8–3.0 | 0.36–0.61 |
-| stand, kneel | run | all | `…Mrun…` | 2.6–4.0 | 0.53–0.79 |
+| Plain Arma | 0 | 0 of 64 | 10–14 | 0 | 0 |
+| Prototype, lean | 13 | 64 of 64 | 0 | 1.6–2.4 | 12 |
+| Prototype, step | 10–17 | 128 of 128 | 0 | 2.5–4.0 | 17–26 |
+| bCombat as shipped, at the corner (kneeling) | 0–2 | 1 of 24 | 11 | 0 | 0 |
+| The same with its lean setting | 3–11 | 12 of 24 | 7–31 | 0.3–0.5 | 2 |
 
-Bearings of his travel against his facing: left −90°, right 90°, back 180°, back diagonals ±134–139°, forward
-diagonals ±42–46°. First movement comes 0.37–0.43 s after the order at the 0.2 s interval (0.27 s near a client,
-0.18 s HC-owned near its unit). One `playMoveNow` plays one cycle and he then stops by himself (kneel walk left or
-right 1.64 m in 2.2 s, stand walk left 2.87 m, crawl 0.55–1.0 m). Nothing turns him and nothing pulls him back within
-2 s under `STOP`. The tactical pace and the run are too coarse for a step (a jump of 0.4–0.8 m); the tool uses the walk
-and the crawl. Command: the survey above, `read.py survey`.
+**In RED one change of his combat mode there and back keeps him.** Arma lays an `ATTACK` over his `STOP` within 4 to 8 s in every lane the routine ran in, and walks him up to 31 m away. bCombat's own `attack_pulse`, given when that order shows, kept him at his spot in 64 of 64 lanes, at 3 to 4 pulses a minute.
 
-**3. Stopping.** Only one way of stopping was tried: `playMoveNow` of the stance's stop state
-(`AmovPknlMstpSrasWrflDnon`, `AmovPercMstpSrasWrflDnon`, `AmovPpneMstpSrasWrflDnon`). A stop asked in the frame of a
-jump is followed by one more jump in about 96% of trials and by two in the rest. A stop asked before the stride shows as
-his animation cancels the stride. Not tried: `switchMove`, `playActionNow "Stop"`, letting a cycle run out. Command:
-the survey (`SC_arms` in `survey.sqf` lists the stop timings).
+**He need not have seen the enemy himself.** With only his leader's sighting, passed on by Arma, he fires on his first turn as fast as after his own.
 
-**4. The step tool to a mark** (`tool.sqf`, `SCT_step_start [unit, markASL, facing, options]`, ticked each frame by
-`SCT_steps_tick`). It turns him at rest until a stride points at the mark (`setVectorDir`, at most 300°/s), plays the
-stride, asks for the stop in the frame of a jump when what is left is at most run-on × speed + half a jump, waits until
-the stop shows and he has been still for 1.3 intervals + 0.04 s, takes the step once more if it ended more than
-0.62 jump off, turns him back to the facing asked and hands him back. The run-on is learned per stance and interval
-class (stand and kneel 0.19–0.22 s, prone 0.4 s).
+**The lean needs 1.2 to 1.3 m of free ground in front of him.** Nearer to a wall only his head tips and he sees nothing. This also holds for the lean bCombat ships.
 
-Final panel, marks 0.4–1.5 m in eight bearings, three stances, 240 lanes a stance, all arrived:
+## How it was measured
 
-| | error m: median | 90% | worst | across m worst | to first movement s | to rest s (all marks) |
+Arma 3 2.22 on the Linux dedicated server of the harness, plain Arma unless said, at normal speed and 60 frames a second unless said, on the VR map. bCombat is the unmodified build of `27917665` (v1.29.1 with the COMBAT hand-back). Every run used here kept its mission clock, except one of the two missions of `arms_red_solo`. Lanes are screened from each other: no soldier knew another lane's enemy.
+
+In the arms the soldier watches his enemy for three seconds without leave to fire. Then the cover appears between them, he may fire, and the arm begins. So he knows the enemy's place from **his own eyes**, and nothing tells him afterwards. One set of lanes gives him his leader's report only ([below](#an-enemy-he-never-saw)). Neither man can be hurt, hits are counted.
+
+What the enemy could hit is asked by 63 rays from his eye through the soldier's outline, counted as "cells". Stepped out past an edge a standing man shows about 13, a kneeling one 10.
+
+## The step as a tool
+
+[`tool.sqf`](probes/step_and_corner/StepAndCorner.VR/tool.sqf): `SCT_step_start [unit, mark ASL, facing, options]`. It checks the locks and the ground, turns him at rest until a stride points at the mark, plays the stride with `MOVE` off, stops it, turns him back and gives him back.
+
+### The strides
+
+By script, `playMoveNow` from the stance's stop, rifle up (`survey60`, `survey30`: 2,496 strides each, the same at 30 and 60 frames).
+
+| Stance | Gait | Direction | Animation | Speed m/s | Jump at 0.2 s, m | Fires during it |
 | --- | --- | --- | --- | --- | --- | --- |
-| kneel, 60 fps | 0.045 | 0.086 | 0.309 | 0.107 | 0.40 | 1.38 |
-| kneel, 30 fps | 0.045 | 0.086 | 0.123 | 0.010 | 0.40 | 1.39 |
-| stand, 60 fps | 0.066 | 0.119 | 0.131 | 0.010 | 0.42 | 1.23 |
-| stand, 30 fps | 0.065 | 0.119 | 0.230 | 0.010 | 0.43 | 1.26 |
-| prone, 60 fps | 0.021 | 0.052 | 0.171 | 0.006 | 0.40 | 2.20 |
-| prone, 30 fps | 0.020 | 0.050 | 0.072 | 0.006 | 0.40 | 2.19 |
-| kneel, idle client near (0.1 s) | 0.045 | 0.064 | 0.079 | 0.005 | 0.27 | 1.44 |
-| stand, idle client near | 0.048 | 0.100 | 0.123 | 0.006 | 0.27 | 1.48 |
-| kneel, idle client far (0.2 s) | 0.045 | 0.086 | 0.096 | 0.006 | 0.40 | 1.36 |
+| stand | walk | left, right | `AmovPercMwlkSrasWrflDl`, `…Dr` | 1.10 | 0.22 | no |
+| stand | walk | back and its diagonals | `…Db`, `…Dbl`, `…Dbr` | 0.96 | 0.19 | no |
+| stand | walk | forward and its diagonals | `…Df`, `…Dfl`, `…Dfr` | 1.38 | 0.28 | not run |
+| kneel | walk | left, right | `AmovPknlMwlkSrasWrflDl`, `…Dr` | 0.91 | 0.18 | no |
+| kneel | walk | back and its diagonals | `…Db`, `…Dbl`, `…Dbr` | 0.80 | 0.16 | no |
+| kneel | walk | forward and its diagonals | `…Df`, `…Dfl`, `…Dfr` | 1.08 | 0.22 | not run |
+| prone | crawl | all | `AmovPpneMrunSlowWrflD…` | 0.35–0.75 | 0.07–0.15 | no |
+| stand, kneel | tactical pace | all | `…Mtac…` | 1.8–3.0 | 0.36–0.61 | only standing, back: 5 of 6 |
+| stand, kneel | run | all | `…Mrun…` | 2.6–4.0 | 0.53–0.79 | no |
 
-Facing at the end within 0.5° (one standing lane at 30 fps ended 9° off: not looked into). Nothing pulled him back
-(0.000 m). Frame rate does not matter; the interval does. The worst cases are the stops followed by two jumps. Marks
-of one jump (0.2–0.3 m) land within 0.02–0.1 m and about one in ten makes two jumps. A step of one jump out and one
-back reverses exactly (0.203 m out, 0.203 m back).
-Commands: `run.py step.sqf 2 --fps 60 --plain --out .hemttout/sc/step60f`, the same with `--fps 30`
-(`step30f`), the client runs as in 1 (`step_idle_nearf`, `step_idle_farf`); `read.py step DIR --by stance --min-dist 0.4`
-(also `--by dist`, `--by bearing`).
+- **The engine moves him in jumps.** Far from every client his place changes every 0.2 s, within about 100 m of a client's unit every 0.1 s (`step_idle_nearf`, `step_idle_farf`, `step_owner_nearf`, `step_owner_farf`). A step can end only on a jump. Single player and a hosted game could not be measured here. The mission to watch shows the interval.
+- **First movement** 0.4 s after the order, 0.27 s near a client, 0.18 s where the client owns him.
+- **One order plays one cycle** and he then stops by himself, 1.64 m kneeling and 2.87 m standing. Nothing turns him or pulls him back under `STOP`.
+- **The tactical pace and the run are too coarse** for a step: 0.4 to 0.8 m a jump.
 
-**5. What the other machine sees.** A server-owned soldier seen from the HC and an HC-owned one seen from the server end
-0.000 m apart (0.3° worst), the walk animation is seen, the watcher sees moves 0.1 s apart near and 0.18 s apart far,
-largest jump 0.22 and 0.40 m. A hosted player's view was not measurable. Command: the client runs, last block of
-`read.py step`.
+### Fire
 
-**6. Locks, orders, weapons and walls** (`run.py guards.sqf 1 --fps 60 --plain --out .hemttout/sc/guards2`,
-`read.py guards`; 3 lanes a cell, kneel and stand):
+He fires neither in a walk, a crawl nor a run played by script (`fire60`, `fire30`: 312 lanes). His first round comes 0.7 to 0.95 s after a stride stopped by `playMoveNow`. Four other ways were tried (`fire_ways`, 192 lanes):
 
-- A script-played stride moves him 0.91 m kneeling, 1.10 m standing in a second **under every lock**: none,
-  `disableAI "ANIM"`, `"MOVE"`, `"PATH"`, `"ALL"`, `forceSpeed 0`, captive, `hitLegs` 1. So the tool must read the locks
-  itself. `SCT_locked` does and answers with the reason (`ANIM locked`, `MOVE locked`, `PATH locked`, `speed zero`,
-  `captive`, `legs`, `pose`, `mission stance`, `order <command>`, `weapon`, `not ours`, `player`, `vehicle`); with each,
-  he moved 0.00 m.
-- **A played stride carries him through solid things.** Played for 3 s toward a thing whose face was 0.8 m to his left,
-  he travelled the whole cycle, 1.64 m kneeling and 2.87 m standing, exactly as in the empty lane, through a VR block, a
-  container, two kinds of wall, a tin wall, a crate, sandbags and another soldier. Nothing in the engine stops it. This
-  is the safety fault of a driven step, and a check removes it: the tool's own lane check (`SCT_lane`,
-  `SCT_box_blocked`, `SCT_ray_blocked`) answered `box` or `man` for every one of these lanes and would have refused.
-  The lean is different, see 8.
-- Events in mid step (stop asked, `PATH` or `ANIM` locked, made captive, `doMove`, `doFollow`): at rest 0.61–0.83 s
-  after the event and handed back; a `doMove` is then obeyed and starts 0.47 s after the hand-back. Death: the step ends
-  `lost` at once.
-- After a 1 m step, nothing moved him in 10 s: under `STOP`, standing after a finished `doMove`, squad at a `HOLD`
-  waypoint, leader at a reached waypoint. **The follower in formation is not shown**: in both runs he was still under
-  `STOP` when the step began (see b).
-- Weapons: rifleman, machine gunner, AT rifleman with the rifle in hand and marksman stride alike. With a pistol in
-  hand, a launcher in hand, unarmed or with binoculars the rifle stride does not play properly (0–0.46 m, and Arma then
-  moves him itself): the tool refuses with `weapon`. In CARELESS the rifle is down and the stride does not play
-  (`pose`).
+| Way | What came of it |
+| --- | --- |
+| The stop by `switchMove` | First round 0.07 to 0.35 s after it |
+| `playActionNow "WalkL"` and the like in place of the animation | He fires late in the stride himself: kneeling left 5 of 6, right 6 of 6, standing back 5 of 6, standing right 1 of 6, left 0 of 6. The cycle has to run about 2 s, so it is no use for a step of a metre |
+| His trigger pulled by script (`forceWeaponFire`) in a played stride | He fires in 30 of 35 lanes, the barrel 0.2 to 1.6° off the enemy by the median and now and then far off. Firing for him is a separate question of the charter and is **not proposed** |
+| Arma's own walk (`moveTo`) | He turns 50 to 180° away and does not fire on the way |
 
-**7. Fire during a stride (2× speed only, to be retaken).** 300 lanes, an enemy at 60 m he found himself. With the
-stride played by script and `MOVE` off he fired in none of the lanes during the stride (walk, tactical pace, run, crawl;
-one exception, stand tactical pace backward, 2 of 6). His first round came 0.5–0.95 s after the stop. `MOVE` off alone,
-with no animation, does not stop his fire. So a step is a pause in his fire of its own length plus about 0.7 s, and
-"fire on the move" is not to be had from these animations. Commands: `run.py fire.sqf 2 --fps 60 --plain --speed 2
---out .hemttout/sc/fire_x2` (a second run of two missions is `fire2_x2`; any `--set` it had is not recorded, the
-options are in the header of `fire.sqf`), `read.py fire`.
+A step is therefore a pause in his fire of its own length and a little more.
 
-**8. The lean as a move** (`SCT_lean_in [unit, "R"|"L", command]`, `SCT_lean_out [unit, "action"|"move"]`; entry by the
-transition `Amov…Dnon_Aadj…Dright/left`, exit by the action `PlayerCrouch`/`PlayerStand` or by `playMoveNow` of the
-stop). In the open, 72 lanes of ten turns (`run.py lean.sqf 1 --fps 60 --plain --out .hemttout/sc/lean3`,
-`read.py lean`):
+### Stopping
 
-| | in s | out s | eye moves m | place moves while leaned m | left over after each turn: sideways, ahead m | after ten turns m |
+Nine ways, asked in the frame of a jump and between jumps (`stop_pilot`, and `stop_client` as another machine sees it):
+
+| Way | Runs on |
+| --- | --- |
+| `playMoveNow` of the stop, the action `"Stop"`, `ANIM` off | One more jump, 0.2 m, at times two |
+| The same with `setVelocity 0` | The same distance, 0.13 s sooner |
+| The stance's action, a queued `playMove` | The whole cycle out, 1.5 to 2.7 m |
+| The opposite stride | Nothing in the end, but 0.8 s |
+| **`switchMove` of the stop** | **0.000 m, in the same frame, and the other machine sees him in the same place** |
+
+`switchMove` sets the pose at once: no part of the movement is faster, but the last piece of the stride is cut off. Whether that looks acceptable only an eye can say. It is an option of the tool (`stopBy`), off by default.
+
+### How exactly it ends
+
+Marks 0.4 to 1.5 m away in eight directions. All arrived, turned back to within 0.5°.
+
+| | Kneel: error median, 90%, worst, m | s to rest | Prone | s | Stand | s |
 | --- | --- | --- | --- | --- | --- | --- |
-| kneel right | 0.6 | 0.5–0.9 | 0.42 | 0.207 | 0.169, −0.050 | 1.69 right, 0.50 back |
-| kneel left | 0.6 | 0.5–0.9 | 0.50 | 0.271 | 0.221, 0.027 | 2.21 left, 0.27 ahead |
-| stand right | 0.6 | 0.5–0.9 | 0.62 | 0.536 | 0.437, 0.125 | 4.37 right, 1.25 ahead |
-| stand left | 0.6 | 0.5–0.9 | 0.67 | 0.458 | 0.374, −0.138 | 3.74 left, 1.38 back |
+| Stopped by `playMoveNow` (`step60f`, 720 steps) | 0.045, 0.086, 0.309 | 1.38 | 0.021, 0.052, 0.171 | 2.20 | 0.066, 0.119, 0.131 | 1.23 |
+| Stopped by `switchMove` (`step_switch`, 720) | 0.036, 0.081, 0.087 | 1.22 | 0.032, 0.059, 0.071 | 2.21 | 0.066, 0.109, 0.135 | 1.06 |
+| The same near a client (`step_switch_near`, 360) | 0.028, 0.041, 0.045 | 1.19 | 0.014, 0.028, 0.050 | 2.20 | 0.020, 0.054, 0.064 | 1.06 |
+| Owned by a Headless Client, far (`step_owner_farf`) | 0.045, 0.086, 0.110 | 1.41 | 0.021, 0.050, 0.061 | 2.21 | 0.065, 0.119, 0.131 | 1.24 |
 
-**A lean does not bring him back to where he was.** Every exit tried (action, move, and the stop state) leaves the same
-residue. With a tool step back to the start after each turn the error stays 0.05–0.07 m (worst 0.13) and he ends ten
-turns within 0.04–0.09 m; a turn then takes 4.0–4.8 s with 1.5 s held. Half done: standing lanes with the fix ended up
-to 21° turned (see b).
+Five times there and back leaves no drift (`step_turnsf`). A machine gunner and a man with a launcher on his back step alike (`step_arms`). On another machine he ends in the same place to the millimetre.
 
-**9. Next to a wall the lean does not move his body.** Kneeling or standing behind the end of a free-standing wall
-(`Land_Wall_IndCnc_4_F`), 40 m from the enemy, 16 lanes a cell, clock kept, no lane knew another lane's enemy
-(`run.py resight.sqf 2 --fps 60 --plain --set 'SC_reps=4;SC_mode="YELLOW";SC_squad="solo";SC_aids=["none"];
-SC_hides=[6];SC_enemies=["quiet"];SC_methods=["lean"];SC_stances=["kneel","stand"];SC_mirrors=[1,-1];SC_perWave=32;
-SC_anchors=[[0.1,0.8],…,[0.4,1.7]];' --out .hemttout/sc/anchor2`, the anchors being inside 0.1–0.4 m × from the face
-0.8, 1.0, 1.2, 1.4, 1.7 m; `read.py resight DIR --by stance,side,face` and `--by stance,side,face,inside`):
+**The turned ends.** The first contributor's draft (in this file's history) had standing men up to 21° off after ten leans. That is Arma turning a man who faces nobody, not the tool: 4 of about 3,240 steps ended 8 to 11.5° off, turned after `MOVE` came back. With an enemy known, none of the 1,864 turns of `final_plain` ended more than 0.5° off.
 
-| his centre from the wall's face | kneel right: place, eye m | kneel left | stand right | stand left | lanes that fired |
+### Locks, walls and squads
+
+(`guards3`, three lanes a case, kneeling and standing)
+
+- **A played stride obeys no lock.** He moves as far under `disableAI "ANIM"`, `"MOVE"`, `"PATH"` or `"ALL"`, `forceSpeed 0`, captive or with broken legs. So the tool reads each of them itself (`SCT_locked`) and refuses with the reason. A lock, an order or a stop in mid step has him at rest in 0.6 to 0.8 s and given back.
+- **A played stride goes through solid things**, and through another soldier. This is the one safety fault, and a check removes it: the tool's own look along the way (`SCT_lane`) refused every one of the seven solid things tried, and the soldier.
+- **Weapons:** with a pistol or a launcher in hand, binoculars, or no weapon, the rifle's stride does not play. The tool refuses (`weapon`).
+- **A follower in formation** steps like the others and stays where the step ended for the 10 s watched, 1.2 to 3.2 m from his place in the formation. One of six was refused because he had just changed his pose.
+
+## Recognising a corner
+
+[`corner.sqf`](probes/step_and_corner/StepAndCorner.VR/corner.sqf), `SCC_find [unit, place, threat, stance]`. By rays and never by the names of objects, and only toward one place he believes an enemy at. The two rooms of the maintainer's sketch are the test:
+
+1. Along the line across the threat, up to 1.6 m to each side, each place is asked: is a body here covered against the threat within 3 m? Can he get there?
+2. The change from covered to open nearest to him is the edge. The face he hides behind is measured there.
+3. **Where he stands** is set back from the face so that nothing solid is within 1.2 m ahead of him, in a fan of 60° to each side: 1.3 m, else 1.6 or 1.9 m. A face that lies slantwise needs the longer distances. The edge is found again at that depth.
+4. **Room to be hidden:** 0.6 m of covered ground inside the edge that he can reach.
+5. **Room to come out:** past the edge a place from which an eye and a muzzle reach the threat, and free ground to it. Asked for the middle of his body and for his eye, which is 0.15 m to its right.
+
+The angle between the two faces is only a label ("corner", "end").
+
+**The maintainer's cases** (`detect9`, 48 places to ask from each, kneeling and standing alike; `auto2` fights them):
+
+| Place | Threat | Offered from | In the fight |
+| --- | --- | --- | --- |
+| Outer corner of a house, open ground past the edge | along the far face | 48 of 48 | fires and hits |
+| The same with a crate where he would come out | along the far face | **0**: no edge at that depth, no line from past it | refused |
+| The crate's far corner | on the other side | 40 of 48, the rest too far | fires and hits |
+| A jog narrower than a man | | **0**: no room to be hidden | refused |
+| The end of a free wall | ahead | 48 of 48 | fires and hits |
+| Open ground | | 0 | |
+
+**Round 30 objects** (houses, walls, sandbag walls, containers, crates, rocks, 12 directions of the threat): 657 corners. The brief asked why no anchor there "could be reached by the threat". **That 0 was misread: it counts anchors at which the threat could see him, so 0 was the good result.** It is now 1 of 657. No corner is found at two of the 30: a house on stilts and a low stone.
+
+Rays are asked by rays there, so the answer was checked with bodies: a soldier stood at each anchor and at each place out, and the threat's eye looked at his 63 cells.
+
+| 28 objects, 8 directions of the threat | Corners | Nothing of him shows at the anchor | 1–2 cells | More | From the place out he does not see the threat |
 | --- | --- | --- | --- | --- | --- |
-| 0.8 m | 0.000, 0.210 | 0.000, 0.233 | 0.000, 0.079 | 0.000, 0.215 | 12, 4, 8, 0 of 16 |
-| 1.0 m | 0.103, 0.307 (mixed) | 0.008, 0.237 | 0.000, 0.078 | 0.458, 0.670 | 12, 4, 8, 16 |
-| 1.2 m | 0.208, 0.414 | 0.271, 0.497 | 0.536, 0.615 | 0.458, 0.675 | 16, 16, 16, 16 |
-| 1.4 m, 1.7 m | as at 1.2 | as at 1.2 | as at 1.2 | as at 1.2 | all |
+| Kneeling (`bodies8`) | 395 | 393 | 1 | 1 | 1 |
+| Standing (`bodies9s`) | 314 | 306 | 5 | 3 | 2 |
 
-Nearer than about 1.2 m to the face (1.0 m for standing left) the lean's state is reached but his place does not move
-and only his head tips by 0.08–0.23 m; from 1.2 m on it moves as in the open. The cause is not established (the wall
-is ahead of him, not beside him; presumably the engine's own obstruction test for an adjusted stance). The earlier run
-`shift` showed the same at 0.6 m. This bears on the shipped lean of the mod as well: it leans wherever its cover spot
-lies.
+**An error in the believed place is forgiven.** Moved 1, 2 or 4 m sideways or 20 m nearer or farther, the threat still sees next to nothing of him at 98% of the corners or more. Moved 8 m towards his open side it sees him at 56% (kneeling) and 40% (standing) of those with the open side on his right, and at 13% and 3% of those on his left.
 
-**10. Where the anchor for a lean lies, and what a lean turn gives** (same run, the cells at 1.2 m and more from the
-face; "inside" is how far his centre is behind the edge, measured along the wall):
+**Whether a lean will do there** is said beforehand and is right in four cases of five: his leaned eye saw the threat at 183 of 223 corners kneeling, 174 of 213 standing. In nearly all of the others his body had not moved, although the fan of rays found the room free. About half of these are at crates, pallets and containers. What stops him there was not found. So the routine also looks: if a lean has not moved his body, it ends the turn at once and takes steps from then on (`blocked2`, spots 0.9 m from the wall: noticed after 0.5 to 0.7 s, the next turn a step, 23 of 24 lanes hit).
 
-- Inside 0.1 m he is not hidden on either side (the enemy reaches 2–7 of 63 body cells while he is "back", and on the
-  right he sees and fires from there). Inside 0.2 m a kneeling man is hidden, a standing man is not (right 7 cells,
-  left 2), and after one turn the residue leaves him showing ("hidden again" never). **Inside 0.3–0.4 m is the anchor**;
-  0.4 m is hidden again sooner (0.8–0.9 s after the word against 1.4–1.7 s at 0.3 m, kneeling).
-- Kneeling, inside 0.3–0.4 m, after 6 s hidden: first round 0.7–1.4 s left side, 1.0–1.8 s right side (single lanes up
-  to 2.7 s), first hit 1.0–2.7 s, all 16 lanes fired and hit, 16–19 rounds and 10–14 hits in a 7 s window. Shown:
-  3–7 of 63 cells, against 0 hidden.
-- Standing right, inside 0.3–0.4 m: first round 0.54–0.72 s, all lanes hit, 11 cells shown.
-- **Standing left, inside 0.3–0.4 m: first round 4.4–4.7 s** in every lane though his head shows from 0.65 s on. Not
-  explained (see b). At inside 0.1–0.2 m it is 0.6 s, but he is not hidden there.
-- Back at the anchor within 0.00–0.10 m after the fix step.
+**Cost:** 185 to 215 rays, 1.5 to 4.7 ms a call by `diag_codePerformance` on a shared machine, 0.6 to 1.6 ms where there is nothing. Once when he takes the place, not every second.
 
-**11. Out again after a time hidden, lean against step** (kneeling at a wall end, 40 m, anchor 0.33 m inside and 0.8 m
-from the face, right side, combat mode YELLOW, 24 lanes a squad variant, clock kept; `run.py resight.sqf 1 --fps 60
---plain --set 'SC_mode="YELLOW";SC_squad="solo";SC_aids=["none"];'` and the other three squad variants, outputs
-`resight_y_solo`, `resight_y_soloNoAttack`, `resight_y_led`, `resight_y_ledNoAttack`; `read.py resight DIR`):
+## Where he stands
 
-| | lean | step out (0.3 m past the edge) |
+"Inside" is how far the middle of his body lies behind the edge, "past" how far beyond it a step out ends.
+
+| Stance, open side | Inside, m | From the face, m | Past, m | First choice | Its first round, s | Cells shown while out: lean, step |
+| --- | --- | --- | --- | --- | --- | --- |
+| kneel, right | 0.35 | 1.3 | 0.30 | lean | 0.75 | 5, 10 |
+| kneel, left | 0.30 | 1.3 | 0.45 | lean | 0.73 | 7, 10 |
+| stand, right | 0.42 | 1.3 | 0.30 | lean | 0.69 | 11, 13 |
+| stand, left | 0.35 | 1.3 | 0.60 | **step** | 1.2–1.8 | 10, 13 |
+
+- **Nearer to the edge than 0.3 m he shows** (`anchor2`, `left_wall`, `left_corner`). Kneeling to the left at 0.35 m three leans in ten brought no round, at 0.30 m one in 28 (`left_0.35`, `left_0.30`). At 0.30 m one or two of his 63 cells showed at the corner in `left_corner`, none at the wall's end.
+- **The full step out** fires and hits in every cell tried (`stepout`, 240 lanes): 0.5 to 1.6 m from the face makes no difference, 0.1 to 0.6 m past the edge hardly any, **except standing to the left**. There the first hit takes 4 to 5 s at 0.3 m, and at 0.45 m now and then still does: a step ends up to 0.1 m short. In the routine at 0.45 m the first round at a corner came after 3.7 s with a quiet enemy, at 0.6 m after 1.6 s, never later than 2 s, with no more of him showing (`stand_left_0.45`, `stand_left_0.6`). `final_plain` below was run before that, at 0.45 m.
+
+### The lean and the wall in front
+
+(`leanwall`, nine weapons, four covers and open ground.) A free lean carries his body 0.21 m kneeling right, 0.27 left, 0.54 standing right, 0.46 left, and his eye 0.42, 0.50, 0.61, 0.67 m. With a thin wall up to 1.1 m ahead, or sandbags, a block or a concrete barrier up to 1.2 m, **his body does not move at all and only his head tips by 0 to 0.27 m**. From 1.3 m on it always moves. The length of the weapon does not matter, nor does the height of the cover. The way back leaves him 0.17 to 0.45 m off (`lean3`), so a step takes him back to his spot after each lean.
+
+### The standing lean to the left
+
+In the draft its first round came after 4.7 s. He is out and his line is clear after 0.44 s, but **Arma renews his sighting only after 4.0 to 5.1 s when his eye is just 0.11 to 0.18 m past the edge**. From 0.37 m past it takes 0.2 to 0.65 s (`trace_lean`, `trace_wall`, `trace_corner`). Why the engine wants more was not found. Nearer to the edge the lean fires at once, but then he is not hidden. So on this side the routine steps out, 0.6 m. In the panel 70 of 149 standing leans to the left brought no round, against 1 to 11 of about 160 in every other case, and against 1 of 144 and 3 of 153 for the two kinds of step.
+
+### Out again after a time hidden
+
+Kneeling, after 1 to 4 s hidden the lean's first round comes 0.5 to 0.7 s after the word, after 10 to 25 s mostly 0.7 to 2.6 s. The step's comes after 1.3 to 2.0 s whatever the time (`hide12`), stopped by `switchMove` after 0.8 to 1.0 s on the right and 1.1 to 2.4 on the left (`hide12_switch`).
+
+### The catchment
+
+(`seat1`, 320 lanes from five sides, facing right or turned by 120°)
+
+| From, m | A corner offered | Seated | s | Error m: median, worst |
+| --- | --- | --- | --- | --- |
+| 0.2–0.4 | 80 of 80 | all | 0.8–1.1 | 0.05–0.06, 0.15 |
+| 0.7–1.0 | 80 of 80 | all | 1.4–1.8 | 0.08, 0.15 |
+| 1.5 | 32 of 40 | all offered | 2.1 | 0.06, 0.16 |
+| 2.0 | 9 of 40 | all offered | 2.6 | 0.11, 0.14 |
+| 2.5 and more | 0 of 80 | | | |
+
+He ends within 0.5° of the facing asked. The limit is how far the recogniser looks to the side. **So 1.5 m is the catchment**: seated by one step on arrival. A cover move should aim at the spot itself, and the step takes up what it missed.
+
+### Stop now
+
+From the word until nothing of him shows (`seat2`): out by a lean 0.8 s kneeling, 1.1 standing, out by a step 1.1 and 1.0, worst 1.4 s. The routine is over, with him at his spot, after 1.5 to 1.7 s, worst 3.0. Out in the open by an order he is given over from where he stands. That is a little over the "about a second" asked.
+
+## The three arms
+
+Lanes as described [above](#how-it-was-measured), YELLOW, Arma's default, 90 s, a turn every 4 s after he is back, a turn ending after 4 rounds, 5 s, 3.5 s without a round, or suppression above 0.5. The prototype holds his fire while hidden and pulses if an `ATTACK` comes. (`final_plain`, 256 lanes; `final_mod`, `final_mod_lean`, 48 lanes each, kneeling.)
+
+| Arm | Enemy | Turns in 90 s | Rounds a minute | Of them into his cover | Hits a minute | Lanes that hit | Cells shown, mean of the time | Hits taken a minute | m from his spot at the end |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Plain Arma | quiet | | 10.1 | 10.1 | 0 | 0 of 32 | 0 | | 0.03 |
+| | firing | | 14.0 | 14.0 | 0 | 0 of 32 | 0 | 0 | 0.03 |
+| Lean | quiet | 11 | 23.9 | 0 | 12.7 | 32 of 32 | 2.4 | | 0.03 |
+| | firing | 8 | 22.6 | 0 | 12.8 | 32 of 32 | 1.6 | 12.3 | 0.12 |
+| Step | quiet | 10 | 27.7 | 0 | 17.1 | 32 of 32 | 4.0 | | 0.01 |
+| | firing | 8 | 22.0 | 0 | 11.1 | 32 of 32 | 3.1 | 26.2 | 0.03 |
+| Step stopped by `switchMove` | quiet | 11 | 27.4 | 0 | 14.3 | 32 of 32 | 3.6 | | 0.04 |
+| | firing | 8 | 22.9 | 0 | 9.9 | 32 of 32 | 2.5 | 16.6 | 0.10 |
+| bCombat, corner | quiet | | 13.7 | 10.7 | 1.8 | 1 of 12 | 0 | | 0.04 |
+| | firing | | 11.2 | 11.2 | 0 | 0 of 12 | 0 | 0 | 0.04 |
+| bCombat, wall's end | quiet | | 149 | 4.8 | 110 | 12 of 12 | 9.0 | | **6.9** |
+| | firing | | 25.2 | 12.2 | 0.2 | 2 of 12 | 1.2 | 20.6 | **5.4** |
+| bCombat with its lean, corner | quiet | | 22.0 | 7.2 | 11.1 | 6 of 12 | 0.5 | | 0.10 |
+| | firing | | 72.8 | 30.8 | 3.3 | 6 of 12 | 0.3 | 1.6 | 0.10 |
+| bCombat with its lean, wall's end | quiet | | 146 | 6.3 | 108 | 12 of 12 | 8.9 | | **6.9** |
+| | firing | | 73.3 | 21.8 | 3.3 | 7 of 12 | 0.8 | 4.9 | 0.27 |
+
+| Turns of the prototype | First round after the word, s | From the word back until at his spot, s | Turns without a round |
+| --- | --- | --- | --- |
+| Lean | 0.69–0.75 | 1.7–1.8 | kneeling 17 of 324, standing right 1 of 171, **standing left 70 of 149** |
+| Step | 1.5–1.8 (standing left with a quiet enemy 3.7, [since repaired](#where-he-stands)) | 1.4–1.7 | 7 of 600 |
+| Step stopped by `switchMove` | 1.1–1.2 (left with a quiet enemy 1.5–2.0) | 1.5–1.7 | 18 of 620 |
+
+- **`STOP` stood in all 256 lanes** and the error of the tenth turn and later is that of the first, 0.02 to 0.11 m. Worst single turn 0.26 m.
+- **The lean shows about half as much of him** as the step and draws half the hits for the same effect. The step stopped by `switchMove` lies between them.
+- **bCombat's figures at the wall come from the open.** There he throws a grenade at the wall in front of him first, and then stands 6.9 m away from the cover ([below](#side-findings)). From there he hits a quiet enemy at 40 m well.
+- **bCombat's `STOP` ends** with the hold after 62 to 69 s. The routine has no such end of its own.
+- **Holding fire while hidden** is a gain by itself: without it 11 to 20 rounds a minute go into the wall, with it none, and the first round out is no later (`hush`).
+- **Left to choose** between lean and step the prototype hit in all 24 lanes it offered a corner in, and refused the 16 with the crate in the way and the jog (`auto2`).
+
+### An enemy he never saw
+
+(`reported`, 48 lanes, quiet enemy.) The cover stands from the start, and a leader on the open side sees the enemy and may not fire. Arma gives the soldier the place, but no sighting of his own. 42 of the 48 had never seen the enemy themselves when they began.
+
+| | Fires on his first turn | First round, s | Lanes that hit in a minute |
+| --- | --- | --- | --- |
+| Lean | 13 of 14 | 0.6–1.7, one 4.0 | 15 of 16 |
+| Step | 14 of 14 | 1.5–2.2 | 16 of 16 |
+| Plain Arma | | | 1 of 16 |
+
+The place read from `targetKnowledge` is enough to recognise the corner and to come out on. This is what [coming back from a blind hold](../plans/blind_hold_return.md) needs.
+
+### In RED
+
+An engine `ATTACK` lies on his `STOP` after 4 to 8 s. Seven ways were tried alone and under a leader (`arms_red_solo`, `arms_red_led`, `arms_p2`), the best again with fire held while hidden (`final_red`, `red_hidden`):
+
+| Way | Does he stay | Afterwards |
 | --- | --- | --- |
-| first round after the word | 0.4–0.55 s with a fresh sighting, 1–3 s (to 5.5 s) after 4–10 s hidden | 1.25–1.5 s whatever the time hidden |
-| first hit | with or just after the first round in most lanes | 1.6–2.4 s |
-| body cells shown of 88 (older observer) | 3 | 12 |
-| hidden again after the word back | 0.5–0.8 s | 1.1–1.4 s |
-| hits taken in a 7 s window from an enemy firing back | 1–2 | about 10 |
-| back at the anchor within | 0.08–0.10 m | 0.08–0.10 m |
+| Nothing | No: 32 of 32 lanes left, 20 m by the median, up to 31 | |
+| Letting the `ATTACK` stand; `doStop` again | No | |
+| His own combat mode YELLOW | Alone yes, **under a leader no** | |
+| `forceSpeed 0.01`, as bCombat's pause does; `PATH` off; `MOVE` off | Yes, within 0.5 m | The `ATTACK` still stands: 8 s after he is given back he is 6 to 8 m out, with `PATH` 1 to 6 m |
+| **The pulse:** his combat mode to BLUE and back in one call, whenever `ATTACK` shows | **Yes, 64 of 64**, 3 to 4 a minute. No farther than the step out takes him, 0.8 m | **Still under `STOP`** 8 s later in 95 of 96 |
 
-No rounds went into the wall while he was hidden. These lanes were at 0.8 m from the face, where by 9 the kneeling
-right lean moves only his head: they should be retaken at 1.2 m. The earlier lean study's 11–17 s to the first round
-(75 m, a wall appearing in front of him) was not reproduced here; the conditions differ.
+The pulse is `bcombat_fnc_attack_pulse`, which bCombat has and gives today to a soldier it moves to cover. It changes his own mode for no time at all and takes nothing from the mission. For a hold it needs a guard of its own, the counterpart of `bcombat_fnc_can_interrupt_attack`: the hold is his owner, its claim and its `STOP` stand, the combat mode is his to change, and not more than twice a second. Pulsing only while he is hidden gave the same (`red_hidden`). In RED 11 to 16% of the turns against a quiet enemy brought no round, with either.
 
-**12. Combat mode decides whether he stays at the corner.** In RED, an engine `ATTACK` replaces `STOP` within 2–4 s of
-his knowing the enemy, in all four squad variants (alone, alone with `enableAttack false`, under a leader, both), and he
-walks 5–20 m off; a lean or step asked then is refused `order ATTACK`. In YELLOW, Arma's default, `STOP` held in 96 of
-96 lanes. Commands: the four runs `resight_solo`, `resight_soloNoAttack`, `resight_led`, `resight_ledNoAttack`
-(as in 11 with `SC_mode="RED"`), column "order at the time: STOP" of `read.py resight`.
+bCombat as shipped, in RED: the order was `ATTACK` at the end in 17 of 32 lanes, and he went up to 21 m from the corner (`final_red_mod`).
 
-**13. Recognising a corner by rays** (`corner.sqf`: `SCC_find [unit, place, threat, stance]`, checked independently by
-`SCC_check`; `run.py detect.sqf 1 --fps 60 --plain --out .hemttout/sc/detect2`, `read.py detect`). The lanes are the
-maintainer's three cases and two more; 48 places asked from in each (24 a mirror, up to 2.2 m from the anchor):
+## The mission to watch
 
-| lane | threat | corner offered from | anchor in the lane's frame m | place out m | else |
-| --- | --- | --- | --- | --- | --- |
-| outer corner, open past the edge | along the far face | 48 of 48 | 0.39 inside, 0.80 from the face | 0.26 past the edge | angle read 90° |
-| the same with a crate where he would come out | along the far face | 0 | | | "no edge at the standoff", "no line from past the edge" |
-| the same crate | from the other side | 40 of 48 (8 places beyond reach) | at the crate's far corner | | the maintainer's light blue box |
-| jog narrower than a man | | 0 | | | "no room to be hidden" (40), nothing (8) |
-| end of a free-standing wall | ahead | 48 of 48 | 0.37 inside, 0.80 from the face | 0.28 past | kind "end" |
-| open ground | | 0 | | | |
+[`probes/step_and_corner/StepAndCorner.VR`](probes/step_and_corner/StepAndCorner.VR). It needs no mod. With CBA and bCombat loaded the choice "bCombat's own hold" works as well.
 
-In every corner offered, the threat reached 0 of the body's places at the anchor and the place out saw the threat.
-Kneeling and standing alike. Round 30 objects at 12 threat bearings (houses, walls, H-barriers, containers, crate
-stacks, rocks): 13–28 corners an object, **0 anchors the threat reaches and 0 blind places out**, rocks included. The
-angle between the two faces, read from the rays' normals, lies within 70–110° for 22 of 26 box corners, 60–90% on
-houses, 10–35% on rocks (rock normals are 20–75° off, `run.py shapes.sqf 1`). So the two rooms (room to be hidden, room
-to come out and see) are the test, and the angle is only a label. None found at `Land_Cargo_House_V1_F` (on stilts) and
-a low stone. A call costs 160–290 rays. Its time is not measured: the server's `diag_tickTime` steps by about 15 ms.
+1. Copy the folder `StepAndCorner.VR` into the `missions` folder of your Arma profile, on Windows `Documents\Arma 3\missions` (with a named profile `Documents\Arma 3 - Other Profiles\<name>\missions`). Under Proton that is inside the game's prefix, `steamapps/compatdata/107410/pfx/drive_c/users/steamuser/`.
+2. Start Arma 3 with CBA and bCombat.
+3. Editor, map Virtual Reality, Open, `StepAndCorner`, then Play, Play Scenario (Singleplayer).
+4. You are a civilian nobody shoots at. Open the action menu with the mouse wheel.
 
-The recogniser's standoff is still 0.8 m (`SCC_standoff`), which by 9 is too near for the lean: **set it to 1.2 m** for
-a lean anchor and rerun `detect.sqf`. For a step out 0.8 m works (11).
+| In the menu | What it shows |
+| --- | --- |
+| Step: kneeling, standing, prone | Eight steps to marks on the ground, there and back, with the error of each |
+| Seating | Onto the spot from eight sides |
+| Corner of a house, End of a free wall | The routine, a turn every few seconds |
+| The corner with a crate in the way, A jog in the wall | The refusal and its reason |
+| The crate's far corner, A garage | The routine at a place the recogniser finds |
+| Again, Tell him to stop now | Repeats the last scene, and the word to stop |
+| Stance, open side, lean or step, how a step stops, enemy, combat mode, who fights | Each choice starts the last scene again |
+| Camera, Speed | Beside, behind, the enemy's eye, above, walking. Normal speed or a quarter |
 
-### (b) Half done, and its state
+Keys: Page Up the next camera, Page Down again, End the word to stop, Home back to walking. The corner of the screen shows his order, rounds, hits and **every how many seconds Arma moves him**. The results also go to the RPT, on lines with `[SCW]`.
 
-- **The corner routine** (`corner.sqf`, `SCR_offer`, `SCR_worth`, `SCR_begin [unit, offer, options]`, `SCR_turn [unit,
-  "lean"|"step", window]`, `SCR_stop [unit, why]`, `SCR_tick`; states seat → hold → out → fire → back → fix; a funnel
-  note at each: seated, begun, out, fired, back ordered, back, ended and why). It runs: in `arms_pilot` it was offered
-  "corner" and "end" 0.01–0.07 m from the anchor, made 6–9 turns in 60 s and ended on "time" or "suppressed". It yields
-  on a lock, an order other than `STOP`, a stop asked, `getSuppression > 0.5`, the window, a burst of 4 rounds after
-  1 s, and no round in 3.5 s. `SCR_worth` and `SCR_figures` are placeholders, to be filled from 10 and 11.
-- **The three arms on the same lanes** (`arms.sqf`, header says what each arm is and its records A, R, E, U). Piloted
-  once (`arms_pilot`), the clock failed (11.5 fps: the observer, since lightened to 63 rays every 0.4 s), so only the
-  code is shown to work. Indicative: plain Arma stays at the anchor under `STOP` and fires 10–49 rounds into the cover
-  with 0 hits at the corner; the step arm 7–22 hits of 25–68 rounds; the lean arm hits on the right side and not on the
-  left. **The mod arm has never been run.** There is **no reader** for the A, R, E, U records yet. The walls that screen
-  a lane from its neighbours (`SCL_screen`) work in `resight.sqf` (`anchor2`: 0 cross-lane knowledge) and are in
-  `arms.sqf` unverified.
-- **Anchor for the step out**: only the run `anchor` (clock failed, 6% of lanes knew a neighbour's enemy) and the small
-  clean run `shift`. Indicative: step-outs fire in nearly all cells, first round 1.2–1.7 s on the right, slower and
-  more variable on the left. Needs a clean sweep like `anchor2` with `SC_methods=["step"]`.
-- **Catchment** (from how far a seating step fetches him onto the anchor): not measured as such. The recogniser offers
-  from 3 m (`SCC_reach`); the tool's panel in 4 says how exactly a step of 0.2–1.5 m ends.
-- **The follower in formation after a step**: `guards.sqf` now has a case `followerFree` and writes `F` rows (his
-  orders by phase, his distance from `formationPosition` before and after). **Written, never run**, and `read.py guards`
-  ignores `F` rows. In the two runs made he read `STOP` although `doFollow` was given 1.5 s after he joined.
-- **Standing lean with the fix step ends turned** by up to 21° (`lean3`, column "turned deg worst"); kneeling ends 0°.
-  The tool's "face" state after a diagonal fix step does not finish in these lanes. Not looked into.
-- **Standing left lean, first round 4.7 s** (10): a trace of his animation and aim in one such lane is the next thing to
-  look at. `resight.sqf` writes no `P` trace.
-- **Mission to watch: not begun.** Notes: the harness mission (`tools/test_harness/bcombat_test.VR/mission.sqm`) is the
-  template for a hand-written `mission.sqm` with one playable unit; the scenes can be loaded from `init.sqf` as `run.py`
-  packs them (`sc_tool.sqf`, `sc_corner.sqf`). It must show the engine's interval on that machine (4 and 1 depend on
-  it) and the error of each step.
-- **Method to build: not written.** Notes in (d) and (e).
-- `step_owner_nearf` has run and is unread; see (f).
+**Please look at three things.** Does the step look like a man stepping? Does "A step stops: switched" look wrong (the pose snaps)? What does "Arma moves him every" say in your game: 0.2, 0.1 or less?
 
-### (c) Tried and given up, or failed, and why
+Checked on the server: all scenes in both stances and on both hands, without a mod and with the mod, no script error (`watch_end`, `watch_endmod`), and the mission file loaded (`watch_sqm`). **Not checked: the menu, the keys, the camera and the drawing on a screen.**
 
-- **Stopping a stride**: only `playMoveNow` of the stop state, at eleven timings (survey arms `anim`, `min`,
-  0.05–1.0 s). It always runs on by one engine interval, sometimes two; the tool allows for it. Other ways were not
-  tried (3).
-- **A stride ended by time** instead of by position: ends within a jump at best; replaced by the stop by position.
-- **Tactical pace and run as a step**: jumps of 0.36–0.79 m; not usable under 1.5 m.
-- **Lean exits**: action, `playMoveNow` of the stop, and the stop state directly. All leave the same residue (8). The
-  fix that works is a tool step back.
-- **A lean nearer than 1.2 m to the face**: the body does not move (9). Not a matter of the exit or the side.
-- **Holding him at the corner in RED**: `enableAttack false`, a leader, and both: `ATTACK` still replaces `STOP` (12).
-  Not tried: `disableAI "AUTOCOMBAT"` or `"TARGET"`, a hold-fire mode, re-issuing `doStop`.
-- **Aids to seeing the enemy again** (`SC_aids` in `resight.sqf`: target, watch, reveal gated on his own clear eye line,
-  told, suppress, forget): written, only "none" was run.
-- **The exposure observer at 88 rays every frame**: overloaded the server (20 fps, mission clock at 0.62–0.9 of wall
-  time). Now 63 rays every 0.4 s and 24–48 lanes a wave.
-- **Lanes 300 m apart without screens**: 20 of 307 soldiers knew another lane's enemy. Screens fixed it.
-- **2× speed**: works for the clock, not used because of the shared machine.
-- Records over about 1 kB are cut in the RPT: long records are written in rows (`SC_rows`).
+## The method to build
 
-### (d) Engine facts and how each was confirmed; hunches not written elsewhere
+For the implementer, behind `bcombat_dev_body`. `corner.sqf` and `tool.sqf` hold all of it in working form, with `SCR_…` for the routine, `SCC_…` for the recogniser and `SCT_…` for the tool.
 
-Confirmed by probe on 2.22 (commands above):
+**1. The functions**
 
-- The engine moves an AI soldier every 0.2 s, or 0.1 s within about 100 m of a client's unit (1).
-- One `playMoveNow` of a stride plays one cycle; a stop asked before the stride shows cancels it (2, 3).
-- A script-played stride ignores `disableAI "ANIM"`, `"MOVE"`, `"PATH"`, `"ALL"`, `forceSpeed 0`, captivity and broken
-  legs, and passes through walls, objects and men (6).
-- He does not fire during a script-played stride with `MOVE` off (7, at 2× only).
-- The lean transition shifts his place (0.21–0.54 m) and leaves a residue on every exit (8); within about 1.2 m of a
-  wall face ahead the shift does not happen (9).
-- In RED an engine `ATTACK` replaces `STOP`; in YELLOW it does not (12).
-- Ray normals are true to 0–3° on houses, walls, containers and VR blocks and 20–75° off on rocks (13).
-- After `doFollow` given in mid step, `currentCommand` reads `JOIN` (6).
+| Function | Takes | Returns |
+| --- | --- | --- |
+| Offer (`SCR_offer`) | Soldier, the threat's believed place, stance, the place to ask from | The corner: side, spot, place out, facing, stance, whether a lean will do, how far he is from it. Or nothing, with the reason |
+| Worth (`SCR_worth`) | The offer, lean or step | Seconds to the first round, cells shown meanwhile, seconds until hidden, share of turns that bring a round. From the tables above |
+| Begin (`SCR_begin`) | Soldier, offer, options | The running record. Seats him by one step |
+| Turn (`SCR_turn`) | Soldier, lean, step or its own choice, the longest time out, the threat's place now | Empty if begun, else why not. It asks again whether he is still covered and still has a line |
+| Stop (`SCR_stop`) | Soldier, why | Nothing. Hidden within 1.4 s and then given back |
 
-From the unpacked configs (scratch directory, not the repository): the animation states and their speeds are in
-`anims_f.pbo`, `config\sdr\config.bin`, not in `characters_f.pbo` as the brief has it. `anims.py` parses the
-derapified file.
+It decides nothing: not whether, whom or how long.
 
-Not confirmed: the interval in SP and on a hosted server; why the wall blocks the lean; whether a hosted player sees
-the step as the HC does; the cost of `SCC_find` in milliseconds.
+**2. Its place in the mod.** A task under the cover hold, in place of the held edge walk of `bcombat_fnc_task_peek`. The hold stays the owner, with its `STOP` and its `"move"` claim. The routine borrows `MOVE` and `FIREWEAPON` through `bcombat_fnc_save_ai_state` and gives them back at every end. When the cover is chosen, the move aims at the spot; on arrival within 1.5 m he is seated by one step. The recogniser is asked at the choice of the cover and on arrival, not in the hold's tick.
 
-Hunches:
+**3. When it gives way**
 
-- The standing left lean probably shows his head before his muzzle clears the edge, and Arma waits. If so the anchor
-  for it must lie nearer the edge than he can be hidden, and standing left should be a step, not a lean.
-- A step out exposes four times the body of a lean and drew about five times the hits under return fire (11). The
-  routine should lean where the anchor allows (1.2 m from the face) and step only where a lean cannot see.
-- Because the lean needs 1.2 m and the mod's cover spots lie nearer walls, the seating step onto a routine's own anchor
-  is not an extra: without it the lean variant cannot work at most real corners.
-- For the method: the routine belongs under the cover hold as its owner (the hold keeps `STOP`; the routine gives way
-  to anything that ends the hold), must refuse in RED while `ATTACK` is on him or the hold must settle that first, must
-  reserve the anchor and the place out (two men at one corner would step through each other, 6), and should write one
-  funnel record a turn: recognised, offered, begun, out, fired, back, why it ended. To accept it in fights: turns begun
-  and finished a hold, rounds and hits a turn against the hold without it, hits taken while out, time to be back after
-  "stop now" (measured here: 0.6–0.8 s from mid step, 0.5–0.9 s from a lean), and that he ends at the anchor.
-- What lanes cannot show: the interval in SP and hosted play, a moving or flanking enemy, squads, real houses with
-  doors and clutter at the place out, and whether it looks right.
+| What comes | What it does |
+| --- | --- |
+| A stop from the hold, a better choice, the hold's end | Back to the spot, then over |
+| An order, a lock of the mission (`PATH`, `MOVE`, `ANIM`, `FIREWEAPON`), captive, another machine takes him | The step stops where he is, and he is given over there. With `ANIM` locked nothing more is played |
+| A grenade | As an order: the grenade reaction takes him from where he stands |
+| Suppression above 0.5 while out, above 0.25 while hidden | Back; no turn begun |
+| Hold fire, `FIREWEAPON` locked by the mission | No turn begun |
+| The spot no longer covered, or no line from the place out | No turn begun; the hold asks for a new offer |
+| A lean that did not move him, a turn by lean without a round | Back; the next turns are steps |
 
-### (e) Next steps, in order
+The prototype does all of this except three things: it knows no grenade, it reserves nothing, and it goes over to steps after a blocked lean but not yet after a lean without a round.
 
-1. Set `SCC_standoff` to 1.2 m for the lean (keep 0.8 m for the step), `SCC_inside` 0.35–0.4 m; rerun `detect.sqf` and
-   check the crate and jog lanes still refuse.
-2. A clean step-out anchor sweep (`resight.sqf`, `SC_methods=["step"]`, anchors as in `anchor2`), and retake 11 at
-   1.2 m from the face.
-3. Trace one standing left lean lane to settle the 4.7 s; decide lean or step for that case.
-4. Write the `arms` reader (rounds, hits, first round and hit, shown cell-seconds, hits taken, turns begun and done,
-   funnel, end distance). Run `arms.sqf` at 1× with a kept clock: `--plain` (plain, lean, step) and with the mod
-   (`SC_arms=["mod"]`, `SC_lean=false` and `true`), quiet and firing, seen and told, corner and wall, both mirrors;
-   one RED variant to show the walk-off; the crate and jog lanes through the routine (offer refused).
-5. Catchment: seating from start places 0.5–2.2 m off, error at the anchor; ten turns of each variant for the drift.
-6. Retake the fire lanes at 1× at 30 and 60 fps. Run the follower case. Fix the standing fix-step turn.
-7. Other ways of stopping (3) and a loop to time `SCC_find`.
-8. The mission to watch, then the method to build, then this report in full and its row in the index.
+**4. Reserved:** the spot and the place out, both by the cover blacklist, for as long as he is seated. Two men at one corner would otherwise step through each other.
 
-### (f) Runs stopped, results unread, where the records lie
+**5. The action record**, one act for each turn, in the shape of [funnel logging](../plans/funnel_logging.md):
 
-- Stopped: the batch that would have run `step_owner_farf` (HC owner far), `step_turnsf` (five there-and-back turns)
-  and `step_arms` (machine gunner and AT rifleman to marks). None of the three was started. Commands:
-  `run.py step.sqf 1 --fps 60 --plain --client owner --set 'SC_reps=2;SC_origin=[2000,2000,0];'`,
-  `run.py step.sqf 1 --fps 60 --plain --set 'SC_turns=5;SC_dists=[0.3,0.6,1.0];SC_bearings=[-90,90,180];'`,
-  `run.py step.sqf 1 --fps 60 --plain --set 'SC_reps=2;SC_classes=["B_soldier_AR_F","B_soldier_LAT_F"];
-  SC_stances=["kneel","stand"];SC_dists=[0.3,0.6,1.0,1.5];SC_bearings=[-90,90,180];'`.
-- Unread: `step_owner_nearf` (finished, HC owner near, after the tool's last fixes). The earlier `step_owner_near`,
-  `step_owner_far` and `step_turns` are from before those fixes.
-- Raw records: `.hemttout/sc/` in the worktree of this branch, untracked, 14 MB: one directory of RPT files and one
-  `.log` a run, named as in the commands above, and `discarded/` with the three drag-pose missions. They are not in
-  the repository; every table above can be made again from its command.
+- `OPEN`: the kind of place, recognised or why not, offered with distance to the spot, chosen lean or step
+- `LEG`: seated (error), begun, out, first round, back at the spot (error)
+- `CLOSE`: arrived if he was out ("up"), else refused, called off or replaced, with the reason; rounds, hits, why he went back
+- One line for a refused offer, so that a place without a routine shows as such
+
+**6. Accepting it in fights.** One build against itself with the switch on one side only. Count for each hold: offered, seated, turns begun and finished; first round after the word; rounds and hits a hold; hits taken while out and while hidden; share of returns within 2 s and of ends within 0.2 m of the spot; moves off the spot he did not decide. **It should come in if** hits a hold rise, hits taken a hold rise by less, and no hold lasts longer because of it than the hold's own rules say. Read the shares first: on a village map an edge lies within reach in only 11% of the holds ([holds and places](holds_and_places.md)).
+
+**Hazards**
+
+- **A feature is one flag.** If the mission locks `MOVE` or `FIREWEAPON` while the routine has it off, nothing shows it, and the routine's hand-back would lift the mission's lock. The mod has this today with the hop ([command ownership](../command_ownership.md), 4.11). Hold the flag for as short as possible: `MOVE` only during a stride, `FIREWEAPON` only while hidden.
+- **The stride passes through things and men.** Every step asks the ground anew. A man who walks into the way during the second it takes is not seen.
+- **After a lean he is not where he was.** Without the step back he wanders 1.7 to 4.5 m in ten turns.
+
+## Decisions for the maintainer
+
+1. **May a step out stop by `switchMove`?** First round 0.4 s sooner and a third fewer hits taken, but the pose snaps. Proposed: decide by the mission to watch. Without it the routine works as well.
+2. **May a hold pulse his combat mode against an engine `ATTACK` in RED?** Proposed: yes, for a soldier seated by a routine first. The hold as shipped would gain from it as well.
+3. **Shall he hold his fire while hidden?** Proposed: yes, as part of the routine.
+4. **Shall the cover move aim at the spot, 1.3 m behind the face?** Proposed: yes for places where the routine applies, with the step on arrival for the rest. Nearer cover spots, as today's, allow a step but no lean.
+5. **Shall the shipped lean ask for 1.2 m of free ground now?** It costs one ray and stops the leans that only tip his head. If the routine comes soon it can wait: the lean's own setting goes when the routine is released.
+6. **How long may a routine keep him?** It has no end of its own. Proposed: the hold's rules, unchanged.
+
+## Tried and given up
+
+| What | Where it failed | Else tried |
+| --- | --- | --- |
+| Tactical pace or run as a step | A jump of 0.4 to 0.8 m is longer than the step | The walk, which works |
+| Tactical pace on the way back (`seat3`) | 0.3 s sooner, but it overshoots: in 28 lanes he went on showing | The walk |
+| Firing during the step | He does not fire in a stride played by script | Four ways, above. The action's stride fires, too late to be of use |
+| A lean close to the wall | His body does not move nearer than 1.1 to 1.2 m | Nine weapons, four covers, both hands; the step instead |
+| A standing lean to the left from a hidden place | Arma renews his sight only after 4 to 5 s | Nearer to the edge he shows; the step instead |
+| Ending a lean where it began | Three exits leave the same 0.17 to 0.45 m | A step back after each |
+| YELLOW, `doStop` again, or nothing against the `ATTACK` in RED | He walks off, under a leader also in YELLOW | The pulse |
+| Speed, `PATH` and `MOVE` against it | They hold him, and he walks out when given back | The pulse |
+| Aids to seeing the enemy again (a target, a watch, `reveal`) | Not needed: he fires within 0.7 s. Written, not run | |
+
+## Engine facts
+
+Each confirmed by a probe on 2.22, by the run named.
+
+- The engine moves an AI soldier every 0.2 s, near a client's unit every 0.1 s (`step_idle_nearf`, `step_idle_farf`).
+- A stride played by script ignores every lock and every solid thing (`guards3`) and he does not fire in it (`fire60`).
+- `switchMove` to the stop ends the movement in the same frame, on every machine (`stop_pilot`, `stop_client`).
+- The lean's transition moves his body, and does not with a solid thing within 1.1 to 1.2 m ahead (`leanwall`).
+- In RED an `ATTACK` replaces the `STOP` shown by `currentCommand` within seconds. A change of his own combat mode to BLUE and back in one call takes it off again (`final_red`).
+- A soldier's own sight time is not renewed for 4 to 5 s when his eye is less than about 0.2 m past an edge, standing and leaning left (`trace_corner`).
+- A leader's sighting gives his man the place and no sight time (`reported`).
+- The animations' speeds stand in `anims_f.pbo`, `config\sdr\config.bin`, read by [`anims.py`](probes/step_and_corner/anims.py) from an unpacked copy.
+
+**Not confirmed:** the interval in single player and on a hosted server. Why the wall blocks the lean, and what blocks it at some crates with free ground ahead. Why Arma renews the sight so late on the left. How the step looks on a hosted player's screen.
+
+## Side findings
+
+- **bCombat's first grenade at a wall.** At the end of a wall 2.4 m high and 1.3 m in front of him, a soldier holding cover threw a grenade by `bcombat_fnc_task_throw` in 8 of 8 lanes 2 to 6 s after the wall appeared. It came back, and he ran 6.9 m into the open. With `bcombat_allow_grenades` off he threw none (`throw_on`, `throw_off`). `bcombat_fnc_throw_envelope` asks one line at 45°, which such a wall just meets or just lets pass: asked by itself at the same wall it refused, at walls of 2.5 m with a thinner top it allowed (`throw2`). Not looked into further.
+- **bCombat's lean leans where it cannot work.** Its rule has no distance to the wall ahead ([above](#the-lean-and-the-wall-in-front)).
+
+## What the lanes cannot show
+
+- Single player and hosted play, where Arma may move him more often. Then every step is more exact, not less.
+- An enemy who moves or comes round the side, more than one enemy, a squad round him, doors and clutter on real maps, slopes.
+- What it is worth in a fight. The enemy here stands still at 40 m and nobody dies.
+- Whether it looks right.
+
+## The draft's figures, checked
+
+| Figure of the first contributor | Checked by | Holds |
+| --- | --- | --- |
+| Error of the step | `step_check`, 72 steps: 0.033, 0.034, 0.074 m against 0.045, 0.021, 0.066 | Yes |
+| Locks, walls, weapons | `guards3`, all of it | Yes |
+| No fire during a stride, measured at twice the speed | `fire60`, `fire30` at normal speed | Yes, the exception too |
+| A lean does not move him near a wall | `leanwall` | Yes. The limit is 1.1 to 1.2 m by the kind of cover, also in front of a low one |
+| Standing left 4.7 s to the first round | `trace_wall`, `trace_corner` | Yes at a wall. At a corner mostly 1 s |
+| In RED he walks off | `final_red` | Yes, after 4 to 8 s rather than 2 to 4 |
+| Only one way of stopping, always with a run-on | `stop_pilot` | No longer: `switchMove` stops at once |
+| Normals of rocks 20 to 75° off | Not repeated. [Holds and places](holds_and_places.md) has 3.5° on average | Open, and it does not matter: the angle is a label |
+
+## Commands, records and cost
+
+```
+python3 docs/research/probes/step_and_corner/panel.py                   lists every run by name
+python3 docs/research/probes/step_and_corner/panel.py NAME              runs it through the queue and reads it
+python3 docs/research/probes/step_and_corner/panel.py --read NAME       reads the records already there
+python3 docs/research/probes/step_and_corner/panel.py --show NAME       prints the two commands
+```
+
+`read.py` takes other groupings, for the arms `--by arm,enemy,kind,side,stance`. The prototype grew during the work: the first runs (`arms_red_…`, `seat…`, `hush`, `left_…`) come out a little different today, the way back in particular 0.2 to 0.3 s sooner.
+
+Rows that no reader covers (`throw2`, `watch_…`) are printed as they stand, and the scene's header says what is in them.
+
+**Records:** `.hemttout/sc/NAME` in the worktree of this branch, not tracked. The first line of each file holds its settings, build and time.
+
+**Cost:** the first contributor 57 missions, 1.23 process hours. This part 107 missions, 3.4 process hours, all at normal speed. Discarded: three missions of the first part and one of this one, in which the server's soldiers were stuck in one animation ("drag pose"), three runs off their clock, and about a dozen runs of scenes and of the recogniser that a later version replaced.

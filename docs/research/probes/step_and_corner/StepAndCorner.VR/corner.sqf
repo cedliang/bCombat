@@ -118,7 +118,7 @@ if (isNil "SCC_standoffs") then { SCC_standoffs = [1.3, 1.6, 1.9]; };
 if (isNil "SCC_lean_free") then { SCC_lean_free = 1.2; };
 // By stance and open side: how far inside the edge the middle of his body hides, and how far past it a step out ends. He holds the
 // rifle on his right, and on his left his eye stands further behind the edge than his body.
-if (isNil "SCC_spots") then { SCC_spots = createHashMapFromArray [["kneel R", [0.35, 0.3]], ["kneel L", [0.3, 0.45]], ["stand R", [0.42, 0.3]], ["stand L", [0.35, 0.45]]]; };
+if (isNil "SCC_spots") then { SCC_spots = createHashMapFromArray [["kneel R", [0.35, 0.3]], ["kneel L", [0.3, 0.45]], ["stand R", [0.42, 0.3]], ["stand L", [0.35, 0.6]]]; };
 SCC_spot = { params ["_stance", "_side"]; SCC_spots get (_stance + ([" L", " R"] select (_side > 0))) };
 // How far a lean carries his eye to its side from where it is at rest (leanwall.sqf, in the open and 1.2 m or more from a face).
 SCC_lean_eye = createHashMapFromArray [["kneel R", 0.42], ["kneel L", 0.5], ["stand R", 0.61], ["stand L", 0.67]];
