@@ -118,6 +118,48 @@ All of these, at 30 and at 60 frames a second:
 
 A method that passes 3 to 5 and misses 1 or 2 is reported as clean and not worth it. One that fails 3 or 4 is not recommended, whatever it gains.
 
+### Part 2, the lanes: what is run and how it is judged
+
+*Written 24 December 2026 after Part 1 was read and before the first counted run of Part 2. Pilots had run, one to eight trials a cell, to build the scene and the prototype. None of them is counted.*
+
+**What Part 1 changed.** Nine tenths of the refused requests have the cover at 90° or more from the motion and nearly half of them at 3 m. Sprint (38%), upright run (21%), crouched run (13%), a slowing upright man at about 2.7 m/s (13%), a slowing crouched man (8%) and a man on his way down to or up from the ground (9%) each hold 5% or more. The lanes therefore have seven gaits and not three:
+
+| Lane | How he is brought to it | Pace, m/s |
+| --- | --- | ---: |
+| walk | speed cap | 1.4 |
+| tactical | speed cap | 3.0 |
+| run | speed cap | 3.9 |
+| sprint | full speed mode | 5.05 |
+| crouch | stance held | 3.2 |
+| stalk | stance held, speed cap | 2.5 |
+| dive | a runner ordered prone, asked as he goes down | falling |
+
+**Five methods with the mod, one without.** *today*: the shipped cover move. *arma*: `doMove` without the mod. *brake*: a speed cap until he stands, as `claude/leaderless_cover` does it, then the shipped hop. *carry*: the stride goes on and he turns in it, crouched run. *upright*: the same in the upright run, ended by the upright stop and then a crouch, for a man who is up. *turn*: added after a dry run in two fight missions let a carried stride pass for only 16 to 25% of the refused. The hop itself stops him, turns him from the first step on and asks for the run when 75° or less are left. It needs only the ground of a stop, and a way with a corner in it is open to it. *carry* and *upright* fall back to *turn* where the arc is refused or the way has a corner. Where the ground of the stop is refused too, or he is not on his feet, he is left to bCombat today. A crouched man keeps the crouched run in all of them. While he runs, *carry*, *upright* and *turn* look ahead over the longest way to a halt and one step (1.8 m crouched, 2.4 m upright). In a pilot the shipped look-ahead of the usual slide and a metre let an upright man stop 0.2 m from a squadmate who had stepped into his way.
+
+**The scene.** One soldier on a `MOVE` waypoint in his own lane, at a steady gait and course for a second, no enemy. A high wall 1.45 m beyond the spot stands between him and a threat point 60 m away. He is set to COMBAT when the cover is named, as men in the fights are. At most one man is asked every 0.12 s, because 96 at once held the cover script back by up to nine seconds. 18 trials a cell, so that 16 stay when one or two never reach a steady gait, half to each side. After half of them he gets a fresh `doMove`, after the other half he is left on his waypoint.
+
+**Panels.**
+
+| Panel | Cells | Machine and frames a second |
+| --- | --- | --- |
+| Main | 7 gaits × 0, 45, 90, 135, 180° × 3, 6, 10 m, and a man who stands still as shipped and upright | server, 30 and 60 |
+| Blocked | run and sprint, 90 and 135°, 6 m, with a wall end or a squadmate in the swept ground, a wall end that closes the ground of the stop too, and a squadmate who appears 0.3 s late on the straight rest of the way | server, 30 and 60 |
+| Corner | run and sprint, 90 and 135°, 6 m, the end of a wall across the straight line | server, 30 and 60 |
+| Squad | run, 90, 135 and 180°, 6 m, the last man of four who run on | server, 30 and 60 |
+| Client | run and sprint, 90, 135 and 180°, 3 and 6 m | Headless Client, 60 |
+
+**Reach** is counted in the fights: the panel's scenes again, with the prototype's check asked and noted wherever the shipped rule refuses, and nobody acting on it. At least 32 missions.
+
+**Refinements of the criteria above**, made before the runs:
+
+- *Reach* counts a request the check would take over by carrying or by the stop with a turn. The two are told apart.
+- *Gain* is weighted by the refused requests of Part 1 over the cells, and given a second time over the requests the check would take over, each with the method it would choose. A cell with fewer than half of its men past a mark has no median for it and stays out of that mean, with the weight that was measured beside the figure.
+- *Stands at the cover* is the first moment after which he stays within 0.3 m for 1.5 s, within 2.2 m of the spot and behind the wall.
+- *Checked ground* is the legs the method checked and the 0.45 m round the spot that every hop checks. How far he runs past the spot is told apart, beside bCombat today. It is judged for the hop that took him over, not for what bCombat orders after that hop was called off.
+- *Corner legs* are judged against the shipped corner hop from rest, which cuts its corner by up to half a metre: no more than 0.1 m farther from the checked legs than that hop in the same cell, and never nearer to the wall.
+- *A change of position in one frame* counts as a jump only for what exceeds his own pace: the engine moves a man far from players in steps of 0.2 s, and a sprinter's ordinary step is 1.01 m. The limit of 1 m applies to the excess.
+- *Blocked trials*: a method passes by refusing, by stopping, or by going round the other side, over ground it has checked. He counts as running through when his middle comes within 0.35 m of a squadmate's or within 0.1 m of the wall's face.
+
 ## Resume
 
-Part 1 is running. Next: its tables, then the design of Part 2.
+Part 1 is read. Part 2 is running.

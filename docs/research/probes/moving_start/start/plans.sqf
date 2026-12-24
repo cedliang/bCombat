@@ -1,0 +1,41 @@
+// The cells of each panel: [gait, bearing, distance, method, obstacle, [metres ahead, metres towards the cover]].
+private _cells = [];
+private _grid = {
+	params ["_gaits", "_bearings", "_dists", "_ways"];
+	if (!MS_mod) then { _ways = ["arma"]; };
+	{ private _g = _x; { private _b = _x; { private _d = _x; { _cells pushBack [_g, _b, _d, _x]; } forEach _ways; } forEach _dists; } forEach _bearings; } forEach _gaits;
+};
+private _all = ["today", "brake", "carry", "upright", "turn"];
+switch (MS_panel) do {
+	case "pilot": { [["run", "sprint"], [90, 180], [6], _all] call _grid; };
+	// Something in the ground a turning runner sweeps. "wall" and "man" are there when the cover is named and stand clear of
+	// the ground a stop needs. "shut" is a wall end that closes that as well. "late" is a man who appears 0.3 s later on the
+	// straight rest of the way, where only the look-ahead of the running hop can see him.
+	case "blocked": {
+		{
+			_x params ["_g", "_man", "_wall", "_shut"];
+			{
+				_x params ["_b", "_late"];
+				{ private _m = _x; { _cells pushBack [_g, _b, 6, _m, _x select 0, _x select 1]; } forEach [["man", _man], ["wall", _wall], ["shut", _shut], ["late", _late]]; } forEach _all;
+			} forEach [[90, [0.8, 3.6]], [135, [-1.5, 2.9]]];
+		} forEach [["run", [2.1, 1.6], [2.6, 3.3], [1.9, 3.05]], ["sprint", [2.6, 1.8], [3.0, 3.3], [2.3, 3.05]]];
+	};
+	// The end of a wall across the straight line, so that the way to the spot goes round a corner.
+	case "corner": { { private _g = _x; { _x params ["_b", "_spot"]; { _cells pushBack [_g, _b, 6, _x, "corner", _spot]; } forEach (_all - ["carry"]); } forEach [[90, [-2.4, 3]], [135, [-3.8, 0.44]]]; } forEach ["run", "sprint"]; };
+	// The last man of a squad that runs on.
+	case "squad": { { private _b = _x; { _cells pushBack ["run", _b, 6, _x, "squad"]; } forEach _all; } forEach [90, 135, 180]; };
+	case "main": {
+		private _bearings = [0, 45, 90, 135, 180];
+		[["walk", "tactical", "run", "sprint"], _bearings, [3, 6, 10], _all] call _grid;
+		// A crouched man keeps his crouched run, so "upright" is not asked of him.
+		[["crouch", "stalk"], _bearings, [3, 6, 10], ["today", "brake", "carry", "turn"]] call _grid;
+		// On his way down no method takes him over: "turn" shows what the refusal costs.
+		[["dive"], _bearings, [3, 6, 10], ["today", "brake", "turn"]] call _grid;
+		[["still"], _bearings, [3, 6, 10], ["today", "upright"]] call _grid;
+	};
+	// The cells that carry the answer, for the soldier on a Headless Client.
+	case "client": { [["run", "sprint"], [90, 135, 180], [3, 6], _all] call _grid; };
+};
+// One cell alone, to replay a line of the results file: MS_only is [gait, bearing, distance, method, obstacle].
+if (!isNil "MS_only") then { _cells = _cells select { _x params ["_g", "_b", "_d", "_m", ["_o", ""]]; [_g, _b, _d, _m, _o] isEqualTo MS_only }; };
+_cells

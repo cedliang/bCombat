@@ -1,7 +1,7 @@
 """Shipped bCombat in ambushes, with every cover request followed frame by frame. One fresh mission a wave, normal speed.
 
     python3 docs/research/probes/moving_start/fights/run.py MISSIONS --kind cover|tall|open --range 80|200 --fps 30|60
-        [--bearing 35] [--mood AWARE] [--first 0] [--jobs 2] --out DIR
+        [--bearing 35] [--mood AWARE] [--first 0] [--jobs 2] [--extra FILE ...] --out DIR
 
 Nine squads of six a mission, each ambushed by three of Arma's own soldiers 8 s into its walk. A low barrier (cover), a
 wall that hides a standing man (tall) or nothing (open) 6 m from every soldier towards the ambush. fight.sqf describes
@@ -37,7 +37,7 @@ def main():
     parser.add_argument("--first", type=int, default=0)
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--ref", default=REF)
-    parser.add_argument("--extra", type=Path, help="a script to run before the scene, for example a dry run of a prototype")
+    parser.add_argument("--extra", type=Path, nargs="*", default=[], help="scripts to put in front of the scene, for example the dry run of a prototype")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--queued", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -59,8 +59,8 @@ def main():
         harness.pack_pbo(addon, built.mod_dir / "addons" / "bct_arms.pbo", prefix="bct_arms")
         cfg = harness.frame_server_config(harness.SERVER_CFG_PATH, args.fps, root)
         fight = (HERE / "fight.sqf").read_bytes()
-        if args.extra:
-            fight = args.extra.read_bytes() + b"\n" + fight
+        for extra in reversed(args.extra):
+            fight = extra.read_bytes() + b"\n" + fight
         tasks, metas = [], []
         for number in range(args.first, args.first + args.missions):
             files = {
@@ -76,7 +76,7 @@ def main():
             spec = harness.ShardSpec(number + 1, ["test_probe"], False, 60 + args.window * 1.2)
             tasks.append((spec, pbo, f"m{number}", built.mod_dir))
             metas.append(dict(run=run_id, mission=number, fps=args.fps, kind=args.kind, range=args.range, bearing=args.bearing, mood=args.mood,
-                              mode=args.mode, window=args.window, extra=bool(args.extra), build=built.revision, mission_sha=digest,
+                              mode=args.mode, window=args.window, extra=[p.name for p in args.extra], build=built.revision, mission_sha=digest,
                               checkout=harness._git("rev-parse", "HEAD")))
         ns = argparse.Namespace(image=harness.DEFAULT_IMAGE, volume=harness.DEFAULT_VOLUME, verbose=False, timeout=600, jobs=str(args.jobs))
         results = harness.dispatch(ns, run_id, tasks, server_cfg=cfg, max_live=args.jobs)
