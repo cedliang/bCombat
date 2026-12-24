@@ -70,6 +70,25 @@ def table(men, clock, bins, title):
                   f"{sh(lambda s: s['speed'] > 0.5)}  {mean(s['level'] for s in S):3.0f}  {sh(lambda s: s['reload'] > 0)}  {shots / secs:.2f}")
 
 
+def arrivals(men):
+    """At the hold and a second after it, man by man: his stance, and whether the place screens him at 0.6 m from every enemy."""
+    print(f"{'':>10} {'hold':>5} | standing at the hold, 1 s after | crouched at the hold, 1 s after | place open to an enemy, dead 10 s after the hold of these and of the rest | short or past by, median m")
+    for arm, name in enumerate(("crouched", "upright")):
+        held = []
+        for m in men:
+            at = [s for s in m["S"] if s["hold"] >= 0]
+            if m["arm"] == arm and at and at[0]["foes"]:
+                held.append((at[0], next((s for s in at if s["hold"] >= 0.95), None), max(s["hold"] for s in at) < 9.7 and m["gone"]))
+        later = [b for _, b, _ in held if b]
+        if not later:
+            continue
+        spots = [any(f[1][2] == "0" for f in a["foes"]) for a, _, _ in held]
+        dead = [f"{sum(g for (_, _, g), o in zip(held, spots) if o == way)} of {spots.count(way)}" for way in (True, False)]
+        print(f"{name:>10} {len(held):>5} | {mean(a['stance'] == 'STAND' for a, _, _ in held):.2f}  {mean(b['stance'] == 'STAND' for b in later):.2f} | "
+              f"{mean(a['stance'] == 'CROUCH' for a, _, _ in held):.2f}  {mean(b['stance'] == 'CROUCH' for b in later):.2f} | {sum(spots)}, {dead[0]}, {dead[1]} | "
+              f"{median((a['along'] ** 2 + a['across'] ** 2) ** 0.5 for a, _, _ in held):.2f}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folders", nargs="+")
@@ -77,6 +96,7 @@ def main():
     for rng in sorted({m["range"] for m in men.values()}, reverse=True):
         some = [m for m in men.values() if m["range"] == rng]
         print(f"\n== {rng} m: {[sum(m['arm'] == a for m in some) for a in (0, 1)]} soldiers, hold {[sum(m['arm'] == a and m['held'] is not None for m in some) for a in (0, 1)]}")
+        arrivals(some)
         table(some, "t", [(0, 1), (1, 2), (2, 3), (3, 4), (4, 6), (6, 8), (8, 12), (12, 16), (16, 20)], "From the request, all of them")
         table([m for m in some if m["held"] is not None], "hold", [(0, 0.5), (0.5, 1), (1, 1.5), (1.5, 2), (2, 3), (3, 4), (4, 6), (6, 8), (8, 12)], "From the hold, those who hold")
 
