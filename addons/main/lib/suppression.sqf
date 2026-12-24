@@ -113,6 +113,7 @@ bcombat_fnc_react_safe_ambush = {
 bcombat_fnc_cover_exit = {
 	params ["_unit", "_trigger", "_reason", "_outcome", "_follow", "_allow"];
 	_follow set [0, _allow];
+	if (bcombat_action_record > 0) then { [_unit, _trigger, "not looked", _reason] call bcombat_fnc_action_count; };
 	if (bcombat_debug_enable && { local _unit }) then {
 		_unit setVariable ["bcombat_cover_decision", [time,_outcome,[],createHashMap,[],[_trigger,[],[],_reason,[0,0],_outcome]]];
 		[{ format ["cover decision unit=%1 %2 %3 -> %4",_unit,_trigger,_reason,_outcome] },30] call bcombat_fnc_debug;
@@ -220,6 +221,7 @@ bcombat_fnc_evasive_cover = {
 	private _yield = {
 		_s set ["admission",_this];
 		_follow set [0,false];
+		if (bcombat_action_record > 0) then { [_unit, _trigger, "withdrawn", _this] call bcombat_fnc_action_count; };
 		[_result,""] call bcombat_fnc_cover_decision_note;
 		""
 	};
@@ -241,10 +243,12 @@ bcombat_fnc_evasive_cover = {
 	if (_reason != "") exitWith { _reason call _yield };
 	_best params ["_choice", "", "_payload", "_posture"];
 	private _outcome = _choice;
+	if (bcombat_action_record > 0) then { [_unit, _trigger, _result, _best] call bcombat_fnc_action_offer; };
 	if (_choice == "cover") then {
 		_outcome = [_s, _payload] call bcombat_fnc_cover_dispatch;
 		if (_outcome == "") then {
 			_s set ["admission","move rejected"];
+			if (bcombat_action_record > 0) then { [_unit, [_s, _payload] call bcombat_fnc_cover_dispatch_reason] call bcombat_fnc_action_refuse; };
 			if (_contactLeg && { call _valid } && { ([_unit,"trigger",""] call bcombat_fnc_cover_field) == "contact" }
 				&& { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover" }) then {
 				[_unit] call bcombat_fnc_task_clear;
@@ -305,6 +309,25 @@ bcombat_fnc_cover_dispatch = {
 	[_unit, _cover select 0, _ttl] call bcombat_fnc_cover_blacklist_add;
 	"bcombat_stats_move_cover" call bcombat_fnc_increment_player_stat;
 	"move"
+};
+
+// Why cover_dispatch just said no, for the action record. Asked only after a refusal and only while recording, with
+// the same checks in the same order. cover_dispatch stays the only gate.
+bcombat_fnc_cover_dispatch_reason = {
+	params ["_s", "_cover"];
+	private _unit = _s get "unit";
+	private _position = _cover select 0;
+	private _asl = AGLToASL _position;
+	switch (true) do {
+		case (!([_unit, _position] call bcombat_fnc_can_move_to_cover)): {
+			private _why = [_unit, _position] call bcombat_fnc_describe_cover_block;
+			[_why, "cannot move to cover"] select (_why == "")
+		};
+		case (!([_unit, _s get "priority"] call bcombat_fnc_owner_may_act)): { "may not act" };
+		case ([group _unit, _asl] call bcombat_fnc_cover_is_reserved): { "place reserved" };
+		case ([_asl, _unit] call bcombat_fnc_cover_is_occupied): { "place occupied" };
+		default { "task refused" };
+	}
 };
 
 // Backward-compatible explicit request. True only if a new cover move was queued.

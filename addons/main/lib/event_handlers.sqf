@@ -119,6 +119,7 @@ bcombat_fnc_eh_hit = {
 		};
 	};
 	if (!([_unit] call bcombat_fnc_is_ai_unit) || { _damage <= .01 }) exitWith {};
+	if (bcombat_action_record > 0) then { [_unit] call bcombat_fnc_action_hit; };
 
 	// A vehicle source alone does not identify who caused the hit. Prefer the engine's instigator.
 	private _enemy = _instigator;

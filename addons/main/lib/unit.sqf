@@ -176,6 +176,7 @@ bcombat_fnc_on_unit_local = {
 		// that asked for it is gone. Save only our own tag, never a command or a target.
 		private _held = _unit getVariable ["bcombat_stance", ""];
 		if (_held != "") then { _unit setVariable ["bcombat_stance_restore", _held]; };
+		if (bcombat_action_record > 0) then { [_unit, "changed machine", ""] call bcombat_fnc_action_close; };
 		[_unit] call bcombat_fnc_task_clear;
 		// No brake on a soldier this machine no longer moves; bcombat_hop_ai_state stays for a return, as below.
 		[_unit, "remote", false] call bcombat_fnc_hop_stop;

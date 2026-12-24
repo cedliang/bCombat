@@ -1026,6 +1026,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (ValueError, OSError) as error:
         parser.error(str(error))
     md = render_markdown(result)
+    # The mod's own action records of these fights, where the builds wrote them (tools/action_records.py).
+    import action_records
+    try:
+        funnel = action_records.report(args.runs, or_nothing=True)
+    except action_records.RecordError as error:
+        funnel = f"Refused: {error}\n"
+    if funnel:
+        md += "\n# Action records: the funnel of each action, by scene and build\n\n" + funnel
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(md, encoding="utf-8")
