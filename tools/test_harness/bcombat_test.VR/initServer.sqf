@@ -106,6 +106,7 @@ private _tests = [
 	["test_c3_hop_extensions", "tests\test_c3_hop_extensions.sqf"],
 	["test_hop_motion", "tests\test_hop_motion.sqf"],
 	["test_wounded_hop", "tests\test_wounded_hop.sqf"],
+	["test_moving_start", "tests\test_moving_start.sqf"],
 	["test_cover_slot", "tests\test_cover_slot.sqf"],
 	["test_attack_cover", "tests\test_attack_cover.sqf"],
 	["test_attack_codex", "tests\test_attack_codex.sqf"],

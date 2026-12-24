@@ -502,9 +502,15 @@ bcombat_fnc_hop_stop_ground = {
 // and names the obstacle otherwise. _gait "" picks one from the mission's stance order. _maxDist caps the hop's length
 // (default bcombat_hop_max_dist); _corner false keeps it to one straight leg. A launch must face the following walk.
 // _request, an answered bcombat_fnc_route_request, has the hop follow that route, whatever its length and corners.
+// _takeover: the hop may take a moving soldier over (bcombat_fnc_hop_takeover_wanted) and then has "takeover" in its plan.
+// The ground of his stop is not checked here: by the time of the start he has run on, so bcombat_fnc_hop_start does it.
 bcombat_fnc_hop_probe = {
-	params [["_unit", objNull, [objNull]], ["_destAGL", [], [[]]], ["_gait", "", [""]], ["_maxDist", -1, [0]], ["_corner", true, [true]], ["_launch", false, [true]], ["_request", createHashMap, [createHashMap]]];
+	params [["_unit", objNull, [objNull]], ["_destAGL", [], [[]]], ["_gait", "", [""]], ["_maxDist", -1, [0]], ["_corner", true, [true]], ["_launch", false, [true]], ["_request", createHashMap, [createHashMap]], ["_takeover", false, [true]]];
 
+	private _asked = _gait;
+	private _wanted = _takeover && { !isNull _unit } && { _destAGL isNotEqualTo [] }
+		&& { [_unit, AGLToASL _destAGL] call bcombat_fnc_hop_takeover_wanted };
+	private _taken = _wanted;
 	if (_maxDist < 0) then { _maxDist = bcombat_hop_max_dist; };
 	private _plan = createHashMapFromArray [["why", ""]];
 	private _why = call {
@@ -516,7 +522,9 @@ bcombat_fnc_hop_probe = {
 		if (_gait == "") then {
 			// Getting up costs a crouched man more than he gains on a short way.
 			private _long = _follow && { _missionStance == "AUTO" } && { stance _unit != "CROUCH" || { _unit distance2D _destAGL > bcombat_hop_max_dist } };
-			_gait = ["crouch", "upright"] select (_missionStance == "UP" || _long);
+			private _up = _taken && { bcombat_hop_takeover_upright } && { _missionStance == "AUTO" }
+				&& { (toLowerANSI animationState _unit) find "amovperc" == 0 };
+			_gait = ["crouch", "upright"] select (_missionStance == "UP" || _long || _up);
 		};
 		private _spec = bcombat_hop_gaits getOrDefault [_gait, []];
 		if (_spec isEqualTo []) exitWith { "no gait" };
@@ -613,7 +621,8 @@ bcombat_fnc_hop_probe = {
 			};
 		}; };
 
-		if !([_unit, _path select 0, _moveOff] call bcombat_fnc_hop_can_join) exitWith { "no room to blend" };
+		if (_taken) then { _taken = count _path == 1; };
+		if (!_taken && { !([_unit, _path select 0, _moveOff] call bcombat_fnc_hop_can_join) }) exitWith { "no room to blend" };
 		private _total = 0;
 		private _prev = _fromASL;
 		{ _total = _total + (_prev distance2D _x); _prev = _x; } forEach _path;
@@ -627,6 +636,9 @@ bcombat_fnc_hop_probe = {
 		_plan set ["launch", _launch];
 		_plan set ["request", _request];
 		if (_follow) then { _plan set ["route", _points]; };
+		if (_taken) then { _plan set ["takeover", true]; };
+		// The upright run is his own choice here, not the mission's: he kneels at the spot like after any other hop.
+		if (_takeover && { _gait == "upright" } && { _missionStance == "AUTO" }) then { _plan set ["kneel", true]; };
 		_plan set ["dest", _toASL];
 		_plan set ["from", _fromASL];
 		_plan set ["at", time];
@@ -639,6 +651,10 @@ bcombat_fnc_hop_probe = {
 		_plan set ["slide", _slide];
 		_plan set ["dist", _total];
 		""
+	};
+	// Where a takeover does not fit, the answer is that for any other soldier, in his gait.
+	if (_wanted && { _why != "" || { !("takeover" in _plan) } }) exitWith {
+		[_unit, _destAGL, _asked, _maxDist, _corner, _launch, _request] call bcombat_fnc_hop_probe
 	};
 	_plan set ["why", _why];
 	_plan
@@ -723,6 +739,42 @@ bcombat_fnc_hop_play = {
 	};
 };
 
+// The steering of a takeover until he runs. The stop is asked for in the frame that takes MOVE from him, in his own
+// posture, unless Arma has begun one. He turns after each step while he slides, as in a run, and on every frame once he
+// stands. The first stride comes 0.3 s after it is asked for, time for 90 degrees, so it is asked for at 75 or less.
+bcombat_fnc_hop_steer_stop = {
+	params ["_unit", "_hop", "_dest", "_dist", "_now"];
+
+	private _phase = _hop get "takeover";
+	if (_phase == "stop") then {
+		private _state = toLowerANSI (animationState _unit);
+		if (_state find "mstp" < 0) then {
+			_unit playMoveNow (["AmovPercMstpSrasWrflDnon", "AmovPknlMstpSrasWrflDnon"] select (_state find "amovpknl" == 0));
+		};
+		_phase = "slide";
+		_hop set ["haltAt", _now];
+	};
+	private _speed = vectorMagnitude velocity _unit;
+	if (_phase == "slide" && { _speed < 0.5 || { _now - (_hop get "haltAt") > 1.1 } }) then { _phase = "turn"; };
+	if (_phase == "turn" && { (_hop get "animAt") >= 0 } && { _speed >= 0.5 }) then { _phase = "run"; };
+	_hop set ["takeover", _phase];
+	if (_phase == "run") exitWith {};
+
+	private _dir = _hop getOrDefault ["turnDir", getDir _unit];
+	private _diff = (((_unit getDir _dest) - _dir + 540) mod 360) - 180;
+	private _elapsed = (_now - (_hop get "turnAt")) min diag_deltaTime min 0.05;
+	private _step = if (_phase == "turn") then { (300 * _elapsed) min 12 } else {
+		bcombat_hop_turn_rate * ([_elapsed, _hop get "stepTime"] select ((_hop get "stepAt") >= 0))
+	};
+	_dir = _dir + ((_diff min _step) max -_step);
+	_hop set ["turnDir", (_dir + 360) mod 360];
+	_hop set ["turnAt", _now];
+	_unit setVectorDir [sin _dir, cos _dir, 0];
+	if (_phase == "turn" && { (_hop get "animAt") < 0 } && { abs _diff <= 75 }) then {
+		[_unit, _hop, _dist, _now] call bcombat_fnc_hop_play;
+	};
+};
+
 // Judge drift by the projected miss in metres. The angle to the spot grows even on a parallel
 // track a few centimetres away, where chasing it would twist the body just before braking.
 //
@@ -733,6 +785,7 @@ bcombat_fnc_hop_play = {
 bcombat_fnc_hop_steer = {
 	params ["_unit", "_hop", "_dest", "_dist", "_last", "_now"];
 
+	if ((_hop getOrDefault ["takeover", "run"]) != "run") exitWith { [_unit, _hop, _dest, _dist, _now] call bcombat_fnc_hop_steer_stop; };
 	private _starting = (_hop get "animAt") < 0;
 	if (!_starting && { _dist <= ([1.0, 1.2] select _last) }) exitWith {};
 	// The outgoing idle or sprint can turn the body back between frames even while
@@ -775,6 +828,9 @@ bcombat_fnc_hop_steer = {
 // _ownMoveDest, when given (snap from a running doMove), lets that move finish planning without looking like a new order.
 // _onEnd, [code, args], runs unscheduled after braking, just before hop_end restores MOVE.
 // _onStart, [code, args], lets a first leg validate and claim movement unscheduled just before the first stride.
+// A plan with "takeover" is checked again from where the running soldier is in the frame of the start, ground of the stop
+// included. That takes milliseconds, so a machine does it for one soldier a frame: the next one gets "next frame", which
+// a scheduled caller never sees.
 bcombat_fnc_hop_start = {
 	params [
 		["_unit", objNull, [objNull]],
@@ -785,22 +841,31 @@ bcombat_fnc_hop_start = {
 		["_onStart", [], [[]]]
 	];
 
+	private _taken = "takeover" in _plan;
 	if (
 		(_plan getOrDefault ["why", "no plan"]) == ""
 		&& { !isNull _unit }
 		&& {
 			private _age = time - (_plan get "at");
+			// He is on the move. Only once he stands of himself does he need another plan.
+			if (_taken) exitWith { _age > 0.5 || { vectorMagnitude velocity _unit < bcombat_hop_moving_speed } };
 			private _moved = (getPosASL _unit) distance2D (_plan get "from");
 			_age > 0.5 || { _moved > ([0.3, 0.65] select (_age <= 0.25)) }
 		}
 	) then {
 		// If even the refreshed first leg aged across the scheduler handoff, let the task try native travel.
 		if (!canSuspend && { _onStart isNotEqualTo [] }) exitWith { _plan = createHashMapFromArray [["why", "stale plan"]]; };
-		_plan = [_unit, ASLToAGL (_plan get "dest"), _plan get "gait", _plan get "maxDist", _plan get "corner", _plan get "launch", _plan get "request"] call bcombat_fnc_hop_probe;
+		_plan = [_unit, ASLToAGL (_plan get "dest"), _plan get "gait", _plan get "maxDist", _plan get "corner", _plan get "launch", _plan get "request", _taken] call bcombat_fnc_hop_probe;
 	};
 	private _why = _plan getOrDefault ["why", "no plan"];
 	if (_why != "") exitWith { createHashMapFromArray [["result", _why]] };
-	if (canSuspend) exitWith { [bcombat_fnc_hop_start, [_unit, _plan, _arrive, _ownMoveDest, _onEnd, _onStart]] call CBA_fnc_directCall };
+	if (canSuspend) exitWith {
+		private _args = [_unit, _plan, _arrive, _ownMoveDest, _onEnd, _onStart];
+		private _started = [bcombat_fnc_hop_start, _args] call CBA_fnc_directCall;
+		if ((_started get "result") != "next frame") exitWith { _started };
+		sleep 0.001;
+		_args call bcombat_fnc_hop_start
+	};
 
 	([_unit] call bcombat_fnc_hop_eligibility) params ["_reason", ["_missionStance", ""], ["_weapon", ""]];
 	if (_reason != "") exitWith { createHashMapFromArray [["result", _reason]] };
@@ -810,7 +875,19 @@ bcombat_fnc_hop_start = {
 	if (_speedCap >= 0 && { _speedCap < (_plan get "speed") }) exitWith { createHashMapFromArray [["result", "speed cap"]] };
 	private _path = _plan get "path";
 	private _moveOff = _plan get "moveOff";
-	if !([_unit, _path select 0, _moveOff] call bcombat_fnc_hop_can_join) exitWith { createHashMapFromArray [["result", "no room to blend"]] };
+	_taken = "takeover" in _plan;
+	private _ways = [];
+	private _whyNot = if (_taken) then {
+		if !([_unit, _path select 0] call bcombat_fnc_hop_takeover_wanted) exitWith { "no room to blend" };
+		if (bcombat_hop_takeover_frame == diag_frameNo) exitWith { "next frame" };
+		bcombat_hop_takeover_frame = diag_frameNo;
+		([_unit, _path select 0, (_plan get "stance") == "Up", _plan get "boxes"] call bcombat_fnc_hop_stop_ground) params ["_ground", "_clear"];
+		_ways = _clear;
+		_ground
+	} else {
+		["no room to blend", ""] select ([_unit, _path select 0, _moveOff] call bcombat_fnc_hop_can_join)
+	};
+	if (_whyNot != "") exitWith { createHashMapFromArray [["result", _whyNot]] };
 	if (_onStart isNotEqualTo [] && { !((_onStart select 1) call (_onStart select 0)) }) exitWith {
 		createHashMapFromArray [["result", "launch veto"]]
 	};
@@ -879,6 +956,12 @@ bcombat_fnc_hop_start = {
 		{ _hop set _x; } forEach [["route", _plan get "route"], ["left", _dist], ["progDist", _dist], ["minDist", _dist], ["aimAt", _now + bcombat_hop_aim_interval]];
 		[_unit, _hop] call bcombat_fnc_route_aim;
 	};
+	// "takeover" says how far he has come: "stop" until the first call of the steering, "slide", "turn", "run".
+	if (_taken) then {
+		{ _hop set _x; } forEach [["takeover", "stop"], ["haltAt", -1], ["turned", false], ["ways", _ways]];
+	};
+	if ("kneel" in _plan) then { _hop set ["kneel", true]; };
+	if (_taken || { "kneel" in _plan }) then { _hop set ["gaitStop", [_plan get "stop", _plan get "slide"]]; };
 	_unit setVariable ["bcombat_hop", _hop];
 	// Chain the run cycle only when the run animation itself completes (not intermediate idle/stance transitions,
 	// which would otherwise stack redundant playMove entries in the queue). Never chain a brand-new stride right at
@@ -986,12 +1069,33 @@ bcombat_fnc_hop_tick = {
 		};
 	};
 	private _last = _leg == (count _path) - 1;
+	// While a man who was taken over comes round, the spot may get farther away and the way ahead is not the line he faces.
+	if !(_hop getOrDefault ["turned", true]) then {
+		private _off = abs ((((_unit getDir _dest) - getDir _unit + 540) mod 360) - 180);
+		if (_hop get "takeover" == "slide" || { _off > 15 }) then {
+			{ _hop set _x; } forEach [["aim", _dest], ["minDist", _dist], ["progDist", _dist], ["progT", _now]];
+		} else {
+			_hop deleteAt "aim";
+			_hop set ["turned", true];
+		};
+	};
+	// Stop out of the stride he is in: the crouched stop asked of an upright runner carries him 2.1 m on, the upright one
+	// 0.85 m, from a sprint 1.09 m.
+	if ("gaitStop" in _hop) then {
+		private _state = toLowerANSI (animationState _unit);
+		private _stop = _hop get "gaitStop";
+		if (_state find "amovperc" == 0 && { _state find "wrfl" >= 0 }) then {
+			_stop = ["AmovPercMstpSrasWrflDnon", [0.85, 1.09] select (_state find "meva" >= 0)];
+		};
+		_hop set ["stop", _stop select 0];
+		_hop set ["slide", _stop select 1];
+	};
 	private _minDist = _hop get "minDist";
 	if (_dist < _minDist) then { _hop set ["minDist", _dist]; };
 
 	// Aim the stop animation at the spot. Distant AI can advance a whole simulation step (~0.2 s)
 	// between samples even at high frame rates. Start braking about two thirds of that step earlier.
-	if (_last && {
+	if (_last && { (_hop getOrDefault ["takeover", "run"]) != "slide" } && {
 		private _step = (_minDist - _dist) min ((_hop get "speed") * 0.2);
 		_dist <= (_hop get "slide") + 0.65 * (_step max 0) || { _dist < 1.2 && { _dist > _minDist + 0.1 } }
 	}) exitWith {
@@ -1087,7 +1191,11 @@ bcombat_fnc_hop_check = {
 	// catches squadmates/vehicles entering the path and lateral drift into ray-transparent walls without tripping
 	// on the corner wall the instant leg 1 switches.
 	if (_animAt < 0) exitWith { "" };
-	private _look = ([_dist, _dist - 0.15] select _last) min ((_hop get "slide") + 1.0);
+	private _ahead = (_hop get "slide") + 1.0;
+	// A stop asked for shortly before his next step takes hold one step later. A man who came out of a run in the open is
+	// watched over that length: 0.82 m crouched and 1.42 m upright.
+	if ("takeover" in _hop) then { _ahead = [1.8, 2.4] select (_state find "amovperc" == 0); };
+	private _look = ([_dist, _dist - 0.15] select _last) min _ahead;
 	// Coming round a corner on a route he faces the wall for a moment: look only as far as he can still go that way.
 	if ("aim" in _hop && { abs ((((_unit getDir (_hop get "aim")) - getDir _unit + 540) mod 360) - 180) > 15 }) then { _look = _look min 0.9; };
 	if (_look <= 0.35) exitWith { "" };
@@ -1095,7 +1203,7 @@ bcombat_fnc_hop_check = {
 	private _dir = ((getDir _unit) + (_hop getOrDefault ["moveOff", 0]) + 360) mod 360;
 	private _fwd = [sin _dir, cos _dir, 0];
 	private _right = [cos _dir, -(sin _dir), 0];
-	private _ahead = _from vectorAdd (_fwd vectorMultiply _look);
+	_ahead = _from vectorAdd (_fwd vectorMultiply _look);
 	private _curTZ = getTerrainHeightASL _from;
 	private _aheadTZ = getTerrainHeightASL _ahead;
 	if (surfaceIsWater _ahead || { abs (_aheadTZ - _curTZ) > 0.45 * (_look max 1) }) exitWith { "terrain" };
@@ -1204,6 +1312,17 @@ bcombat_fnc_hop_end = {
 	if (_needsSettle) exitWith {
 		_hop set ["braking", _result];
 		_hop set ["brakeAt", time];
+		// He ran upright by his own choice and ends on one knee. The kneel follows the stop he was just given. A mission's
+		// order to stay up shows only here when bCombat's own last stance was "Up" as well: a weak one does not replace it.
+		if (_result == "arrived" && { "kneel" in _hop }) then {
+			_unit setUnitPosWeak "Middle";
+			if (toUpper unitPos _unit == "MIDDLE") then {
+				_hop set ["stance", "Middle"];
+				_unit setVariable ["bcombat_stance", "Middle"];
+				_unit playMove "AmovPknlMstpSrasWrflDnon";
+				if ([_unit] call bcombat_fnc_cover_moving) then { [_unit, "Middle"] call bcombat_fnc_cover_note_hop; };
+			};
+		};
 	};
 
 	private _onEnd = _hop get "onEnd";

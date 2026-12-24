@@ -2396,6 +2396,7 @@ bcombat_fnc_task_move_to_cover = {
 		if !(call _isCurrentTask) exitWith { ["cover ended", ""] };
 		if (_ownMoveDest isNotEqualTo []) then { [_unit, _hop get "stance"] call bcombat_fnc_cover_note_hop; };
 		private _legs = ["", ", corner"] select (count (_plan get "path") > 1);
+		if ("takeover" in _hop) then { _legs = ", from motion"; };
 		[_unit, "cover", "moving", "direct hop", format ["%1 m%2%3", round (_plan get "dist"), _kind, _legs]] call bcombat_fnc_owner_log;
 		if ((_hop get "result") != "") exitWith { [_hop get "result", ""] };
 		waitUntil {
@@ -2417,7 +2418,7 @@ bcombat_fnc_task_move_to_cover = {
 		private _plan = if (_position && { _startDist > bcombat_hop_max_dist } && { _startDist <= 40 }) then {
 			private _gait = ["crouch","upright"] select (_coverMeta getOrDefault ["engage",""] == "Up");
 			[_unit,_pos,_gait,40,false] call bcombat_fnc_hop_probe
-		} else { [_unit,_pos] call bcombat_fnc_hop_probe };
+		} else { [_unit, _pos, "", -1, true, false, createHashMap, true] call bcombat_fnc_hop_probe };
 		_hopWhy = _plan get "why";
 		if (_hopWhy == "") then {
 			([_plan, [_plan] call _hopArriveArgs, ""] call _runHop) params ["_ended", "_notStarted"];

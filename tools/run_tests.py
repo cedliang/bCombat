@@ -185,6 +185,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_c3_hop_extensions": 60.0,
     "test_hop_motion": 14.0,
     "test_wounded_hop": 25.0,
+    "test_moving_start": 75.0,
     "test_attack_cover": 55.0,
     "test_attack_codex": 16.0,
     "test_cover_decide": 12.0,
