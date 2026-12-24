@@ -91,7 +91,7 @@ The six choices of the research are answered for now by the coordinator on the m
 - 48 fights, 24 against 24: `close_free`, `close_attack` and `broken_ground`, from both ends, four of each on both sides of `ab`, the dev feature on everywhere.
 - Measured for 30 s from the toss: hits he deals, hits he takes, whether he is killed.
 - It passes if hits dealt rise with a 95% interval above nought and hits taken rise by less. It fails if hits taken or men lost rise with an interval above nought and hits dealt do not. Else 48 more fights, once, and then it is reported as it stands.
-- After that the coordinator's panel of whole fights, 20 pairs a scene, looks for harm: a loss counts if it was named beforehand (attackers' sustained stops, men alive on either side) and passes the [floors](../research/pair_symmetry.md).
+- After that the coordinator's panel of whole fights looks for harm: `tools/panel.py run --base . --head . --head-setting bcombat_dev_body=true --pairs 10 --only fights60`, 20 pairs on broken ground and 20 in the village, all of them run. A loss counts if it was named beforehand and passes the [floors](../research/pair_symmetry.md) at 20 pairs: attackers' sustained stops up by more than 0.021 (village 0.018), attackers alive down by more than 0.083 (0.14), defenders alive down by more than 0.071 (0.099).
 
 **The comparison of a blind hold.** Another line of work has a holder without a view weigh staying, looking and going back every few seconds, and lets a module add an option of its own (`bcombat_blind_offers`). The routine keeps its own trigger for now, shaped so that it can be handed over: `bcombat_fnc_corner_bid` says what going to the corner is worth, on the scale of that comparison and without a command or a claim, and `bcombat_fnc_corner_go` commits to it.
 
@@ -99,8 +99,34 @@ The six choices of the research are answered for now by the coordinator on the m
 
 ## Results and handoff
 
-To be written.
+### In fights, soldier against soldier
+
+48 fights with the first build, whose runs to cover ended at the corner (run `ab1-70c4cd6b5c01`, code `8b822453` with the coin). Then the build below, whose soldiers go to the corner for a turn and stay where they are until then: 48 fights and, as the rule was not met yet, 48 more (runs `ab1-88f6832afc1d`, `ab1-8f6d4e91e394`, `ab1-bf1bd71942dc`, code `b90e1a63` with the coin). In the 30 s after the toss, per soldier:
+
+| | Soldiers | Hits dealt | Hits taken | Killed | Fired |
+| --- | --- | --- | --- | --- | --- |
+| **First build**, all | 986 / 926 | 0.214 → 0.246 [−0.033, +0.100] | 0.519 → 0.651 [**+0.047, +0.219**] | 0.164 → 0.219 [**+0.018, +0.091**] | 0.51 → 0.59 |
+| its runs moved to the corner | 732 / 654 | 0.193 → 0.222 [−0.049, +0.101] | 0.602 → 0.781 [**+0.066, +0.292**] | 0.193 → 0.266 [**+0.029, +0.120**] | |
+| **This build**, first 48 fights | 357 / 361 | 0.297 → 0.418 [−0.001, +0.250] | 0.308 → 0.271 [−0.146, +0.064] | 0.076 → 0.066 [−0.046, +0.027] | 0.57 → 0.69 |
+| **This build**, all 96 | 706 / 708 | 0.289 → 0.427 [**+0.049, +0.222**] | 0.296 → 0.250 [−0.115, +0.026] | 0.072 → 0.065 [−0.034, +0.019] | 0.55 → 0.70 |
+| on broken ground | 221 / 233 | 0.262 → 0.498 | 0.231 → 0.262 | 0.041 → 0.064 | |
+| close cover, attack | 226 / 238 | 0.168 → 0.433 | 0.336 → 0.210 | 0.088 → 0.042 | |
+| close cover, no order | 259 / 237 | 0.417 → 0.350 | 0.317 → 0.278 | 0.085 → 0.089 | |
+
+**The first build failed its rule, this one passes it:** half as many hits again, and no more taken. The gain is on broken ground and in the attack. Between squads that stand in cover without an order there is none.
+
+**Where the first build failed.** The runs themselves were alike: 4.1 s, 0.26 to 0.29 hits on the way, 78% arrived. The loss came after the arrival, at the corner: 0.49 hits against 0.26, and 0.17 killed against 0.08. Half of those who arrived there were never seated, because no turn was permitted or worth it, and took 1.7 hits in 100 s against 0.6 in the middle of the face. The same build's turns from holds whose run had not been moved dealt 23 hits and took 3. So the turn was worth its price and the waiting at the corner was not. That is what changed: he goes there for the turn.
+
+**What happens now**, in 96 fights: 2,886 offers to a holder, 733 times worth going (the coin kept half of them back), 654 seated, 609 turns begun, 478 out, 279 of them with at least one round. Per 100 s, seated and out he deals 3.4 hits and takes 0.6, between turns 1.4 and 0.3. Without the routine a soldier in the same hold deals 1.1 and takes 0.3. Both take four when they run on afterwards.
+
+What keeps him from going, in counts: no turn worth it 2,908, not permitted 1,001 (his target is another man, mostly), has just fired 581, the corner no longer covers him from the man he fights 349, suppressed 336, in the view of another 264.
+
+What spoils a turn: nobody fired at in time 199 of 478 (Arma did not look, or the enemy was in cover too), a lean that something in front kept from moving him 60 of 286, incoming fire 26, a better cover 26.
+
+### An engine fact on the lean
+
+A kneeling lean carries the body 0.22 to 0.27 m aside. A solid face in front can keep it where it is, and only the head comes over. In a probe without bCombat this happened up to 1.4 to 1.6 m from the face and depended on the object and on how it slants: a concrete wall turned by 8 to 45 degrees, a stone wall by 30 and more, a container or an H-barrier almost never, though both did it in fights at 1.2 to 1.5 m. No rule was found that predicts it, so the routine asks for 1.2 m of room, sees after the lean whether his feet moved, and takes steps from then on.
 
 ## Next action
 
-Build the step with its tests.
+The panel of whole fights, for harm.
