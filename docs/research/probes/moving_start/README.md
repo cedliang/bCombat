@@ -2,7 +2,7 @@
 
 [Question, criteria and answer](../../moving_start.md) · Load the [testing skill](../../../../.agents/skills/bcombat-testing/SKILL.md) first.
 
-Two probes. The first watches shipped bCombat in fights, the second compares ways to take a moving soldier to cover, one man a lane. Both take their turn in the [host's queue](../../../../.agents/skills/arma-queue/SKILL.md) through the harness, run at normal speed, and change nothing under `addons/`. Raw logs stay in `.hemttout/`.
+Two probes. The first watches shipped bCombat in fights, the second compares ways to take a moving soldier to cover, one man a lane. The [build](../../../plans/moving_start_build.md) added [two arms](#the-build-in-two-arms) to the first and measures its lanes with a [bench of the harness](#the-build-in-lanes). Both probes take their turn in the [host's queue](../../../../.agents/skills/arma-queue/SKILL.md) through the harness, run at normal speed, and change nothing under `addons/`. Raw logs stay in `.hemttout/`.
 
 ## Fights
 
@@ -44,6 +44,19 @@ python3 docs/research/probes/moving_start/fights/run.py 4 --kind cover --range 8
 python3 -I docs/research/probes/moving_start/fights/reach_guard.py GUARD
 ```
 
+### The build, in two arms
+
+[arms.sqf](fights/arms.sqf) goes in front of the scene with a build that has the moving start. The dev feature is on in every squad, but in every second one the rule that admits a soldier to the takeover answers no. In both arms the plan and the check of the ground are made once without use in the moment of the request, so whom the takeover would reach is known in both by the same procedure. [arms.py](fights/arms.py) compares those requests and follows the takeovers step by step. `--ref` has to name the build, since the default is the study's.
+
+```sh
+P=docs/research/probes/moving_start/fights
+python3 $P/run.py 12 --kind cover --range 80 --fps 60 --first 2200 --jobs 12 --ref HEAD --extra $P/arms.sqf --out F60
+python3 $P/run.py 12 --kind cover --range 80 --fps 30 --first 2212 --jobs 12 --ref HEAD --extra $P/arms.sqf --out F30
+python3 -I $P/arms.py F60 F30
+```
+
+The dry run must not be made inside the cover task's thread. Done there, it held the thread up and the first order came 0.1 s later in both arms, in a quarter of the requests 0.2 to 0.45 s later.
+
 ## Lanes
 
 [start/run.py](start/run.py) runs [start.sqf](start/start.sqf), 96 lanes a wave. [plans.sqf](start/plans.sqf) lists the panels, [prototype.sqf](start/prototype.sqf) holds the methods and [arc.sqf](start/arc.sqf) the check of the ground they need. A panel is spread over the missions of one call.
@@ -70,4 +83,13 @@ Two scripts were used to design the prototype and are kept because the report qu
 ```sh
 python3 $P/run.py $P/blend.sqf 1 --fps 60 --out OUT
 python3 $P/run.py $P/gaits.sqf 1 --fps 60 --out OUT
+```
+
+### The build, in lanes
+
+`bench_moving_start` asks soldiers in four gaits for cover at 45 to 180° and 3, 6 and 10 m, in the harness. [lanes.py](lanes.py) reads the rows of such a run. `WEIGHTS` is what `fights/read.py --weights` writes.
+
+```sh
+python3 tools/run_tests.py ab --base master --head . -k bench_moving_start --repeat 4 -j auto --idle-fps 60
+python3 -I docs/research/probes/moving_start/lanes.py .hemttout/test/ab/<run_id>/rows.csv --weights WEIGHTS
 ```
