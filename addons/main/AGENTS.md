@@ -103,6 +103,7 @@ bCombat may start, steer, turn and change the posture of a soldier itself where 
 - Follow the [root pre-2.0 policy](../../AGENTS.md#3-workflow-for-any-change). Document setting renames and removals in `changelog.txt` and `readme.md`, update tests and remove leftover references.
 - Scalar settings that feed legacy array globals must be synced both in their change callback and in `XEH_preInit.sqf`.
 - Prefer fewer, intent-named settings. Experimental behaviour ships opt-in, labelled `Experimental:`.
+- Work in progress sits behind a [dev feature](../../AGENTS.md#3-workflow-for-any-change): one `bcombat_dev_<line>` checkbox for a line of work, in the section `bCombat Dev`, labelled `Dev:`, off by default and gone before a release. Add to the line's switch, do not add a second one. Parts of a line that a benchmark must tell apart use a script variable, not a setting.
 
 ## Style
 

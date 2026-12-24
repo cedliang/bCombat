@@ -233,7 +233,7 @@ Run health was clean. Cover walks in `travel_ambush` were unchanged: 11.0 agains
 
 ### Playtest
 
-Nobody has played this build. These notes say what to set up and what to look for.
+The maintainer played master with this merged on 24 December and accepted it, with no fault reported. These notes say what to set up and what to look for.
 
 **Scene 1: after a fight.** In Eden, on open ground or a village edge, give an AI squad of six to eight a MOVE waypoint 600 m or more ahead, in AWARE. Put two or three enemy riflemen 150 to 200 m to one side of the route. Watch with Zeus or from a unit of your own within 1 km. When they open fire, the squad goes into COMBAT as before. Kill the enemy, or delete them in Zeus.
 

@@ -612,6 +612,8 @@ A mission of the ambush took 57.5 s against 96.3 s and three quarters of the CPU
 
 ## What waits for the maintainer
 
+**Since the evening of 24 December the [work plan](workplan.md) orders what follows.** It records the maintainer's answers: dev features, the body first, back from a blind hold as the first decision feature, and the waiting branches deferred until that round is done. Where this list and the plan differ, the plan is newer.
+
 - **[Accelerated benchmarks](#the-mode-built-and-measured-review)** are merged in `7ab9e17` on the maintainer's word, as combined with the run queue. Open: a panel under the queue before a third scene is cleared for 2×, and the contributor's worktree with its raw bundles, which nothing needs any more.
 
 - **[Back into the fight from cover, and what the squad tells a soldier](rejoining_the_fight.md):** a discussion in progress with the maintainer, meant to end in charter wording. Open: the count it proposes, and the engine probe on what a squad knows.
@@ -622,10 +624,10 @@ A mission of the ambush took 57.5 s against 96.3 s and three quarters of the CPU
 - **[Hosts and paths in what is published](#hosts-and-paths-in-what-is-published):** six branches with such lines, whose work master holds, are deleted from origin, and the cleanup of commit history is deferred until before the mod goes on the Steam Workshop, both on the maintainer's word of 24 December. Six more branches with such lines hold unmerged work and are deferred with the history.
 - **[The moving start](#the-moving-start-measured-review)** is measured and merged as research. Open, in this order: whether to commission the prototype in fights (one research session, no change to the mod); whether an upright man keeps his upright run in the takeover, which I recommend; and a small branch that lets a wounded man with sound legs hop.
 - **[Formation renewal under the alarm](#formation-renewal-under-the-alarm-review-and-closing)** is closed, negative in whole fights. Open only if the stalled advance is pursued: one reading of its logs on men who follow a team-mate. The worktree on the second host can go.
-- **The combat hand-back** is [merged](#the-combat-hand-back-repaired-review) in `aa1a1ba` on the maintainer's decision of 24 December, without a dedicated playtest. Open from it: nobody has played it, so watch a squad that is caught again within a minute of standing up, and whether `bcombat_fnc_react_safe_ambush` ever runs in play.
+- **The combat hand-back** is [merged](#the-combat-hand-back-repaired-review) in `aa1a1ba`, and the maintainer played and accepted master with it on 24 December, with no fault reported. Still not known: whether `bcombat_fnc_react_safe_ambush` ever runs in play.
 - **`claude/handback_keeps_order`** can be played. Its lanes need one more run beside the attack test on a quiet host before a merge.
 - **The [ground map](#the-test-ground-is-nearly-full)** is merged. Open: the rule of missions that the plan proposes, which can now be built on it. The first suite on merged master failed at one of the pairs the plan names. **Decided 24 December: to be built at some point, not now.** It stands under the roadmap's deferred opportunities, with what would bring it forward.
 - **[Funnel records](#a-design-for-funnel-records):** agreed that they ship switched off. Open: when to commission stage 1.
-- **A playtest of v1.29.1,** which nobody has played: as Zeus, take over and release a soldier in contact; watch an armed captive and a hostile civilian-side fighter meet an enemy. They should keep moving. From the [review of the shipped code](../plans/release_1_29_1.md#a-review-of-the-shipped-code): machine gunners fire when they stop for overwatch, a player's soldier goes when ordered to Engage during a run to cover, and nothing stays behind after a Headless Client restarts.
+- **v1.29.1 is played and accepted** by the maintainer, 24 December.
 - **The playtests of the [morning's list](evening_round.md#playtests)** stand, except that Answer Close Fire is no longer first. The maintainer expects the body work to put the six branches in a new light, so none of them is urgent before it.
 - **Choices still open** are [those of the morning](evening_round.md#choices-still-open).
