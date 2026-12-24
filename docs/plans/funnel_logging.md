@@ -117,6 +117,8 @@ One record per line, on the machine that owns the soldier, with the tag `[BC_ACT
 | `CLOSE` | Once an id | Id, time, result, reason, body times, metres left, id that replaced it, hits taken while it was open |
 | `EFF` | 3 s after an arrival | Id, seconds after the arrival, protected at landing, protected now, seconds since his last round |
 | `OPT` | Level 2 only | Id or 0, time, soldier, action, option, score, named terms |
+| `HOLD` | Level 2 only, each look at a begun hold | Machine, time, soldier, how the hold ends or nothing, what the hold is, the body, what he and his squad know of the threat, counts over the eight enemies seen last, the view, and for a rise and a step to the edge the rules that refuse it and what it would show ([blind holds](blind_hold_return.md#the-trace)) |
+| `HTRY` | Level 2 only, each comparison made for a holder | Machine, time, soldier, target, release, sight time, source, options with scores, winner, what was done |
 | `END` | The flush | Machine, time, opened, closed |
 
 **State at the choice, for a move:** stance, speed (m/s), bearing of the goal from his motion and from his facing (degrees, −180 to 180), distance (m), animation, overall damage, leg damage. These are the fields the [moving-start brief](../research/moving_start.md) asks for. The bearing from his motion is `"na"` below 0.2 m/s.
@@ -264,7 +266,7 @@ The measured cost is under [what the checks returned](#what-the-checks-returned)
 
 Runs were counted. Bytes a line and everything about fire are estimates. If stance alone makes hundreds of lines, it gets counts only.
 
-Level 2 is not for whole fights: 1,715 decisions in 32 small trials, with several options each, already gave thousands of lines.
+Level 2 is not for whole fights: 1,715 decisions in 32 small trials, with several options each, already gave thousands of lines. The [trace of blind holds](blind_hold_return.md#the-trace) has since run at level 2 over 52 fights of 24 against 24 without an error; it counts decisions and compares no builds.
 
 **Hot paths.** Nothing is written per bullet, in `bullet_incoming` or in the suppression handler. The nearest site is a *not looked* count after `evasive_cover` was called: one map lookup and an addition. In `FiredMan` an open fire action takes its first round. That is one variable read, and only while recording.
 

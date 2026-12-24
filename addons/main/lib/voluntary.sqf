@@ -213,6 +213,9 @@ bcombat_fnc_initiative_try = {
 	};
 	private _choice = [_options] call bcombat_fnc_utility_best;
 	private _actual = [_s,_choice] call bcombat_fnc_voluntary_commit;
+	if (bcombat_action_record > 1 && { _holdingCover }) then {
+		[_unit,_target,_release,_seen,_source,_options,_choice select 0,_actual] call bcombat_fnc_blind_trace_try;
+	};
 	[{ format ["position unit=%1 source=%2 age=%3 offers=%4 winner=%5 actual=%6",_unit,_source,_seen,
 		_options apply { _x select [0,2] },_choice select 0,_actual] },30] call bcombat_fnc_debug;
 	_actual

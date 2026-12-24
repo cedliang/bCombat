@@ -1483,6 +1483,7 @@ bcombat_fnc_task_rejoin = {
 			};
 		};
 	};
+	if (bcombat_action_record > 1 && { _holdUntil >= 0 }) then { [_unit, _handoff, _releaseWhy, _anchor, _episode] call bcombat_fnc_blind_trace; };
 	if (_releaseWhy == "") exitWith {};
 	// Only the quiet loss of an old threat can wait for this very
 	// sweep. Never defer orders, ATTACK, deadlines or cohesion exits.

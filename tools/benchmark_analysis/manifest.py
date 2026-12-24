@@ -284,7 +284,7 @@ def validate_metadata(meta: dict) -> None:
                     and all(re.fullmatch(SETTING_NAME, name) and isinstance(value, str)
                             and re.fullmatch(SETTING_VALUE, value) for name, value in own["settings"].items()),
                     f"{side} settings")
-            require(own["records"] in (None, "on", "off"), f"{side} records")
+            require(own["records"] in (None, "on", "trace", "off"), f"{side} records")
             require(re.fullmatch(SHA256, own["mission_sha256"]), f"{side} mission_sha256")
             require(isinstance(own["worker_pbos"], list) and len(own["worker_pbos"]) == len(meta["worker_pbos"])
                     and all(re.fullmatch(SHA256, p) for p in own["worker_pbos"]), f"{side} worker_pbos")
