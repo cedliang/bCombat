@@ -38,7 +38,7 @@ private _build = {
 			];
 			private _n = _r + _c;
 			([
-				["Land_BagFence_Long_F", "low"], [["Land_i_Stone_Shed_V1_F", "Land_i_House_Small_01_V1_F"] select (_r mod 2), "building"], ["Land_Wall_IndCnc_4_F", "tall"],
+				["Land_BagFence_Long_F", "low"], [["Land_i_Stone_Shed_V1_F", "Land_i_House_Small_02_V1_F"] select (_r mod 2), "building"], ["Land_Wall_IndCnc_4_F", "tall"],
 				["Land_CncWall4_F", "tall"], ["Land_Cargo10_grey_F", "tall"], ["Land_HBarrier_3_F", "low"], ["Land_Wall_IndCnc_4_F", "tall"], ["Land_CncWall4_F", "tall"],
 				["Land_Wall_IndCnc_4_F", "tall"], ["Land_Cargo10_grey_F", "tall"]
 			] select ((7 * _r + 3 * _c) mod 10)) params ["_class", "_kind"];
