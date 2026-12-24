@@ -5,12 +5,14 @@
 //       "anim"   the stop in the frame in which the stride shows as his animation, before he has moved
 //       "min"    the stop in the frame of his first movement
 //       0.05 ... the stop that many seconds after the order. The early ones come before the stride has begun.
-// SC_reps trials a cell (default 4), spread over the missions of the call. SC_only keeps the strides whose name holds one
+// SC_reps trials a cell (default 4), spread over the missions of the call. SC_dirs are the strides' directions (default
+// l r b bl br f; fl and fr exist as well). SC_only keeps the strides whose name holds one
 // of its words. SC_origin is the first lane's place: a Headless Client's unit stands at (1000, 1000), and how near a
 // client is decides how often the engine moves a soldier. Records, read by read.py:
 //   S <n> stance anim arm rep metres-from-(1000,1000) | settle s | first movement s | stop asked s | at rest s | end right ahead turn | anim at the end, ok or what went wrong, frames, longest frame s
 //   P <n> rows of the trace: t, right, ahead, turn, animation number
 if (isNil "SC_reps") then { SC_reps = 4; };
+if (isNil "SC_dirs") then { SC_dirs = ["l", "r", "b", "bl", "br", "f"]; };
 if (isNil "SC_arms") then { SC_arms = ["cycle", "two", "anim", "min", 0.05, 0.15, 0.25, 0.4, 0.5, 0.6, 0.7, 0.85, 1.0]; };
 private _gaits = createHashMapFromArray [
 	["stand", [["AmovPercM", "SrasWrflD", ["wlk", "tac", "run"]]]],
@@ -27,7 +29,7 @@ private _cells = [];
 			{
 				private _anim = _pre + _pace + _mid + _x;
 				{ private _arm = _x; for "_r" from 0 to (SC_reps - 1) do { _cells pushBack [_stance, _anim, _arm, _r]; }; } forEach SC_arms;
-			} forEach ["l", "r", "b", "bl", "br", "f"];
+			} forEach SC_dirs;
 		} forEach _paces;
 	} forEach (_gaits get _stance);
 } forEach ["stand", "kneel", "prone"];

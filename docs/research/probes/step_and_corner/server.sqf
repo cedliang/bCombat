@@ -42,12 +42,14 @@ private _run = {
 	SC_result = BCT_currentFailures;
 	if (!isServer) then { publicVariableServer "SC_result"; };
 };
+// The machine that does not own the soldiers follows them, for scenes that ask what it sees (SC_show in common.sqf).
+private _watch = { call compile preprocessFileLineNumbers "sc_options.sqf"; call compile preprocessFileLineNumbers "sc_common.sqf"; call SC_watchStart; };
 if (SC_client) then { waitUntil { !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 } }; };
 if (SC_hc) then {
-	// What the server sees of the client's soldiers, for scenes that ask (SC_watch in common.sqf).
-	call compile preprocessFileLineNumbers "sc_common.sqf";
+	call _watch;
 	[[], _run] remoteExec ["spawn", owner HC1];
 } else {
+	if (SC_client) then { [[], _watch] remoteExec ["call", owner HC1]; };
 	{ if (!isPlayer _x && { !(_x isKindOf "HeadlessClient_F") }) then { deleteVehicle _x } } forEach allUnits;
 	call _run;
 };

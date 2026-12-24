@@ -2,6 +2,8 @@
 
     python3 -I docs/research/probes/step_and_corner/read.py survey DIR [DIR ...] [--tsv FILE]
     python3 -I docs/research/probes/step_and_corner/read.py fire DIR [DIR ...] [--tsv FILE]
+    python3 -I docs/research/probes/step_and_corner/read.py step DIR [DIR ...] [--by dist|bearing|stance] [--min-dist M] [--max-dist M]
+    python3 -I docs/research/probes/step_and_corner/read.py lean DIR [DIR ...]
     python3 -I docs/research/probes/step_and_corner/read.py clock DIR [DIR ...]
 
 Each DIR holds the .rpt files run.py wrote: a first line of JSON about the mission, then the server's log.
@@ -30,6 +32,12 @@ def missions(dirs):
                     match = LINE.search(line)
                     if match:
                         rows.append((match[1], match[2].rstrip().rstrip('"')))
+                # A known fault of the host: now and then every soldier of a mission stands in the pose of a man who drags
+                # another, and nothing in it can be used.
+                dragged = sum(1 for _, rest in rows if "acinpknlmstp" in rest.lower())
+                if dragged >= 20:
+                    print(f"left out, its soldiers stood in the drag pose: {path}", file=sys.stderr)
+                    continue
                 yield meta, rows
 
 
@@ -207,6 +215,132 @@ def fire(args):
         out.close()
 
 
+# --- the step to a mark --------------------------------------------------------------------------------------------------
+
+LEG = ["result", "error", "along", "across", "facing", "order", "shown", "first", "stop", "rest", "end", "jumps", "jump", "stops", "orders", "gap", "ran_on", "again"]
+
+
+def step_trials(dirs):
+    for meta, rows in missions(dirs):
+        ck = clock(meta, rows)
+        seen = {}
+        for kind, rest in rows:
+            if kind == "V" and "gone" not in rest:
+                parts = [p.strip() for p in rest.split("|")]
+                apart, turn = parts[3].split()
+                moves, largest, gap = parts[4].split()
+                seen[int(parts[0])] = dict(apart=float(apart), turn=float(turn), moves=int(moves), largest=float(largest), gap=float(gap), anims=parts[5])
+        all_legs = defaultdict(list)
+        for kind, rest in rows:
+            if kind == "D":
+                n, _, body = rest.partition(" ")
+                all_legs[int(n)] += [leg for leg in body.split(";") if leg]
+        for kind, rest in rows:
+            if kind == "NOT":
+                yield dict(meta=meta, clock=ck, ok=False, why=rest)
+            if kind != "T":
+                continue
+            head, legs, pulled, last = [p.strip() for p in rest.split("|")]
+            n, stance, bearing, dist, rep, cls, far = head.split()
+            out = []
+            for leg in (all_legs.get(int(n)) or legs.split()):
+                f = leg.split(",")
+                out.append({k: (v if k == "result" else float(v)) for k, v in zip(LEG, f)})
+            yield dict(meta=meta, clock=ck, ok=True, n=int(n), stance=stance, bearing=float(bearing), dist=float(dist), cls=cls, far=float(far), legs=out,
+                       pulled=float(pulled.split()[0]), pulled_turn=float(pulled.split()[1]), max_step=float(last.split()[2]), seen=seen.get(int(n)))
+
+
+def pct(values, q):
+    values = sorted(values)
+    return values[min(len(values) - 1, int(q * len(values)))] if values else None
+
+
+def fmt(value, digits=3):
+    return "–" if value is None else f"{value:.{digits}f}"
+
+
+def step(args):
+    trials = list(step_trials(args.dirs))
+    good = [t for t in trials if t["ok"]]
+    print(f"{len(trials)} lanes, {len(trials) - len(good)} never came to the step")
+    keys = {"dist": lambda t: (t["stance"], t["cls"], t["dist"]), "bearing": lambda t: (t["stance"], t["cls"], t["bearing"]),
+            "stance": lambda t: (t["stance"], t["cls"], "all")}[args.by]
+    cells = defaultdict(list)
+    for t in good:
+        if args.min_dist <= t["dist"] <= args.max_dist:
+            cells[keys(t)].append(t)
+    head = ["stance", "soldier", args.by, "n", "results", "error m: median", "90%", "worst", "along m: median [range]", "across m: worst", "facing deg: worst",
+            "to first movement s", "to rest s", "to the end s", "interval s", "pulled m: worst", "jumps", "taken again"]
+    print("\t".join(head))
+    for key, ts in sorted(cells.items(), key=lambda kv: (kv[0][0], kv[0][1], str(kv[0][2]) if isinstance(kv[0][2], str) else kv[0][2])):
+        first = [t["legs"][0] for t in ts]
+        results = defaultdict(int)
+        for leg in first:
+            results[leg["result"]] += 1
+        went = [leg for leg in first if leg["result"] == "arrived"]
+        errs = [leg["error"] for leg in first if leg["result"] in ("arrived", "there")]
+        row = [key[0], key[1].replace("B_", ""), str(key[2]), str(len(ts)), " ".join(f"{k} {v}" for k, v in sorted(results.items())),
+               fmt(median(errs) if errs else None), fmt(pct(errs, 0.9)), fmt(max(errs) if errs else None), span([leg["along"] for leg in went], 3),
+               fmt(max((abs(leg["across"]) for leg in went), default=None)), fmt(max((abs(leg["facing"]) for leg in went), default=None), 1),
+               med([leg["first"] for leg in went if leg["first"] >= 0]), med([leg["rest"] for leg in went if leg["rest"] >= 0]), med([leg["end"] for leg in went]),
+               med([leg["gap"] for leg in went if leg["jumps"] >= 2], 3), fmt(max((t["pulled"] for t in ts), default=None)), med([leg["jumps"] for leg in went], 0), str(sum(1 for leg in went if leg.get("again", 0) > 0))]
+        print("\t".join(row))
+    turns = [t for t in good if len(t["legs"]) > 1]
+    if turns:
+        print("\nthere and back, by the number of the leg (odd legs end at the mark, even ones where he began): error m, median [range]")
+        most = max(len(t["legs"]) for t in turns)
+        by = defaultdict(list)
+        for t in turns:
+            for i, leg in enumerate(t["legs"]):
+                by[(t["stance"], i + 1)].append(leg["error"])
+        for stance in sorted({k[0] for k in by}):
+            print(stance + "\t" + "\t".join(span(by[(stance, i)], 3) for i in range(1, most + 1) if (stance, i) in by))
+    saw = [t for t in good if t["seen"]]
+    if saw:
+        print("\nwhat the other machine saw: lanes, metres apart at the end median [range], degrees apart worst, moves it saw median, their gap s, its largest jump m")
+        for stance in sorted({t["stance"] for t in saw}):
+            ts = [t["seen"] for t in saw if t["stance"] == stance]
+            print("\t".join([stance, str(len(ts)), span([x["apart"] for x in ts], 3), fmt(max(abs(x["turn"]) for x in ts), 1), med([x["moves"] for x in ts], 0),
+                             med([x["gap"] for x in ts if x["gap"] >= 0], 3), fmt(max(x["largest"] for x in ts))]))
+        print("animations it saw:", sorted({a for t in saw for a in t["seen"]["anims"].split(",")}))
+
+
+# --- the lean as a move -----------------------------------------------------------------------------------------------------
+
+def lean(args):
+    cells = defaultdict(list)
+    lanes = 0
+    for meta, rows in missions(args.dirs):
+        turns = defaultdict(list)
+        for kind, rest in rows:
+            if kind == "K":
+                n, _, body = rest.partition(" ")
+                turns[int(n)] += [[float(v) for v in t.split(",")] for t in body.split(";") if t]
+        for kind, rest in rows:
+            if kind == "NOT":
+                print("no lean:", rest)
+            if kind != "L":
+                continue
+            head, made, end, last = [p.strip() for p in rest.split("|")]
+            n, stance, side, exit_, variant, rep = head.split()
+            lanes += 1
+            right, ahead, turn = [float(v) for v in end.split()]
+            cells[(stance, side, exit_, variant)].append(dict(turns=turns[int(n)], right=right, ahead=ahead, turn=turn, flag=last.split()[-1]))
+    print(f"{lanes} lanes")
+    head = ["stance", "side", "exit", "variant", "lanes", "turns", "in s", "out s", "eye right m", "eye up m", "place right while leaned m", "left over right m", "ahead m",
+            "the fix's error m: median [range]", "a turn s", "after all turns: right m", "ahead m", "turned deg worst"]
+    print("\t".join(head))
+    for (stance, side, exit_, variant), ts in sorted(cells.items()):
+        allt = [t for lane in ts for t in lane["turns"]]
+        if not allt:
+            continue
+        col = lambda i: [t[i] for t in allt]
+        fixes = [t[7] for t in allt if t[7] >= 0]
+        print("\t".join([stance, side, exit_, variant, str(len(ts)), str(len(allt)), span(col(0)), span(col(1)), span(col(2), 3), med(col(3), 3), med(col(4), 3), span(col(5), 3),
+                         med(col(6), 3), span(fixes, 3), med(col(8)), span([t["right"] for t in ts], 3), span([t["ahead"] for t in ts], 3),
+                         fmt(max(abs(t["turn"]) for t in ts), 1)]))
+
+
 def clocks(args):
     for meta, rows in missions(args.dirs):
         print(meta["file"], clock(meta, rows))
@@ -215,10 +349,14 @@ def clocks(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="what", required=True)
-    for name, fn in (("survey", survey), ("fire", fire), ("clock", clocks)):
+    for name, fn in (("survey", survey), ("fire", fire), ("clock", clocks), ("step", step), ("lean", lean)):
         p = sub.add_parser(name)
         p.add_argument("dirs", nargs="+")
         p.add_argument("--tsv")
+        if name == "step":
+            p.add_argument("--by", choices=["dist", "bearing", "stance"], default="dist")
+            p.add_argument("--min-dist", type=float, default=0)
+            p.add_argument("--max-dist", type=float, default=99)
         p.set_defaults(fn=fn)
     args = parser.parse_args()
     args.fn(args)

@@ -1,11 +1,17 @@
 // Shared by the scenes of the step-and-corner study: lanes side by side, a soldier in each, and his trace.
-SC_log = { diag_log text ("[SC] " + format _this); };
+// Every line goes to the server's log, also from a scene that runs on a client.
+SC_tellServer = { diag_log text ("[SC] " + _this); };
+SC_tell = { if (isServer) then { diag_log text ("[SC] " + _this); } else { _this remoteExecCall ["SC_tellServer", 2]; }; };
+SC_log = { (format _this) call SC_tell; };
 
 // Long records in lines the RPT does not cut (it cuts at about 1 kB).
 SC_rows = {
 	params ["_head", "_rows", ["_per", 24]];
-	for "_i" from 0 to (count _rows - 1) step _per do { diag_log text ("[SC] " + _head + " " + ((_rows select [_i, _per]) joinString ";")); };
+	for "_i" from 0 to (count _rows - 1) step _per do { (_head + " " + ((_rows select [_i, _per]) joinString ";")) call SC_tell; };
 };
+
+// The first lane's place. A Headless Client's unit stands at (1000, 1000).
+if (isNil "SC_origin") then { SC_origin = [1000, 1000, 0]; };
 
 SC_angle = { params ["_a", "_b"]; ((_a - _b + 540) mod 360) - 180 };
 
@@ -115,4 +121,50 @@ SC_waves = {
 		SC_things = [];
 		sleep 1;
 	};
+};
+
+// What another machine sees. On the machine that does not own the soldiers every man who is not its own is followed, and
+// SC_seen, called there by the owner with what he sees himself, writes both down:
+//   V <n> | owner: x y dir anim | here: x y dir anim | metres apart, degrees apart | moves seen, largest, their median gap | animations seen
+SC_watched = createHashMap;
+SC_watchStart = {
+	addMissionEventHandler ["EachFrame", {
+		{
+			if (!local _x && { !(_x isKindOf "HeadlessClient_F") }) then {
+				private _u = _x;
+				private _rec = SC_watched getOrDefaultCall [netId _u, { createHashMapFromArray [["pos", getPosASL _u], ["moves", 0], ["max", 0], ["anims", []], ["t", []]] }, true];
+				private _p = getPosASL _u;
+				private _d = _p distance2D (_rec get "pos");
+				if (_d > 0.0005) then {
+					_rec set ["moves", (_rec get "moves") + 1];
+					if (_d > (_rec get "max")) then { _rec set ["max", _d]; };
+					_rec set ["pos", _p];
+					(_rec get "t") pushBack diag_tickTime;
+				};
+				(_rec get "anims") pushBackUnique (toLowerANSI (animationState _u));
+			};
+		} forEach allUnits;
+	}];
+};
+SC_seen = {
+	params ["_u", "_n", "_pos", "_dir", "_anim"];
+	if (isNull _u) exitWith { ["V %1 | gone", _n] call SC_log; };
+	private _rec = SC_watched getOrDefault [netId _u, createHashMapFromArray [["moves", 0], ["max", 0], ["anims", []], ["t", []]]];
+	private _t = _rec get "t";
+	private _gaps = [];
+	for "_i" from 1 to (count _t - 1) do { _gaps pushBack ((_t select _i) - (_t select (_i - 1))); };
+	_gaps sort true;
+	private _here = getPosASL _u;
+	["V %1 | %2 %3 %4 %5 | %6 %7 %8 %9 | %10 %11 | %12 %13 %14 | %15", _n, (_pos select 0) toFixed 3, (_pos select 1) toFixed 3, _dir toFixed 1, _anim,
+		(_here select 0) toFixed 3, (_here select 1) toFixed 3, (getDir _u) toFixed 1, animationState _u, (_here distance2D _pos) toFixed 3,
+		([getDir _u, _dir] call SC_angle) toFixed 1, _rec get "moves", (_rec get "max") toFixed 3,
+		if (_gaps isEqualTo []) then { -1 } else { (_gaps select (floor ((count _gaps) / 2))) toFixed 3 }, (_rec get "anims") joinString ","] call SC_log;
+	SC_watched deleteAt (netId _u);
+};
+// The machine to tell: the server from a client, the client from the server, -1 where there is none.
+SC_other = { if (!isServer) then { 2 } else { [-1, owner (missionNamespace getVariable ["HC1", objNull])] select SC_client } };
+SC_show = {
+	params ["_u", "_n"];
+	private _to = call SC_other;
+	if (_to >= 0) then { [_u, _n, getPosASL _u, getDir _u, animationState _u] remoteExecCall ["SC_seen", _to]; };
 };
