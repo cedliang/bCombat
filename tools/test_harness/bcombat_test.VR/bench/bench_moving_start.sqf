@@ -43,7 +43,8 @@ private _scenarios = [
 	["slow_ahead", 55, 36, "slow", [45, 60, 75], true, 0],
 	["run_side_off", 55, 36, "run", [90, 135, 180], false, 0],
 	["sprint_side_off", 55, 36, "sprint", [90, 135, 180], false, 0],
-	["run_side_wounded", 55, 36, "run", [90, 135, 180], true, 0.7]
+	["run_side_wounded", 55, 36, "run", [90, 135, 180], true, 0.7],
+	["crouch_side_wounded", 55, 36, "crouch", [90, 135, 180], true, 0.7]
 ];
 private _lengths = [3, 6, 10];
 

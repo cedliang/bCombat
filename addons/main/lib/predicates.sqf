@@ -618,9 +618,11 @@ bcombat_fnc_hop_takeover_wanted = {
 	// "amovperc..._amovpknl...": on his way from one posture into another.
 	private _into = _anim find "_amovp";
 	if (_into >= 0 && { _anim select [4, 4] != _anim select [_into + 5, 4] }) exitWith { false };
-	// A crouched man whose pace is not yet that of his animation is often getting up, which nothing else shows.
+	// A crouched man who is faster than his stride, or not yet as fast as a crouched sprint, is often getting up, which
+	// nothing else shows. In the other strides a wound makes him slower.
 	(getUnitMovesInfo _unit) params ["", "", "_cycle", "", "_travel"];
-	if (_anim find "amovpknl" == 0 && { _cycle > 0 } && { abs (vectorMagnitude _travel / _cycle - vectorMagnitude _velocity) > 0.3 }) exitWith { false };
+	private _more = if (_cycle > 0) then { vectorMagnitude _velocity - vectorMagnitude _travel / _cycle } else { 0 };
+	if (_anim find "amovpknl" == 0 && { _more > 0.3 || { _more < -0.3 && { _anim find "meva" >= 0 } } }) exitWith { false };
 	!([_unit] call bcombat_fnc_is_leaderless)
 };
 

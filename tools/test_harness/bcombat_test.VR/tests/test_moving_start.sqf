@@ -5,7 +5,7 @@
 //       with everything he was locked in given back. Two asked in one frame are both taken over.
 //   M3: On, a crouched runner is taken over in the crouched run. A mission's MIDDLE gives an upright runner the crouched
 //       run, its UP the upright run without the kneel.
-//   M4: On, a body wound with sound legs is taken over and keeps to the checked ground.
+//   M4: On, a body wound with sound legs is taken over, upright or crouched, and keeps to the checked ground.
 //   M5: On, ended 0.2 s after the start by a leg hit, a new order, a PATH lock, captivity: the hop ends for that reason,
 //       leaves nothing locked and does not set him back onto his old way. The new order is carried out. Where the way
 //       from the place he came to stand is not free, he does not run it.
@@ -107,7 +107,8 @@ private _arrive = [
 	["M3 crouched run, 135", "crouch", 135, 6] call _new,
 	["M3 mission MIDDLE", "run", 135, 6, [["stanceOrder", "MIDDLE"]]] call _new,
 	["M3 mission UP", "run", 135, 6, [["stanceOrder", "UP"]]] call _new,
-	["M4 body wound", "run", 135, 6] call _new
+	["M4 body wound", "run", 135, 6] call _new,
+	["M4 body wound, crouched", "crouch", 135, 6] call _new
 ];
 private _cut = [
 	["M5 leg hit", "run", 135, 8, [["why", "wounded"], ["act", { params ["_u"]; _u allowDamage true; _u setHitPointDamage ["HitLegs", 0.7]; _u allowDamage false; }]]] call _new,
@@ -143,7 +144,7 @@ private _first = ([_off get "unit"] call _notes) param [0, ["", ""]];
 // M2-M4: taken over
 // ============================================================================
 bcombat_dev_body = true;
-[(_arrive select 6) get "unit", 0.7] call _wound;
+{ [(_arrive select _x) get "unit", 0.7] call _wound; } forEach [6, 7];
 [_arrive, 7] call _runBatch;
 {
 	private _rec = _x;
@@ -160,7 +161,7 @@ bcombat_dev_body = true;
 		[(_rec getOrDefault ["off", 0]) <= 0.3, format ["%1: he keeps to the checked ground (%2 m outside)", _label, (_rec getOrDefault ["off", 0]) toFixed 2]] call BCT_assertTrue;
 		[(_rec getOrDefault ["miss", 99]) <= 1, format ["%1: he ends at the spot (%2 m)", _label, (_rec getOrDefault ["miss", 99]) toFixed 2]] call BCT_assertTrue;
 		[(_rec getOrDefault ["jump", 0]) <= 0.5, format ["%1: no jump (%2 m)", _label, (_rec getOrDefault ["jump", 0]) toFixed 2]] call BCT_assertTrue;
-		private _upright = _label find "M3 crouched" < 0 && { _label find "M3 mission MIDDLE" < 0 };
+		private _upright = _label find "crouched" < 0 && { _label find "M3 mission MIDDLE" < 0 };
 		[(_hop get "move") == (["AmovPknlMrunSrasWrflDf", "AmovPercMrunSrasWrflDf"] select _upright), format ["%1: the run fits his posture (%2)", _label, _hop get "move"]] call BCT_assertTrue;
 		[_rec getOrDefault ["low", false], _label != "M3 mission UP", format ["%1: on one knee at the spot, unless the mission wants him up (stance=%2 unitPos=%3)", _label, stance _u, unitPos _u]] call BCT_assertEqual;
 	};
