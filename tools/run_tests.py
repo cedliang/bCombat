@@ -112,6 +112,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_halt_cover": 30.0,
     "test_halt_position": 9.0,
     "test_opening": 9.0,
+    "test_fallback_scope": 34.0,
     "test_contact_look": 40.0,
     "test_hold_fight": 60.0,
     "test_edge_response": 14.0,
@@ -185,6 +186,8 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_cover_intents": 11.0,
     "test_cover_path": 3.0,
     "test_steady_travel": 45.0,
+    "test_long_frame_retry": 6.0,
+    "test_long_frame_landing": 8.0,
     "test_suppression_fsm": 11.0,
     "test_skill_baseline": 27.0,
     "test_alertness": 8.0,
@@ -192,6 +195,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_evasive_cover": 7.0,
     "test_fire_bearing": 6.0,
     "test_hold_fire": 6.0,
+    "test_fire_order": 18.0,
     "test_bullet_sensor": 2.5,
     "test_mission_compat": 1.0,
     "test_smoke_init": 0.9,
@@ -220,6 +224,9 @@ RE_REGISTERED_BENCH = re.compile(r'\[\s*"(bench_[A-Za-z0-9_]+)"\s*,\s*"bench\\[^
 # Metric rows emitted by bench/helpers.sqf (BCB_emit): space-separated key=value pairs.
 RE_BENCH_ROW = re.compile(r'\[BCOMBAT_BENCH\]\s+(.+?)"?\s*$')
 BENCH_ID_KEYS: tuple[str, ...] = ("bench", "scenario", "trial", "rep")
+# The settings record (initServer.sqf): what differs from the shipped defaults at boot and in each scenario, and the defaults.
+RE_SETTINGS = re.compile(r"\[BCOMBAT_TEST\]\s+(SETTINGS|DEFAULTS)\s+(\S+)\s+(.*\S)\s*$")
+SETTINGS_FILE = "cba_settings.sqf"
 DEFAULT_AB_TIMEOUT = 600
 
 
@@ -907,6 +914,76 @@ def build_ab_report(
     return "\n".join(lines)
 
 
+def parse_forced_settings(items: Sequence[str] | None) -> dict[str, str]:
+    """`--force-setting NAME=VALUE` options as {name: value}, sorted. Empty means the defaults players get."""
+    forced: dict[str, str] = {}
+    for item in items or ():
+        name, _, value = item.partition("=")
+        if (not re.fullmatch(artifacts.SETTING_NAME, name) or not re.fullmatch(artifacts.SETTING_VALUE, value)
+                or name in forced):
+            raise RuntimeError(f"--force-setting needs bcombat_NAME=VALUE once per setting, with a number, true or false: {item!r}")
+        forced[name] = value
+    return dict(sorted(forced.items()))
+
+
+def render_settings_file(forced: dict[str, str]) -> bytes:
+    """The settings file of a benchmark mission. Empty, CBA leaves every setting at its default."""
+    return "".join(f"force {name} = {value};\n" for name, value in forced.items()).encode("utf-8")
+
+
+def parse_settings(lines: Iterable[str]) -> dict:
+    """The settings a server logged: {"boot": changes or None, "defaults": {name: value}, "scenarios": {id: changes}}.
+    A change is `name=value(default)`. A scenario's changes are all it held at any time."""
+    boot = None
+    defaults: dict[str, str] = {}
+    scenarios: dict[str, set[str]] = {}
+    for line in lines:
+        match = RE_SETTINGS.search(line.rstrip("\r\n"))
+        if not match:
+            continue
+        kind, where, items = match[1], match[2], [item for item in match[3].split() if item != "none"]
+        if kind == "DEFAULTS":
+            defaults.update(item.partition("=")[::2] for item in items)
+        elif where == "boot":
+            boot = sorted({*(boot or ()), *items})
+        else:
+            scenarios.setdefault(where, set()).update(items)
+    return {"boot": boot, "defaults": defaults, "scenarios": {k: sorted(v) for k, v in scenarios.items()}}
+
+
+def settings_problems(record: dict, forced: dict[str, str], scenarios: Sequence[str]) -> list[str]:
+    """A benchmark server must start on the shipped defaults plus exactly what the run forced, and say what it ran."""
+    if record["boot"] is None:
+        return ["the server logged no settings"]
+    problems = []
+    # `name=value(default)`. Forcing a setting to its own default changes nothing and is not logged.
+    changed = {name: rest.partition("(")[0] for name, _, rest in (item.partition("=") for item in record["boot"])}
+
+    def same(a: str, b: str | None) -> bool:
+        try:
+            return b is not None and float(a) == float(b)
+        except ValueError:
+            return a == b
+
+    for name in sorted(changed.keys() - forced.keys()):
+        problems.append(f"{name} is {changed[name]} before the first scenario, not its shipped default, and the run did not force it")
+    for name, value in forced.items():
+        if not same(value, changed.get(name, record["defaults"].get(name))):
+            problems.append(f"forced {name}={value} did not take effect ({changed.get(name, record['defaults'].get(name, 'no such setting'))})")
+    problems.extend(f"no settings record for {name}" for name in scenarios if name not in record["scenarios"])
+    return problems
+
+
+def merge_settings(records: Sequence[dict]) -> dict:
+    """One build's record over all its servers."""
+    out: dict = {"defaults": {}, "scenarios": {}}
+    for record in records:
+        out["defaults"].update(record["defaults"])
+        for scenario, changes in record["scenarios"].items():
+            out["scenarios"][scenario] = sorted({*out["scenarios"].get(scenario, ()), *changes})
+    return out
+
+
 def write_ab_csv(path: Path, rows_by_label: dict[str, list[dict[str, str]]]) -> None:
     """Write every raw metric row with its build label, for analysis elsewhere."""
     keys: list[str] = ["build", *BENCH_ID_KEYS]
@@ -1246,6 +1323,30 @@ RE_STEPS = re.compile(r"\[BCOMBAT_TEST\]\s+STEPS\s+(\S+)\s+(.*?)\"?\s*$")
 STEP_FIELDS = ("n", "p50", "p95", "p99", "max", "ge50", "ge100")
 
 
+# What `ab` runs unless told otherwise (maintainer's decision, 24 December 2026): 60 server frames a second, nearer to a
+# real server than the engine's idle cap of 30, and every scene in a mission of its own (docs/research/used_ground.md).
+AB_IDLE_FPS = 60
+
+
+def ab_defaults(args) -> bool:
+    """Fill in what an `ab` run leaves open. Returns whether every scene runs in a fresh mission."""
+    if getattr(args, "idle_fps", None) is None:
+        args.idle_fps = AB_IDLE_FPS
+    chained = bool(getattr(args, "chained", False))
+    if chained and getattr(args, "fresh_missions", False):
+        raise RuntimeError("--chained and --fresh-missions contradict each other. Fresh missions are the default.")
+    return not chained
+
+
+def use_written_plan(args) -> bool:
+    """The full suite runs the written shard plan, so that the same tests share a mission on every host and run. A
+    focused selection (-k) or a pool is shared out by weight as before, unless --fixed-shards asks for the plan."""
+    fixed, timed = bool(getattr(args, "fixed_shards", False)), bool(getattr(args, "timed_shards", False))
+    if fixed and timed:
+        raise RuntimeError("--fixed-shards and --timed-shards contradict each other.")
+    return fixed or not (timed or getattr(args, "filter", None) or getattr(args, "pool", False))
+
+
 def frame_settings(args) -> dict:
     """The frame settings a run requested, validated. Missing attributes mean the defaults."""
     settings = {key: getattr(args, key, default) for key, default in FRAME_DEFAULTS.items()}
@@ -1557,7 +1658,7 @@ def _run_single_shard(
                 verbose
                 or ("[BCOMBAT_TEST]" in stripped and not conditions.RE_PERF.search(stripped)
                     and not conditions.RE_STATE.search(stripped) and not conditions.RE_GROUND.search(stripped)
-                    and not RE_STEPS.search(stripped))
+                    and not RE_STEPS.search(stripped) and not RE_SETTINGS.search(stripped))
                 or stripped.startswith("[run]")
                 or _is_script_error(stripped)
             ):
@@ -1920,7 +2021,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         all_tests = parse_registered_tests(INIT_SERVER_PATH)
         selected_tests = filter_tests(all_tests, args.filter)
         weights = load_test_weights()
-        if getattr(args, "fixed_shards", False):
+        args.fixed_shards = use_written_plan(args)
+        if args.fixed_shards:
             # Composition from the written plan; -j only bounds how many shards run at once.
             plan = load_shard_plan()
             shards = fixed_shards(plan, selected_tests, enable_hc=args.hc)
@@ -2263,10 +2365,11 @@ def cmd_ab(args: argparse.Namespace) -> int:
     """Run the opt-in benchmark scenarios against two builds and compare their metrics."""
     try:
         world = validate_world_name(getattr(args, "world", "VR"))
-        fresh_missions = bool(getattr(args, "fresh_missions", False))
+        fresh_missions = ab_defaults(args)
         randomize_order = bool(getattr(args, "randomize_order", False))
         order_seed_arg = getattr(args, "order_seed", None)
         frame = frame_settings(args)
+        forced = parse_forced_settings(getattr(args, "force_setting", None))
         checkout = ab_checkout()
         src_mission_digest = artifacts.tree_digest(MISSION_SRC_DIR)
         src_config_digest = artifacts.file_digest(SERVER_CFG_PATH)
@@ -2308,6 +2411,9 @@ def cmd_ab(args: argparse.Namespace) -> int:
             for label, ref in (("base", args.base), ("head", args.head)):
                 builds.append(_prepare_ab_build(label, ref, tmp_root, checkout, no_build=args.no_build))
             mission, server_cfg = freeze_ab_fixtures(tmp_root, checkout, src_mission_digest, src_config_digest)
+            # Benchmarks run what players get. The checked-in file forces a value that only test_settings_init needs. The
+            # frozen copy is changed before its digest is taken, so the digest tells runs of different settings apart.
+            (mission / SETTINGS_FILE).write_bytes(render_settings_file(forced))
             mission_digest, config_digest = apply_world_fixtures(mission, server_cfg, checkout, world)
             if frame["idle_fps"] is not None:
                 # The cap is part of the frozen configuration, so its digest tells runs of different caps apart.
@@ -2347,11 +2453,12 @@ def cmd_ab(args: argparse.Namespace) -> int:
             "options": {"repeat": repeat, "jobs": jobs, "workers": workers,
                         "timeout": args.timeout, "no_build": args.no_build},
             "frame": frame,
+            "forced_settings": forced,
         }
         print(
             f"[run_tests] A/B run {run_id} (world={world}, fresh_missions={fresh_missions}, "
             f"randomize_order={randomize_order}): {', '.join(selected)} × {repeat} repeat(s) per build, "
-            f"{workers} container(s) at a time..."
+            f"{workers} container(s) at a time, {artifacts.describe_forced(forced)}..."
         )
 
         started_utc = _utc_now()
@@ -2414,7 +2521,10 @@ def cmd_ab(args: argparse.Namespace) -> int:
         metadata["environment"] = ab_environment(results)
         metadata["frame_observed"] = {b.label: frame_observed([t for build, *_, res in results if build is b
                                                                for t in res.tests]) for b in builds}
+        settings_by_build: dict[str, list[dict]] = {b.label: [] for b in builds}
         for build, copies, tag, shard, res in results:
+            settings = parse_settings(res.captured_lines)
+            settings_by_build[build.label].append(settings)
             (out_dir / f"{tag}.log").write_text("".join(res.captured_lines), encoding="utf-8")
             rows = parse_bench_rows(res.captured_lines)
             repetitions = {(s.bench, s.name): rep for s, rep in copies.items()}
@@ -2429,12 +2539,22 @@ def cmd_ab(args: argparse.Namespace) -> int:
             if Counter(report.passed) != Counter(res.spec.tests) or report.skipped or report.reported_failed:
                 problems.append(f"{tag}: expected passes for {', '.join(res.spec.tests)}")
             problems.extend(f"{tag}: {item}" for item in bench_row_problems(rows, shard))
+            if report.suite_done:
+                problems.extend(f"{tag}: {item}" for item in settings_problems(settings, forced, [s.key for s in shard]))
 
         scenario_order = {(s.bench, s.name): index for index, s in enumerate(scenarios)}
         for rows in rows_by_label.values():
             rows.sort(key=lambda row: (
                 int(row["rep"]), scenario_order.get((row["bench"], row["scenario"]), len(scenarios))
             ))
+
+        merged = {label: merge_settings(records) for label, records in settings_by_build.items()}
+        metadata["settings_observed"] = {label: record["scenarios"] for label, record in merged.items()}
+        base_defaults, head_defaults = (merged[b.label]["defaults"] for b in builds)
+        metadata["defaults_differ"] = {
+            name: [base_defaults.get(name), head_defaults.get(name)]
+            for name in sorted(base_defaults.keys() | head_defaults.keys())
+            if base_defaults.get(name) != head_defaults.get(name)}
 
         header = [f"- **{b.label}**: {b.description}" for b in builds]
         header += [
@@ -2446,6 +2566,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
             f"- Frame: {describe_frame(frame)}. "
             + "; ".join(f"{b.label}: {describe_observed(metadata['frame_observed'][b.label])}" for b in builds) + ".",
         ]
+        header += [f"- {line[0].upper()}{line[1:]}" for line in artifacts.settings_lines(metadata)]
         if problems:
             header.append(f"- **Run problems ({len(problems)})**, so read the numbers with care:")
             header += [f"  - {p}" for p in problems]
@@ -2822,6 +2943,20 @@ def _run_parser_unit_tests() -> None:
 
     # 12. Frame settings: defaults change nothing, a cap is generated, the step observer is opt-in.
     ns = argparse.Namespace
+    # The full suite runs the written plan; a selection or a pool does not unless asked. `ab` fills in its own defaults.
+    assert use_written_plan(ns(filter=None, pool=False)) and use_written_plan(ns(filter="lean", fixed_shards=True))
+    assert not use_written_plan(ns(filter="lean")) and not use_written_plan(ns(filter=None, timed_shards=True))
+    assert not use_written_plan(ns(filter="lean", pool=True))
+    plain, capped, chain = ns(), ns(idle_fps=30, fresh_missions=True), ns(chained=True)
+    assert ab_defaults(plain) and plain.idle_fps == AB_IDLE_FPS == 60 and ab_defaults(capped) and capped.idle_fps == 30
+    assert not ab_defaults(chain) and frame_settings(chain)["idle_fps"] == 60
+    for bad in (lambda: use_written_plan(ns(fixed_shards=True, timed_shards=True)),
+                lambda: ab_defaults(ns(chained=True, fresh_missions=True))):
+        try:
+            bad()
+            raise AssertionError("accepted contradicting options")
+        except RuntimeError:
+            pass
     assert frame_settings(ns()) == FRAME_DEFAULTS == frame_settings(ns(idle_fps=None, limit_fps=None, step_trace=False))
     for bad in (ns(idle_fps=61), ns(idle_fps=4), ns(limit_fps=1001), ns(idle_fps="60")):
         try:
@@ -2869,7 +3004,55 @@ def _run_parser_unit_tests() -> None:
     assert "longest 99 ms" in describe_observed(observed) and describe_observed({}) == "no frame measurements"
     assert "idle cap 60" in describe_frame({**FRAME_DEFAULTS, "idle_fps": 60})
 
-    # 13. Fixed shard plan: covers the registry, regenerates identically, filters without moving tests.
+    # 13. Benchmark settings: the shipped defaults unless forced, logged by the server, and wrong ones are a run problem.
+    forced = parse_forced_settings(["bcombat_b=-1", "bcombat_a=0.2", "bcombat_c=true"])
+    assert list(forced.items()) == [("bcombat_a", "0.2"), ("bcombat_b", "-1"), ("bcombat_c", "true")]
+    assert parse_forced_settings(None) == {} and render_settings_file({}) == b""
+    assert render_settings_file({"bcombat_a": "0.2", "bcombat_b": "-1"}) == b"force bcombat_a = 0.2;\nforce bcombat_b = -1;\n"
+    for bad in (["bcombat_a"], ["bcombat_a="], ["bcombat_a=1; x"], ["other_a=1"], ["bcombat_a=1", "bcombat_a=2"]):
+        try:
+            parse_forced_settings(bad)
+            raise AssertionError(f"accepted {bad}")
+        except RuntimeError:
+            pass
+    parser = build_parser()
+    assert parser.parse_args(["ab", "--force-setting", "bcombat_a=1", "--force-setting", "bcombat_b=2"]).force_setting == ["bcombat_a=1", "bcombat_b=2"]
+    assert parser.parse_args(["ab"]).force_setting is None
+    logged = [
+        '20:01:00 "[BCOMBAT_TEST] DEFAULTS boot bcombat_a=1.5 bcombat_b=1250"\n', '20:01:00 "[BCOMBAT_TEST] DEFAULTS boot bcombat_c=false"\n',
+        '20:01:00 "[BCOMBAT_TEST] SETTINGS boot bcombat_a=0.2(1.5)"\n',
+        '20:01:09 "[BCOMBAT_TEST] SETTINGS bench_x/lane none"\n', '20:01:19 "[BCOMBAT_TEST] SETTINGS bench_x/lane bcombat_b=-1(1250)"\n',
+        '20:01:29 "[BCOMBAT_TEST] SETTINGS bench_x/open none"\n',
+    ]
+    logged = [line.replace('"', "") for line in logged]
+    record = parse_settings(logged)
+    assert record == {"boot": ["bcombat_a=0.2(1.5)"], "defaults": {"bcombat_a": "1.5", "bcombat_b": "1250", "bcombat_c": "false"},
+                      "scenarios": {"bench_x/lane": ["bcombat_b=-1(1250)"], "bench_x/open": []}}, record
+    assert settings_problems(record, {"bcombat_a": "0.2"}, ["bench_x/lane", "bench_x/open"]) == []
+    # A setting forced to its own default changes nothing, whatever its spelling. An unforced change is a problem, and so is a
+    # force that did not arrive or a scenario without a record.
+    assert settings_problems(record, {"bcombat_a": "0.20", "bcombat_b": "1250.0"}, []) == []
+    assert ["did not force it" in p for p in settings_problems(record, {}, [])] == [True]
+    assert any("did not take effect (1250)" in p for p in settings_problems(record, {"bcombat_a": "0.2", "bcombat_b": "-1"}, []))
+    assert any("no such setting" in p for p in settings_problems(record, {"bcombat_a": "0.2", "bcombat_z": "-1"}, []))
+    assert settings_problems(record, {"bcombat_a": "0.2"}, ["bench_x/other"]) == ["no settings record for bench_x/other"]
+    assert settings_problems(parse_settings([]), {}, []) == ["the server logged no settings"]
+    assert merge_settings([record, record])["scenarios"] == record["scenarios"]
+    assert parse_rpt_log(logged).passed == [] and parse_bench_rows(logged) == []
+    init_source = INIT_SERVER_PATH.read_text(encoding="utf-8")
+    listed = set(re.findall(r'"(bcombat_\w+)"', re.search(r"BCT_settingsLists = \[(.*?)\];", init_source, re.S)[1]))
+    derived = set(re.findall(r"^(bcombat_\w+) = \[", (REPO_ROOT / "addons/main/XEH_preInit.sqf").read_text(encoding="utf-8"), re.M))
+    assert derived and derived <= listed, f"initServer.sqf does not record {sorted(derived - listed)}"
+    # Two missions that differ in the settings file alone have different digests.
+    with tempfile.TemporaryDirectory() as tmp:
+        frozen = shutil.copytree(MISSION_SRC_DIR, Path(tmp) / "mission")
+        digests = {artifacts.tree_digest(frozen)}
+        for choice in ({}, {"bcombat_a": "0.2"}):
+            (frozen / SETTINGS_FILE).write_bytes(render_settings_file(choice))
+            digests.add(artifacts.tree_digest(frozen))
+        assert len(digests) == 3, digests
+
+    # 14. Fixed shard plan: covers the registry, regenerates identically, filters without moving tests.
     registered = parse_registered_tests(INIT_SERVER_PATH)
     committed = load_shard_plan()
     assert check_shard_plan(committed, registered) == [], check_shard_plan(committed, registered)
@@ -3031,12 +3214,13 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
 
 
 def add_frame_arguments(sub: argparse.ArgumentParser) -> None:
-    """Frame settings for fresh servers. The defaults run exactly as before and are recorded as such."""
-    group = sub.add_argument_group("frame rate (defaults leave the server and client as they are)")
+    """Frame settings for fresh servers. The suite's defaults leave the engine as it is and are recorded as such."""
+    group = sub.add_argument_group("frame rate (the suite's defaults leave the server and client as they are)")
     group.add_argument(
         "--idle-fps", type=int, default=None, metavar="N",
         help=f"Generate the run's server config with `idleFPSLimit = N;` ({IDLE_FPS_RANGE[0]}-{IDLE_FPS_RANGE[1]}). "
-             "It caps a server without a connected client; the engine's default is 30.",
+             f"It caps a server without a connected client; the engine's default is 30. `ab` runs at {AB_IDLE_FPS} "
+             "unless told otherwise.",
     )
     group.add_argument(
         "--limit-fps", type=int, default=None, metavar="N",
@@ -3166,7 +3350,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help=f"Run the written shard plan ({SHARD_PLAN_PATH.relative_to(REPO_ROOT)}): the same tests share a "
              "mission in the same order on every host and run, with the Headless Client tests on several server "
-             "and client pairs. -j then sets only how many shards run at once.",
+             "and client pairs. -j then sets only how many shards run at once. The default for the full suite; "
+             "give it with -k to keep a selection in its planned missions.",
+    )
+    p_run.add_argument(
+        "--timed-shards",
+        action="store_true",
+        help="Share the full suite out over -j missions by the tests' weights, as before the written plan became "
+             "the default. A -k selection is always shared out this way unless --fixed-shards is given.",
     )
     add_frame_arguments(p_run)
     p_run.set_defaults(func=cmd_run)
@@ -3198,7 +3389,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_ab.add_argument(
         "--fresh-missions",
         action="store_true",
-        help="Assign each scenario repeat to its own fresh server container and mission.",
+        help="Each scenario repeat gets its own fresh server container and mission. This is the default; the option "
+             "is kept for older command lines.",
+    )
+    p_ab.add_argument(
+        "--chained",
+        action="store_true",
+        help="Run a benchmark's scenarios one after another in one mission, as before fresh missions became the "
+             "default. A later scenario then meets what an earlier one left (docs/research/used_ground.md), and the "
+             "analysers refuse to mix such a run with fresh ones.",
     )
     p_ab.add_argument(
         "--randomize-order",
@@ -3231,6 +3430,11 @@ def build_parser() -> argparse.ArgumentParser:
             "Maximum wall-clock seconds per container (default: twice its scenario windows plus 120, "
             f"at least {DEFAULT_AB_TIMEOUT})."
         ),
+    )
+    p_ab.add_argument(
+        "--force-setting", action="append", metavar="NAME=VALUE",
+        help="Force a bCombat setting for the whole run, on both builds. Repeatable, recorded, and never compared with a run "
+             "that forced anything else. Without it benchmarks run the shipped defaults.",
     )
     p_ab.add_argument("--verbose", action="store_true", help="Stream all Arma 3 container output live.")
     p_ab.add_argument("--report", metavar="PATH", help="Also copy the markdown report to PATH.")

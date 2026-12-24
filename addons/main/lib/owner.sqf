@@ -903,6 +903,8 @@ bcombat_fnc_cover_issue_move = {
 	_cover set ["issuedMove", _pos];
 	_cover set ["moveStance", _stance];
 	_cover set ["via", _via];
+	// An ATTACK can bury this doMove, and a later moveTo then runs above it (bcombat_fnc_cover_end_leg).
+	if (_via == "doMove") then { _cover set ["ownMove", true]; };
 	_cover deleteAt "inHop";
 };
 
@@ -956,7 +958,8 @@ bcombat_fnc_cover_hold_begin = {
 			private _delay = 1.2 + (1 - ([_unit] call bcombat_fnc_initiative_disposition));
 			if ((_episode get "legs") > 0 || { [_unit,_threat] call bcombat_fnc_position_check }) then {
 				_delay = _delay * 0.4;
-				[bcombat_fnc_position_landing, [_unit, _hold, _threat], _delay] call CBA_fnc_waitAndExecute;
+				// Wait on mission time, which "next" is judged on; a CBA delay runs ahead of it after a long frame.
+				[{ time >= (_this select 3) }, bcombat_fnc_position_landing, [_unit, _hold, _threat, time + _delay]] call CBA_fnc_waitUntilAndExecute;
 			};
 			_episode set ["next", time + _delay];
 		};
@@ -1015,6 +1018,7 @@ bcombat_fnc_cover_end_move = {
 	_cover deleteAt "issuedMove";
 	_cover deleteAt "moveStance";
 	_cover deleteAt "via";
+	_cover deleteAt "ownMove";
 	_cover deleteAt "hopStance";
 	_cover deleteAt "inHop";
 	// A pending replacement might end before taking over the prior hold.

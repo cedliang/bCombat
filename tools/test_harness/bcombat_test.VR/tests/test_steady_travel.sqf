@@ -18,7 +18,8 @@
 //   alarm           like "held", but only Arma's own alarm puts him in COMBAT: his orders say AWARE
 //   quiet           no enemy about, and he has to turn right round first: the engine keeps its walk
 //   disable         bCombat switched off (last, on its own)
-// At the end, a planning agent whose request gets no answer has to be gone within seven frames or 0.2 s.
+// At the end, a planning agent whose request gets no answer has to be gone within 22 frames or 0.2 s, and an answer that
+// takes a dozen frames, as among houses, has to reach the request he waits for, with one agent planning at a time.
 private _oldAllow = bcombat_allow_steady_travel;
 private _oldSmoke = bcombat_allow_smoke_grenades;
 bcombat_allow_steady_travel = true;
@@ -301,7 +302,54 @@ private _watch = [{
 sleep 1;
 [_watch] call CBA_fnc_removePerFrameHandler;
 diag_log format ["[BCOMBAT_TEST] INFO planning agent without an answer stayed %1 frames, %2 s", BCT_planned select 2, BCT_planned select 3];
-[(BCT_planned select 2) <= 7 || { (BCT_planned select 3) <= 0.2 }, format ["a planning agent without an answer goes at once (%1)", BCT_planned]] call BCT_assertTrue;
+[(BCT_planned select 2) <= 22 || { (BCT_planned select 3) <= 0.2 }, format ["a planning agent without an answer goes soon (%1)", BCT_planned]] call BCT_assertTrue;
+// Round a row of 25 walls the engine plans for 11 frames, at 30 and at 60 frames a second alike.
+private _row = [];
+for "_i" from -12 to 12 do {
+	private _wall = createVehicle ["Land_CncWall4_F", [2406, 3000 + 4 * _i, 0], [], 0, "CAN_COLLIDE"];
+	_wall setDir 90;
+	_wall setPosATL [2406, 3000 + 4 * _i, 0];
+	_row pushBack _wall;
+};
+sleep 1;
+private _oldStretch = bcombat_route_stretch;
+bcombat_route_stretch = [10, 15];
+_asker setVariable ["bcombat_route", nil];
+BCT_planners = 0;
+private _asked = [];
+private _request = createHashMap;
+private _frame = diag_frameNo;
+private _until = time + 1.5;
+waitUntil {
+	isNil {
+		_request = [_asker, [2414, 3000, 0]] call bcombat_fnc_route_request;
+		if (_asked findIf { _x isEqualRef _request } < 0) then { _asked pushBack _request };
+		BCT_planners = BCT_planners max count (call _planners);
+	};
+	(_request get "points") isNotEqualTo [] || { (_request get "why") != "" } || { time >= _until }
+};
+diag_log format ["[BCOMBAT_TEST] INFO slow answer: %1 requests, %2 points, why %3, %4 frames, %5 s", count _asked, count (_request get "points"),
+	_request get "why", diag_frameNo - _frame, time - ((_asked select 0) get "at")];
+[count (_request get "points") > 2, "a slow answer reaches the man who waits for it"] call BCT_assertTrue;
+[count _asked, 1, "the question is asked once while its planner is at work"] call BCT_assertEqual;
+[BCT_planners, 1, "one planning agent at a time"] call BCT_assertEqual;
+bcombat_route_stretch = _oldStretch;
+{ deleteVehicle _x } forEach _row;
+// The task asks from a scheduled script. With others at work the scheduler can stop it at any line for longer than the
+// two frames an answer takes, so the planner and his handler have to come about in one go.
+sleep 1;
+BCT_busy = true;
+for "_i" from 1 to 10 do { [] spawn { while { !isNil "BCT_busy" } do { sqrt 2 } } };
+private _unanswered = 0;
+for "_i" from 1 to 40 do {
+	_asker setVariable ["bcombat_route", nil];
+	private _request = [_asker, [2414, 3000, 0]] call bcombat_fnc_route_request;
+	private _until = time + 1;
+	waitUntil { (_request get "points") isNotEqualTo [] || { (_request get "why") != "" } || { time >= _until } };
+	if ((_request get "points") isEqualTo [] && { (_request get "why") == "" }) then { _unanswered = _unanswered + 1 };
+};
+BCT_busy = nil;
+[_unanswered, 0, "every question of a busy machine's scheduled script is answered"] call BCT_assertEqual;
 BCT_planners = nil;
 BCT_planned = nil;
 deleteVehicle _screen;

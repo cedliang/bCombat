@@ -23,7 +23,7 @@ bcombat_allow_suppressive_fire = false;
 bcombat_allow_prone_rolls = false;
 bcombat_stance_prone_min_distance = 50;
 
-private _base = [4800, 350, 0];
+private _base = [4700, 7800, 0];
 private _u = [west, _base] call BCT_spawnUnit;
 private _e = [east, _base vectorAdd [0, 90, 0]] call BCT_spawnUnit;
 {

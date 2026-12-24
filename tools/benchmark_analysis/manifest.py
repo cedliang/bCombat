@@ -33,6 +33,56 @@ def describe_frame(meta: dict) -> str:
     return f"idle cap {idle} · -limitFPS {limit}{' · step trace' if frame['step_trace'] else ''}"
 
 
+# bCombat settings a run forced on top of the shipped defaults (run_tests.py ab --force-setting), as written in the
+# mission's settings file. {} is what players get. A manifest written before this was recorded ran the test suite's file.
+SUITE_FORCED = {"bcombat_suppressive_fire_duration_infantry": "0.2"}
+SETTING_NAME = r"bcombat_\w+"
+SETTING_VALUE = r"true|false|-?\d+(?:\.\d+)?"
+
+
+def forced_settings(meta: dict) -> dict:
+    return meta.get("forced_settings", SUITE_FORCED)
+
+
+def describe_forced(forced: dict) -> str:
+    return "shipped defaults" if not forced else (
+        "shipped defaults except " + ", ".join(f"{name}={value}" for name, value in sorted(forced.items())))
+
+
+def settings_lines(meta: dict) -> list[str]:
+    """What a run's settings were: forced for the whole mission, then changed by each scenario, as its servers logged."""
+    lines = ["settings · " + describe_forced(forced_settings(meta))
+             + ("" if "forced_settings" in meta else " (not recorded, inferred from the run's age)")]
+    if meta.get("defaults_differ"):
+        lines.append("shipped defaults that differ, base → head · " + ", ".join(
+            f"{name} {base or 'absent'} → {head or 'absent'}" for name, (base, head) in sorted(meta["defaults_differ"].items())))
+    observed = meta.get("settings_observed", {})
+    if observed:
+        groups: dict = {}
+        for side in ("base", "head"):
+            for scenario, changes in observed.get(side, {}).items():
+                same = observed.get("base", {}).get(scenario) == observed.get("head", {}).get(scenario)
+                if side == "base" or not same:
+                    groups.setdefault(("" if same else f"{side} only: ", tuple(changes)), []).append(scenario)
+        for (only, changes), scenarios in groups.items():
+            lines.append(f"off the default in {only}{', '.join(sorted(scenarios))} · {', '.join(changes) or 'none'}")
+    return lines
+
+
+# plan.json lists the scenes of every mission in the order they ran. A later scene can meet what an earlier one left: Arma
+# plans a squad's route around places where its side has known an enemy, for the rest of the mission (docs/research/used_ground.md).
+def chained(plan: list) -> bool:
+    return any(len(mission) > 1 for mission in plan)
+
+
+def describe_missions(plan: list) -> str:
+    if not chained(plan):
+        return "missions · fresh, one scene each"
+    later = sum(len(mission) - 1 for mission in plan)
+    return (f"missions · chained, up to {max(map(len, plan))} scenes in one, {later} of {sum(map(len, plan))} scene runs came after another "
+            "scene. Squads may walk differently on ground where their side met an enemy earlier")
+
+
 def file_digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -104,6 +154,13 @@ def validate_metadata(meta: dict) -> None:
     if "frame_observed" in meta:
         require(isinstance(meta["frame_observed"], dict) and set(meta["frame_observed"]) <= {"base", "head"},
                 "frame_observed")
+    if "forced_settings" in meta:
+        forced = meta["forced_settings"]
+        require(isinstance(forced, dict) and all(re.fullmatch(SETTING_NAME, name) and isinstance(value, str)
+                                                 and re.fullmatch(SETTING_VALUE, value) for name, value in forced.items()),
+                "forced_settings")
+    for key in ("settings_observed", "defaults_differ"):
+        require(isinstance(meta.get(key, {}), dict), key)
     require(meta["scenarios"], "empty scenarios")
     for key, case in meta["scenarios"].items():
         require(re.fullmatch(r"[\w.-]+/[\w.-]+", key), "scenario name")

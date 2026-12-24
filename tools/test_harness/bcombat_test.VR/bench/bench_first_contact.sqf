@@ -9,10 +9,10 @@
 //                 renewed every 25 s, hides them. Their rounds come through it: as they cannot see the squad either, each
 //                 lays a scripted suppressive burst every 3-6 s at where a living soldier is
 //   *_plain       the squad without bCombat (bcombat_allowed_sides = [east]): Arma's own soldiers, for reference. The
-//                 danger FSM override stays installed and runs its fallback for them, which stops a soldier for 4-8 s
-//                 when he can fire (Stop_to_fire). Arma's own soldiers run no danger FSM at all (fsmDanger "-")
-//   *_bare        as *_plain with that stop switched off (bcombat_fnc_danger_fallback_may_stop gives false): closer to
-//                 Arma without the mod
+//                 danger FSM override stays installed. Its fallback does nothing for soldiers outside bCombat's scope.
+//                 In builds before 24 December 2026 it stopped them for 4-8 s when they could fire (Stop_to_fire)
+//   *_bare        as *_plain with that stop switched off (bcombat_fnc_danger_fallback_may_stop gives false). The two
+//                 differ only in those earlier builds
 //   *_lethal      the ambushers can be killed, so returned fire can end the ambush (kills10, kills30, kills60, clearS)
 //   *_nocover     bCombat with its Reactive Cover Under Fire setting off (bcombat_allow_cover false): no cover moves and
 //                 no ducking behind cover, everything else as bCombat

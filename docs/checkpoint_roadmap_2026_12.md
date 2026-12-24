@@ -1878,7 +1878,7 @@ Landing error moved by about 1 m either way (frag about 10 m, smoke about 16 m f
 
 #### H1. Behaviour metrics & A/B "arena" — ★★★ (for the project) · M · High
 
-**In progress at 1.25.** The harness has 14 benchmarks and squad metrics. `vanilla_200m` and `vanilla_180m_damage` use the allowed-sides switch. They keep the mod loaded. A separately loaded vanilla build and real terrain are distinct comparisons.
+**In progress at 1.25.** The harness has 14 benchmarks and squad metrics. `vanilla_200m` and `vanilla_180m_damage` use the allowed-sides switch. They keep the mod loaded. *(Note of 24 December 2026: up to v1.29 the side left out was still stopped to fire by the danger fallback, and in these scenes the west beats the east with no mod at all, so west against east is not bCombat against Arma. See `docs/research/true_arma_arms.md`.)* A separately loaded vanilla build and real terrain are distinct comparisons.
 
 **Implemented** (branch `ab_arena`):
 - `python3 tools/run_tests.py ab --base <ref> --head <ref|.>` builds each side (a git ref in a temporary worktree, or `.` for the working tree), runs the opt-in benchmark scenarios against both in parallel containers, and writes a markdown table plus raw CSV rows to `.hemttout/test/ab/<run_id>/`.

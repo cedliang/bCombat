@@ -58,6 +58,22 @@ BCT_waitUntil = {
 	_matched
 };
 
+// Holds this frame for _len seconds and returns how far mission time then lags behind real time, once the next frames
+// have run. Mission time gains at most 0.1 s in a frame. A while loop stops after 10,000 rounds in unscheduled code, a
+// for loop does not.
+BCT_longFrame = {
+	params ["_len"];
+	private _before = [];
+	isNil {
+		_before = [time, diag_tickTime];
+		for "_i" from 0 to 1e7 do { if (diag_tickTime - (_before select 1) >= _len) exitWith {}; };
+	};
+	sleep 0.05;
+	private _lag = 0;
+	isNil { _lag = (diag_tickTime - (_before select 1)) - (time - (_before select 0)); };
+	_lag
+};
+
 BCT_spawnUnit = {
 	params [["_side", west], ["_pos", [2000, 2000, 0]], ["_class", ""]];
 	if (_class == "") then {

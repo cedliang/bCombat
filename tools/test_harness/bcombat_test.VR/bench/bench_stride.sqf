@@ -1,9 +1,16 @@
 // Six original soldiers, north then an edit east through the live stride.
-// Lanes 0/1 are open and a staggered wall. Lanes 2/3 lose opposition
-// after 24 s (YELLOW/RED). Compare by lane as well as across all four.
+// Lanes 0/1 are quiet: open ground and a staggered wall. Lanes 2/3 meet two
+// opponents on open ground, who go after 24 s (YELLOW/RED). Lanes 4/5 are
+// 2/3 with the wall of lane 1, so that cover moves have somewhere to go.
+// The lanes stand in two rows of three, 2.7 km and 3 km apart, all on the map.
+// Compare by lane as well as across all six.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
+// Full detail: with nobody connected every soldier is beyond the shipped detail distance, and bCombat's reactions
+// to fire, its cover search and its hearing would not run. A benchmark shows the soldier a player meets nearby.
+private _savedDetail = bcombat_degradation_distance;
+bcombat_degradation_distance = -1;
 private _scenarios = [
-	["stride_pause", 75, 4, "COMBAT"]
+	["stride_pause", 75, 6, "COMBAT"]
 ];
 {
 	_x params ["_name", "_window", "_trials", "_behaviour"];
@@ -13,7 +20,7 @@ private _scenarios = [
 	BCB_shots = createHashMap;
 	BCB_lastShot = createHashMap;
 	for "_lane" from 0 to (_trials - 1) do {
-		private _base = [1400 + 3000 * _lane, 3100, 0];
+		private _base = [1400 + 2700 * (_lane mod 3), 1500 + 3000 * floor (_lane / 3), 0];
 		private _g = createGroup [west, true];
 		private _team = [];
 		private _opposition = [];
@@ -31,8 +38,8 @@ private _scenarios = [
 			_team pushBack _u;
 		} forEach [[0,0,0],[5,-5,0],[-5,-5,0],[10,-10,0],[-10,-10,0],[15,-15,0]];
 		_g setBehaviour _behaviour;
-		_g setCombatMode (["YELLOW","RED"] select (_lane == 3));
-		if (_lane == 1) then {
+		_g setCombatMode (["YELLOW","RED"] select (_lane in [3, 5]));
+		if (_lane in [1, 4, 5]) then {
 			{
 				_x params ["_dx", "_dy"];
 				private _o = createVehicle ["Land_CncWall4_F", _base vectorAdd [_dx,_dy,0], [], 0, "CAN_COLLIDE"];
@@ -187,3 +194,4 @@ private _scenarios = [
 	BCB_shots = nil;
 	BCB_lastShot = nil;
 } forEach _scenarios;
+bcombat_degradation_distance = _savedDetail;

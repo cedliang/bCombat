@@ -1,6 +1,8 @@
 Unreleased
 ----------
 
+* A soldier whom bCombat told to shoot now stops when he is ordered to hold fire. He used to keep firing at that enemy until the enemy died, even when hold fire came well after the engagement. A script's own doFire still stands under hold fire, as in plain Arma.
+
 * A soldier gets his normal aiming accuracy and spotting distance back after suppression. This fixes the known issue listed under v1.29. Soldiers run by a Headless Client, or by a player's own machine on a server, were hit hardest: nearly all of them kept part of the penalty for the rest of the mission. On the server itself it was a few soldiers in a large fight. A mission or Zeus can still change a soldier's skill. Soldiers who already lost skill in a mission under way do not get it back.
 
 * Working out a run to cover through a town no longer stalls the game for up to a tenth of a second. bCombat now limits the time it spends looking for corners to cut. On a long, winding route a soldier may run a few metres further than he needs to.
@@ -12,6 +14,22 @@ Unreleased
 * A soldier whose `ANIM` is disabled is no longer thrown prone under fire and no longer sent to cover.
 
 * A suppressed soldier who moves to another machine and back, for example to a headless client, no longer stays prone or crouched for good.
+
+* A soldier called off a run to cover during an attack no longer walks on to that cover a few seconds later. He stays with what replaced it: returning fire, dodging a grenade or your mission's new order.
+
+* Switching off **Enable bCombat**, or leaving soldiers out with `bcombat_allowed_sides`, `bcombat_allowed_groups` or `bcombat_allowed_units`, now gives them Arma's own behaviour in a fight. Until now they still stopped for four to eight seconds to fire when they met an enemy, and sometimes signalled a halt. They keep moving now and fire a little less in the first seconds. The same now holds for soldiers beyond **Detail LOD Distance**, which with the default means everyone more than 1,250 m from the nearest player and everyone on a server without players: far from players a fight plays like the unmodded game.
+
+* A soldier under fire whose run to cover is broken off by Arma's own attack order looks for cover once more about two seconds later. One long server frame, as when a mission saves or spawns units, no longer makes him forget it and stay in the open.
+
+* A soldier who has just moved to a second position weighs it against others within a second, also right after a long server frame. Before, he could wait three more seconds or longer.
+
+* A soldier under fire whose way to cover is blocked gets his route sooner in large fights. The answer was sometimes lost, and he stood in the open for up to 0.4 s before he ran. The hidden civilian that Arma places where he stands while a route is planned can now stay up to 20 frames when the planning takes that long.
+
+* In large fights a soldier no longer gives up good cover at its time limit only because bCombat came round to him a moment too late.
+
+* A soldier who moves to another machine and back while he looks out from cover, or walks to it, no longer keeps facing the old spot.
+
+* During an attack, a soldier on his way to cover is less often led past it toward the enemy.
 
 * New experimental setting, off by default: **Experimental: Fight From Cover** under **Cover & Stance**. AI-led soldiers pinned behind low cover rise and fire between bursts instead of waiting for the shooting to stop. Heavy fire or a recent hit still keeps them down. In tests, squads ambushed at 200 m won back about half of the kills that taking cover costs them, and lost no more soldiers. It needs **Initiative in Lulls**.
 

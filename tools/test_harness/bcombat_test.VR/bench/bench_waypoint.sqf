@@ -2,6 +2,10 @@
 // screened sound north as a group MOVE east activates, after planning, or
 // not at all. Keep normal maintenance and independent per-member outcomes.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
+// Full detail: with nobody connected every soldier is beyond the shipped detail distance, and bCombat's reactions
+// to fire, its cover search and its hearing would not run. A benchmark shows the soldier a player meets nearby.
+private _savedDetail = bcombat_degradation_distance;
+bcombat_degradation_distance = -1;
 private _scenarios = [
 	["route_onset", 40, 2, "onset"],
 	["route_established", 40, 2, "established"],
@@ -109,3 +113,4 @@ private _scenarios = [
 	} forEach _cases;
 	[_name] call BCB_endIsolationCheck;
 } forEach _scenarios;
+bcombat_degradation_distance = _savedDetail;
