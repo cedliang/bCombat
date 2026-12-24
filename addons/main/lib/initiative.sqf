@@ -220,7 +220,7 @@ bcombat_fnc_initiative_offer = {
 		|| { !([_unit] call bcombat_fnc_may_open_fire) }
 		|| { !(_unit checkAIFeature "FIREWEAPON") }
 		// Hidden behind a corner he is in the hands of its own routine.
-		|| { [_unit] call bcombat_fnc_corner_hushed }
+		|| { [_unit] call bcombat_fnc_corner_down }
 		|| { !(_unit checkAIFeature "TARGET") }
 		|| { !(_unit checkAIFeature "AUTOTARGET") }
 		|| { _unit getVariable ["bcombat_lof_blocked", false] }

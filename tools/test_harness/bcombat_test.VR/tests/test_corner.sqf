@@ -59,15 +59,15 @@ private _eye = [{
 			// A direct hop that takes him on has his MOVE off by its own hand.
 			_x set ["after", ["FIREWEAPON", "MOVE"] select { !(_u checkAIFeature _x) && { _x != "MOVE" || { !([_u] call bcombat_fnc_hop_active) } } }];
 			if (!isNil { _u getVariable "bcombat_step" }) then { (_lane get "after") pushBack "a step"; };
-			if ([_u] call bcombat_fnc_corner_hushed) then { (_lane get "after") pushBack "his fire"; };
+			if ([_u] call bcombat_fnc_corner_down) then { (_lane get "after") pushBack "his fire"; };
 		};
 		private _r = _u getVariable "bcombat_corner";
 		if (isNil "_r") then { continue };
 		private _state = _r get "state";
-		if (_state == "hold" && { !(_r get "open") } && { bcombat_corner_hush } && { !([_u] call bcombat_fnc_corner_hushed) }) then {
+		if (_state == "hold" && { !(_r get "open") } && { !([_u] call bcombat_fnc_corner_down) }) then {
 			(_watch get "violations") pushBackUnique [_x get "label", "hidden with leave to fire"];
 		};
-		if (_state == "fire" && { [_u] call bcombat_fnc_corner_hushed }) then { (_watch get "violations") pushBackUnique [_x get "label", "out without leave to fire"]; };
+		if (_state == "fire" && { [_u] call bcombat_fnc_corner_down }) then { (_watch get "violations") pushBackUnique [_x get "label", "out without leave to fire"]; };
 		if !((_x get "label") in ["posed", "lockFire", "lockMove"] || { ["FIREWEAPON", "MOVE"] findIf { !(_u checkAIFeature _x) } < 0 }) then {
 			(_watch get "violations") pushBackUnique [_x get "label", "a feature is off"];
 		};
@@ -141,7 +141,7 @@ while { time < _actBy && { count _acted < count _acts || { time < selectMax (val
 								format ["C4 under fire his corner covers him from, he goes back and does not run (%1). %2", _was, _state]] call BCT_assertTrue;
 						};
 						case "grenade": {
-							[!([_u] call bcombat_fnc_corner_acting) && { _off isEqualTo [] } && { !([_u] call bcombat_fnc_corner_hushed) }, "C5 with a grenade near he is the engine's. " + _state] call BCT_assertTrue;
+							[!([_u] call bcombat_fnc_corner_acting) && { _off isEqualTo [] } && { !([_u] call bcombat_fnc_corner_down) }, "C5 with a grenade near he is the engine's. " + _state] call BCT_assertTrue;
 						};
 						case "lockFire": {
 							[!("result" in _r) && { _off isEqualTo ["FIREWEAPON"] } && { (_lane get "rounds") == (_lane get "roundsAtLock") }, "C6 the lock of his fire stands. " + _state] call BCT_assertTrue;

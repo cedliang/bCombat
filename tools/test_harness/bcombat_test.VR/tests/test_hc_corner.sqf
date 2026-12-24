@@ -29,7 +29,7 @@ _lanes params ["_hidden", "_stepping", "_client"];
 BCT_hcCornerSay = {
 	params ["_u"];
 	[["MOVE", "FIREWEAPON"] select { !(_u checkAIFeature _x) }, [_u] call bcombat_fnc_corner_state, [_u] call bcombat_fnc_step_active,
-		[_u] call bcombat_fnc_corner_hushed]
+		[_u] call bcombat_fnc_corner_down]
 };
 publicVariable "BCT_hcCornerSay";
 
@@ -57,7 +57,7 @@ BCT_hcCornerReply = nil;
 	private _r = _u getVariable ["bcombat_corner", createHashMap];
 	_lane set ["record", _r];
 	private _hushed = false;
-	[{ _hushed = _hushed || { [_u] call bcombat_fnc_corner_hushed }; (_r getOrDefault ["turns", 0]) >= 1 }, 30, 0.02] call BCT_waitUntil;
+	[{ _hushed = _hushed || { [_u] call bcombat_fnc_corner_down }; (_r getOrDefault ["turns", 0]) >= 1 }, 30, 0.02] call BCT_waitUntil;
 	private _state = format ["%1, dev feature before the hold %2", [_lane] call BCT_cornerState, _devBefore];
 	isNil { [_u, "move"] call bcombat_fnc_owner_release; };
 	private _after = [_u] call BCT_hcCornerSay;
@@ -106,7 +106,7 @@ private _asked = {
 		format ["%1 back here everything is on again (%2, before %3)", _case, [_u] call BCT_hcCornerSay, _before]] call BCT_assertTrue;
 } forEach [
 	["K2", _stepping, { [_this] call bcombat_fnc_step_active }],
-	["K1", _hidden, { ([_this] call bcombat_fnc_corner_state) == "hold" && { [_this] call bcombat_fnc_corner_hushed } }]
+	["K1", _hidden, { ([_this] call bcombat_fnc_corner_state) == "hold" && { [_this] call bcombat_fnc_corner_down } }]
 ];
 
 [[{ !isNil "BCT_hcCornerReply" }, 60, 0.1] call BCT_waitUntil, "K3 the client replied"] call BCT_assertTrue;

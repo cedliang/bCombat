@@ -499,10 +499,11 @@ bcombat_fnc_corner_acting = { (_this call bcombat_fnc_corner_state) in ["seat", 
 // pause of an engine ATTACK leaves him to the routine (bcombat_fnc_cover_attack_check).
 bcombat_fnc_corner_seated = { (_this call bcombat_fnc_corner_state) in ["wait", "seat", "hold", "out", "fire", "back", "fix"] };
 
-// True while the routine holds his fire.
-bcombat_fnc_corner_hushed = {
+// True while the routine keeps him hidden, from when he is seated until he is out. No initiative of his own meanwhile
+// (bcombat_fnc_initiative_offer), and his fire is held.
+bcombat_fnc_corner_down = {
 	params [["_unit", objNull, [objNull]]];
-	!isNull _unit && { (_unit getVariable ["bcombat_corner", createHashMap]) getOrDefault ["hush", false] }
+	!isNull _unit && { (_unit getVariable ["bcombat_corner", createHashMap]) getOrDefault ["down", false] }
 };
 
 // A cover hold has begun (bcombat_fnc_cover_hold_begin).
@@ -534,8 +535,8 @@ bcombat_fnc_corner_set = {
 // frame. That stops the next shot and nothing else: he aims, turns and changes magazines, and a frame later it is over.
 bcombat_fnc_corner_hush = {
 	params ["_r", "_on"];
-	_r set ["hush", _on && { bcombat_corner_hush }];
-	if (_r get "hush") then { (_r get "unit") call bcombat_fnc_corner_hush_frame; };
+	_r set ["down", _on];
+	if (_on && { bcombat_corner_hush }) then { (_r get "unit") call bcombat_fnc_corner_hush_frame; };
 };
 // The share of the time between two shots that makes this many seconds, for a rifle whose bolt takes longer.
 bcombat_corner_hush_seconds = 0.15;
@@ -820,7 +821,7 @@ bcombat_fnc_corner_tick = {
 	private _unit = _r get "unit";
 	if (isNull _unit || { !alive _unit } || { !local _unit }) exitWith { [_r, "lost"] call bcombat_fnc_corner_end; };
 	private _state = _r get "state";
-	if (_r getOrDefault ["hush", false]) then { _unit call bcombat_fnc_corner_hush_frame; };
+	if (bcombat_corner_hush && { _r getOrDefault ["down", false] }) then { _unit call bcombat_fnc_corner_hush_frame; };
 	if (time < (_r get "next")) exitWith {};
 	if (!bcombat_dev_body || { !bcombat_corner_routine }) exitWith { [_r, "switched off"] call bcombat_fnc_corner_end; };
 	if !(([_unit] call bcombat_fnc_cover_hold) isEqualRef (_r get "hold")) exitWith { [_r, "hold over"] call bcombat_fnc_corner_end; };
