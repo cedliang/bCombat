@@ -107,7 +107,8 @@ def offers(m, standing_now=False):
     hard = [f['dist'] for f in m['faces'][:3] if f]
     return dict(kind=kind, line=rp.line(m), rise=kind == 'stand over', rise_fire=kind == 'stand over' and rp.line(m, standing=True),
                 edge=st[0] if st else None, edges=st, loose=bool(rp.stations(m, need=2)), top=rp.top_height(m), under=rp.under(m),
-                ahead=min(hard) if hard else None, leaves=m['faces'][3]['dist'] if m['faces'][3] else None)
+                ahead=min(hard) if hard else None, leaves=m['faces'][3]['dist'] if m['faces'][3] else None,
+                far=m['far']['dist'] if m['far'] else None, ends=rp.wall_ends(m))
 
 
 def place_table(out, holds, objects_of, title):
@@ -144,6 +145,26 @@ def place_table(out, holds, objects_of, title):
     out(f'   no such edge, behind a low top: {pct(len(low), n)} (he looks over it kneeling {sum(x["kind"] == "kneel over" for x in low)}, he would have to stand {sum(x["kind"] == "stand over" for x in low)})')
     out(f'   no such edge, hidden standing too (the middle of something tall): {pct(len(tall), n)}')
     out(f'   no such edge, in the open toward this threat or hidden in part only: {pct(len(bare), n)}')
+    walled = [x for _, _, x in o if x['ends'] is not None]
+    if walled:
+        # The end of what is in front of him, whether or not the threat's place shows from there.
+        cover = [x for x in walled if x['kind'] in ('tall', 'stand over')]
+        end = [x for x in cover if x['ends']]
+        out(f'   by the walls alone ({len(walled)} holds with the wall profile): hidden kneeling {pct(len(cover), len(walled))}; of those, what is in front of him ends within reach, with a man\'s width of it to kneel behind: {pct(len(end), len(cover))}')
+        d = [x['ends'][0]['dist'] for x in end]
+        out('     from where he stopped to where he would kneel: ' + ', '.join(f'{name} {pct(sum(lo <= v <= hi for v in d), len(d))}' for name, lo, hi in (('0 m', 0, 0), ('0.25 to 0.5 m', 0.25, 0.5), ('0.75 to 1 m', 0.75, 1), ('1.25 to 1.5 m', 1.25, 1.5), ('1.75 to 2 m', 1.75, 2))) + f'; median {med(d, 2)} m')
+        sides = collections.Counter(('both' if {e['side'] for e in x['ends']} == {-1, 1} else 'left' if x['ends'][0]['side'] < 0 else 'right') for x in end)
+        out('     it ends to his: ' + ', '.join(f'{k} {v}' for k, v in sides.most_common()) + f'; the wall he would kneel behind is a median of {med(x["ends"][0]["wall"] for x in end)} m ahead')
+        shows = sum(1 for x in end if x['edge'])
+        out(f'     of those ends, the threat\'s place shows from one (an edge to fight from, above): {pct(shows, len(end))}; hidden kneeling with neither an end nor a low top within reach: {pct(sum(1 for x in cover if not x["ends"] and x["kind"] == "tall"), len(walled))}')
+        split = collections.Counter(('edge that shows the place' if x['edge'] else 'end of his cover, the place stays hidden' if x['ends'] and x['kind'] in ('tall', 'stand over') else
+                                     'low top' if x['kind'] in ('kneel over', 'stand over') else 'middle of something tall' if x['kind'] == 'tall' else 'open or hidden in part') for x in walled)
+        out('   one kind a hold, in that order: ' + ', '.join(f'{k} {v} ({v / len(walled):.0%})' for k, v in split.most_common()))
+    # Whether the thing in front of him is all that screens the threat's place: the first thing a round from there
+    # meets on its way to him is within 3 m of the first thing a round from him meets.
+    for name, group in (('hidden standing too, no edge', tall), ('all holds with something within 4 m ahead', [x for _, _, x in near])):
+        one = sum(1 for x in group if x['ahead'] is not None and x['far'] is not None and x['far'] - x['ahead'] <= 3)
+        out(f'   {name}: what is in front of him is all that screens the threat\'s place {pct(one, len(group))}; something further off screens it too {pct(len(group) - one, len(group))}')
     tops = collections.Counter(('none to 2 m' if x['top'] is None else 'under 0.5 m' if x['top'] < 0.5 else '0.5 to 1.0 m' if x['top'] <= 1.0 else '1.1 to 1.5 m' if x['top'] <= 1.5 else '1.6 to 2.0 m') for _, _, x in o)
     out('   lowest height at his spot the threat point sees: ' + ', '.join(f'{k} {tops[k]}' for k in ('under 0.5 m', '0.5 to 1.0 m', '1.1 to 1.5 m', '1.6 to 2.0 m', 'none to 2 m')))
 
@@ -217,9 +238,12 @@ def blind_table(out, holds, title, fights):
         out(f'   against the observer\'s stricter sighting (seen within 3 s, his place within 5 m of the truth, a clear view at the frame), {len(both)} holds: blind by both {c[True, True]}, by his own knowledge only {c[True, False]}, by the observer only {c[False, True]}, by neither {c[False, False]}')
     ends = collections.Counter((how_ended(h), blind(h)) for h in ended)
     out('   how it ended (blind / with a sighting): ' + ', '.join(f'{k} {ends[k, True]}/{ends[k, False]}' for k in sorted({k for k, _ in ends}, key=lambda k: -(ends[k, True] + ends[k, False]))))
-    for name, group in (('blind and ended as "threat lost"', [h for h in bl if how_ended(h) == 'threat lost']),
-                        ('blind and ended as "max hold reached"', [h for h in bl if how_ended(h) == 'max hold reached']),
-                        ('blind, every end but death and the end of the fight', [h for h in bl if how_ended(h) not in ('dead', 'fight over')])):
+    ages = [float(h['S']['e'][22]) for h in ended]
+    out('   seconds since his own last sighting when the hold ended: ' + ', '.join(f'{name} {pct(sum(lo <= a < hi for a in ages), len(ages))}' for name, lo, hi in (('under 3', 0, 3), ('3 to 10', 3, 10), ('10 to 30', 10, 30), ('30 and more', 30, 1e5), ('never saw one', 1e5, 1e9))))
+    late = [h for h in ended if float(h['S']['e'][22]) >= 10 and how_ended(h) not in ('dead', 'fight over')]
+    for name, group in (('ended as "threat lost" (the rule: no sighting or danger of his own for 10 s)', [h for h in ended if how_ended(h) == 'threat lost']),
+                        ('ended for another reason with no sighting of his own in the last 10 s', [h for h in late if how_ended(h) != 'threat lost']),
+                        ('of both, no sighting of his own since the hold began', [h for h in late if blind(h)])):
         if not group:
             continue
         n = len(group)
@@ -229,6 +253,9 @@ def blind_table(out, holds, title, fights):
         out(f'     his own last sighting was {med(float(s[22]) for s in S if float(s[22]) < 1e5)} s old (never: {sum(float(s[22]) >= 1e5 for s in S)}); the last danger to him {med(float(s[24]) for s in S if float(s[24]) < 1e5)} s old')
         out('     a squadmate saw an enemy himself within: ' + ', '.join(f'{a} s {pct(sum(float(s[25]) <= a for s in S), n)}' for a in (3, 10, 30)) + '; another squad of his side within: ' + ', '.join(f'{a} s {pct(sum(float(s[27]) <= a for s in S), n)}' for a in (3, 10, 30)))
         out(f'     nobody of his side within 10 s: {pct(sum(float(s[25]) > 10 and float(s[27]) > 10 for s in S), n)}')
+        # What today's rules take: a rise, lean or step is weighed only for an enemy he saw himself under 30 s ago.
+        own = sum(float(s[22]) < 30 for s in S)
+        out(f'     his own last sighting is under 30 s old, so today\'s rule may still weigh a rise or a step: {pct(own, n)}; it is older or he never had one, and a squadmate saw an enemy within 10 s, which today\'s rule does not take: {pct(sum(float(s[22]) >= 30 and float(s[25]) <= 10 for s in S), n)}')
         # What he holds of the enemy his squadmate saw (target B is written only when a squadmate saw one within 10 s
         # and it is not the threat of the hold; when it is the threat of the hold, A stands for it).
         mate_t = []

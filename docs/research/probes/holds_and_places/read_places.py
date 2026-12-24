@@ -67,8 +67,11 @@ def measure(parts):
             continue
         f = text.split(';')
         ends.append(dict(k=int(f[0]), near=face(f[1]) if len(f) > 1 else None, second=[face(x) for x in f[2:]]))
+    walls = None
+    if len(parts) > 6:
+        walls = [None if w == 'x' else (None, -1) if w == '-' else (float(w.split('/')[0]), int(w.split('/')[1])) for w in parts[6].split(',')]
     return dict(range=float(parts[0]), heading=int(parts[1]), cells=cells, top=parts[3],
-                faces=[face(x) for x in faces[:4]], far=face(faces[4], far=True) if len(faces) > 4 else None, ends=ends)
+                faces=[face(x) for x in faces[:4]], far=face(faces[4], far=True) if len(faces) > 4 else None, ends=ends, walls=walls)
 
 
 def free(cell):
@@ -133,6 +136,31 @@ def stations(m, standing=False, need=3):
             at = s - d * (2 if need >= 3 else 1)
             fire = cells[s][1][eye] == '0' and cells[s][1][eye - 1] == '0'
             out.append(dict(side=d, dist=abs(at - MID) * STEP, at=at, view=s, fire=fire))
+    out.sort(key=lambda e: (e['dist'], e['side']))
+    return out
+
+
+def wall_ends(m, need=3, reach=4.0, gap=2.0):
+    """Where what is in front of him ends, by the walls alone and whatever the threat's place shows: a free cell with
+    nothing that stops a round within 12 m, or nothing nearer than `gap` metres behind the wall beside it, and beside
+    that `need` cells in a row with a wall within `reach` metres. Same form as stations(). None without the field."""
+    walls = m.get('walls')
+    if walls is None:
+        return None
+    covered = [w is not None and w[0] is not None and w[0] <= reach for w in walls]
+    out = []
+    for s, w in enumerate(walls):
+        if w is None:
+            continue
+        for d in (-1, 1):
+            back = [s - d * i for i in range(1, need + 1)]
+            if min(back) < 0 or max(back) >= len(walls) or not all(covered[i] for i in back):
+                continue
+            beside = walls[s - d][0]
+            if w[0] is not None and w[0] < beside + gap:
+                continue
+            at = s - d * (2 if need >= 3 else 1)
+            out.append(dict(side=d, dist=abs(at - MID) * STEP, at=at, view=s, wall=beside, obj=walls[s - d][1]))
     out.sort(key=lambda e: (e['dist'], e['side']))
     return out
 
@@ -237,6 +265,9 @@ def describe(m, standing=False):
     if not stations(m, standing):
         loose = stations(m, standing, need=2)
         bits.append('no edge with a man\'s width hidden' + (f' (with half of it: {"left" if loose[0]["side"] < 0 else "right"})' if loose else ''))
+    ends = wall_ends(m)
+    if ends is not None:
+        bits.append('by the walls alone: ' + (', '.join(f'ends {"left" if e["side"] < 0 else "right"} {e["dist"]:.2f} m' for e in ends[:2]) or 'no end within reach'))
     return '; '.join(bits)
 
 

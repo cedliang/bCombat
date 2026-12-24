@@ -6,7 +6,7 @@
 // A hold is followed from the frame the owner record shows it ("hold" with eight fields and "holdAt") to the frame it
 // is gone or replaced. Lines, all keyed by the hold's number and a moment: "s" 1.5 s after it began, "m" every 3 s,
 // "e" when it ended.
-//   S  the soldier and what he and his side know (fields in read_holds.py)
+//   S  the soldier and what he and his side know (the fields are listed in read_holds.py)
 //   T  one enemy he could turn to: "A" the threat of his hold, "B" the enemy a squadmate saw last, when that is another
 //   G  place.sqf's HP_measure from his spot toward that enemy: "P" by the place he perceives, "T" by the true one
 //   R  place.sqf's HP_ring, at the end of a hold only, toward B if there is one and else A

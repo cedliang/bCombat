@@ -1,6 +1,6 @@
 // Two checks of place.sqf before it is used in fights. No soldier is created.
 //   L, G, R  On the VR map: places built to a known shape, measured with HP_measure and HP_ring toward a threat point
-//            60 m to the north. read_places.py --lanes names each and the report compares that with what was built.
+//            60 m to the north. read_places.py names each and the report compares that with what was built.
 //   N        On any map: is the normal a ray returns usable? Rays from eight sides at two heights at objects of each
 //            kind (placed ones on VR, the map's own near HP_centre elsewhere). Beside every normal the direction of
 //            the face is worked out from two more hits 0.15 m and 0.5 m to the side.

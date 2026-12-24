@@ -15,12 +15,14 @@
 // Lines (read_knowledge.py):
 //   K field|role|machine|seconds|line of sight|known by group|known by unit|age of last sight|age of last danger|side|
 //     error field|metres from the true place|knowsAbout of the unit|of his group|of his side|metres from the true
-//     place by getHideFrom|in his targets list|targetsQuery accuracy|targetsQuery age|nearTargets metres off|
+//     place by getHideFrom|in his targets list (1 in `targets [false, 0]`, 3 also in `targets [true, 0]`, the
+//     enemies only)|targetsQuery accuracy|targetsQuery age|nearTargets metres off|
 //     nearTargets accuracy|assigned target|behaviour
 //     machine: S the server reading its own soldier, H the client reading its own, s and h the same machines reading
 //     a soldier that belongs to the other
 //   F field|role|raw return values, twice a mission, to show their form
 //   X field|role|seconds   a shot
+//   Y seconds   the server's mission time less the client's, every 5 s (the client's lines carry the client's time)
 //   V field|what was built
 private _arm = missionNamespace getVariable ["HP_arm", "quiet"];
 private _hcRole = missionNamespace getVariable ["HP_hcRole", "near"];
@@ -37,6 +39,8 @@ if (HP_mod) then {
 };
 
 HP_fromClient = { { diag_log text _x } forEach _this; };
+// The client sends its mission time; the server writes how far its own is ahead of it (the message's delay included).
+HP_clock = { diag_log text format ["[HP] Y %1", (time - _this) toFixed 3]; };
 
 // One reading of one soldier about one enemy. Runs on either machine.
 HP_reading = {
@@ -47,7 +51,7 @@ HP_reading = {
 	private _age = { if (_this > 0) then { ((time - _this) max 0) toFixed 2 } else { "-1" } };
 	private _hide = _u getHideFrom _e;
 	private _near = (_u nearTargets 2500) select { (_x param [4, objNull]) isEqualTo _e };
-	private _query = _u targetsQuery [_e, sideUnknown, "", [], 0];
+	private _query = (_u targetsQuery [objNull, sideUnknown, "", [], 0]) select { (_x param [1, objNull]) isEqualTo _e };
 	private _q = _query param [0, []];
 	private _n = _near param [0, []];
 	("[HP] K " + ([_field, _role, _machine, _t toFixed 2, ([_u, "VIEW", _e] checkVisibility [eyePos _u, aimPos _e]) toFixed 2,
@@ -55,7 +59,7 @@ HP_reading = {
 		(_tk param [5, -1]) toFixed 3, if (_pos isEqualTo [0, 0, 0]) then { "-1" } else { (_pos distance2D _true) toFixed 2 },
 		(_u knowsAbout _e) toFixed 2, ((group _u) knowsAbout _e) toFixed 2, ((side group _u) knowsAbout _e) toFixed 2,
 		if (_hide isEqualTo [0, 0, 0]) then { "-1" } else { (_hide distance2D _true) toFixed 2 },
-		[0, 1] select (_e in (_u targets [false, 0])),
+		([0, 2] select (_e in (_u targets [true, 0]))) + ([0, 1] select (_e in (_u targets [false, 0]))),
 		if (_q isEqualTo []) then { "-1" } else { (_q param [0, -1]) toFixed 2 }, if (_q isEqualTo []) then { "-1" } else { (_q param [5, -1]) toFixed 1 },
 		if (_n isEqualTo []) then { "-1" } else { ((_n param [0, [0, 0, 0]]) distance2D _true) toFixed 2 }, if (_n isEqualTo []) then { "-1" } else { (_n param [5, -1]) toFixed 2 },
 		[0, 1] select ((assignedTarget _u) isEqualTo _e), behaviour _u] joinString "|"))
@@ -66,6 +70,7 @@ HP_reading = {
 HP_sampler = {
 	params ["_entries", "_t0", "_end", "_server"];
 	private _raw = [5, 50];
+	private _clock = -100;
 	while { time - _t0 < _end } do {
 		private _t = time - _t0;
 		private _lines = _entries apply {
@@ -77,10 +82,13 @@ HP_sampler = {
 			{
 				_x params ["_field", "_role", "_u", "_e"];
 				_lines pushBack (format ["[HP] F %1|%2|targetKnowledge %3|nearTargets %4|targetsQuery %5|getHideFrom %6|true %7", _field, _role, _u targetKnowledge _e,
-					(_u nearTargets 2500) select { (_x param [4, objNull]) isEqualTo _e }, _u targetsQuery [_e, sideUnknown, "", [], 0], _u getHideFrom _e, getPosASL _e]);
+					(_u nearTargets 2500) select { (_x param [4, objNull]) isEqualTo _e }, (_u targetsQuery [objNull, sideUnknown, "", [], 0]) select { (_x param [1, objNull]) isEqualTo _e }, _u getHideFrom _e, getPosASL _e]);
 			} forEach _entries;
 		};
-		if (_server) then { _lines call HP_fromClient; } else { _lines remoteExec ["HP_fromClient", 2]; };
+		if (_server) then { _lines call HP_fromClient; } else {
+			_lines remoteExec ["HP_fromClient", 2];
+			if (_t - _clock >= 5) then { _clock = _t; time remoteExec ["HP_clock", 2]; };
+		};
 		sleep (if (_t > 90) then { 1 } else { [0.5, 0.1] select ((_t > -1 && { _t < 15 }) || { _t > 39 && { _t < 46 } } || { _t > 59 && { _t < 64 } }) });
 	};
 };

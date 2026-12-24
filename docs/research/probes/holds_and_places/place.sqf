@@ -93,7 +93,7 @@ HP_face = {
 
 // One measurement of a spot toward one threat point. _p is where his feet are (ASL), _t the threat point (ASL).
 // Returns a string:
-//   range | heading to the threat | profile | top | faces | ends
+//   range | heading to the threat | profile | top | faces | ends | walls
 // profile: 21 cells for 2.5 m to his left, his own spot and 2.5 m to his right, 0.25 m apart, across the line to the
 //   threat. A cell is "." (free ground) or "m" (free, a man stands there) and six digits of HP_code for the six heights,
 //   or "b" (something is in the way of the step there), "d" (the ground steps more than 0.35 m) or "x" (beyond one of
@@ -106,6 +106,9 @@ HP_face = {
 //   eye ; the near face in front of the cell before it at 0.9 m ; then, from one cell further out and 0.15, 0.4, 0.8,
 //   1.5 and 3 m beyond that face, what a ray across the line of sight toward the hidden side meets within 2 m: the
 //   second face. Faces are distance/heading/lean/object, "-" for none.
+// walls: for every cell of the profile, metres to the first thing that stops a round on the way toward the threat
+//   from 0.9 m there, and its object; "-" for nothing within 12 m, "x" for a cell not looked at. It shows where
+//   what is in front of him ends, whether or not the threat's place is in view from there.
 HP_measure = {
 	params ["_p", "_t", "_unit", "_enemy"];
 	private _d = [(_t select 0) - (_p select 0), (_t select 1) - (_p select 1), 0];
@@ -177,7 +180,15 @@ HP_measure = {
 			_out joinString ";"
 		}
 	};
-	[_range call HP_r, round ((((_fwd select 0) atan2 (_fwd select 1)) + 360) mod 360), _profile, _top joinString "", _faces joinString ";", _ends joinString "!"] joinString "|"
+	private _walls = [];
+	{
+		private _c = _spots select _forEachIndex;
+		_walls pushBack (if (isNil "_c") then { "x" } else {
+			private _f = [_c vectorAdd [0, 0, 0.9], _t, _unit, _enemy, "FIRE", 12] call HP_face;
+			if (_f isEqualTo [-1]) then { "-" } else { format ["%1/%2", (round ((_f select 0) * 10)) / 10, _f select 3] }
+		});
+	} forEach _cells;
+	[_range call HP_r, round ((((_fwd select 0) atan2 (_fwd select 1)) + 360) mod 360), _profile, _top joinString "", _faces joinString ";", _ends joinString "!", _walls joinString ","] joinString "|"
 };
 
 // Ground near him from which he would see the threat point. 36 spots: 3, 6 and 9 m away in twelve directions, the
