@@ -1,6 +1,6 @@
 # Two cover decisions that a long frame can lose
 
-No roadmap item. It comes from the [frame-rate audit](../research/frame_rate_audit.md) · Built and tested, waiting for review, 24 December 2026 · Base `67a037c` · Work `claude/clock_margins`
+No roadmap item. It comes from the [frame-rate audit](../research/frame_rate_audit.md) · Merged in `ec7f541`, 24 December 2026 · Base `67a037c` · Work `claude/clock_margins`
 
 ## Decision and scope
 
