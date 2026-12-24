@@ -1640,6 +1640,9 @@ bcombat_fnc_stance_set = {
 			_st = [_unit] call bcombat_fnc_hop_stance;
 		};
 
+		// The corner routine and its steps are measured on the knee.
+		case ([_unit] call bcombat_fnc_corner_seated): { _st = "Middle"; };
+
 		// move to cover stance override: keep the hop's gait stance across the gap between hop_end
 		// and task_move_to_cover waking up, and keep the requested moveStance ("Middle" on short post-launch runs).
 		case (

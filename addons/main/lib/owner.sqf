@@ -134,6 +134,7 @@ bcombat_fnc_owner_release = {
 	(_record get "claims") deleteAt _resource;
 	if (_resource == "move") then {
 		[_unit, "release"] call bcombat_fnc_cover_unpause;
+		[_unit] call bcombat_fnc_corner_release;
 		private _cover = _record get "cover";
 		_cover deleteAt "hold";
 		_cover deleteAt "episode";
@@ -971,6 +972,7 @@ bcombat_fnc_cover_hold_begin = {
 			private _duty = [_group, leader _unit, currentWaypoint _group, count waypoints _group, _wp];
 			[bcombat_fnc_cover_attack_check, [_unit, _hold, _position, _duty, -1, -1, objNull], 0.2] call CBA_fnc_waitAndExecute;
 		};
+		[_unit] call bcombat_fnc_corner_consider;
 	};
 	true
 };

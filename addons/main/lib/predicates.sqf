@@ -70,12 +70,14 @@ bcombat_fnc_may_open_fire = {
 	combatMode (group _unit) in ["YELLOW", "RED"] && { unitCombatMode _unit in ["YELLOW", "RED"] }
 };
 
-// True when the mission has locked _unit's FIREWEAPON. bCombat's own line-of-fire lock does not count: its
-// snapshot records that FIREWEAPON was enabled before bCombat took it; a mission lock under it records nothing.
+// True when the mission has locked _unit's FIREWEAPON. bCombat's own locks do not count, for the line of fire and for a
+// man hidden behind a corner: their snapshots record that FIREWEAPON was enabled before bCombat took it; a mission lock
+// under one records nothing.
 bcombat_fnc_fire_locked_by_mission = {
 	params ["_unit"];
 	!(_unit checkAIFeature "FIREWEAPON")
 		&& { !("FIREWEAPON" in ((_unit getVariable ["bcombat_lof_ai_state", [[]]]) select 0)) }
+		&& { !([_unit] call bcombat_fnc_corner_hushed) }
 };
 
 bcombat_fnc_is_player_led = {
@@ -167,9 +169,10 @@ bcombat_fnc_can_reposition = {
 		&& { _unit checkAIFeature "PATH" }
 		// A standing soldier under an animation lock does not walk on an order (VR probe).
 		&& { _unit checkAIFeature "ANIM" }
-		// A direct hop switches this off while it runs (lib/hop.sqf). A mission lock set during those few seconds
-		// cannot be told from the hop's own, so the hop's restore lifts it, unless ANIM is locked too (lib/unit.sqf).
-		&& { _unit checkAIFeature "MOVE" || { [_unit] call bcombat_fnc_hop_active } }
+		// A direct hop and a driven step switch this off while they run (lib/hop.sqf, lib/step.sqf). A mission lock set
+		// during those seconds cannot be told from bCombat's own, so the restore lifts it, unless ANIM is locked too
+		// (lib/unit.sqf).
+		&& { _unit checkAIFeature "MOVE" || { [_unit] call bcombat_fnc_hop_active } || { [_unit] call bcombat_fnc_step_active } }
 		&& { !(_unit getVariable ["bcombat_garrisoned", false]) }
 		&& {
 			currentCommand _unit != "STOP"
@@ -375,7 +378,10 @@ bcombat_fnc_can_extend_cover = {
 		&& { [_unit] call bcombat_fnc_is_in_detail_range && { [_unit] call bcombat_fnc_may_open_fire } }
 		&& { !(_unit getVariable ["bcombat_lof_blocked", false]) && { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) } }
 		&& { (_unit getVariable ["bcombat_lean", []]) isEqualTo [] }
-		&& { ["COVER","AUTOCOMBAT","SUPPRESSION","FIREWEAPON","TARGET","AUTOTARGET"] findIf { !(_unit checkAIFeature _x) } < 0 }
+		// A man at a corner holds his fire while hidden. That ends with the hold, not the hold with it.
+		&& { ["COVER","AUTOCOMBAT","SUPPRESSION","FIREWEAPON","TARGET","AUTOTARGET"] findIf {
+			!(_unit checkAIFeature _x) && { _x != "FIREWEAPON" || { !([_unit] call bcombat_fnc_corner_hushed) } }
+		} < 0 }
 };
 
 // A target assignment can outlast the opening. Keep a shooter on the
@@ -497,7 +503,7 @@ bcombat_fnc_may_raise_in_cover = {
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { [_unit] call bcombat_fnc_may_open_fire }
 		&& { !([_unit] call bcombat_fnc_grenade_evading) }
-		&& { _unit checkAIFeature "COVER" && { _unit checkAIFeature "FIREWEAPON" } }
+		&& { _unit checkAIFeature "COVER" && { _unit checkAIFeature "FIREWEAPON" || { [_unit] call bcombat_fnc_corner_hushed } } }
 		&& { _unit checkAIFeature "TARGET" }
 		&& { _unit checkAIFeature "AUTOTARGET" || { "AUTOTARGET" in ((_unit getVariable ["bcombat_task_ai_state", [[]]]) select 0) } }
 		&& { toUpper unitPos _unit in ["AUTO", toUpper (_unit getVariable ["bcombat_stance", ""])] }

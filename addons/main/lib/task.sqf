@@ -262,6 +262,7 @@ bcombat_fnc_task_set = {
 	if (!isNil "_curTask") then {
 		[_unit, scriptNull, true, format ["preempted by %1", _task select [17, 40]]] call bcombat_fnc_task_clear;
 	};
+	[_unit, _task] call bcombat_fnc_corner_yield;
 
 	// Retire standalone suppression before spawning a new task; keep blocked LOF holds active until clear.
 	if (_task != "bcombat_fnc_task_fire") then {
@@ -331,6 +332,7 @@ bcombat_fnc_task_set = {
 	};
 
 	if (_task == "bcombat_fnc_task_move_to_cover") then {
+		_args = [_unit, _args] call bcombat_fnc_corner_aim;
 		// Take the launch baseline after preemption cleanup. Slot 3 belongs to halt.
 		private _cover = _args select 0;
 		private _order = [_unit] call bcombat_fnc_order_snapshot;
@@ -1300,6 +1302,11 @@ bcombat_fnc_cover_attack_check = {
 	if (!local _unit || { !(([_unit] call bcombat_fnc_cover_hold) isEqualRef _hold) }) exitWith {};
 	private _active = _until >= 0;
 	if !([_unit] call bcombat_fnc_cover_at_hold) exitWith { [_unit] call bcombat_fnc_cover_note_departure; };
+	// The corner routine has its own answer to an ATTACK. The watch goes on, for when it lets go of him.
+	if ([_unit] call bcombat_fnc_corner_seated) exitWith {
+		[_unit, "corner"] call bcombat_fnc_cover_unpause;
+		[bcombat_fnc_cover_attack_check, [_unit, _hold, _position, _duty, -1, -1, objNull], 0.5] call CBA_fnc_waitAndExecute;
+	};
 	if (time >= (_hold select 4) || { (_hold select 8) >= 0 } || { _unit distance2D _position > 1.5 }
 		|| { _active && { time >= _until || { getForcedSpeed _unit != bcombat_cover_pause_speed }
 			|| { isNil { _unit getVariable "bcombat_cover_pause" } } } }

@@ -27,6 +27,8 @@
 //
 // Stage 1 records the run to cover. bcombat_fnc_owner_log hands over the cover activity's transitions, so the words
 // are the decision log's and every way through bcombat_fnc_task_move_to_cover is covered without a call of its own.
+// The corner routine (lib/corner.sqf) opens, steps and closes its own: one record for the way to the spot and one for
+// each turn, which ends "up" when he came out and "called off" when he did not.
 
 bcombat_action_record = 0;
 bcombat_action_version = 1;
@@ -36,7 +38,9 @@ bcombat_action_table = [
 	["cover run", "move", ["incoming fire", "hit", "request", "reconsider"], "arrived", 3],
 	["contact cover", "move", ["contact"], "arrived", 3],
 	["halt cover", "move", ["halt"], "arrived", 3],
-	["voluntary move", "move", ["position"], "arrived", 3]
+	["voluntary move", "move", ["position"], "arrived", 3],
+	["corner seat", "body", ["corner seat"], "arrived", 3],
+	["corner turn", "body", ["corner turn"], "up", 3]
 ];
 // Edges of the four margin buckets of a WIN entry, in points of the comparison.
 bcombat_action_margin_edges = [5, 20, 50];
