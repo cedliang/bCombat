@@ -37,6 +37,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Squad movement in towns](town_fluidity/README.md) on Altis streets, with its own launcher
 - [Ground ahead of a stopped follower](../follower_bound.md#reproduction): a log-only trace for the 24v24 teamfight scenes, with its readers
 - [Full-suite reliability](suite_reliability/README.md): engine probes, archive reader and shard replay
+- [When Arma looks again](sight_retest/README.md): the clock behind a soldier's sight beyond 50 m
 - [How a soldier's skill reads back](skill_readback/README.md) after a write, on the server and a client
 - [Firing range](skill_hit_curve/README.md): hits and spotting by sub-skill, difficulty and the engine's own suppression, and every round of the fire-effect lanes, with its own launchers
 - [What ends a fire order](fire_order_release/README.md): `doFire` against `doTarget` under hold fire, ways to take an order back, and fire delivered in whole fights
