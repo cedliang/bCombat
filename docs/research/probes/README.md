@@ -43,6 +43,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Fire at an enemy out of sight](unseen_fire/README.md): what makes a soldier fire at a remembered place, how to end it, and readers for the covering-fire panels and whole fights
 - [Late pose after a claim](framework_compatibility/README.md), for the framework guards
 - [Frame rate and clocks](clock_margins/README.md): long frames, the two cover timers and the route planner's answers, for the ordinary test runner
+- [Maintenance sweep and route answers](sweep_and_routes/README.md): the length of a sweep and what waits for it, lost planner answers, orders under a dead leader, and the turn before a hop
 
 ## Reproduction
 

@@ -21,6 +21,10 @@ Unreleased
 
 * A soldier who has just moved to a second position weighs it against others within a second, also right after a long server frame. Before, he could wait three more seconds or longer.
 
+* A soldier under fire whose way to cover is blocked gets his route sooner in large fights. The answer was sometimes lost, and he stood in the open for up to 0.4 s before he ran. The hidden civilian that Arma places where he stands while a route is planned can now stay up to 20 frames when the planning takes that long.
+
+* In large fights a soldier no longer gives up good cover at its time limit only because bCombat came round to him a moment too late.
+
 v1.29
 -----
 
