@@ -7,9 +7,10 @@
 //   F2 left out by side: only another side is allowed
 //   F3 left out by group: only another group is allowed
 //   F4 left out by unit: only another soldier is allowed
-//   F5 beyond the detail distance, with no lists and named in a list: he keeps both
+//   F5 beyond the detail distance, with no lists and named in a list: he gets neither. Within it he keeps both: the FSM
+//      then asks the handlers only for a soldier bCombat is not running, such as a captive or a fleeing one
 // Squads that walk up to a visible enemy, with the real danger FSM:
-//   F6 one left out beside one beyond the detail distance: the first never stops or signals, the second does both
+//   F6 one left out beside one in scope beyond the detail distance: neither stops or signals, both open fire
 //   F7 the setting is off: no stop and no signal
 
 private _saved = [bcombat_enable, bcombat_allowed_sides, bcombat_allowed_groups, bcombat_allowed_units, bcombat_degradation_distance];
@@ -18,8 +19,8 @@ bcombat_enable = true;
 bcombat_allowed_sides = [];
 bcombat_allowed_groups = [];
 bcombat_allowed_units = [];
-// No player is near on a dedicated server, so everyone is beyond the detail distance.
-bcombat_degradation_distance = 1250;
+// F1 to F4 ask about scope alone, so the rifleman is within the detail distance for them.
+bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 
 // Where this test stands matters to others. Its squads meet enemies who are deleted alive at the end, and Arma keeps
@@ -39,10 +40,10 @@ private _ask = {
 	[[_unit] call bcombat_fnc_danger_fallback_may_stop, !isNil { _unit getVariable "lastGestFreezeT" }]
 };
 
-[[_unit] call bcombat_fnc_is_in_detail_range, "F5 the rifleman should be beyond the detail distance"] call BCT_assertFalse;
-[call _ask, [true, true], "F5 beyond the detail distance, no lists: he may stop and signal"] call BCT_assertEqual;
+[[_unit] call bcombat_fnc_is_in_detail_range, "F5 the rifleman should be within the detail distance"] call BCT_assertTrue;
+[call _ask, [true, true], "F5 within the detail distance, no lists: he may stop and signal"] call BCT_assertEqual;
 bcombat_allowed_units = [_unit];
-[call _ask, [true, true], "F5 beyond the detail distance, named in a list: he may stop and signal"] call BCT_assertEqual;
+[call _ask, [true, true], "F5 within the detail distance, named in a list: he may stop and signal"] call BCT_assertEqual;
 bcombat_allowed_units = [];
 
 bcombat_enable = false;
@@ -62,6 +63,16 @@ bcombat_allowed_units = [_other];
 bcombat_allowed_units = [];
 
 [call _ask, [true, true], "F5 back in scope: he may stop and signal again"] call BCT_assertEqual;
+
+// No player is near on a dedicated server, so from here on everyone is beyond the detail distance.
+bcombat_degradation_distance = 1250;
+bcombat_player_positions_until = -1;
+_unit setVariable ["bcombat_degradation_cache", nil];
+[[_unit] call bcombat_fnc_is_in_detail_range, "F5 the rifleman should be beyond the detail distance"] call BCT_assertFalse;
+[call _ask, [false, false], "F5 beyond the detail distance, no lists: no stop, no signal"] call BCT_assertEqual;
+bcombat_allowed_units = [_unit];
+[call _ask, [false, false], "F5 beyond the detail distance, named in a list: no stop, no signal"] call BCT_assertEqual;
+bcombat_allowed_units = [];
 
 // Four riflemen in file on a Move waypoint, with an armed enemy in plain sight 150 m ahead who does nothing.
 private _squad = {
@@ -117,8 +128,8 @@ private _out = [9500, 2350] call _squad;
 diag_log format ["[BCOMBAT_TEST] INFO fallback scope [held, signalled, shots]: left out %1, beyond the detail distance %2", _outSaw, _farSaw];
 [(_outSaw select 2) > 0, format ["F6 the squad left out should open fire, or the case proves nothing (%1)", _outSaw]] call BCT_assertTrue;
 [_outSaw select [0, 2], [0, 0], "F6 left out: nobody is held or signals"] call BCT_assertEqual;
-[(_farSaw select 0) > 0, format ["F6 beyond the detail distance: somebody still stops to fire (%1)", _farSaw]] call BCT_assertTrue;
-[(_farSaw select 1) > 0, format ["F6 beyond the detail distance: somebody still signals (%1)", _farSaw]] call BCT_assertTrue;
+[(_farSaw select 2) > 0, format ["F6 the squad beyond the detail distance should open fire, or the case proves nothing (%1)", _farSaw]] call BCT_assertTrue;
+[_farSaw select [0, 2], [0, 0], "F6 beyond the detail distance: nobody is held or signals"] call BCT_assertEqual;
 { deleteVehicle _x } forEach (_out + _far);
 
 bcombat_allowed_groups = [];

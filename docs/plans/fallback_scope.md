@@ -12,6 +12,8 @@ What stays as it is: a soldier in scope whom bCombat is not running at the momen
 
 ### The maintainer's question: should the soldier beyond the detail distance also be Arma's?
 
+**Decided on 24 December 2026: yes.** Both functions now also ask `bcombat_fnc_is_in_detail_range`, and `test_fallback_scope` F5 and F6 say so. What follows is the case as it was put to the maintainer. Left with the stop and the signal are soldiers in scope and near a player whom bCombat is not running: a captive, a fleeing one, or one a Zeus has taken over. Whether those should keep them is open.
+
 With the default setting, everyone more than 1,250 m from the nearest player is such a soldier, and so is everyone on a server without players. Taking the fallback away from them as well would change this:
 
 - **They stop less and fire less in the first seconds of a fight.** Measured on v1.29 at the ambush at 200 m: 5.4 rounds a soldier in the first ten seconds beyond the detail distance, 4.6 to 4.8 for Arma's own soldier. They stand still for about 4 s of those ten because of the stop.
@@ -42,7 +44,7 @@ It is one more condition in the same two functions. Nothing measured says that p
 | --- | --- | --- |
 | Setting off | no | no |
 | Lists filled and he is in none of them | no | no |
-| In scope, beyond the detail distance | as before | as before |
+| In scope, beyond the detail distance | as before, and **no** since the decision of 24 December 2026 | the same |
 | In scope and run by bCombat | never reaches the fallback | the same |
 
 - **Ownership.** `forceSpeed 0` and its release stay with the FSM. If the setting is switched off during a stop, that stop still ends by itself within 8 s, as before.

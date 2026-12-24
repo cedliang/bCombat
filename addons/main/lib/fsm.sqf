@@ -417,12 +417,13 @@ bcombat_fnc_danger_handle_queue = {
 	};
 };
 
-// Fallback gesture for danger.fsm Signal_enemy, for a soldier in bCombat's scope that it is not handling now, such as
-// one beyond the detail distance. With bCombat off, or for a soldier the mission left out, Arma acts alone.
+// Fallback gesture for danger.fsm Signal_enemy, for a soldier in bCombat's scope and within the detail distance that it
+// is not handling now, such as a captive or a fleeing one. With bCombat off, for a soldier the mission left out and
+// for one beyond the detail distance, Arma acts alone.
 bcombat_fnc_danger_signal_enemy = {
 	params [["_unit", objNull, [objNull]]];
 
-	if (isNull _unit || { !alive _unit } || { !local _unit } || { isPlayer _unit } || { !([_unit] call bcombat_fnc_in_scope) }) exitWith {};
+	if (isNull _unit || { !alive _unit } || { !local _unit } || { isPlayer _unit } || { !([_unit] call bcombat_fnc_in_scope) } || { !([_unit] call bcombat_fnc_is_in_detail_range) }) exitWith {};
 
 	private _last = _unit getVariable ["lastGestFreezeT", -1000];
 	if (_last + 25 < time) then {
@@ -438,12 +439,14 @@ bcombat_fnc_danger_signal_enemy = {
 // unconscious soldier cannot fire, and a pause taken while it is down outlives the revive (command_ownership.md
 // §4.5), so it never pauses. Nor does a soldier with a bCombat task: a pause of 4 to 8 s between the order and the
 // first step of a walk to cover read as a speed lock and called the walk off. Nor does a soldier outside bCombat's
-// scope: Arma's own infantry has no such stop, so switching bCombat off or leaving him out must not add one.
+// scope or beyond the detail distance: Arma's own infantry has no such stop, so switching bCombat off, leaving him out
+// or standing far from every player must not add one.
 bcombat_fnc_danger_fallback_may_stop = {
 	params [["_unit", objNull, [objNull]]];
 
 	local _unit
 		&& { [_unit] call bcombat_fnc_in_scope }
+		&& { [_unit] call bcombat_fnc_is_in_detail_range }
 		&& { alive _unit }
 		&& { lifeState _unit != "INCAPACITATED" }
 		&& { isNull objectParent _unit }

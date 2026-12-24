@@ -123,8 +123,8 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 | `hearing.sqf:39, 76`, `suppression.sqf:74` | `danger`, `soundalert`, `react_safe_ambush` | group `setBehaviour COMBAT`/`AWARE` | `group_can_escalate` | not restored (escalation by design, as with `AUTOCOMBAT`) |
 | [voluntary.sqf](../addons/main/lib/voluntary.sqf) | `voluntary_commit` handback | `doTarget` | no task at all; owner: background, `"move"` (the engine's attack moves the soldier) | nothing (gives the engine its own target back) |
 | `unit.sqf:89` | `unit_setup_local` | `selectWeapon` primary (repairs a unit left on `Throw`) | — | not restored. The `enableFatigue false` call went with G4 |
-| `fsm.sqf` | `danger_signal_enemy` (the danger FSM's fallback) | `playAction "gestureFreeze"` | only for a soldier in bCombat's scope (`in_scope`) that it is not handling | — |
-| `danger.fsm:127, 149` | `Stop_to_fire` / `Continue_after_stop` (the danger FSM's fallback, only for units in bCombat's scope that it is not handling) | `forceSpeed 0`, then `forceSpeed -1` | entered only with `getForcedSpeed < 0` and no bCombat task | Not through `save_ai_state`. *By reading*: the resume clears any `forceSpeed 0` that a mission sets during the 4–8 s pause |
+| `fsm.sqf` | `danger_signal_enemy` (the danger FSM's fallback) | `playAction "gestureFreeze"` | only for a soldier in bCombat's scope (`in_scope`) and within the detail distance that it is not handling | — |
+| `danger.fsm:127, 149` | `Stop_to_fire` / `Continue_after_stop` (the danger FSM's fallback, only for units in bCombat's scope and within the detail distance that it is not handling) | `forceSpeed 0`, then `forceSpeed -1` | entered only with `getForcedSpeed < 0` and no bCombat task | Not through `save_ai_state`. *By reading*: the resume clears any `forceSpeed 0` that a mission sets during the 4–8 s pause |
 
 ### 2.3 By engine resource
 
@@ -261,6 +261,7 @@ When cover captures the still-planned personal point, its existing movement clai
 - **Fixed** with [route hops](plans/steady_travel.md): the fallback also leaves a soldier with a bCombat task alone. Its pause used to fall between the request and the first step of a walk to cover, which then ended as “speed lock”. This only concerned soldiers outside the detail range.
   - Test: `test_danger_queue` §10 checks the predicate for a conscious, an unconscious and a revived soldier, and for a forced speed. Lead2b passed 20 of 20 copies afterwards; at the probe's 3-in-200 rate that is evidence, not proof.
 - **Fixed** with [the scope of the fallback](plans/fallback_scope.md): a soldier outside bCombat's scope (the setting off, or left out by side, group or unit) gets neither the stop nor the signal, because Arma's own infantry has neither. Test: `test_fallback_scope`.
+- **Extended** on the maintainer's decision of 24 December 2026: a soldier beyond the detail distance gets neither as well. What is left of the fallback concerns a soldier in scope and near a player whom bCombat is not running: a captive, a fleeing one, or one a Zeus has taken over. Same test, cases F5 and F6.
 - The mission `forceSpeed 0` case above remains; note it for B2, which replaces this FSM.
 - **A change of machine during the pause is safe** — *confirmed (probe)*. The FSM of a soldier who becomes remote stands still on the machine he left, with its state and variables. It goes on in the frame after he returns and releases the cap: 25 of 25 soldiers, away for 21 to 46 s, in both directions. The new owner has no cap. The `!local _this` in the condition of `Stop_to_fire` is therefore never evaluated while it is true.
 
@@ -284,7 +285,7 @@ When cover captures the still-planned personal point, its existing movement clai
 - The question (outside review R1): does a fire command during a hold change `currentCommand`, so that the `CommandChanged` handler (§4.1) takes it for a new order?
 - **Probe** (December 2026, temporary VR test): `doFire`, `doTarget`, a bCombat fire task and standalone `suppress`, in YELLOW and RED on a formation member, and `doTarget` in RED on a leader with an ordered move. `currentCommand` stayed `STOP` and no `CommandChanged` fired until bCombat's own release. The soldier fired from the hold (10–30 rounds) and the hold ended by expiry.
 - **Exception**: in RED, an engine `ATTACK` can stack on top of `STOP` before expiry (see §4.9). Because Arma keeps the underlying `doStop` buried beneath `ATTACK` and restores `STOP` once the target dies, bCombat keeps the `"move"` claim across `ATTACK` until its normal hand-back (`doFollow`/`doMove`) clears the buried `STOP` without interrupting the attack.
-- Units outside the detail range use the vanilla fallback (§4.5), whose `Stop_to_fire` can add a 4–8 s `forceSpeed 0` during the hold. The release then waits (*retained*, "speed lock") until the resume.
+- Until 24 December 2026 units outside the detail range used the vanilla fallback (§4.5), whose `Stop_to_fire` could add a 4–8 s `forceSpeed 0` during the hold, and the release then waited (*retained*, "speed lock") until the resume. They no longer get that stop.
 - Test: `test_ownership_fight` O8, `test_cover_hold` H14b.
 
 ### 4.8 A hand-back that followed a stopped squadmate left the soldier in `STOP` — *confirmed (probe)*, ✅ fixed
