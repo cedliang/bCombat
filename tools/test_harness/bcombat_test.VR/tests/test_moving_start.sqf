@@ -7,7 +7,8 @@
 //       run, its UP the upright run without the kneel.
 //   M4: On, a body wound with sound legs is taken over and keeps to the checked ground.
 //   M5: On, ended 0.2 s after the start by a leg hit, a new order, a PATH lock, captivity: the hop ends for that reason,
-//       leaves nothing locked and does not set him back onto his old way. The new order is carried out.
+//       leaves nothing locked and does not set him back onto his old way. The new order is carried out. Where the way
+//       from the place he came to stand is not free, he does not run it.
 //   M6: On, who is refused, asked as a start that is vetoed at the last moment: cover ahead, ground of the stop or past
 //       the spot not free, going down, another weapon, no leader, a mission's speed or stance.
 
@@ -112,7 +113,18 @@ private _cut = [
 	["M5 leg hit", "run", 135, 8, [["why", "wounded"], ["act", { params ["_u"]; _u allowDamage true; _u setHitPointDamage ["HitLegs", 0.7]; _u allowDamage false; }]]] call _new,
 	["M5 new order", "run", 135, 8, [["why", "order"], ["act", { params ["_u", "_rec"]; private _to = (getPosATL _u) vectorAdd [-30, 0, 0]; _rec set ["to", _to]; _u doMove _to; }]]] call _new,
 	["M5 path lock", "run", 135, 8, [["why", "cannot reposition"], ["act", { params ["_u"]; _u disableAI "PATH"; }]]] call _new,
-	["M5 captive", "run", 135, 8, [["why", "not eligible"], ["act", { params ["_u"]; _u setCaptive true; }]]] call _new
+	["M5 captive", "run", 135, 8, [["why", "not eligible"], ["act", { params ["_u"]; _u setCaptive true; }]]] call _new,
+	["M5 way shut", "run", 135, 8, [["why", "blocked"], ["act", {
+		// As if he had been carried elsewhere, with a wall between him and the spot.
+		params ["_u", "_rec"];
+		(_rec get "hop") set ["ground", []];
+		private _wall = createVehicle ["Land_CncWall4_F", [0, 0, 0], [], 0, "CAN_COLLIDE"];
+		private _goal = _rec get "goal";
+		private _dir = _goal getDir _u;
+		_wall setDir _dir;
+		_wall setPosATL (_goal vectorAdd [2.5 * sin _dir, 2.5 * cos _dir, 0]);
+		_rec set ["wall", _wall];
+	}]]] call _new
 ];
 private _asked = ["M6", "run", 135, 6] call _new;
 private _askedDown = ["M6 going down", "run", 135, 6] call _new;
@@ -144,7 +156,7 @@ bcombat_dev_body = true;
 		diag_log text format ["[BCOMBAT_TEST] INFO test_moving_start %1: result=%2 off=%3 jump=%4 miss=%5 ran at %6 s, ended at %7 s", _label, _hop get "result",
 			(_rec getOrDefault ["off", 0]) toFixed 2, (_rec getOrDefault ["jump", 0]) toFixed 2, (_rec getOrDefault ["miss", -1]) toFixed 2, ((_hop get "runAt") - (_hop get "start")) toFixed 2, ((_hop getOrDefault ["endedAt", -1]) - (_hop get "start")) toFixed 2];
 		[_hop get "result", "arrived", format ["%1: the hop ends at the spot", _label]] call BCT_assertEqual;
-		["takeover" in _hop && { count (_hop get "ways") >= 4 }, format ["%1: the record holds the ways that were checked", _label]] call BCT_assertTrue;
+		["takeover" in _hop && { count (_hop get "ground") >= 4 }, format ["%1: the record holds the ground that was checked", _label]] call BCT_assertTrue;
 		[(_rec getOrDefault ["off", 0]) <= 0.3, format ["%1: he keeps to the checked ground (%2 m outside)", _label, (_rec getOrDefault ["off", 0]) toFixed 2]] call BCT_assertTrue;
 		[(_rec getOrDefault ["miss", 99]) <= 1, format ["%1: he ends at the spot (%2 m)", _label, (_rec getOrDefault ["miss", 99]) toFixed 2]] call BCT_assertTrue;
 		[(_rec getOrDefault ["jump", 0]) <= 0.5, format ["%1: no jump (%2 m)", _label, (_rec getOrDefault ["jump", 0]) toFixed 2]] call BCT_assertTrue;
@@ -180,6 +192,7 @@ sleep 0.2;
 	sleep 0.1;
 	[isNil { _u getVariable "bcombat_hop_ai_state" } && { ["MOVE", "TARGET", "AUTOTARGET"] findIf { !(_u checkAIFeature _x) } < 0 }, format ["%1: nothing stays locked", _label]] call BCT_assertTrue;
 } forEach _cut;
+deleteVehicle ((_cut select 4) getOrDefault ["wall", objNull]);
 private _ordered = _cut select 1;
 [(_ordered get "unit") distance2D (_ordered getOrDefault ["to", [0, 0, 0]]) < 27, format ["M5: the new order is carried out (%1 m left of 30)", ((_ordered get "unit") distance2D (_ordered getOrDefault ["to", [0, 0, 0]])) toFixed 1]] call BCT_assertTrue;
 [(_cut select 2 get "unit") checkAIFeature "PATH", "M5: the mission's PATH lock is still there"] call BCT_assertFalse;

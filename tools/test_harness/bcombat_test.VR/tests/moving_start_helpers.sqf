@@ -59,28 +59,22 @@ BCT_msFree = {
 	(group _u) setSpeedMode "NORMAL";
 };
 
-// Metres from _pos to the nearest of a takeover's checked ways, each with the ground past its end that was checked too.
+// Metres from _pos to the nearest of the legs a takeover's check found free.
 BCT_msOutside = {
-	params ["_pos", "_ways", "_past"];
+	params ["_pos", "_legs"];
 	private _least = 1e9;
 	{
-		private _way = +_x;
-		private _dir = (_way select -2) getDir (_way select -1);
-		_way pushBack ((_way select -1) vectorAdd [_past * sin _dir, _past * cos _dir, 0]);
-		for "_i" from 1 to (count _way - 1) do {
-			(_way select (_i - 1)) params ["_ax", "_ay"];
-			(_way select _i) params ["_bx", "_by"];
-			private _dx = _bx - _ax;
-			private _dy = _by - _ay;
-			private _len2 = _dx * _dx + _dy * _dy;
-			private _t = if (_len2 < 0.0001) then { 0 } else { ((((_pos select 0) - _ax) * _dx + ((_pos select 1) - _ay) * _dy) / _len2) max 0 min 1 };
-			_least = _least min (_pos distance2D [_ax + _t * _dx, _ay + _t * _dy, 0]);
-		};
-	} forEach _ways;
+		_x params ["_a", "_b"];
+		private _dx = (_b select 0) - (_a select 0);
+		private _dy = (_b select 1) - (_a select 1);
+		private _len2 = (_dx * _dx + _dy * _dy) max 0.0001;
+		private _t = ((((_pos select 0) - (_a select 0)) * _dx + ((_pos select 1) - (_a select 1)) * _dy) / _len2) max 0 min 1;
+		_least = _least min (_pos distance2D [(_a select 0) + _t * _dx, (_a select 1) + _t * _dy, 0]);
+	} forEach _legs;
 	_least
 };
 
-// One frame of his record: how far outside the checked ways he has been while the hop ran ("off"), and the most a step
+// One frame of his record: how far outside the checked ground he has been while the hop ran ("off"), and the most a step
 // had beyond his pace before or after it ("jump").
 BCT_msSample = {
 	params ["_u", "_rec"];
@@ -97,8 +91,8 @@ BCT_msSample = {
 	private _hop = _u getVariable "bcombat_hop";
 	if (!isNil "_hop" && { !("hop" in _rec) }) then { _rec set ["hop", _hop]; };
 	_hop = _rec get "hop";
-	if (!isNil "_hop" && { "ways" in _hop } && { (_hop get "result") == "" }) then {
-		private _off = [_pos, _hop get "ways", [0.8, 1.3] select ("kneel" in _hop || { (_hop get "stance") == "Up" })] call BCT_msOutside;
+	if (!isNil "_hop" && { "ground" in _hop } && { (_hop get "result") == "" }) then {
+		private _off = [_pos, _hop get "ground"] call BCT_msOutside;
 		if (_off > (_rec getOrDefault ["off", 0])) then { _rec set ["off", _off]; };
 	};
 };

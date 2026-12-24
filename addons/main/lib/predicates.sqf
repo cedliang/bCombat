@@ -599,8 +599,9 @@ bcombat_fnc_is_leaderless = {
 
 // Dev feature Body: may a hop to _toASL take a moving soldier over, that is stop him itself, turn him meanwhile and run?
 // Only for a spot well beside or behind his motion. With the spot ahead Arma's own walk is there first, and
-// bcombat_fnc_hop_can_join never admits a man this one admits. The stop was measured with the rifle in his hands, out of
-// a forward stride, and he has to be on his feet and in one posture. Without a leader the arrival's doStop would be lost.
+// bcombat_fnc_hop_can_join never admits a man this one admits. The stop was measured with the rifle raised, out of a run,
+// and he has to be on his feet and in one posture. A man who lowers his rifle or walks stops too differently to say where.
+// Without a leader the arrival's doStop would be lost.
 // The ground of the stop is another question (bcombat_fnc_hop_stop_ground).
 bcombat_fnc_hop_takeover_wanted = {
 	params ["_unit", "_toASL"];
@@ -613,10 +614,13 @@ bcombat_fnc_hop_takeover_wanted = {
 	if (cos (getDir _unit - _heading) < 0.7) exitWith { false };
 	if (currentWeapon _unit != primaryWeapon _unit) exitWith { false };
 	private _anim = toLowerANSI (animationState _unit);
-	if (_anim select [0, 5] != "amovp" || { _anim find "wrfl" < 0 } || { _anim find "ppne" >= 0 }) exitWith { false };
+	if (_anim select [0, 5] != "amovp" || { _anim find "sraswrfl" < 0 } || { _anim find "ppne" >= 0 } || { _anim find "mwlk" >= 0 }) exitWith { false };
 	// "amovperc..._amovpknl...": on his way from one posture into another.
 	private _into = _anim find "_amovp";
 	if (_into >= 0 && { _anim select [4, 4] != _anim select [_into + 5, 4] }) exitWith { false };
+	// A crouched man whose pace is not yet that of his animation is often getting up, which nothing else shows.
+	(getUnitMovesInfo _unit) params ["", "", "_cycle", "", "_travel"];
+	if (_anim find "amovpknl" == 0 && { _cycle > 0 } && { abs (vectorMagnitude _travel / _cycle - vectorMagnitude _velocity) > 0.3 }) exitWith { false };
 	!([_unit] call bcombat_fnc_is_leaderless)
 };
 
