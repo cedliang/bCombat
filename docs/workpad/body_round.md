@@ -309,7 +309,7 @@ A Sonnet contributor built a ground map on `claude/ground_map` at `ac6e2d8`: for
 
 - **The one failure is `test_c3_hop_guards` at its own precondition,** "squad leader should assign ATTACK". Alone it passed 6 of 6.
 - **The suite's report now says why, with the merged map:** the test ran eighth in its mission, on ground that `test_cover_convention` and `test_hearing_evidence` had used before it, with the host 75 to 90% busy and 38 harness servers live.
-- **This is a pair the plan below names** among the eleven that break the 750 m rule in today's written plan, and the failure it counted once in 21 runs. The load may have its part too: the attack test failed this way only at host load 23 to 31.
+- **This is a pair the plan below names** among the eleven that break the 750 m rule in today's written plan, and the failure it counted once in 21 runs. The load is not the cause: over all run histories this kind of failure is no more frequent on a loaded host ([below](#the-host-runs-at-a-fifth-what-binds-and-the-queue-to-be-formalised)).
 
 **A plan for keeping tests apart** (`claude/test_ground_plan`, merged as a proposal in `9101af5`): [the plan](../plans/test_ground.md). It recommends a rule of missions in the shard planner: a test on the 750 m list never runs after a test whose ground may lie within 750 m. Then a probe of a cleanup that releases Arma's memory, adopted only if it passes. The ground map stays a report, not a gate.
 
@@ -379,9 +379,50 @@ The maintainer observed on 24 December that the allocation is very conservative:
 - **The boot peak.** A new server is admitted only when the last half second was under 70% busy. A boot is a burst and a mission then needs well under a core.
 - **Each run's own width.** The release suite ran four missions at a time.
 
-**What is real about the limit:** timing-sensitive tests do get worse under load. `test_attack_codex` failed its own precondition at host load 23 to 31 and not below. The guard that matters is the servers' frame rate, not the CPU share.
+**What is real about the limit, corrected the same evening.** I had written that the attack test fails only at host load 23 to 31, and that the servers' frame rate is the guard that matters. Both were wrong, and the contributor's count from the run histories shows it. Recounted by me over 21,722 test records from 143 checkouts:
+
+- **`test_attack_codex` fails less on a loaded host, not more:** 55 of 251 at a load under 10, 25 of 171 from 10 to 25, 5 of 120 above 25. Its failures follow earlier fights on its ground.
+- **Servers keep their frame rate.** Of 10,436 tests without a client at the 30 frames cap, one ran under 27, on a host 8% busy while the disk stalled. None of 385 at 80% busy or more.
+- **What does rise is failures under CPU pressure:** 0.9% of tests in full suites under 2% pressure, 0.6% and 0.7% up to 20%, and 2.3% from 20 to 50%. So pressure is the guard, and a few tests carry the effect.
 
 **Decided with the maintainer, 24 December:** the queue has become infrastructure and is to be formalised in the repository as part of the harness toolkit: scripts, instructions in `tools/AGENTS.md`, and possibly a skill kept in the repository. The tuning is to be host agnostic, measured from the machine and adjusted by the tool, not set by hand for dev2. Whether it joins the pool that test runs use is to be examined, with different binaries and mods per item as the likely obstacle. It is built on a branch. The running sessions stay on the temporary queue until it drains, and the switch-over is a merge decision. Commissioned as `claude/run_queue`.
+
+### The queue, built: review
+
+`claude/run_queue` at `4f65bc5` on master `992cbd1`, handed back 24 December about 19:05 by an Opus contributor. [The record](../plans/run_queue.md) is on the branch. **Not merged: it is tooling that every Arma run goes through, so the merge and the switch-over are the maintainer's with the coordinator.**
+
+**What it builds.**
+
+- **One scheduler.** `tools/harness_scheduler.py` keeps its ticket files, whose format does not change, and gains a line in front of them. Sessions take turns: the next place goes to the session that holds the fewest server processes, and nobody passes the first in line, so a large request cannot be starved.
+- **Room by measurement.** Memory free less what booting servers will still take, CPUs in use over ten seconds under 70%, CPU pressure under 15%. What a server costs (memory, CPUs at boot and in its kind of run, seconds to boot) is learned from the servers the host itself ran. No class and no number set by hand.
+- **A ticket marked as booting stops reserving memory** after three times the slowest recent boot.
+- **A command** (`tools/arma_queue.py`): `status` (who holds, who waits and why), `usage` (how much of the machine was used), `limits` (a human's override), and `run` for programs that start servers themselves, with `--servers N`, `--alone` and `--quiet`.
+- **`-j auto` widens as room appears** for the suite and for comparisons.
+- **A skill** (`.agents/skills/arma-queue`), instructions, and fourteen probe runners that no longer name the temporary script.
+- **The pool stays outside.** A warm server fits one build, and the day's 1,285 runs came from 110 checkouts. A boot takes 8 to 16 s of a median run of 295 s.
+
+**Checked by the coordinator.**
+
+- **The code read:** the gate, the line, the room and the tickets. Admission and every change of the files happen under the one gate lock, a dead waiter's file is cleared, and a waiter that stops looking for 30 s is passed over.
+- **Tier 1 and 2 pass,** with its 39 tests, among them the scheduler of v1.29.1 run against the same files.
+- **Full suite with a Headless Client on the tip:** 99 of 99, no script error, 196 s.
+- **Its three figures recounted** from the run histories, above. They hold.
+- **`status` and `usage` on the live host** read the running sessions of older checkouts correctly and change nothing.
+- **Nothing private** in the committed text.
+
+**Where it corrected me.** The limit I had named was wrong, as above. And it says plainly what I had implied otherwise: on this host its rule is no faster than the old one (480 against 495 s for the same simulated work). The gain comes from dropping the lanes and the reservations on paper, and how large it is will only show in a day's log.
+
+**Open, by its own account.**
+
+- **`--alone` and `--quiet` ran only in unit tests,** not with real servers.
+- **No real small host.** On simulated hosts of 4 to 8 CPUs the new rule is 14 to 78% slower than the old, because the old one filled the CPUs to where tests fail twice as often.
+- **One combination can block:** an old program that keeps servers while it asks for more, and a new run waiting to be alone. The status shows both, and ending the waiting run frees it.
+- **Old checkouts** ignore quiet mode and limits set by hand, and can pass the first in line for up to a minute.
+- **Disk stalls** are not guarded against.
+
+**A mistake it reported itself.** It ran one comparison from another contributor's worktree, because its own clone failed on a folder that already existed. It changed no tracked file there and left one run and a build cache in ignored folders. The other contributor is told.
+
+**The switch-over, as the record has it and rehearsed with a copy of the script:** merge (the old script and the queue end at the same gate, so nothing has to drain); tell the sessions to start runs without the script; when no `solo` run waits or runs, move a shim over the script; remove the folder when its last waiter is gone.
 
 ## Benchmarks at twice the speed: a second look
 

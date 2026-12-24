@@ -89,4 +89,4 @@ The archive holds the PBO, its signature and key `bcombat_1.29.1`, the readme, c
 - **Hold fire in play:** soldiers bCombat told to shoot should stop when the group is told to hold.
 - **No dedicated server with players has run this build.**
 - **From the review, in this order:** stop a Headless Client while a route helper exists and look at the server's agents; give Attack or Engage to a player's soldier who is running to cover and time until he goes, v1.29 against v1.29.1; lock `ANIM` alone during a cover walk and unlock it ten seconds later.
-- **`test_attack_codex` fails by turns on a loaded host,** on its own precondition: 2 of 15 missions beside another test on the evening of the release, none of 6 alone.
+- **`test_attack_codex` fails by turns on a loaded host,** on its own precondition: 2 of 15 missions beside another test on the evening of the release, none of 6 alone. *Corrected after the release: over all run histories it fails no more often on a loaded host (5 of 120 at a load above 25, 55 of 251 under 10). Its failures follow earlier fights on its ground.*
