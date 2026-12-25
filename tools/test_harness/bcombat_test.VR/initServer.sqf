@@ -123,6 +123,7 @@ private _tests = [
 	["test_corner_moment", "tests\test_corner_moment.sqf"],
 	["test_corner_guard", "tests\test_corner_guard.sqf"],
 	["test_corner_others", "tests\test_corner_others.sqf"],
+	["test_corner_orders", "tests\test_corner_orders.sqf"],
 	["test_cover_slot", "tests\test_cover_slot.sqf"],
 	["test_attack_cover", "tests\test_attack_cover.sqf"],
 	["test_attack_codex", "tests\test_attack_codex.sqf"],
