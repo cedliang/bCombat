@@ -9,7 +9,7 @@ Unreleased
 
 * A soldier may dash to cover while his AI squad leader is running to cover too. Until now he always walked first in that case. In a squad ambushed on the march such a soldier was 2 m nearer his cover about 0.8 s sooner. It is not shown that he is hit less. If you or a script give him another order during such a dash, he still breaks it off, but sometimes half a second later than he would a walk. If the squad's waypoint is moved in that moment, he finishes his run first and then follows the new route, as he did on foot.
 
-* An order given to a soldier while he dashes to cover now also stands if a grenade, a leg wound, a script that switches off his `COVER` or one that makes him a captive ends the dash at that moment. Until now bCombat could put its own move or stop over your order.
+* An order given to a soldier while he dashes to cover now also stands if a grenade, a leg wound or a script that switches off his `COVER` ends the dash at that moment. It stands too if he is made a captive just after it, once he has begun to brake for it. An order in the very moment he is made a captive can still be lost. Until now bCombat could put its own move or stop over your order.
 
 * A soldier who stands upright when he needs cover runs there upright and kneels at the cover, if the way is straight and at most 12 m. Until now he went down on a knee first and ran crouched, which is slower. In flat lanes he was at his cover about 1 s sooner. If his last stride would end beside his cover, he takes one more to get behind it. In ambushes of a halted squad he took about an eighth fewer hits in the first 20 s, but no fewer soldiers of the squad died.
 

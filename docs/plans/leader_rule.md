@@ -12,7 +12,7 @@
 - **The change of plan cannot be told safely from an order.** The order reading that came with the order repair never mistakes it, but it misses 425 of 814 real orders. The `doMove` gets round the question: a man with a plan of his own keeps it when his leader leaves.
 - **With the `doMove`, neither mistake was seen.** The leader's leaving was taken for an order in 0 of 380 runs, and no run was given up that way in the fights logged since (0 of 334, then 0 of 282). Of 811 real orders to the man or to all his squad, 0 were missed. *The 811 were judged by the probe's own look at the plan, every frame, not by the check that ships.* What the shipped check does with orders is shown by the [pair trials](#what-the-default-costs) (77 and 87 runs, four kinds of order, none missed), by `test_cover_behind_leader` and by the [outside review's probe](#an-outside-review-26-december).
 - **Seven findings of an outside review** are answered [below](#an-outside-review-26-december). Five are repaired here. Two are shared with the walk and written down.
-- **Five findings of a second review** of those repairs are answered [as well](#a-second-outside-review-26-december). Four are repaired here. The fifth is on master and did no harm when staged.
+- **Five findings of a second review** of those repairs are answered [as well](#a-second-outside-review-26-december). Four were repaired first, the fifth after [a third reading](#a-third-reading-26-december) showed that it was not harmless.
 - **One kind of order it does not see:** an edit of the squad's waypoint during the run, 144 of 144 missed. The walk does not see it either, and afterwards he follows the edited route in both cases. The maintainer accepts it.
 - **What it wins:** in the pair trials on a waypoint followers are 2 m nearer after 1.1 to 1.4 s instead of 2.1 to 2.2 s, and sheltered 1.1 to 1.2 s sooner. Both men reached shelter in 288 of 288 squads. In the ambush, 2 m nearer 0.8 s sooner [0.58 to 1.09].
 - **What it does not show:** fewer hits. In the ambush 1.54 against 1.83 in 20 s, −0.29 [−0.75 to +0.16]. Every guard of that panel was undecided, none on the bad side.
@@ -299,7 +299,7 @@ A second reader went through the repairs above in the merge with master `81b3236
 | **1.** A grenade comes while he brakes for a mission's `doStop`. The run ends as an order, but the claim on him stays until the task wakes, and the grenade's clean-up sends him back to his squad | **True, on master too** | The review's probe: the `STOP` was lost 10 of 10, on master 10 of 10 | Repaired: the claim goes in the frame the run ends |
 | **2.** "Plan back" is decided without looking whether the plan is back. An `ATTACK` that begins while he brakes hides the plan, and the order is dropped | **True when staged** | The new test case fails before the repair in 2 of 2, both when he brakes for the order and when it comes last. In fights no run ended as "plan back" | Repaired: only `MOVE`, `LEADER PLANNED` and within 2 m of the spot take an order back |
 | **3.** He is made a captive while he brakes for an order, and the order is forgotten. Another task that takes over does the same | **True, on master too** | The probe: 10 of 10 end as "not eligible" with the claim kept. When he is let go he is sent back to his squad and the `STOP` is lost. Master 10 of 10 | Repaired: an order he already brakes for stands, whatever ends the run |
-| **4.** A short run in the last metres that ends before its task looks again is reported as "did not start", and the "order" is lost | **True by reading, on master. No harm when staged** | `test_c3_hop_extensions`, case E7: the task ends at its next look all the same, as "stopped by another order", and the `STOP` stands | Not repaired. The case holds the outcome. The mend would be to take only a missing start time for "did not start" |
+| **4.** A run taken during a walk that ends before its task looks again is reported as "did not start", and the "order" is lost | **True, on master too** | ~~No harm when staged:~~ that held for a `doStop` alone, where the task ended at its next look all the same (`test_c3_hop_extensions`, case E7). With an `ATTACK` over the order it does harm | Left at first. Repaired after [the third reading](#a-third-reading-26-december) |
 | **5.** With a plan made anew just before the start, the question whether he is in cover already is still put for the old stance | **True by reading** | Not staged | Repaired: the height comes from the run itself. No test of its own |
 
 **The review's probe,** as a temporary test, five missions at 30 frames a second and five at 60. Four ordinary first runs a mission, each gets a `doStop` and something else 0.05 s after it was recognised:
@@ -314,6 +314,8 @@ A second reader went through the repairs above in the merge with master `81b3236
 - **So the first repair holds for a lost `COVER`,** and the grenade and captivity needed this one. The test of the first repair gave a `doMove`, and there it was enough. With a `doStop` it was not.
 - **Now** `test_cover_run_interrupted` holds all of it, for a run behind the leader and for an ordinary first run. With a `doMove`: grenade, wound, lost `COVER`, another task. With a `doStop`: grenade, captivity, another task. And an `ATTACK` over the order, for a run behind the leader. The test puts the ordinary `MOVE` into the list of attack commands for that, since a real `ATTACK` cannot be timed.
 - **What stays:** a `doStop` and captivity in the same frame. The run has not seen the order by then, and a captive is not asked.
+
+- **A released run keeps its stance on record until the task wakes.** The record of the run (where to, that he runs, how he stands) stays after the claim has gone. If suppression renews his stance in that moment, it can ask for the one of the run once more. The task's clean-up takes it off. It was so before these repairs, and no lasting stance was found by reading. Not staged.
 
 ### Does the wider check take runs for orders that are none?
 
@@ -373,6 +375,22 @@ The 263 behind the leader ended so: 195 arrived, 5 more walked the last bit afte
 - **The same scene at 60 frames** shows −0.008 [−0.182, +0.166] with 18 such runs. The earlier fights of this branch (master `b0294b8f` against `d57b6b21`, 60 frames, 8 missions a village scene and side) went the other way: ±0.00 and +0.13.
 - **One thing to keep in mind:** of the defenders' 37 runs behind a leader in the village, at both rates, 11 ended with his death (30%), of their other direct runs there about a fifth. With 37 runs this can be chance.
 - **It looks like chance.** An indirect effect, through what the rest of the squad then does, is not excluded by this count.
+
+## A third reading, 26 December
+
+The same kind of reading, of the repairs of the second review only. It confirms four of them for the cases they name and asks for one more before the merge.
+
+| Point | Verdict | Evidence | What was done |
+| --- | --- | --- | --- |
+| **1.** The second review's finding 4 does harm. A run taken *during a walk*, in the last metres or along a route, ends for an order before its task looks again. The task takes it for a run that never started and walks on. If an `ATTACK` covers the order by then, the walk goes on to the cover | **True, on master too.** The judgement above, no harm, was wrong | Staged with a follower told to go elsewhere, `test_c3_hop_extensions`, case E8: before the repair bCombat gave him a new move to the cover, 5 of 5 in the last metres and 8 of 8 along a route, and he went there or stood there instead of where he was told. Master 3 of 3 each. There bCombat still had its claim. Since the second repairs it had none | Repaired: only a run without a start time counts as "did not start" |
+| **2.** His task is taken away while he brakes for an order, and his own plan is back in that moment. He gets his MOVE back before he is stopped | **True** | Staged, `test_cover_behind_leader`, case "plan away, task gone": the order of events was wrong in 5 of 5. No jump came of it: his longest move in one frame was 0.52 to 0.76 m, after the repair 0.76 m | Repaired: the old order of events |
+| **3.** A plan without a point counts as an order at once | **True, a slip of the second repairs** | By reading. Not known whether Arma ever reports one | Taken back |
+| **4.** A stance on record, and the changelog on captivity | **True** | By reading | [Written down](#a-second-outside-review-26-december), changelog corrected |
+
+- **How E8 is staged:** a wrapper holds the task back until the run is over, and his `MOVE` is put into the list of attack commands. Neither can be had for a chosen moment in play. The case holds that no move, stop or lock of bCombat follows, that claim, speed and stance are gone and that he goes where he was told.
+@@EARLY@@
+
+@@SIZE@@
 
 ## What the branch changes under `tools/`
 
