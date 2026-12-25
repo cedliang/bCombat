@@ -346,10 +346,10 @@ isNil {
 
 // Check the other native first command under a real engine ATTACK. Observe
 // progress separately. The travel and arrival rules belong to test_attack_cover.
-private _saved = [bcombat_allow_halt_cover,bcombat_allow_initiative,bcombat_allow_direct_hop,bcombat_danger_max_distance,bcombat_degradation_distance];
+private _saved = [bcombat_allow_halt_cover,bcombat_allow_initiative,bcombat_allow_driven_movement,bcombat_danger_max_distance,bcombat_degradation_distance];
 bcombat_allow_halt_cover = false;
 bcombat_allow_initiative = false;
-bcombat_allow_direct_hop = false;
+bcombat_allow_driven_movement = false;
 bcombat_danger_max_distance = -1;
 bcombat_degradation_distance = -1;
 private _base = [3750,1830,0];
@@ -422,6 +422,6 @@ if (isNull _actor) then {
 [_team + [_v]] call BCT_cleanup;
 bcombat_allow_halt_cover = _saved select 0;
 bcombat_allow_initiative = _saved select 1;
-bcombat_allow_direct_hop = _saved select 2;
+bcombat_allow_driven_movement = _saved select 2;
 bcombat_danger_max_distance = _saved select 3;
 bcombat_degradation_distance = _saved select 4;

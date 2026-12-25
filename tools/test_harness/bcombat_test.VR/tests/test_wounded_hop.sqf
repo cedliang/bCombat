@@ -1,25 +1,22 @@
-// A wounded soldier and the direct hop (bcombat_fnc_hop_wounded in lib/predicates.sqf), with the dev feature Body off
-// and on. A body wound is overall damage with the legs put back to sound, as a soldier hit in the chest or arms has it.
-//   W1: Off, a body wound of 0.5 or more refuses the hop as "wounded", and so do hurt legs: the rule as it was.
-//   W2: On, a body wound refuses nothing, up to a soldier who is nearly dead. Hurt legs still refuse him, alone or with
-//       a body wound, from leg damage 0.5.
-//   W3: Off, the cover move of a soldier with a body wound is a walk, and its decision log says why.
-//   W4: On, the same soldier's cover move runs as a direct hop, arrives at the spot and gives every override back.
-//   W5: On, a soldier with hurt legs still walks.
-//   W6: A body hit in the middle of a hop. Off it ends the hop as "wounded" and the walk takes over. On the hop runs on
-//       and arrives.
-//   W7: On, a leg hit in the middle of a hop still ends it as "wounded", the walk takes over and nothing stays locked.
+// A wounded soldier and the direct hop (bcombat_fnc_hop_wounded in lib/predicates.sqf). A body wound is overall damage with the legs put back to sound, as a soldier hit in the chest or arms has it.
+//   W1: With direct hops off he does not hop either.
+//   W2: A body wound refuses nothing, up to a soldier who is nearly dead. Hurt legs refuse him, alone or with a body
+//       wound, from leg damage 0.5.
+//   W4: The cover move of a soldier with a body wound runs as a direct hop, arrives at the spot and gives every override
+//       back.
+//   W5: A soldier with hurt legs walks, and the decision log says why.
+//   W6: After a body hit in the middle of a hop the hop runs on and arrives.
+//   W7: A leg hit in the middle of a hop ends it as "wounded", the walk takes over and nothing stays locked.
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
-private _savedAllowHop = bcombat_allow_direct_hop;
+private _savedAllowHop = bcombat_allow_driven_movement;
 private _savedSides = +bcombat_allowed_sides;
-private _savedDev = bcombat_dev_body;
 
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 bcombat_allowed_sides = [west];
 
 private _cleanup = [];
@@ -62,7 +59,7 @@ private _restored = {
 
 // Every subject first, so their inits overlap: the soldier the dry runs ask, then one for each cover move.
 private _u = [_base] call _spawnSubject;
-private _labels = ["W3 off, body wound", "W4 on, body wound", "W5 on, hurt legs", "W6 off, body hit in mid-hop", "W6 on, body hit in mid-hop", "W7 on, leg hit in mid-hop"];
+private _labels = ["W4 body wound", "W5 hurt legs", "W6 body hit in mid-hop", "W7 leg hit in mid-hop"];
 private _subjects = [];
 {
 	private _p = _base vectorAdd [0, 12 * (_forEachIndex + 1), 0];
@@ -75,40 +72,38 @@ private _subjects = [];
 // W1/W2: the dry run
 // ============================================================================
 private _clear = _base vectorAdd [5, 0, 0];
-// [overall damage, leg damage, refused with the dev feature off, refused with it on]
+// [overall damage, leg damage, refused]
 {
-	_x params ["_body", "_legs", "_offRefused", "_onRefused"];
+	_x params ["_body", "_legs", "_refused"];
 	[_u, _body, _legs] call _wound;
 	private _state = format ["damage %1, legs %2, canMove %3", damage _u, _u getHitPointDamage "HitLegs", canMove _u];
-	[damage _u, _body, 0.02, format ["W1 fixture: the overall damage asked for (%1)", _state]] call BCT_assertNear;
-	[_u getHitPointDamage "HitLegs", _legs, 0.02, format ["W1 fixture: the leg damage asked for (%1)", _state]] call BCT_assertNear;
-	bcombat_dev_body = false;
-	[[_u, _clear] call _why, ["", "wounded"] select _offRefused, format ["W1 the dev feature off (%1)", _state]] call BCT_assertEqual;
-	bcombat_dev_body = true;
-	[[_u, _clear] call _why, ["", "wounded"] select _onRefused, format ["W2 the dev feature on (%1)", _state]] call BCT_assertEqual;
+	[damage _u, _body, 0.02, format ["W2 fixture: the overall damage asked for (%1)", _state]] call BCT_assertNear;
+	[_u getHitPointDamage "HitLegs", _legs, 0.02, format ["W2 fixture: the leg damage asked for (%1)", _state]] call BCT_assertNear;
+	[[_u, _clear] call _why, ["", "wounded"] select _refused, format ["W2 (%1)", _state]] call BCT_assertEqual;
+	bcombat_allow_driven_movement = false;
+	[[_u, _clear] call _why, "disabled", format ["W1 direct hops off (%1)", _state]] call BCT_assertEqual;
+	bcombat_allow_driven_movement = true;
 } forEach [
-	[0, 0, false, false],
-	[0.45, 0, false, false],
-	[0.5, 0, true, false],
-	[0.7, 0, true, false],
-	[0.95, 0, true, false],
-	[0.7, 0.45, true, false],
-	[0, 0.45, false, false],
-	[0, 0.5, true, true],
-	[0, 0.6, true, true],
-	[0.7, 0.6, true, true],
-	[0.3, 0.9, true, true]
+	[0, 0, false],
+	[0.45, 0, false],
+	[0.5, 0, false],
+	[0.7, 0, false],
+	[0.95, 0, false],
+	[0.7, 0.45, false],
+	[0, 0.45, false],
+	[0, 0.5, true],
+	[0, 0.6, true],
+	[0.7, 0.6, true],
+	[0.3, 0.9, true]
 ];
 // What the engine itself reports for ruined legs, for the record: the hop's rule reads canMove as well.
 [_u, 0, 1] call _wound;
 diag_log text format ["[BCOMBAT_TEST] INFO test_wounded_hop legs 1: canMove=%1 canStand=%2 damage=%3 legs=%4 lifeState=%5", canMove _u, canStand _u, damage _u, _u getHitPointDamage "HitLegs", lifeState _u];
-bcombat_dev_body = true;
 [([_u, _clear] call _why) in ["wounded", "cannot reposition"], format ["W2 ruined legs must refuse the hop (%1)", [_u, _clear] call _why]] call BCT_assertTrue;
 [_u, 0, 0] call _wound;
-bcombat_dev_body = false;
 
 // ============================================================================
-// W3-W7: the cover move
+// W4-W7: the cover move
 // ============================================================================
 private _startMove = {
 	params ["_s", "_dest"];
@@ -156,54 +151,33 @@ private _arrives = {
 	[(([_s] call BCT_ownerEntries) findIf { "wounded" in (_x select 5) }) < 0, format ["%1: nothing in the move should name a wound (log=%2)", _label, [_s] call _log]] call BCT_assertTrue;
 };
 
-// W3: off, a body wound walks.
-(_subjects select 0) params ["_s3", "_d3"];
-[_s3, 0.7] call _wound;
-bcombat_dev_body = false;
-[_s3, _d3, _labels select 0] call _walks;
-
-// W4: on, the same wound hops and arrives.
-(_subjects select 1) params ["_s4", "_d4"];
+// W4: a body wound hops and arrives.
+(_subjects select 0) params ["_s4", "_d4"];
 [_s4, 0.7] call _wound;
-bcombat_dev_body = true;
-private _hop4 = [_s4, _d4, _labels select 1] call _hops;
+private _hop4 = [_s4, _d4, _labels select 0] call _hops;
 if (count _hop4 > 0) then {
-	[_s4, _d4, _labels select 1, _hop4] call _arrives;
+	[_s4, _d4, _labels select 0, _hop4] call _arrives;
 	[damage _s4, 0.7, 0.02, "W4: he is as wounded at the cover as he was"] call BCT_assertNear;
 };
-[_s4, _labels select 1] call _endMove;
+[_s4, _labels select 0] call _endMove;
 
-// W5: on, hurt legs walk.
-(_subjects select 2) params ["_s5", "_d5"];
+// W5: hurt legs walk.
+(_subjects select 1) params ["_s5", "_d5"];
 [_s5, 0.7, 0.6] call _wound;
-bcombat_dev_body = true;
-[_s5, _d5, _labels select 2] call _walks;
+[_s5, _d5, _labels select 1] call _walks;
 
-// W6: a body hit in the middle of a hop, off and then on.
-{
-	_x params ["_i", "_dev"];
-	(_subjects select _i) params ["_s", "_dest"];
-	private _label = _labels select _i;
-	bcombat_dev_body = _dev;
-	private _hop = [_s, _dest, _label] call _hops;
-	if (count _hop > 0) then {
-		[_s, 0.7] call _wound;
-		if (_dev) then {
-			[_s, _dest, _label, _hop] call _arrives;
-		} else {
-			private _ended = [{ (_hop get "result") != "" }, 2, 0.03] call BCT_waitUntil;
-			[_ended && { (_hop get "result") == "wounded" }, format ["%1: the hop should end as wounded (result=%2)", _label, _hop get "result"]] call BCT_assertTrue;
-			private _fallback = [{ [_s, "doMove", "after hop (wounded)"] call _logHas }, 2, 0.05] call BCT_waitUntil;
-			[_fallback, format ["%1: the move should go on as a doMove (log=%2)", _label, [_s] call _log]] call BCT_assertTrue;
-		};
-	};
-	[_s, _label] call _endMove;
-} forEach [[3, false], [4, true]];
+// W6: a body hit in the middle of a hop.
+(_subjects select 2) params ["_s6", "_d6"];
+private _hop6 = [_s6, _d6, _labels select 2] call _hops;
+if (count _hop6 > 0) then {
+	[_s6, 0.7] call _wound;
+	[_s6, _d6, _labels select 2, _hop6] call _arrives;
+};
+[_s6, _labels select 2] call _endMove;
 
-// W7: on, a leg hit in the middle of a hop.
-(_subjects select 5) params ["_s7", "_d7"];
-bcombat_dev_body = true;
-private _hop7 = [_s7, _d7, _labels select 5] call _hops;
+// W7: a leg hit in the middle of a hop.
+(_subjects select 3) params ["_s7", "_d7"];
+private _hop7 = [_s7, _d7, _labels select 3] call _hops;
 if (count _hop7 > 0) then {
 	[_s7, 0.3, 0.7] call _wound;
 	private _ended = [{ (_hop7 get "result") != "" }, 2, 0.03] call BCT_waitUntil;
@@ -212,12 +186,11 @@ if (count _hop7 > 0) then {
 	private _fallback = [{ [_s7, "doMove", "after hop (wounded)"] call _logHas }, 2, 0.05] call BCT_waitUntil;
 	[_fallback, format ["W7: the move should go on as a doMove (log=%1)", [_s7] call _log]] call BCT_assertTrue;
 };
-[_s7, _labels select 5] call _endMove;
+[_s7, _labels select 3] call _endMove;
 
 [_cleanup] call BCT_cleanup;
-bcombat_dev_body = _savedDev;
 bcombat_allowed_sides = _savedSides;
-bcombat_allow_direct_hop = _savedAllowHop;
+bcombat_allow_driven_movement = _savedAllowHop;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;
 bcombat_degradation_distance = _savedDetail;
 bcombat_player_positions_until = -1;

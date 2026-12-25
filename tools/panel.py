@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The standard panel in one command: 24 against 24 at 60 and at 30 frames a second, the ambush and steady travel.
 
-  python3 tools/panel.py run --base . --head . --head-setting bcombat_dev_body=true --pairs 10
+  python3 tools/panel.py run --base . --head . --head-setting bcombat_dev_<line>=true --pairs 10
   python3 tools/panel.py run --base master --head . --pairs 20 \\
       --decide fights60/broken_ground_24v24:aSustStp:down:0.03
   python3 tools/panel.py read <panel id>                         # the same tables again, from the runs on disk

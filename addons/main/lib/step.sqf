@@ -19,6 +19,7 @@
 // soldier: a step claims nothing and asks no admission. It switches nothing off either: a path to the mark does what taking
 // Arma's MOVE off would do, and a lock found on him while he steps is always the mission's. Only the engine's ATTACK, once it
 // has begun to walk him, can keep a stride from starting. The caller takes it off first (bcombat_fnc_attack_pulse).
+// With Driven Movement off (bcombat_allow_driven_movement) no step starts. One that is under way is the caller's to end.
 
 // How a stride is stopped: "move" lets the walk play out into the stop, "switch" ends it in the same frame, 0.4 s
 // sooner and with a visible snap of the pose.
@@ -136,7 +137,7 @@ bcombat_fnc_step_lane = {
 // to step from when his animation does not say it, as in a lean.
 bcombat_fnc_step_plan = {
 	params ["_unit", "_mark", "_facing", "_commands", ["_boxes", true], ["_pose", ""]];
-	private _plan = createHashMapFromArray [["why", [_unit, _commands] call bcombat_fnc_step_locked]];
+	private _plan = createHashMapFromArray [["why", if (bcombat_allow_driven_movement) then { [_unit, _commands] call bcombat_fnc_step_locked } else { "switched off" }]];
 	if ((_plan get "why") != "") exitWith { _plan };
 	if (_pose == "") then { _pose = [_unit] call bcombat_fnc_step_pose; };
 	if (_pose == "") exitWith { _plan set ["why", "pose"]; _plan };

@@ -1,9 +1,9 @@
 // The driven step (lib/step.sqf): one short walk played by script that ends at a mark. Each soldier holds cover on bCombat's own
-// STOP. The step reads no setting, so the dev feature Body stays off and nothing else drives them.
+// STOP. The step asks for Driven Movement and no dev feature, so Dev: Body stays off and nothing else drives them.
 //   T1: Steps of 0.4 to 2 m, kneeling and standing, in every direction: he ends at the mark, faces the way asked for, took
 //       no less time than the walk's animation needs, and nothing of his was switched off.
 //   T2: Refused before the first stride, and nothing changed: under each mission lock, a mission's stance, an order, captive,
-//       wounded legs, a pistol in hand, a mark too far or where he stands, a wall or a man on the way.
+//       wounded legs, a pistol in hand, Driven Movement off, a mark too far or where he stands, a wall or a man on the way.
 //   T3: A lock or an order in the middle of a stride ends it: he stands within a second and a half, less than a metre further
 //       on. So does a mission that puts him somewhere else, plays an animation on him or sends him on by a moveTo, and the
 //       animation and the moveTo go on.
@@ -12,6 +12,7 @@
 //   T5: The caller's own stop, death and deletion in the middle of a stride. No handler is left when the last step is over.
 
 private _savedDev = bcombat_dev_body;
+private _savedDriven = bcombat_allow_driven_movement;
 private _savedDetail = bcombat_degradation_distance;
 bcombat_dev_body = false;
 bcombat_degradation_distance = -1;
@@ -110,6 +111,10 @@ isNil {
 		["tied to something", { _this attachTo [_other] }, { detach _this }, "attached"],
 		["a pistol in hand", { _this selectWeapon (handgunWeapon _this) }, { _this selectWeapon (primaryWeapon _this) }, "weapon"]
 	];
+	bcombat_allow_driven_movement = false;
+	private _got = call _why;
+	bcombat_allow_driven_movement = _savedDriven;
+	[_got, "switched off", "T2 with Driven Movement off no step starts"] call BCT_assertEqual;
 	[[[-4, 0, 0]] call _why, "too far", "T2 a mark 4 m away"] call BCT_assertEqual;
 	[[[0.02, 0, 0]] call _why, "there", "T2 a mark where he stands"] call BCT_assertEqual;
 	[[[0.8, 0, 0]] call _why, "man", "T2 a man on the way"] call BCT_assertEqual;
@@ -235,5 +240,6 @@ sleep 3;
 
 [_all select { !isNull _x }] call BCT_cleanup;
 bcombat_dev_body = _savedDev;
+bcombat_allow_driven_movement = _savedDriven;
 bcombat_degradation_distance = _savedDetail;
 bcombat_player_positions_until = -1;

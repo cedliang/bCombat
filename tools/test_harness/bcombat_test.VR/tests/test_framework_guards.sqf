@@ -16,13 +16,13 @@
 // F10 the pose comes a little after the claim, or once the dash has been wound up: it stands, and no handler is left.
 //     Between 0.3 and 0.5 s it can be lost, which bcombat_fnc_hop_let_go explains
 private _saved = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_allow_smoke_grenades", "bcombat_stance_prone_min_distance",
-	"bcombat_allow_prone_rolls", "bcombat_allow_direct_hop", "bcombat_allow_cover", "bcombat_allow_lean"] apply { [_x, missionNamespace getVariable _x] };
+	"bcombat_allow_prone_rolls", "bcombat_allow_driven_movement", "bcombat_allow_cover", "bcombat_allow_lean"] apply { [_x, missionNamespace getVariable _x] };
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
 bcombat_stance_prone_min_distance = 0;
 bcombat_allow_prone_rolls = false;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 bcombat_allow_cover = true;
 
 BCT_fg_features = ["MOVE", "TARGET", "AUTOTARGET", "ANIM"];
@@ -260,7 +260,7 @@ sleep 2.5;
 
 // F8: hops off, so the run is a plain doMove.
 { waitUntil { sleep 0.1; scriptDone _x }; } forEach _threads;
-bcombat_allow_direct_hop = false;
+bcombat_allow_driven_movement = false;
 private _r = [[9510, 480, 0]] call _soldier;
 [_r, 8] call BCT_waitUnitInit;
 sleep 2;

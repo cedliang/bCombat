@@ -6,10 +6,10 @@ private _scenarios = [
 	["detour_observe", 52, 6, true],
 	["detour_normal", 52, 6, false]
 ];
-private _saved = [bcombat_allow_direct_hop, bcombat_allow_halt_cover, bcombat_allow_initiative, bcombat_degradation_distance, bcombat_danger_max_distance];
+private _saved = [bcombat_allow_driven_movement, bcombat_allow_halt_cover, bcombat_allow_initiative, bcombat_degradation_distance, bcombat_danger_max_distance];
 private _hasLimit = !isNil "bcombat_cover_attack_drag";
 private _limit = missionNamespace getVariable ["bcombat_cover_attack_drag", 5];
-bcombat_allow_direct_hop = false;
+bcombat_allow_driven_movement = false;
 bcombat_allow_halt_cover = false;
 bcombat_allow_initiative = false;
 bcombat_degradation_distance = -1;
@@ -118,7 +118,7 @@ bcombat_player_positions_until = -1;
 	BCB_traceStats = nil;
 } forEach _scenarios;
 if (_hasLimit) then { bcombat_cover_attack_drag = _limit; } else { bcombat_cover_attack_drag = nil; };
-bcombat_allow_direct_hop = _saved select 0;
+bcombat_allow_driven_movement = _saved select 0;
 bcombat_allow_halt_cover = _saved select 1;
 bcombat_allow_initiative = _saved select 2;
 bcombat_degradation_distance = _saved select 3;

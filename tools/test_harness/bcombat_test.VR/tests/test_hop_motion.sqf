@@ -7,7 +7,8 @@ private _cases = [
 	[0, 11.5], [1.3, 11.5], [-45, 11.5], [45, 11.5],
 	[-90, 5.5], [90, 5.5], [-135, 5.5], [135, 5.5], [180, 5.5],
 	[90, 11.5], [-179, 10.5], [0, 8, false, 2], [0, 8, false, 1.5], [0, 8, false, -2],
-	[0, 7.8, true], [30, 7.8, true], [90, 7.8, true, 0, true],
+	// 75 degrees: too far round to blend, and not far enough for a hop to take him over (test_moving_start).
+	[0, 7.8, true], [30, 7.8, true], [75, 7.8, true, 0, true],
 	// Test a settled sprint both with room to blend and too close to the spot.
 	// The benchmark also measures native braking on the first accelerating step.
 	[0, 7.8, true, 0, false, 5], [0, 2.6, true, 0, true, 5], [25, 3.1, true, 0, true, 5]

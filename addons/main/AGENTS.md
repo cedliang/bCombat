@@ -27,13 +27,13 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | `lib/combat_order.sqf` | The record of bCombat's own escalation and its hand-back once Arma's alarm has lapsed |
 | `lib/hop.sqf` | Direct cover hops, clearance and return to normal movement |
 | `lib/route.sqf` | The way round obstacles that a hop follows to cover, from a clear lane or a hidden planning agent |
-| `lib/step.sqf` | One short driven walk that ends where it was asked to (dev feature Body) |
+| `lib/step.sqf` | One short driven walk that ends where it was asked to, for the corner routine. Asks for Driven Movement |
 | `lib/suppression.sqf` | Incoming-fire reactions, suppression PFH, recovery, stance resolver |
 | `lib/fsm.sqf` | Danger-queue processing, suppression accumulate/react |
 | `lib/task.sqf` | Task registry (`fire`, `move_to_cover`, `throw`, `peek`), priorities, cleanup, rejoin |
 | `lib/initiative.sqf` | Initiative in lulls: per-soldier disposition, the one-action picker (fire, suppress, shift, handback) |
 | `lib/contact.sqf` | Experimental voluntary cover on fresh contact, admission costs and ongoing eligibility |
-| `lib/corner.sqf` | Fighting from a corner: recognises one beside a holder, seats him inside its edge and takes turns out of it (dev feature Body). With the dev feature Cover on also against the other enemies his squad has seen, as an option of the blind holder's comparison ([plan](../../docs/plans/corner_known_enemies.md)) |
+| `lib/corner.sqf` | Fighting from a corner: recognises one beside a holder, seats him inside its edge and takes turns out of it (dev feature `bcombat_dev_body`, and only while Driven Movement is on). With the dev feature Cover on also against the other enemies his squad has seen, as an option of the blind holder's comparison ([plan](../../docs/plans/corner_known_enemies.md)) |
 | `lib/halt.sqf` | Halt posture (and its opt-in for player squads): when a halted squad's soldiers take cover near their slots (the move and hold are `task_move_to_cover`'s) |
 | `lib/maintenance.sqf` | Periodic sweep (chase, combat actions, halt posture, initiative) |
 

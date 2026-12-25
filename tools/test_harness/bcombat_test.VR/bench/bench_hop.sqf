@@ -9,8 +9,8 @@
 // with inArea (still within 2 m then) to catch a late overrun. None measures client rendering.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 private _run = compile preprocessFileLineNumbers "tests\hop_motion_helpers.sqf";
-private _saved = [bcombat_allow_direct_hop, bcombat_degradation_distance];
-bcombat_allow_direct_hop = true;
+private _saved = [bcombat_allow_driven_movement, bcombat_degradation_distance];
+bcombat_allow_driven_movement = true;
 bcombat_degradation_distance = -1;
 
 // [id, window, trials, [travel angle relative to facing, metres, running, wall offset] per trial]
@@ -42,5 +42,5 @@ private _scenarios = [
 		[_name, _forEachIndex, _metrics] call BCB_emit;
 	} forEach _runs;
 } forEach _scenarios;
-bcombat_allow_direct_hop = _saved select 0;
+bcombat_allow_driven_movement = _saved select 0;
 bcombat_degradation_distance = _saved select 1;

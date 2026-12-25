@@ -1,6 +1,7 @@
 // The corner routine (lib/corner.sqf), behind the dev feature Body: when he goes to a corner and comes out of it, and when he
 // does not. test_corner has the turns themselves.
-//   M1: With the dev feature off nothing of this happens: no record, no lock, no command.
+//   M1: With the dev feature off nothing of this happens: no record, no lock, no command. The same with it on and Driven
+//       Movement off. Driven Movement switched off in the middle of a turn ends the routine at once, and his fire is his own.
 //   M2: 60 m off, where Arma looks for a man again only now and then, and after a sighting of his own a moment before: he comes
 //       out when it is about to look, and the first turn brings a round.
 //   M3: He goes to the corner only to come out of it. Suppressed, or where the corner would open him to a second enemy he knows
@@ -8,7 +9,7 @@
 //       moved to the corner only with the switch for it, which is off.
 
 // On the ground of test_corner: there is no other room left, and neither minds the other.
-private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades];
+private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades, bcombat_allow_driven_movement];
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_grenades = false;
@@ -16,23 +17,53 @@ private _lanes = [];
 private _all = [];
 
 // --- M1 ---
-bcombat_dev_body = false;
-_lanes = [[["off", "corner", 1, "YELLOW", 10], ["offLeft", "corner", -1, "YELLOW", 10]], [3200, 5200, 0]] call compile preprocessFileLineNumbers "tests\corner_fixture.sqf";
-_all = [];
-{ _all append ([_x get "u", _x get "e"] + (_x get "things")); } forEach _lanes;
-{ [[_x get "u", 8] call BCT_waitUnitInit, "unit init"] call BCT_assertTrue; } forEach _lanes;
-[{ _lanes findIf { currentCommand (_x get "u") != "STOP" || { ([_x get "u"] call bcombat_fnc_step_pose) != "Middle" } } < 0 }, 14] call BCT_waitUntil;
-isNil { { [_x] call BCT_cornerHold; } forEach _lanes; };
-private _touched = false;
-private _end = time + 6;
-while { time < _end } do {
-	{
-		private _u = _x get "u";
-		if (!isNil { _u getVariable "bcombat_corner" } || { !isNil { _u getVariable "bcombat_step" } } || { ["MOVE", "FIREWEAPON"] findIf { !(_u checkAIFeature _x) } >= 0 }) then { _touched = true; };
-	} forEach _lanes;
-	sleep 0.02;
+private _make = {
+	params ["_labels"];
+	_lanes = [_labels, [3200, 5200, 0]] call compile preprocessFileLineNumbers "tests\corner_fixture.sqf";
+	_all = [];
+	{ _all append ([_x get "u", _x get "e"] + (_x get "things")); } forEach _lanes;
+	{ [[_x get "u", 8] call BCT_waitUnitInit, "unit init"] call BCT_assertTrue; } forEach _lanes;
+	[{ _lanes findIf { currentCommand (_x get "u") != "STOP" || { ([_x get "u"] call bcombat_fnc_step_pose) != "Middle" } } < 0 }, 14] call BCT_waitUntil;
 };
-[!_touched, "M1 with the dev feature off nothing happens"] call BCT_assertTrue;
+[[["off", "corner", 1, "YELLOW", 10], ["offLeft", "corner", -1, "YELLOW", 10]]] call _make;
+{
+	_x params ["_dev", "_driven", "_what"];
+	bcombat_dev_body = _dev;
+	bcombat_allow_driven_movement = _driven;
+	isNil { { [_x] call BCT_cornerHold; } forEach _lanes; };
+	private _touched = false;
+	private _end = time + 6;
+	while { time < _end } do {
+		{
+			private _u = _x get "u";
+			if (!isNil { _u getVariable "bcombat_corner" } || { !isNil { _u getVariable "bcombat_step" } } || { ["MOVE", "FIREWEAPON"] findIf { !(_u checkAIFeature _x) } >= 0 }) then { _touched = true; };
+		} forEach _lanes;
+		sleep 0.02;
+	};
+	[!_touched, "M1 nothing happens with " + _what] call BCT_assertTrue;
+} forEach [[false, true, "the dev feature off"], [true, false, "Driven Movement off"]];
+[_all] call BCT_cleanup;
+
+bcombat_allow_driven_movement = true;
+[[["seat", "corner", 1, "YELLOW", 40], ["turnLeft", "corner", -1, "YELLOW", 40]]] call _make;
+isNil { { [_x] call BCT_cornerHold; } forEach _lanes; };
+_lanes params ["_seat", "_turn"];
+private _stepping = [{ [_seat get "u"] call bcombat_fnc_step_active }, 12, 0.01] call BCT_waitUntil;
+bcombat_allow_driven_movement = false;
+sleep 0.1;
+private _ended = { params ["_lane"]; private _u = _lane get "u"; [(_lane get "record") getOrDefault ["result", ""], isNil { _u getVariable "bcombat_corner" }, [_u] call bcombat_fnc_step_active, [_u] call bcombat_fnc_corner_down, _u checkAIFeature "MOVE"] };
+[_stepping, "M1 fixture: he is on his way to the corner"] call BCT_assertTrue;
+{ [[_x] call _ended, ["switched off", true, false, false, true], "M1 Driven Movement switched off on the way: " + ([_x] call BCT_cornerState)] call BCT_assertEqual; } forEach _lanes;
+sleep 1.5;
+[vectorMagnitude velocity (_seat get "u") < 0.3, "M1 and he stands"] call BCT_assertTrue;
+bcombat_allow_driven_movement = true;
+isNil { { [_x] call BCT_cornerHold; } forEach _lanes; };
+private _out = [{ ([_turn get "u"] call bcombat_fnc_corner_state) in ["out", "fire"] }, 20, 0.01] call BCT_waitUntil;
+bcombat_allow_driven_movement = false;
+sleep 0.1;
+[_out, "M1 fixture: he comes out"] call BCT_assertTrue;
+[[_turn] call _ended, ["switched off", true, false, false, true], "M1 Driven Movement switched off during a turn: " + ([_turn] call BCT_cornerState)] call BCT_assertEqual;
+bcombat_allow_driven_movement = true;
 [_all] call BCT_cleanup;
 
 // --- M2 ---
@@ -157,9 +188,10 @@ private _free = createHashMap;
 bcombat_fnc_corner_enemies = _enemies;
 [_all select { !isNull _x }] call BCT_cleanup;
 
-_saved params ["_dev", "_detail", "_initiative", "_grenades"];
+_saved params ["_dev", "_detail", "_initiative", "_grenades", "_driven"];
 bcombat_dev_body = _dev;
 bcombat_degradation_distance = _detail;
 bcombat_allow_initiative = _initiative;
 bcombat_allow_grenades = _grenades;
+bcombat_allow_driven_movement = _driven;
 bcombat_player_positions_until = -1;

@@ -20,7 +20,7 @@ private _savedDetail = bcombat_degradation_distance;
 private _savedRadius = bcombat_cover_radius;
 private _savedSmoke = bcombat_allow_smoke_grenades;
 private _savedSteady = bcombat_allow_steady_travel;
-private _savedHop = bcombat_allow_direct_hop;
+private _savedHop = bcombat_allow_driven_movement;
 // The soldiers at the wall decide only when the test asks them: no cover of their own accord meanwhile.
 private _savedOwn = [bcombat_allow_halt_cover, bcombat_allow_contact_cover, bcombat_allow_initiative];
 bcombat_allow_halt_cover = false;
@@ -31,7 +31,7 @@ bcombat_player_positions_until = -1;
 bcombat_cover_radius = [40, 25];
 bcombat_allow_smoke_grenades = false;
 bcombat_allow_steady_travel = false;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 
 BCT_actLines = [];
 private _tap = ["bcombat_actionLine", { BCT_actLines pushBack _this }] call CBA_fnc_addEventHandler;
@@ -323,7 +323,7 @@ BCT_actTrack = nil;
 bcombat_allow_initiative = _savedOwn select 2;
 bcombat_allow_contact_cover = _savedOwn select 1;
 bcombat_allow_halt_cover = _savedOwn select 0;
-bcombat_allow_direct_hop = _savedHop;
+bcombat_allow_driven_movement = _savedHop;
 bcombat_allow_steady_travel = _savedSteady;
 bcombat_allow_smoke_grenades = _savedSmoke;
 bcombat_cover_radius = _savedRadius;

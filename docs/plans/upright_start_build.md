@@ -1,6 +1,6 @@
 # The upright first hop from standing
 
-[What the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · **Built, not played** · 25 December 2026 · Base `5d9d15ae` · Work `claude/body_upright_start`
+[What the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · **Built** 25 December 2026, [adopted](body_adoption.md) after the maintainer watched it: the mod does this by default and the dev switch is gone · Base `5d9d15ae` · Work `claude/body_upright_start`
 
 ## In short
 

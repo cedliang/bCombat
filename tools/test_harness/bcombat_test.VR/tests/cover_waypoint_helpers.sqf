@@ -120,8 +120,8 @@ BCT_routePanel = {
 	params ["_cases", ["_scenario", ""]];
 	private _bench = _scenario != "";
 	private _nextFrame = _scenario == "route_pending";
-	private _settings = [bcombat_allow_direct_hop, bcombat_allow_halt_cover, bcombat_allow_initiative];
-	bcombat_allow_direct_hop = true;
+	private _settings = [bcombat_allow_driven_movement, bcombat_allow_halt_cover, bcombat_allow_initiative];
+	bcombat_allow_driven_movement = true;
 	bcombat_allow_halt_cover = false;
 	bcombat_allow_initiative = false;
 	if (_bench) then { call BCB_beginIsolationCheck; };
@@ -230,7 +230,13 @@ BCT_routePanel = {
 					private _run = [0,0,0] getDir velocity _u;
 					_ahead = [_leg * sin _run, _leg * cos _run, 0];
 				};
-				private _spot = _origin vectorAdd ([[_leg,0,0], _ahead] select _forward);
+				private _aside = [_leg,0,0];
+				// A runner is taken over for cover 90 degrees or more off his run. Right beside him some requests fell short of it.
+				if (!_bench && { _case == "cross" } && { vectorMagnitude velocity _u > 1 }) then {
+					private _run = ([0,0,0] getDir velocity _u) + 105;
+					_aside = [_leg * sin _run, _leg * cos _run, 0];
+				};
+				private _spot = _origin vectorAdd ([_aside, _ahead] select _forward);
 				_spot set [2,0];
 				_u setVariable ["BCT_routePair", _pair];
 				_u setVariable ["BCT_editCase", _case];
@@ -398,7 +404,7 @@ BCT_routePanel = {
 	[_units findIf { !local _x || { !local group _x } || { !alive _x } } < 0, "local groups and units at end"] call BCT_assertTrue;
 	if (_bench) then { [_scenario] call BCB_endIsolationCheck; };
 	[_units] call BCT_cleanup;
-	bcombat_allow_direct_hop = _settings select 0;
+	bcombat_allow_driven_movement = _settings select 0;
 	bcombat_allow_halt_cover = _settings select 1;
 	bcombat_allow_initiative = _settings select 2;
 	_results

@@ -3,7 +3,7 @@
 // ----------------------------------------
 // Fighting from a corner. Behind the end of a wall or the corner of a house a soldier in cover sees nothing and hits
 // nothing. This recognises such a place near him, seats him a fixed distance inside the edge, and lets him come out by a
-// lean or one step, fire a burst and go back, for as long as his cover hold lasts. Dev feature Body
+// lean or one step, fire a burst and go back, for as long as his cover hold lasts. Dev feature Body, and it needs Driven Movement
 // (docs/plans/corner_routine.md, measured in docs/research/step_and_corner.md).
 //
 // The cover hold stays the owner: its STOP and its "move" claim (lib/owner.sqf). Seating and each turn run as a registry
@@ -26,7 +26,9 @@
 //
 // It never fires for him, never aims for him, and knows of the enemy only what he does.
 //
-// Its lean does not ask bcombat_allow_lean. That setting is for the lean of a soldier who looks round his cover (lib/lean.sqf).
+// His steps and leans here are movement that bCombat plays, so they come under Driven Movement
+// (bcombat_allow_driven_movement). With that off there is no routine. Its lean does not ask bcombat_allow_lean. That setting is
+// for the lean of a soldier who looks round his cover (lib/lean.sqf).
 
 // Script variables, no settings: the parts that a benchmark or a playtest may want to tell apart.
 if (isNil "bcombat_corner_routine") then { bcombat_corner_routine = true; };
@@ -36,6 +38,9 @@ if (isNil "bcombat_corner_aim") then { bcombat_corner_aim = false; };
 if (isNil "bcombat_corner_hush") then { bcombat_corner_hush = true; };
 // In RED Arma puts an ATTACK over his STOP and walks him off. His own combat mode to BLUE and back takes it off again.
 if (isNil "bcombat_corner_pulse") then { bcombat_corner_pulse = true; };
+
+// Whether there is a routine at all on this machine.
+bcombat_fnc_corner_allowed = { bcombat_dev_body && { bcombat_allow_driven_movement } && { bcombat_corner_routine } };
 
 // Above every ordinary fire task: an enemy he sees while he is out is what he came out for. Below cover and throws.
 bcombat_task_prio_corner = bcombat_task_prio_hit_return_fire;
@@ -472,7 +477,7 @@ bcombat_fnc_corner_in_view = {
 // are seated on arrival.
 bcombat_fnc_corner_aim = {
 	params ["_unit", "_args"];
-	if (!bcombat_dev_body || { !bcombat_corner_routine } || { !bcombat_corner_aim }) exitWith { _args };
+	if (!(call bcombat_fnc_corner_allowed) || { !bcombat_corner_aim }) exitWith { _args };
 	_args params ["_cover", ["_enemy", objNull], ["_trigger", "direct"]];
 	private _meta = _cover param [3, createHashMap];
 	if (_trigger in ["contact", "position"] || { (_cover param [2, 0]) == 1 } || { _meta isEqualType createHashMap && { "sighting" in _meta } }) exitWith { _args };
@@ -614,7 +619,7 @@ bcombat_fnc_corner_down = {
 // A cover hold has begun (bcombat_fnc_cover_hold_begin).
 bcombat_fnc_corner_consider = {
 	params ["_unit"];
-	if (!bcombat_dev_body || { !bcombat_corner_routine } || { !local _unit }) exitWith {};
+	if (!(call bcombat_fnc_corner_allowed) || { !local _unit }) exitWith {};
 	private _hold = [_unit] call bcombat_fnc_cover_hold;
 	if (_hold isEqualTo []) exitWith {};
 	private _old = _unit getVariable "bcombat_corner";
@@ -949,10 +954,10 @@ bcombat_fnc_corner_tick = {
 	if ("result" in _r) exitWith {};
 	private _unit = _r get "unit";
 	if (isNull _unit || { !alive _unit } || { !local _unit }) exitWith { [_r, "lost"] call bcombat_fnc_corner_end; };
+	if !(call bcombat_fnc_corner_allowed) exitWith { [_r, "switched off"] call bcombat_fnc_corner_end; };
 	private _state = _r get "state";
 	if (_r get "hide") then { [_r, _unit] call bcombat_fnc_corner_guard; };
 	if (time < (_r get "next")) exitWith {};
-	if (!bcombat_dev_body || { !bcombat_corner_routine }) exitWith { [_r, "switched off"] call bcombat_fnc_corner_end; };
 	if !(([_unit] call bcombat_fnc_cover_hold) isEqualRef (_r get "hold")) exitWith { [_r, "hold over"] call bcombat_fnc_corner_end; };
 	[_r, _unit] call bcombat_fnc_corner_sight;
 	if ([_unit] call bcombat_fnc_step_active) then { [_r, _unit] call bcombat_fnc_corner_keep; };

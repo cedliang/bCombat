@@ -48,7 +48,7 @@ private _scenarios = [
 	["volley_20m_far", 14, 4, "Land_Stone_8m_F", [9, -1.2], [0, 19], "volley", createHashMapFromArray [["hop", true]]],
 	["sheltered_fight_burst", 6, 4, "Land_CncWall4_F", [0, -1.2], [0, 39], "burst", createHashMapFromArray [["fight",true]]]
 ];
-private _savedHop = if (isNil "bcombat_allow_direct_hop") then { nil } else { bcombat_allow_direct_hop };
+private _savedHop = if (isNil "bcombat_allow_driven_movement") then { nil } else { bcombat_allow_driven_movement };
 
 {
 	_x params ["_name", "_window", "_trials", "_wallClass", "_unitOff", "_shooterOff", "_stimulus", "_opts"];
@@ -58,7 +58,7 @@ private _savedHop = if (isNil "bcombat_allow_direct_hop") then { nil } else { bc
 	private _volley = _stimulus == "volley";
 	private _fightBurst = _opts getOrDefault ["fight", false];
 	private _order = _opts getOrDefault ["order", []];
-	if (_opts getOrDefault ["hop", false] && { !isNil "_savedHop" }) then { bcombat_allow_direct_hop = true; };
+	if (_opts getOrDefault ["hop", false] && { !isNil "_savedHop" }) then { bcombat_allow_driven_movement = true; };
 
 	if (_live) then { call BCB_beginIsolationCheck; };
 	private _cases = [];
@@ -269,7 +269,7 @@ private _savedHop = if (isNil "bcombat_allow_direct_hop") then { nil } else { bc
 		deleteVehicle _wall;
 	} forEach _cases;
 	if (_live) then { [_name] call BCB_endIsolationCheck; };
-	if (!isNil "_savedHop") then { bcombat_allow_direct_hop = _savedHop; };
+	if (!isNil "_savedHop") then { bcombat_allow_driven_movement = _savedHop; };
 	sleep 0.5;
 } forEach _scenarios;
 

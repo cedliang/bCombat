@@ -1,12 +1,12 @@
 # Fighting from a corner: the driven step and the corner routine
 
-[Roadmap: what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · Built and through its test, 25 December 2026, not watched yet · Base `271fdcd8` · Work `claude/corner_routine`, since then together with the body's line on `claude/body_corner` ([the merged build](#the-merged-build))
+[Roadmap: what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · Built and through its test, 25 December 2026, not watched yet · Base `271fdcd8` · Work `claude/corner_routine`, since then together with the body's line on `claude/body_corner` ([the merged build](#the-merged-build), [after the body's adoption](#after-the-bodys-adoption))
 
 ## Decision and scope
 
 A soldier who holds cover behind the corner of a house sees nothing and hits nothing until his hold runs out, or he stands in the open past it. The outcome wanted: he hides a fixed distance inside the edge, comes out by a lean or one step, fires a burst and goes back, again and again, for as long as bCombat's own hold keeps him there.
 
-Two new parts, both behind the dev feature `bcombat_dev_body`. With it off nothing changes.
+Two new parts, both behind the dev feature `bcombat_dev_body`. With it off nothing changes. Since the [body line was adopted](body_adoption.md) the switch stands for this routine alone, and both parts need **Driven Movement** (`bcombat_allow_driven_movement`, on by default) as well.
 
 - **The step** (`lib/step.sqf`): one short walk, played by script, that ends where it was asked to.
 - **The routine** (`lib/corner.sqf`): recognises a corner near him, seats him there and takes turns out of it.
@@ -69,7 +69,7 @@ The six choices of the research are answered for now by the coordinator on the m
 | `setUnitPosWeak "Middle"` | While seated, under bCombat's stance tag | `AUTO` at the end, if the tag is still the routine's |
 | `setUnitCombatMode` | The pulse, seated and hidden or before and during a step, at most twice a second | In the same call |
 
-**Its lean does not ask the setting for leans.** "Experimental: Native Lean" (`bcombat_allow_lean`, off by default) is for the lean of a soldier who looks round his cover. The routine leans whatever it says.
+**Its lean does not ask the setting for leans.** "Experimental: Native Lean" (`bcombat_allow_lean`, off by default) is for the lean of a soldier who looks round his cover. The routine leans whatever it says. Its lean is movement that bCombat plays, so it comes under **Driven Movement**, as its steps do.
 
 **No feature of his is switched off,** so a lock found on him is always the mission's: it ends what it forbids, and it stays ([The mission's locks](#the-missions-locks)). The first build switched `FIREWEAPON` and `MOVE` off for a time, and a mission's lone lock given meanwhile went when it gave them back.
 
