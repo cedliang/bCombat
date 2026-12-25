@@ -205,7 +205,13 @@ private _pulsed = ["red", "redLeft"] apply { ((_x call _ofName) get "record") ge
 {
 	private _u = (_x call _ofName) get "u";
 	[!([animationState _u] call bcombat_fnc_lean_adjusted), format ["C3 %1: not left in a lean (%2)", _x, animationState _u]] call BCT_assertTrue;
-} forEach ["orderOut", "path", "captive", "release", "cover", "lockMove"];
+} forEach ["orderOut", "path", "release", "cover", "lockMove"];
+// A captive's body is the mission's: no command on it, and he comes out of the lean when he is free.
+private _held = (["captive"] call _of) get "u";
+[((_held getVariable ["bcombat_owner_log", []]) select { (_x select 1) == "lean" && { (_x select 2) in ["restoring", "restored"] } }), [], "C3 captive: no lean command while he is one"] call BCT_assertEqual;
+_held setCaptive false;
+[[{ !([animationState _held] call bcombat_fnc_lean_adjusted) && { (_held getVariable ["bcombat_lean", []]) isEqualTo [] } }, bcombat_features_clock + 3, 0.1] call BCT_waitUntil,
+	format ["C3 captive: free again he is not left in a lean (%1)", animationState _held]] call BCT_assertTrue;
 private _short = ["short"] call _of;
 [(_short get "record") get "result" in ["hold at its cap", "hold over"], "C1 the hold is no longer than it was. " + ([_short] call BCT_cornerState)] call BCT_assertTrue;
 [((_nobody get "record") get "turns") <= 5, "C7 turns that find nobody are few. " + ([_nobody] call BCT_cornerState)] call BCT_assertTrue;

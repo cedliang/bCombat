@@ -1410,6 +1410,7 @@ bcombat_fnc_hop_let_go = {
 			&& { !([_unit] call bcombat_fnc_hop_active) }
 			&& { toLowerANSI (animationState _unit) == _stride }
 			&& { [_unit, true] call bcombat_fnc_hop_may_brake }
+			&& { !([_unit] call bcombat_fnc_body_taken) }
 		) then {
 			_unit playMoveNow (_hop get "stop");
 		};

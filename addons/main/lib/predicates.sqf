@@ -183,6 +183,13 @@ bcombat_fnc_body_claimed = {
 	captive _unit || { !(_unit checkAIFeature "ANIM") }
 };
 
+// True while he is attached to something, as a carried or dragged man is, or Zeus has his body.
+bcombat_fnc_body_taken = {
+	params [["_unit", objNull, [objNull]]];
+
+	!isNull attachedTo _unit || { !isNull (_unit getVariable ["BIS_fnc_moduleRemoteControl_owner", objNull]) }
+};
+
 // True when a soldier is physically and mission-script permitted to reposition.
 bcombat_fnc_can_reposition = {
 	params [["_unit", objNull, [objNull]]];

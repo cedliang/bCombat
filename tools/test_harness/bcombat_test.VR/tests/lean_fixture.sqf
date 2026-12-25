@@ -18,7 +18,8 @@
 //   animLock          a mission animation lock before the decision: no lean, the other choices are compared
 //   animLate          the lock between the decision and its first command: no lean command
 //   animReactive      the lock before return fire: no lean
-//   animMid           the lock while leaned: no command while it lasts, the guard restores once it lifts
+//   animMid           the lock while leaned, and captivity in its place: no command while either lasts, the guard
+//                     restores once he is free
 //   death, down       killed or incapacitated while leaned: the record is released with no command
 //   mission           a mission animation replaces the lean: released, never restored over
 //   attack            an engine ATTACK in place of the STOP: no lean may be held, one entered under the STOP ends
@@ -420,9 +421,15 @@ if (_hc > 0) then {
 	[!(_locked call _neutral) && { (_locked getVariable ["bcombat_lean", []]) isNotEqualTo [] }
 		&& { !("restoring" in (_waited call _phases)) } && { "deferred" in (_waited call _phases) },
 		format ["no lean command under a mission animation lock %1", [animationState _locked, _waited]]] call BCT_assertTrue;
-	_locked enableAI "ANIM";
+	private _captiveAt = time;
+	isNil { _locked setCaptive true; _locked enableAI "ANIM"; };
+	waitUntil { sleep 0.1; time > _captiveAt + bcombat_features_clock + 1.5 };
+	_waited = [_locked, _actedAt] call _leanLog;
+	[(_locked getVariable ["bcombat_lean", []]) isNotEqualTo [] && { !("restoring" in (_waited call _phases)) },
+		format ["no lean command on a captive %1", [animationState _locked, _waited]]] call BCT_assertTrue;
+	_locked setCaptive false;
 	[[{ _locked call _neutral && { (_locked getVariable ["bcombat_lean", []]) isEqualTo [] } }, bcombat_features_clock + 3, 0.1] call BCT_waitUntil,
-		format ["the guard restores once the lock lifts %1", [animationState _locked, [_locked, _actedAt] call _leanLog]]] call BCT_assertTrue;
+		format ["the guard restores once he is free %1", [animationState _locked, [_locked, _actedAt] call _leanLog]]] call BCT_assertTrue;
 	["restored" in (([_locked, _actedAt] call _leanLog) call _phases), format ["the restore was seen %1", [_locked, _actedAt] call _leanLog]] call BCT_assertTrue;
 	("right" call _lane) params ["_u", "_e", "", "", "", "_at"];
 	// Ending the look restores and leaves only the native residual (about 0.17 m right).
