@@ -150,6 +150,8 @@ private _ordered = _cut select 1;
 // M6: who is refused
 // ============================================================================
 private _u6 = _asked get "unit";
+// The others would run along beside him and stand on the spots he is asked about.
+{ deleteVehicle _x; } forEach (_cleanup - [_u6, _askedDown get "unit"]);
 private _veto = [{ false }, []];
 [_u6] call BCT_msRun;
 [_askedDown get "unit"] call BCT_msRun;
@@ -197,34 +199,42 @@ isNil {
 };
 sleep 0.05;
 
-// The ground. The obstacle is placed for where he will stand two frames on.
+// The ground. The obstacle is placed for where he will stand two frames on. In those two frames he can fall into the tactical
+// pace, at which nobody is taken over. Then he is asked again.
 private _fwd = { [sin getDir _u6, cos getDir _u6, 0] };
-private _here = getPosATL _u6;
-private _side = [cos getDir _u6, -(sin getDir _u6), 0];
 private _wall = createVehicle ["Land_CncWall4_F", (_base vectorAdd [-20, 0, 0]), [], 0, "CAN_COLLIDE"];
 private _mate = [west, (_base vectorAdd [-20, 15, 0])] call BCT_spawnUnit;
 _cleanup append [_wall, _mate];
 _mate disableAI "ALL";
-_wall setDir getDir _u6;
-_wall setPosATL (_here vectorAdd ((call _fwd) vectorMultiply 1.9) vectorAdd (_side vectorMultiply 1.0));
-private _goal = _here vectorAdd ((call _fwd) vectorMultiply -4.2) vectorAdd (_side vectorMultiply 4.2);
-_goal set [2, 0];
-sleep 0.03;
-private _shut = [_goal] call _answerAt;
-_wall setPosATL (_base vectorAdd [-20, 0, 0]);
-[_shut, "stop not clear", "M6 a wall where he would slide"] call BCT_assertEqual;
-
-call _settled;
-_here = getPosATL _u6;
-_goal = _here vectorAdd ((call _fwd) vectorMultiply -4.2) vectorAdd (_side vectorMultiply 4.2);
-_goal set [2, 0];
-private _stands = _here vectorAdd ((call _fwd) vectorMultiply 2);
-private _beyond = _goal vectorAdd ((vectorNormalized (_goal vectorDiff _stands)) vectorMultiply 1.15);
-_mate setPosATL _beyond;
-sleep 0.03;
-private _past = [_goal] call _answerAt;
-_mate setPosATL (_base vectorAdd [-20, 15, 0]);
-[_past, "not clear past the spot", "M6 a squadmate behind the spot"] call BCT_assertEqual;
+{
+	_x params ["_label", "_thing", "_place", "_expected"];
+	private _away = getPosATL _thing;
+	private _out = "";
+	for "_try" from 1 to 4 do {
+		call _settled;
+		private _here = getPosATL _u6;
+		private _side = [cos getDir _u6, -(sin getDir _u6), 0];
+		private _goal = _here vectorAdd ((call _fwd) vectorMultiply -4.2) vectorAdd (_side vectorMultiply 4.2);
+		_goal set [2, 0];
+		_thing setDir getDir _u6;
+		_thing setPosATL ([_here, _side, _goal] call _place);
+		sleep 0.03;
+		_out = [_goal] call _answerAt;
+		_thing setPosATL _away;
+		if (_out != "no room to blend") exitWith {};
+	};
+	[_out, _expected, format ["M6 %1", _label]] call BCT_assertEqual;
+} forEach [
+	["a wall where he would slide", _wall, {
+		params ["_here", "_side"];
+		_here vectorAdd ((call _fwd) vectorMultiply 1.9) vectorAdd (_side vectorMultiply 1.0)
+	}, "stop not clear"],
+	["a squadmate behind the spot", _mate, {
+		params ["_here", "", "_goal"];
+		private _stands = _here vectorAdd ((call _fwd) vectorMultiply 2);
+		_goal vectorAdd ((vectorNormalized (_goal vectorDiff _stands)) vectorMultiply 1.15)
+	}, "not clear past the spot"]
+];
 
 private _near = [];
 isNil { _near = [_u6, AGLToASL ((getPosATL _u6) vectorAdd ((call _fwd) vectorMultiply 1.8)), true, []] call bcombat_fnc_hop_stop_ground; };
