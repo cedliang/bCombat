@@ -14,6 +14,13 @@ For [the plan](../../../plans/corner_routine.md). A whole fight says little abou
 - [test_probe_launcher.sqf](test_probe_launcher.sqf), read with [launcher.py](launcher.py) — a soldier with a launcher, or with a rifle only, hidden at a corner when a vehicle comes. Lanes, run like the other tests here.
 - [aimed.py](aimed.py) with [test_probe_aimed.sqf](test_probe_aimed.sqf) — [why the run that was aimed at the corner lost](../../../plans/corner_routine.md#why-the-aimed-run-lost), from fights already held. `aimed.py data` writes the recorded places to `aimed_data.txt`. The probe stands them on the same ground and asks the engine for the lines, without a fight. `aimed.py read` puts its answers and the logs together. The data file goes beside the probe into the harness's `tests` folder and is not committed. It reads the observer's own lines of the [team fight benchmark](../../../../tools/AGENTS.md).
 
+For [the merged build](../../../plans/corner_routine.md#the-merged-build), this routine beside the body's run to cover. Both dev features on. The first three are tests for the harness, copied in like the others here:
+
+- [test_probe_meeting.sqf](test_probe_meeting.sqf), read with [meeting.py](meeting.py) — where he stands at the hold, a second later and at the seat, and what an enemy sees of him on the way, with and without the parts of the run that decide where he stops.
+- [test_probe_unled.sqf](test_probe_unled.sqf) — what the routine does while the squad has no leader, whether a step works under the speed cap of that hold, and the kneel against the rule that lays a holder down.
+- [test_probe_step_order.sqf](test_probe_step_order.sqf) — a `doMove` or a `moveTo` in the middle of a step, in every part of it: is it carried out?
+- [held.sqf](held.sqf), read with [held.py](held.py) — every hold of a fight: how he came there, whether the routine found a corner, how he stood, with and without a leader. Put at the end of `corner.sqf`, only looks.
+
 ```sh
 cat docs/research/probes/corner_routine/arms.sqf >> addons/main/lib/corner.sqf
 S=close_free_24v24,close_attack_24v24,broken_ground_24v24

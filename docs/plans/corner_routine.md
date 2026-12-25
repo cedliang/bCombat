@@ -1,6 +1,6 @@
 # Fighting from a corner: the driven step and the corner routine
 
-[Roadmap: what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · Built and through its test, 25 December 2026, not watched yet · Base `271fdcd8` · Work `claude/corner_routine`
+[Roadmap: what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · Built and through its test, 25 December 2026, not watched yet · Base `271fdcd8` · Work `claude/corner_routine`, since then together with the body's line on `claude/body_corner` ([the merged build](#the-merged-build))
 
 ## Decision and scope
 
@@ -343,6 +343,159 @@ Four things were missing. [Corners against the other enemies he knows of](corner
 - One turn in three finds nobody to fire at. Part of it is Arma's rule of looking again only after a while beyond 50 m, part an enemy in cover himself.
 - What makes a lean go nowhere in front of some objects.
 - Between squads that stand in dense cover without an order it won nothing: 0.42 hits dealt without and 0.35 with it [−0.23, +0.09], and as many taken. With the [corners for other enemies](corner_known_enemies.md) it is 0.35 and 0.48 [−0.05, +0.30].
+
+## The merged build
+
+`claude/body_corner`, 25 December 2026: this routine with the [corners for other enemies](corner_known_enemies.md) (`3d5b5880`) and the body's run to cover (`611c477a`, by then on master). A baseline with both, and a report of how they meet. **No line of the mod had to change for it, and nothing of its behaviour was changed:** `addons/` is, file for file, what git makes of the two branches by itself. Probes: [test_probe_meeting.sqf](../research/probes/corner_routine/test_probe_meeting.sqf), [test_probe_unled.sqf](../research/probes/corner_routine/test_probe_unled.sqf), [test_probe_step_order.sqf](../research/probes/corner_routine/test_probe_step_order.sqf), [held.sqf](../research/probes/corner_routine/held.sqf).
+
+**In short**
+
+- **The two lines fit.** In fights with both switches on, runs to cover, holds, seats and turns are as many as on either branch alone.
+- **No command of the routine reads as somebody else's order,** and an order given in the middle of a step is carried out, wherever in the step it comes.
+- **The walk past the spot takes him 0.4 m deeper, and the routine brings him 1.1 m back.** He stands hidden from the first moment and is seated 0.4 s later. A third of him may show for a tenth of a second on that way.
+- **In a hold without a leader the routine finds its corner and waits** until a leader is named. Half a second later it goes.
+- **While he is seated the kneel wins** over the rule that lays a holder down. Before and after it does not.
+- **With both switches off it fights as master does** ([how that was checked](#with-both-switches-off)).
+
+### What conflicted
+
+No file of the mod. Ten of them were merged by git and read side by side afterwards. More than textual were:
+
+- `tools/action_records.py`, twice. The body's rule for an action opened while the flush runs, and later master's rule for a kind of line the reader does not know, met this line's two kinds `HOLD` and `HTRY`. Both rules stand, and the two kinds are among those it knows. A test now holds the reader's list against the mod's own table of kinds.
+- `docs/research/probes/sight_retest/`: both lines had the same helper file in two places. One stays, the tests'.
+- `tools/test_harness/shard_plan.json`: made again with the tool.
+
+### What it tells the soldier, and who takes it for an order
+
+Since the [order that ends the fire pause](fire_pause_ownership.md#an-order-ends-the-pause), each `doMove`, `doFollow` and `moveTo` of the mod's own is marked first (`bcombat_fnc_order_own`). The routine and the step give none of these, and no `doStop`, `doTarget`, `doFire`, `doWatch`, `forceSpeed` or `disableAI`.
+
+| Command | Where | Marked? |
+| --- | --- | --- |
+| `setDestination` to the mark, straight, in every frame of a stride, on the walk to the corner, the way out and the way back | `step_path` | Needs none. He is under the STOP of his hold, so the reading is "own". The path does not show in `expectedDestination` (*every one of some 6,000 readings a run says `DoNotPlan`*). If it did, the mark lies within 3 m, which the reading leaves out |
+| `setDestination` `DoNotPlan` on his own place, after a step | `step_path_end` | Needs none: not a plan of his own. Given only while he is under the hold's orders and nobody has sent him |
+| `setUnitCombatMode` to `BLUE` and back, against an ATTACK | `attack_pulse` | Needs none. ATTACK giving way to the hold's STOP is no new order either way |
+| `playMoveNow`, `playMove`, `switchMove`, `playActionNow` for the crouch out of a lean, `setVectorDir`, `setUnitPosWeak`, `setWeaponReloadingTime` | step, lean, kneel, fire hold | Need none: no orders, and the reading looks at none of them |
+| `doFollow` to his leader, after the hold | `task_rejoin`, not the routine's own | Yes, by the body's line |
+
+`bcombat_fnc_step_sent` looks for a `moveTo` of somebody else by comparing `expectedDestination` with what it was when he was sent to the corner. The mod's own `moveTo`s come before that.
+
+**The other way round.** A `doMove` or `moveTo` was given to 96 soldiers in the middle of a step: while he turned, as the stride was asked for, on the stride and at the stop, in the same frame just before and just after the step's own look at him. *96 of 96 carried it out,* 8 to 10 m in 6 s. Once he has fired in a turn the order is known for one, the routine ends within a frame, and he makes no pause to fire under it (`test_corner_orders`). A mission's `forceSpeed 0` ends a turn as "speed lock" and stays. On the walk to the corner it ends the walk, and he is not sent again while it stands.
+
+Two limits, neither from the merge:
+
+- An order on the walk to the corner to a man who has not fired for 10 s is not *known* as new. That is the rule of the fire pause. It ends the routine and is carried out all the same.
+- **A man with his enemy in view who has just fired does not always go.** Without the routine, 11 of 36 stood within half a metre of their place 6 s after a `doMove`, with the speed free, no pause and mostly `MOVE` as the command. Why was not looked into.
+
+### What happens at a corner, in order
+
+Lanes, an enemy 50 m off, the corner of a house or the end of a wall. "Off" is the same build with the two parts that decide where he stops switched off for the soldier: the walk past the spot and the last stride chosen for a hidden stop. 512 lanes in 16 missions, half with a cover of his own choice, half sent to a spot 0.35 to 0.95 m inside the edge.
+
+**With covers of his own choice neither part ever acts.** They are 1.5 and 2.5 m inside the edge here, and the parts are for a spot whose last 0.9 m lie open. Of 81 holds with the parts and 83 without, one showed something of him, and on and off do not differ. In fights the parts are rare too: 9 of 272 walks that held and 38 of 1,711 runs.
+
+**Sent to a spot near the edge,** medians (tenth to ninetieth of a hundred in brackets):
+
+| | Walk, on | Walk, off | Run, on | Run, off |
+| --- | ---: | ---: | ---: | ---: |
+| Holds | 75 | 59 | 80 | 80 |
+| of these with the goal past the spot, or a stride more | 75 | | 2 | |
+| 1. Metres inside the edge at the hold | 0.64 (0.16 to 0.80) | 0.38 (0.04 to 0.61) | 0.41 | 0.41 |
+| something of him in view | **1** | **9** | 0 | 1 |
+| both shoulders hidden | 64 | 38 | 78 | 78 |
+| 2. Metres inside the edge a second later | 1.39 (0.80 to 2.00) | 0.98 (0.49 to 1.37) | 0.41 | 0.41 |
+| 3. The routine finds its corner from there | 75 | 59 | 80 | 80 |
+| 4. It sends him, s after the hold | 0.66 | 0.68 | 0.40 | 0.40 |
+| metres to go | **1.08** | **0.68** | 0.45 | 0.45 |
+| 5. Seated, s after the hold | **3.35** (2.76 to 4.34) | **2.96** (2.56 to 3.49) | 2.06 | 2.12 |
+| men seated | 75 | 54 | 80 | 80 |
+| Hidden at the hold and seen on the way to the seat | 13 | 6 | 3 | 3 |
+| for how many seconds, a third of him | 0.13 | 0.10 | 0.40 | 0.33 |
+| In view a second after the hold and hidden when seated | 1 | 0 | 5 | 3 |
+| Seen when seated | 0 | 0 | 0 | 0 |
+
+- **He is stopped hidden and then walked towards the edge, never into view.** The seat is 0.35 to 0.4 m inside the edge. The walk past the spot leaves him a metre farther in. So the routine undoes half of what the walk did, 0.4 m more of it than before, and takes 0.4 s for that.
+- **What shows on the way** is one of three points of the body, for a tenth of a second, in 13 of 75.
+- **The routine finds its corner from every place** either way: 294 of 294, and 163 of 164 with a cover of his own choice.
+- **Nothing in this asks for a change now.** If it is ever taken further, the cheap answer is on the routine's side: a man who is hidden a metre inside the edge need not go to the seat before he has a reason to come out. That is what "watch" already does for a turn that is not worth taking.
+
+### A hold without a leader
+
+**Today it looks and waits.** The claim reads STOP, so the hold counts as his own (`cover_owns_stop`, `cover_at_hold`). The routine asks for a corner at once and finds it in 0.1 to 0.3 s. Then the gate for a look out of cover (`bcombat_fnc_raise_in_cover_free`) wants `currentCommand` to be STOP or ATTACK, and his is still "" or MOVE: "not permitted", every half second. In 24 of 24 lanes he stayed where he was, for 3 to 25 s. Once Arma named a leader, he was sent 0.1 to 0.6 s later, seated 1.7 s after that, and came out: the hold goes on as an ordinary one, and the routine with it.
+
+**One exception:** if an ATTACK of Arma's lies over him while nobody leads, the gate is open and he goes. In 24 fights with 57 holds begun without a leader, 488 s under the lock, that was 4 men, for 3 s in all. Nothing went wrong with them.
+
+**What it would take** (not built, for after the baseline):
+
+1. *The gate and the step's list of commands* accept the command he has while the lock stands and nobody has ordered him (`cover_locked` with `cover_lock_free`), in `raise_in_cover_free` and `corner_commands`. This is the whole of what stops him.
+2. *The step needs nothing.* 32 of 32 steps to the corner under the lock arrived with its speed cap of 0.01 left on, in 1.7 s by the median, no slower than the 32 with the cap off for the step. The cap does not bind an animation that is played.
+3. *The lock's own watch* measures the hold from its place, and a seat within 3 m stays inside it. He keeps it by the same rule as under a STOP.
+4. *An ATTACK on the way:* the pulse works through his own combat mode, and that reaches him without a leader (4 of 4). The group's does not: `setCombatMode` given to a squad whose leader is dead left its men as they were.
+5. *A leader named in the middle of a turn:* the lock then gives its STOP and carries on. The step allows STOP. Wants a test.
+6. *What ends it:* a new order is read against the last command under the lock (`lockOrder`), which a step does not change, because its path does not show.
+
+### The kneel, and the rule that lays a holder down
+
+A man under fire who decides to stay takes the highest posture his cover hides, behind a low barrier prone ([found by the body's line](leaderless_cover.md#can-the-silent-men-see)). Where the two meet:
+
+- **From the moment he is sent to the corner until the routine lets go of him, the kneel wins.** `bcombat_fnc_stance_set` asks for the routine before it comes to that rule. In 24 lanes with the rule told to lay him down all the time, he knelt from the seat to the end of the hold, on every turn and between turns. In 3 of them he was still prone for the first 0.4 s, while he got up.
+- **Before that and after it the rule wins.** While the routine looks and waits he may be laid down, as in any hold. Sent to his corner he gets up first, for up to 5 s. The same men lay down as soon as the hold reached its cap.
+- **In fights** seated men knelt 99% of 8,345 s. 9 of 474 were told to lie down while seated, and 14 s of theirs were spent so, kneeling for the most part. The others of the same holds, not seated, knelt or stood 87% of the time, and lay 78% of the time while told to.
+- **Behind a low barrier they do not meet at all.** The routine wants a face that hides a kneeling man up to 1.1 m, and finds no corner there. The silent prone men of the ordinary hold are not its men.
+
+### With both switches off
+
+Then the build has to play as master does. Three things say so:
+
+- **Reading.** Every place where this branch touches a file that master has was read. The code behind it asks for its switch first, or for a record that only the switched-on code makes. Two things are left that run with the switches off, and neither decides anything: the rules for a look out of cover are now two functions with the same conditions, and a look that is over writes a line to the decision log.
+- **Tests.** The suite runs with both switches off unless a test turns one on. Master's 117 tests are all in it and pass, 116 of them unchanged. `test_settings_init` alone was changed: it counts one setting more. `test_corner_moment` M1 and `test_blind_hold` C0 hold that with the switch off there is no record, no step and no lock, and that a hold ends on his own knowledge.
+- **Fights.** 12 of master `982c8bca` and 12 of this build, 24 against 24 in the six scenes below, shipped settings (run `ab1-cda5634d098b`). Runs to cover that hold: 84.4 a fight on master and 85.2 here, singly 44 to 111 and 42 to 124. Seconds to the hold 4.4 and 4.6. No soldier was sent to a corner and none made a turn. *So few fights would not show a small difference. The reading and the tests are what counts.*
+
+### Checks
+
+- The first full suite, with a Headless Client, on `6072b8dd`: 127 of 127, no script error, `test_hc_locality` passed.
+- The lanes and fights above ran on that revision or on the merge before it, whose `addons/` are the same.
+- **Ten times over, as the suite runs them** (a server without a client, 30 frames a second): `test_corner`, `test_corner_find`, `test_corner_guard`, `test_corner_moment`, `test_corner_orders`, `test_corner_others`, `test_step`, `test_leaderless_cover`, `test_walk_arrival`, `test_moving_start`, `test_upright_start`, `test_screened_stop` 10 of 10 each. `test_body_orders` and `test_leaderless_motion` 9 of 10. `test_hc_corner`, with a client, 10 of 10.
+- `test_corner_orders` is new: nothing the routine does reads as an order in YELLOW and RED, orders on the way out, while out and on the way back, the return to the leader, a speed of 0.
+
+**Some tests of the body's line fail now and then, on its own build as on this one.** Each was run many times on both builds. "Own build" is `611c477a` or master `982c8bca`, whose `addons/` are the same.
+
+| Test, and what fails in it | Own build | Merged |
+| --- | ---: | ---: |
+| `test_body_orders` O1, 30 frames a second: he is not running steadily when the pause to fire is to begin | 2 of 60 | 3 of 70 |
+| `test_leaderless_motion` L1, 30 frames a second: the hold was not noted yet when the test looked | 2 of 20 | 1 of 30 |
+| `test_leaderless_cover` with a client, some 900 frames a second | 7 of 115 | 14 of 140 |
+| `test_screened_stop` with a client | 9 of 15 | 20 of 20 |
+| `test_upright_start` with a client | 7 of 15 | 8 of 20 |
+| `test_leaderless_motion` with a client | 7 of 15 | 10 of 20 |
+
+- The last three fail alike on both builds, all but two of the 61 times: a soldier who should stand ready stays in one of Arma's idle poses, so the test never gives him his cover. The suite does not run these three with a client. `test_screened_stop` fails more often on the merged build, 39 of 240 soldiers against 16 of 180. *The difference is there in its first group already, 14 of 120 against 4 of 90, before anybody has held a cover and the routine could have done anything.* It is taken for chance.
+- `test_leaderless_cover` was watched closely in 60 missions of each build: 6 failed on master's and 5 on the merged one. Nine of these were lane K. *Its enemy throws a hand grenade, although the test took his weapon from him, and the soldier runs from it.* In lane D the leader sometimes falls while the soldier is still getting up. His order to walk then still shows and he walks another way, on master's build too. The eleventh was once, in lane A, on master's.
+- **So none of it comes from the merge.** The fixtures were left as they are, because they are the other line's.
+
+**The funnel in fights,** a fight of 24 against 24, both switches on, the mean of six scenes and the least and most of single fights. The branches alone are fresh runs in the same scenes with the same switches. *Too few fights to compare outcomes, and none are given.* Runs `ab1-f040b0ad04aa`, `ab1-89f3474e5bc8` and `ab1-fb5c1ef3b366`.
+
+| A fight | Merged, 36 | Body alone `611c477a`, 12 | Corner alone `3d5b5880`, 12 |
+| --- | ---: | ---: | ---: |
+| Runs to cover asked for | 112.4 (64 to 156) | 110.7 (58 to 154) | 114.0 (60 to 146) |
+| set off | 108.4 | 108.2 | 111.5 |
+| arrived | 87.3 | 87.5 | 89.2 |
+| **hold** | **82.8** (44 to 122) | **82.9** (40 to 117) | 84.4 (45 to 111) |
+| s from asking to the hold | 4.6 | 4.6 | 4.7 |
+| Sent to a corner | 23.1 (6 to 41) | | 22.7 (9 to 35) |
+| **seated** | **21.9** | | **21.6** |
+| s from being sent | 1.9 | | 1.9 |
+| **Turns** | **26.6** (8 to 51) | | **28.9** (8 to 41) |
+| came out | 21.1 | | 23.1 |
+| **with a round** | **9.7** (2 to 22) | | **11.4** (3 to 25) |
+
+No script error in 60 fights. The body's line alone has no routine for a corner, so its lower rows are empty.
+
+### What is open
+
+- **The order that a firing man does not take up at once** (above) belongs to neither line and stays unexplained.
+- **Nobody has watched the merged build.** Whether the way back from behind the spot to the seat looks sensible is the thing to watch.
+- **Unsteady cases in four tests of the body's line** (above). Lanes K and D of `test_leaderless_cover` and O1 of `test_body_orders` want a better fixture.
+- **The body's two stopping parts are rare in fights,** two in a hundred runs and three in a hundred walks. Whether they pay there cannot be seen from fights of this size.
+- **For the maintainer, later:** should the routine run in a hold without a leader? It is one gate and a list of commands. *Recommended: yes, after the baseline has been watched,* because the holds are long (13.5 s by the median, the longest 52 s) and he mostly kneels there anyway. It touches about three holds in a hundred, 57 of 2,104 in the 24 fights.
 
 ## Next action
 
