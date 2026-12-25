@@ -353,13 +353,15 @@ BCT_routePanel = {
 		private _pair = _pairs select _forEachIndex;
 		private _partnerStarts = 0;
 		private _partnerClean = true;
+		private _partnerLog = [];
 		if (_case in BCT_routeDuos) then {
 			{
 				private _partner = _x select 1 select 1;
 				if (([_partner,"moving"] call BCT_ownerEntries) isNotEqualTo []) then { _partnerStarts = _partnerStarts + 1; };
+				_partnerLog pushBack (([_partner] call BCT_ownerEntries) apply { [(_x select 0) toFixed 2, _x select 2, _x select 4, _x select 5] });
 				if !([_partner] call BCT_routeClean) then { _partnerClean = false; };
 			} forEach _pair;
-			if (_case == "duoCover") then { [_partnerStarts, 2, "both partners moved to cover"] call BCT_assertEqual; };
+			if (_case == "duoCover") then { [_partnerStarts, 2, format ["both partners moved to cover (%1)", _partnerLog]] call BCT_assertEqual; };
 		};
 		private _outcomes = _pair apply {
 			_x params ["_actor", "_team", "_point", "", "_turn", "_from"];
