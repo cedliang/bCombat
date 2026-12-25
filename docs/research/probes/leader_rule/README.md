@@ -1,14 +1,16 @@
 # A follower's direct run while his leader runs to cover
 
-Findings and recommendation: [the record](../../../plans/leader_rule.md). Load the [testing skill](../../../../.agents/skills/bcombat-testing/SKILL.md) first. Every run takes its turn in the [host's queue](../../../../.agents/skills/arma-queue/SKILL.md). Raw logs stay in `.hemttout/`. Nothing under `addons/` is changed by a probe.
+Findings and decision: [the record](../../../plans/leader_rule.md). The rule was loosened on 26 December, so what is called the prototype here is the mod's default now. Load the [testing skill](../../../../.agents/skills/bcombat-testing/SKILL.md) first. Every run takes its turn in the [host's queue](../../../../.agents/skills/arma-queue/SKILL.md). Raw logs stay in `.hemttout/`. Nothing under `addons/` is changed by a probe.
 
 | Files | Question | Build |
 | --- | --- | --- |
 | [orders.sqf](orders.sqf), [orders.py](orders.py), [orders.sh](orders.sh) | What does a follower's plan show when his leader leaves for cover, and what when a real order comes in the same moment? Which check tells them apart? | `982c8bca` (master) |
-| [pairs.sqf](pairs.sqf), [pairs.py](pairs.py), [pairs.sh](pairs.sh) | The pair trials of the [cover policy study](../../cover_policy.md): do both men reach shelter, how soon, and what becomes of them afterwards? | `b44476a9`, and `a86cdf2b` for the waypoint edit |
+| [pairs.sqf](pairs.sqf), [pairs.py](pairs.py), [pairs.sh](pairs.sh) | The pair trials of the [cover policy study](../../cover_policy.md): do both men reach shelter, how soon, and what becomes of them afterwards? | `b44476a9`, `a86cdf2b` for the waypoint edit, `b9ae6aea` for the orders again |
 | [ambush_arms.sqf](ambush_arms.sqf), [ambush_arms.py](ambush_arms.py) | The ambush of a walking squad, rule and prototype side by side in every mission | `bb602edb` |
 
 The first two use the lane runner of the [moving start](../moving_start/README.md), the third its fight.
+
+**On a build since the [adoption of the body line](../../../plans/body_adoption.md)** the scripts run as they are. `LR_dev` and `bcombat_dev_body` then set a name that nothing reads. On the builds before it they are needed.
 
 ## Orders
 
@@ -25,7 +27,7 @@ python3 -I docs/research/probes/leader_rule/orders.py OUT/*/*.rpt
 
 ## Pair trials
 
-Three arms: `rule` is master, `own` the prototype, `bare` the rule taken out with nothing in its place. The arm `bare` compiles `task.sqf` once more without the line of the rule, and the mission fails if the line is not found.
+Three arms: `rule` is master as it was (`bcombat_cover_behind_leader` false), `own` the prototype (true), `bare` the rule taken out with nothing in its place. The arm `bare` compiles `task.sqf` once more without the line of the rule, and the mission fails if the line is not found.
 
 ```sh
 sh docs/research/probes/leader_rule/pairs.sh b44476a9 OUT
@@ -38,6 +40,8 @@ python3 -I docs/research/probes/leader_rule/pairs.py OUT
 python3 docs/research/probes/moving_start/start/run.py docs/research/probes/leader_rule/pairs.sqf 1 --fps 60 --ref a86cdf2b \
   --set "LR_arm='own';LR_dev=true;LR_scene='march';LR_size=2;LR_event='waypoint';" --out OUT/waypoint-own
 ```
+
+The 16 missions with an order were run again on the merged build, `b9ae6aea`, one for each order, arm and frame rate: the inner loop over `event` in [pairs.sh](pairs.sh). All 16 passed.
 
 ## Ambush
 

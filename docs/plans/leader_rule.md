@@ -2,19 +2,21 @@
 
 [Decision roadmap](../decision_roadmap.md) · [Where the rule comes from](moving_start_build.md#why-a-man-whose-leader-runs-to-cover-gets-no-first-hop) · [Probes](../research/probes/leader_rule/README.md)
 
-**Status:** the rule is loosened on `claude/leader_rule`, [on the maintainer's word](#adopted-26-december), and on by default (script variable `bcombat_cover_behind_leader`). Not merged into `master`. **The work was [paused on 26 December](#where-the-work-stopped-26-december):** the panel on the merged build is still to run and this record is not finished. The sections before *Adopted* are the investigation as it was delivered from `982c8bca`.
+**Status:** the rule is loosened on `claude/leader_rule`, [on the maintainer's word](#adopted-26-december), and on by default (script variable `bcombat_cover_behind_leader`). Not merged into `master`. Sections 1 to 3 are the investigation that led to it, on `982c8bca`.
 
-**The rule:** bCombat can steer a soldier's first metres to cover itself (a *direct run*, in the code a *hop*). A follower whose leader is running to cover at that moment does not get one. He gets an ordinary `doMove` and walks first.
+**The rule, as it was:** bCombat can steer a soldier's first metres to cover itself (a *direct run*, in the code a *hop*). A follower whose leader is running to cover at that moment did not get one. He got an ordinary `doMove` and walked first.
 
 ## In short
 
-- **Recommendation: loosen it under named conditions.** The follower gets a `doMove` of his own to the spot in the frame his direct run starts, and the run is given up as soon as his plan is no longer that one. Without both, leave the rule.
+- **Now he runs at once.** He gets a `doMove` of his own to the spot in the frame his direct run starts, and the run is given up as soon as his plan is no longer that one. It takes both. In the text below this is *the prototype*.
 - **The change of plan cannot be told safely from an order.** The order reading that came with the order repair never mistakes it, but it misses 425 of 814 real orders. The `doMove` gets round the question: a man with a plan of his own keeps it when his leader leaves.
 - **With the `doMove`, neither mistake was seen.** The leader's leaving was taken for an order in 0 of 380 runs. Of 811 real orders to the man or to all his squad, 0 were missed.
-- **One kind of order it does not see:** an edit of the squad's waypoint during the run, 144 of 144 missed. The walk of today does not see it either, and afterwards he follows the edited route in both cases. *Whoever counts such an edit as an order the man must obey at once should leave the rule, and look at the walk too.*
+- **One kind of order it does not see:** an edit of the squad's waypoint during the run, 144 of 144 missed. The walk does not see it either, and afterwards he follows the edited route in both cases. The maintainer accepts it.
 - **What it wins:** in the pair trials on a waypoint followers are 2 m nearer after 1.1 to 1.4 s instead of 2.1 to 2.2 s, and sheltered 1.1 to 1.2 s sooner. Both men reached shelter in 288 of 288 squads. In the ambush, 2 m nearer 0.8 s sooner [0.58 to 1.09].
 - **What it does not show:** fewer hits. In the ambush 1.54 against 1.83 in 20 s, −0.29 [−0.75 to +0.16]. Every guard of that panel was undecided, none on the bad side.
-- **What it costs:** a man on a direct run lets go of it later after an order. At 30 frames a second it took up to 0.9 s, on a walk up to 0.43 s.
+- **What it costs:** a man on a direct run lets go of it later after an order, mostly by nothing, in 16 of 87 runs by more than half a second and at worst 0.9 s. A walk takes up to 0.4 s. [In one place](#what-the-default-costs).
+- **On the merged build** a panel of squads on the move shows no harm by the measure named beforehand. [Results](#the-panel-on-the-merged-build).
+- **A known gap does not get wider:** an ordinary first direct run does not see `doFollow` until it ends. A run behind the leader does. [Sizes](#a-gap-in-every-first-direct-run).
 
 ## 1. Can the plan change be told from an order?
 
@@ -151,17 +153,6 @@ With the variable off none of these is reached.
 - **On by default.** `bcombat_cover_behind_leader` is a script variable set to true, with no setting and no dev switch. Set to false it brings the rule back, for benchmarks. With **Driven Movement** off he walks, as everybody does.
 - **On the adopted body line.** The branch is merged with master `4f407737` ([adoption](body_adoption.md)). The probes above ran with the parts of that line switched on, before the merge.
 
-### Where the work stopped, 26 December
-
-Paused for a restart of the session, not for a finding.
-
-- **Merged and changed.** `e8548c97` merges master `4f407737`. `2bb1d0df` turns `bcombat_cover_behind_leader` on by default, with no dev switch. `365b3caf` holds the question for the panel, `b9ae6aea` the changelog, the features text, command ownership and the older records.
-- **Finished on `b9ae6aea`:** `hemtt` build, self-test, the eight `tools/test_*.py`, and the full suite with a client: 120 of 120, no script error, `test_hc_locality` passed.
-- **Finished on `2bb1d0df`,** same code: ten times each `test_cover_followers`, `test_cover_behind_leader`, `test_c3_hop_guards`, `test_fire_pause_ownership`, `test_cover_launch`, `test_cover_launch_waypoints`, `test_moving_start`, and `test_hc_cover_convention` with a client. 10 of 10 each.
-- **Cut off:** the panel described below, `1f37d2fa` (run `ab1-74e9f67a9ba3`), part way through its only block. No figure of it was read. *It does not count as the one panel. Run it again whole and keep nothing of this one.*
-- **Not begun:** the trials with a mission's order 0.3 s after the shots (`pairs.sqf`, `move`, `stop`, `squad`, `follow`, rule and own, 60 and 30 frames a second) again on the merged build. The figures for late obedience in this record are from before the merge.
-- **Still to write:** what the default costs, in one place. The size of the [gap](#a-gap-in-every-first-direct-run) with the rule loosened: by the figures above it does not get wider, since a run behind the leader has its own `doMove` and missed `doFollow` in 0 of 48. The parts of this record and of the [probes' README](../research/probes/leader_rule/README.md) that still speak of the dev switch or an adoption to come. `test_leaderless_motion` is now master's version, not the wait described under `tools/`.
-
 ### Before the panel on the merged build
 
 *Written and committed before its first run.*
@@ -172,16 +163,44 @@ Paused for a restart of the session, not for a finding.
 
 **What counts as harm.** In `travel_ambush` the share of runs to cover that got there (`made`), with its 95% interval wholly below zero and the mean change beyond 0.024, the floor of that measure in the adoption's record. Seconds standing still (`still`), long stops (`stops`) and the squad's route are shown beside it and decide nothing. One panel, no second one. Damage is off in this scene, so it says nothing about hits.
 
-## What was listed for an adoption
+### The panel on the merged build
 
-1. Set `bcombat_cover_behind_leader` to true inside the dev feature, or drop the variable, and play it with the body line.
-2. Add the `doMove` at the start of the run to [command ownership](../command_ownership.md).
-3. Run the usual 24 against 24 comparison only as a check for harm.
-4. The corner line changes the same task. `_runHop` and `bcombat_fnc_hop_order_replaced` are where the two would meet.
+Panel `a0fed5c6` (`ab1-e2f72f70add4`), `4f407737` against `b9ae6aea`, 20 missions a side, every mission passed, no script error. A first start (`1f37d2fa`) was cut off when the session was restarted. No figure of it was read or kept.
+
+| `travel_ambush`, 40 squads a side | Master | Head | Difference, 95% |
+| --- | ---: | ---: | --- |
+| **Runs to cover that got there, share** | 0.937 | 0.951 | **+0.014 [−0.030, +0.058]** |
+| Standing still, share of the way | 0.315 | 0.303 | −0.012 [−0.032, +0.009] |
+| Stops of 2.5 s or more, a squad | 0.33 | 0.15 | −0.18 [−0.49, +0.14] |
+| Squads with their waypoints as placed | 40 of 40 | 40 of 40 | |
+
+- **No harm by the measure named beforehand.** The interval holds zero, so no gain is shown either. It does not exclude a loss of up to 0.03, slightly more than the floor.
+- **The four scenes without such a leader** show differences near zero, as they should. One of their sixteen intervals leaves out zero: `travel_known` arrives 0.04 s sooner.
+- **How much of the scene the change touches,** counted afterwards in a throwaway copy that logs it, two sets of ten missions with both sides on `b9ae6aea`: 40 runs behind a leader in 40 squads, among 453 runs to cover. That is 9%, so the panel can only see a large effect on them. What became of the runs was logged in the second set: 18 of 19 held their cover. The last was let go as "order replaced" while walking the last 2 m, after his direct run had ended.
+
+### What the default costs
+
+**A real order is obeyed later.** Repeated on the merged build (`b9ae6aea`): a mission's order 0.3 s after the shots, on a waypoint, 24 followers for each of `doMove` away, `doStop`, `doMove` to both and `doFollow`, in each arm. bCombat let go of every man in both arms.
+
+| | Walks, rule | Direct runs behind the leader |
+| --- | ---: | ---: |
+| Followers | 96 | 87 (the other 9 walked) |
+| The check saw the order after, at most | not logged | 0.26 s |
+| Let go at 60 frames a second: median, slowest | 0.10, 0.26 s | 0.10, **0.83 s** |
+| Let go at 30: median, slowest | 0.20, 0.40 s | 0.23, **0.93 s** |
+| Later than 0.5 s | 0 of 96 | 16 of 87: 3 of 41 at 60, 13 of 46 at 30 |
+| Farthest he went in 2 s after a `doStop` | 0.1 m | 1.3 m |
+
+- **Against the first trials** the slowest at 60 frames went from 0.46 to 0.83 s. The late ones are spread over all four orders. The order is seen in time. What takes long is the brake of a direct run, up to 0.75 s (`bcombat_hop_brake_max`), before the task lets go. It is the same for every direct run.
+- **Why more of them are late at 60 than before was not looked into.**
+
+**In a fight** nothing is shown to be lost, and hits are undecided. The [ambush panel](#the-ambush-panel), before the merge: followers hit −0.29 [−0.75, +0.16], leaders −0.05 [−0.63, +0.56], men lost a squad +0.06 [−0.06, +0.17]. For that he is 2 m nearer 0.80 s sooner [0.58 to 1.09].
+
+**Whom it touches:** 2% of first orders in 24 against 24, 1.75 men a fight. In an ambush of a squad on the move about one man a squad.
 
 ## A gap in every first direct run
 
-Found with the same probe, on master, and not changed here. When the leader *stays*, master's guard sees an order that sets a plan of its own, but not one that sends the man back to his squad, because Arma plans nothing while MOVE is off. The run goes on to the cover, and only there is the order noticed.
+Found with the same probe, on master, and not changed here. It concerns the ordinary first direct run, of a man whose leader does *not* run to cover. There the guard sees an order that sets a plan of its own, but not one that sends the man back to his squad, because Arma plans nothing while MOVE is off. The run goes on to the cover, and only there is the order noticed.
 
 | Order during an ordinary first run | On a waypoint | Halted |
 | --- | ---: | ---: |
@@ -189,20 +208,28 @@ Found with the same probe, on master, and not changed here. When the leader *sta
 | `doStop`, then `doFollow` | 24 of 24 | 24 of 24 |
 | `doMove` to the whole squad | 24 of 24 | 0 of 24 |
 
+**With the rule loosened it does not get wider.**
+
+- **The men it adds do not fall into it.** They have a plan of their own, and a `doFollow` ends that plan. Missed in 0 of 48 on a waypoint and 0 of 48 halted. On the merged build 21 of 21 were seen, and `test_cover_behind_leader` holds it (`follow`). On the walk they had before it was seen too.
+- **The men in it are the same as before:** every other first direct run. In `travel_ambush` those are at most 418 of 458 direct runs. The 418 also hold later runs of the same men, which have their own `doMove`.
+- **How long it lasts:** until the run ends. In the logs of that scene runs of 8 to 20 m took 3 to 7 s from the request to the hold. A run can be up to 60 m long. The same check serves it, by reading. It was not tried on one.
+
 The same `doMove` at the start would close it for every first direct run. That is a wider change than this one: it touches all first runs, not 2% of them. *A separate decision. Not tried.*
+
+**A second reason to look at it, seen in passing:** in the second set of logged missions above, 6 first direct runs that did not start behind a leader ended as "order replaced", though the scene gives no order. The likely cause is a leader who leaves *after* his follower has begun. That was not checked. Master has the same code there.
 
 A second, smaller one: when `hop_start` checks a stale route again it drops the plan's `"screen"` entry, so such a run lacks its last step behind the cover. Read in the code, not measured.
 
 ## What the branch changes under `tools/`
 
 - **`run_tests.py`:** two weights, for the new test and for `test_cover_followers`, which now runs twice as long.
-- **`shard_plan.json`:** written anew by `shard-plan --write`, because the self-test refuses a plan without the new test. The plan is shared out by weight, so many other tests changed their mission.
-- **`test_fire_pause_ownership`: one wait added.** The new plan moved this test from a server at 30 frames a second to one with a client, which runs at about 930. There it failed in the first full suite and then in 30 of 40 repeats together with its neighbours. **It is neither the prototype nor the branch:** master `982c8bca` with the same missions failed 35 of 40. Alone it passed 20 of 20.
+- **`shard_plan.json`:** written anew by `shard-plan --write` after the merge, because the self-test refuses a plan without the new test.
+- **`test_fire_pause_ownership`: one wait added,** before the merge. Master has since kept the test off missions with a client (`HC_NEVER`), and the wait stays. The new plan had moved this test from a server at 30 frames a second to one with a client, which runs at about 930. There it failed in the first full suite and then in 30 of 40 repeats together with its neighbours. **It is neither the prototype nor the branch:** master `982c8bca` with the same missions failed 35 of 40. Alone it passed 20 of 20.
   - *The cause:* Arma plans a `doMove` some 10 to 20 ms after it was given. At 930 frames a second the test begins its next engagement 1 to 2 ms after the order. `bcombat_fnc_order_reading` cannot yet say where the order leads, so the fire task takes its pause and gives it up at its next look, 0.1 s later. The test calls any pause a failure.
   - *The mend:* it waits until the order is planned, which is what "the Move still stands" meant. 40 of 40 passed.
   - *In play* it is a pause of 0.1 s for a man who is ordered away and engages within the same 20 ms. Left as it is.
 
-- **`test_leaderless_motion`: one wait added.** It failed in both full suites of `8c73fabb`, always with "the hold is noted with a STOP". Repeated with three neighbours it failed in 4 of 40 on that revision and in 4 of 40 on master `982c8bca`, so it is *an unsteady test of master*. The man stops 3.5 to 4.9 s after he was asked (12 timed runs on master), and the test could read his log after 3 s. It now waits for the entry. 40 of 40 passed.
+- **`test_leaderless_motion` is master's.** The branch had mended the same unsteadiness with a wait of its own, which was dropped in the merge.
 
 ## Not confirmed
 
@@ -214,15 +241,15 @@ A second, smaller one: when `hop_start` checks a stale route again it drops the 
 
 ## Checks
 
-The code under `addons/` is the same from `a86cdf2b` on. Later commits change tests and documents.
+The code under `addons/` is the same from `2bb1d0df` on. Later commits change texts and records.
 
 | Check | Revision | Result |
 | --- | --- | --- |
-| `hemtt check`, `hemtt build --no-bin`, self-test | `24b7223e` | Clean, passed |
-| The eight `tools/test_*.py` | `8c73fabb`, before its commit | All passed |
-| Full suite with a client | `24b7223e` | **118 of 118, no script error, `test_hc_locality` passed** |
-| The same | `a86cdf2b` | 117 of 118: `test_fire_pause_ownership`, see above |
-| The same, twice | `8c73fabb` | 117 of 118 each time: `test_leaderless_motion`, see above |
-| `test_cover_behind_leader`, `test_cover_followers`, `test_c3_hop_guards`, ten times each | `a86cdf2b` | 10 of 10 each |
+| `hemtt check`, `hemtt build --no-bin` | `2bb1d0df` | Clean |
+| Self-test, the eight `tools/test_*.py` | `b9ae6aea` | All passed |
+| Full suite with a client | `b9ae6aea` | **120 of 120, no script error, `test_hc_locality` passed** |
+| `test_cover_followers`, `test_cover_behind_leader`, `test_c3_hop_guards`, `test_fire_pause_ownership`, `test_cover_launch`, `test_cover_launch_waypoints`, `test_moving_start`, and `test_hc_cover_convention` with a client, ten times each | `2bb1d0df` | 10 of 10 each |
 
-**One failure is not explained:** `test_initiative_guards` failed once in 40 repeats beside the mended leaderless test: under a `HOLD` waypoint the soldier fired suppressively on his own initiative. It is the only failure among 233 recorded runs of that test. Another 40 on master `982c8bca` in the same evening all passed. The prototype was off, and the test does not touch what the branch changes.
+Before the merge the full suite had passed 118 of 118 on `24b7223e`.
+
+**One failure from before the merge is not explained:** `test_initiative_guards` failed once in 40 repeats: under a `HOLD` waypoint the soldier fired suppressively on his own initiative. It is the only failure among 233 recorded runs of that test. Another 40 on master `982c8bca` in the same evening all passed. The variable was off, and the test does not touch what the branch changes.
