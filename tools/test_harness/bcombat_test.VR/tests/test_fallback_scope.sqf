@@ -70,7 +70,7 @@ private _squad = {
 };
 
 // Watches the squads for _time s, and up to 45 s while a squad on foot has not fired: Arma now and then takes longer over the
-// first shot, and until then the case has not begun. For each squad [soldiers seen held at forced speed 0, soldiers who
+// first shot, and until then the case has not begun. For each squad [soldiers seen held by a fire pause, soldiers who
 // signalled, shots, soldiers who know of the enemy]. The signal shows only now and then, but whoever may give it has its cooldown written.
 private _watch = {
 	params ["_squads", "_time"];
@@ -84,7 +84,7 @@ private _watch = {
 	while { time < _end || { time < _latest && { _squads findIf _silent >= 0 } } } do {
 		{
 			private _seen = _held select _forEachIndex;
-			{ if (getForcedSpeed _x == 0) then { _seen pushBackUnique _x; }; } forEach _x;
+			{ if (getForcedSpeed _x == bcombat_fire_pause_speed) then { _seen pushBackUnique _x; }; } forEach _x;
 		} forEach _squads;
 		sleep 0.1;
 	};

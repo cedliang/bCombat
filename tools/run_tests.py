@@ -104,6 +104,7 @@ HC_TESTS: tuple[str, ...] = (
     "test_hc_action_records",
     "test_hc_skill_baseline",
     "test_hc_framework_guards",
+    "test_hc_order_ends_pause",
     "test_mp_hearing",
 )
 
@@ -135,6 +136,8 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_t9_suppression": 38.0,
     "test_fire_pause": 31.0,
     "test_fire_pause_ownership": 5.0,
+    "test_order_ends_pause": 28.0,
+    "test_hc_order_ends_pause": 24.0,
     "test_cover_hold": 27.0,
     "test_cover_reassessment": 20.0,
     "test_successive_cover": 14.0,

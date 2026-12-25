@@ -1,6 +1,6 @@
 # Orders to move that are carried out late
 
-25 December 2026 · Arma 2.22.154089, bCombat master `cbab5e64` · [probes](probes/order_delay/README.md) · Complete. No change to the mod.
+25 December 2026 · Arma 2.22.154089, bCombat master `cbab5e64` · [probes](probes/order_delay/README.md) · Complete. No change to the mod here; the [repair](../plans/fire_pause_ownership.md#an-order-ends-the-pause) followed.
 
 Two findings of the [suite study](suite_reliability.md) are sized here against Arma without any mod: a `Move` that waits while the soldier shoots, and a short walk along a wall that never starts.
 
@@ -86,7 +86,7 @@ So the pause doubles the wait of the soldier it meets, and it meets few. In both
 
 ### Proposal
 
-*Not built. It changes play, so it is the maintainer's.*
+*Since built for every soldier and without a switch: [an order ends the pause](../plans/fire_pause_ownership.md#an-order-ends-the-pause).*
 
 When the pause is taken, keep a snapshot of the order and the waypoint, as a voluntary look already does (`bcombat_fnc_order_snapshot`, `bcombat_fnc_order_intact`, the group's waypoint). When the wait loop sees another order, give the speed back once and let the fire task run on with its clock, as it does over a cover stop (`coverTiming`). While that order stands, a new fire task takes no pause.
 

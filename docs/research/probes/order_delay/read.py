@@ -51,10 +51,11 @@ def orders(paths):
         if not row[2]:
             unfired[arm, row[0]] += 1
             continue
-        case, order, _, state, times, shots, before = row
+        case, order, _, state, times, shots, before, *hits = row
         data[arm].append(dict(case=case, order=order, attack=state[5].startswith("ATTACK"), paused=state[1], look=state[2], held=state[3],
                               task=state[0], plan=late(times[0]), one=late(times[1]), three=late(times[2]), fast=late(times[3]),
-                              pause=late(times[4]), shots=shots, before=before))
+                              pause=late(times[4]), shots=shots, before=before,
+                              hits=hits[0] if hits else None))
     print("never fired, so no order:", dict(unfired))
 
     def table(title, keys, pick, field):
@@ -76,11 +77,13 @@ def orders(paths):
           lambda r, k: not r["attack"] and r["case"] != "idle" and states[k](r), "one")
     table("No ATTACK, in a fire pause at the order: the pause ends after", cases[1:],
           lambda r, k: not r["attack"] and r["paused"] and r["case"] == k, "pause")
-    print(f"\nRounds fired between the order and the first metre, mean (no ATTACK)\n{'':26s}" + "".join(f"{arm:>12s}" for arm in arms))
-    for case in cases[1:]:
-        print(f"{case:26s}" + "".join(
-            f"{sum(r['before'] for r in some) / len(some):12.1f}" if (some := [r for r in data[arm] if r["case"] == case and not r["attack"]]) else f"{'-':>12s}"
-            for arm in arms))
+    for field, name in (("before", "Rounds fired"), ("hits", "Rounds that struck the enemy")):
+        print(f"\n{name} between the order and the first metre, mean (no ATTACK)\n{'':26s}" + "".join(f"{arm:>12s}" for arm in arms))
+        for case in cases[1:]:
+            print(f"{case:26s}" + "".join(
+                f"{sum(r[field] for r in some) / len(some):12.1f}"
+                if (some := [r for r in data[arm] if r["case"] == case and not r["attack"] and r[field] is not None]) else f"{'-':>12s}"
+                for arm in arms))
 
 
 def walks(paths):

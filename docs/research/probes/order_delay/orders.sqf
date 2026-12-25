@@ -2,7 +2,8 @@
 // One lane is a west soldier and an invulnerable east rifleman 120 m to the north. Every order is 60 m to the east.
 //
 // FO_params: [copies, window, what if]. "What if" is a diagnosis in the bcombat arm, done in the frame of the order to a soldier
-// whose fire task holds his speed: "pause" gives the speed back and lets the task go on, "task" ends the task. Situations:
+// whose fire task holds his speed: "pause" gives the speed back and lets the task go on, "task" ends the task. "off" switches off
+// the mod's own rule that an order ends the pause (bcombat_order_ends_pause). Situations:
 //   idle    no enemy
 //   fire    he fires at a passive enemy in plain view            mg     the same with an automatic rifleman
 //   duel    the enemy fires at him, in the open                  wall   the same, he stands behind a low wall
@@ -13,7 +14,8 @@
 // In every situation but idle the order falls 0 to 0.6 s after a shot of his own, the first one after a random moment 2 to
 // 9 s from the enemy's appearance. A line per lane: situation, order, whether it was given, his state at that moment, and seconds
 // from the order until his plan is the ordered place, until he has gone 1 m and 3 m and has reached 2 m/s, and until the
-// mod's fire pause (getForcedSpeed 0) ended; -1 for never within the window. Then shots after the order: all, before 1 m.
+// mod's fire pause (a speed limit of 0 or 0.01) ended; -1 for never within the window. Then shots after the order: all, before 1 m;
+// and rounds that struck the enemy before 1 m.
 // [OD LATE] lines hold the first seconds of a soldier slower than 3 s; the engine cuts them at about 1000 characters.
 FO_params params [["_copies", 6], ["_window", 20], ["_whatIf", ""]];
 private _isB = isClass (configFile >> "CfgPatches" >> "bcombat");
@@ -24,7 +26,8 @@ if (_isB) then {
 	OD_led = bcombat_fnc_is_player_led;
 	bcombat_fnc_is_player_led = { params ["_unit"]; (_unit getVariable ["OD_player", false]) || { _this call OD_led } };
 };
-OD_whatIf = _whatIf;
+if (_whatIf == "off") then { bcombat_order_ends_pause = false; };
+OD_whatIf = ["", _whatIf] select (_whatIf in ["pause", "task"]);
 private _orders = ["doMove", "commandMove", "waypoint"];
 if (_isB) then { _orders pushBack "player"; };
 OD_lanes = [];
@@ -46,7 +49,7 @@ OD_lanes = [];
 			_u setDir 0; _u allowDamage false; _u allowFleeing 0; _u setSkill 0.7;
 			_u setVariable ["OD_player", _order == "player"];
 			_g setBehaviour "AWARE"; _g setCombatMode "YELLOW";
-			private _lane = createHashMapFromArray [["case", _case], ["order", _order], ["u", _u], ["at", _at], ["e", objNull], ["shot", -1], ["shots", []], ["lag", random 0.6], ["seen", []]];
+			private _lane = createHashMapFromArray [["case", _case], ["order", _order], ["u", _u], ["at", _at], ["e", objNull], ["shot", -1], ["shots", []], ["hits", []], ["struck", []], ["lag", random 0.6], ["seen", []]];
 			_u setVariable ["OD_lane", _lane];
 			_u addEventHandler ["Fired", {
 				params ["_u"];
@@ -75,6 +78,13 @@ sleep 6;
 		if (_case in ["duel", "wall"]) then { (group _e) setCombatMode "RED"; (group _e) reveal [_u, 4]; };
 		(group _u) reveal [_e, 4];
 		_x set ["e", _e];
+		_e setVariable ["OD_lane", _x];
+		_e addEventHandler ["HitPart", {
+			(_this select 0) params ["_e", "_shooter", "_round"];
+			private _lane = _e getVariable "OD_lane";
+			if (_shooter != (_lane get "u") || { _round in (_lane get "struck") }) exitWith {};
+			(_lane get "struck") pushBack _round; (_lane get "hits") pushBack time;
+		}];
 	};
 	_x set ["from", time + 2 + random 7];
 } forEach OD_lanes;
@@ -123,7 +133,7 @@ OD_eh = addMissionEventHandler ["EachFrame", {
 				if (_x && { (_times select _forEachIndex) < 0 }) then { _times set [_forEachIndex, _dt]; };
 			} forEach [
 				((expectedDestination _u) select 0) distance2D (_lane get "goal") < 3 && { (expectedDestination _u) select 1 != "DoNotPlan" },
-				_gone >= 1, _gone >= 3, vectorMagnitude velocity _u >= 2, getForcedSpeed _u != 0
+				_gone >= 1, _gone >= 3, vectorMagnitude velocity _u >= 2, !(getForcedSpeed _u in [0, 0.01])
 			];
 			if (_dt >= (_lane getOrDefault ["next", 0]) && { (_times select 2) < 0 }) then {
 				_lane set ["next", _dt + 1];
@@ -141,7 +151,8 @@ removeMissionEventHandler ["EachFrame", OD_eh];
 	private _one = (_x get "times") select 1;
 	private _after = (_x get "shots") select { _x > _t && { _x <= _t + 20 } };
 	diag_log text format ["[OD] %1", [_x get "case", _x get "order", true, _x get "state", (_x get "times") apply { _x toFixed 2 }, count _after,
-		{ _one < 0 || { _x <= _t + _one } } count _after]];
+		{ _one < 0 || { _x <= _t + _one } } count _after,
+		{ _x > _t && { _x <= _t + ([_one, 20] select (_one < 0)) } } count (_x get "hits")]];
 	if (_one < 0 || { _one > 3 }) then { diag_log text format ["[OD LATE] %1 %2 %3", _x get "case", _x get "order", _x get "seen"]; };
 } forEach OD_lanes;
 true

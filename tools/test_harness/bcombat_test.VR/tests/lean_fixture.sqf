@@ -386,7 +386,7 @@ if (_hc > 0) then {
 	} forEach _lanes;
 	private _movers = _lanes select { (_x select 3) in ["order", "orderFire"] };
 	private _free = [{
-		_movers findIf { getForcedSpeed (_x select 0) == 0 && { ([_x select 0] call bcombat_fnc_task_get_name) != "" } } < 0
+		_movers findIf { getForcedSpeed (_x select 0) == bcombat_fire_pause_speed && { ([_x select 0] call bcombat_fnc_task_get_name) != "" } } < 0
 	}, 1, 0.05] call BCT_waitUntil;
 	[_free, format ["an order ends the fire pause at once %1", _movers apply { [_x select 3, getForcedSpeed (_x select 0), [_x select 0] call bcombat_fnc_task_get_name] }]] call BCT_assertTrue;
 	private _restored = [{
