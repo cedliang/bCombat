@@ -7,7 +7,7 @@
 - **An ordinary hop leaves the soldier open to the threat he fled in 9 to 25% of holds.** Half of that is the stop, half the spot itself.
 - **One more stride repairs the stop.** In 96 ambush missions the runs concerned end open in 1% instead of 94%. He takes 0.5 fewer hits in 20 s [0.02, 1.04], fires more, and 21% are dead after 20 s instead of 47%. By the rules written beforehand it stays, and it is a gain in fights.
 - **It concerns one hop in 12 to 17 in the ambush and one in 25 in 24 against 24,** about two men a fight. Nothing of it will show in whole fights.
-- **The walk lands far worse than the hop:** [half the walks in the ambush stop within a metre of the spot and in the open](#the-walk-lands-worse). Not built, recommended next.
+- **The walk lands far worse than the hop:** [half the walks in the ambush stop within a metre of the spot and in the open](#the-walk-lands-worse). Followed up in [the last metre of a walk](arrival_of_walks.md).
 
 ## The question
 
@@ -96,7 +96,7 @@ First look, 12 missions: 13 runs that stop, 15 that take the stride. A shoulder 
 
 - **The cause is in the code** (*read, `_isArrived` in `task.sqf`*). Farther than 1 m he has arrived only when the cover hides him. Within 1 m he has arrived whether it hides him or not. So a walking man is stopped as he comes within a metre, in the open, and holds there.
 - **Its size:** seven walks a fight in either kind of fight. In the ambush two a mission are still open in the middle a second later, in 24 against 24 one and a half. The hop's stop leaves 0.7 a mission so at the hold. **Who walks:** in the ambush half are wounded, and a third could not start a hop because of an obstacle or the turn. In 24 against 24 a quarter are wounded and a sixth were blocked on a hop.
-- **What would mend it:** within a metre he has arrived when the cover hides him, or when he no longer comes nearer. He walks on for another half second. It is one condition in the same place. *A proposal, not built.*
+- **What would mend it:** within a metre he has arrived when the cover hides him, or when he no longer comes nearer. He walks on for another half second. It is one condition in the same place. *A proposal.* It turned out not to be enough, because Arma itself ends the move there. What was built instead: [the last metre of a walk](arrival_of_walks.md).
 
 ### The run that ends as blocked at a corner
 

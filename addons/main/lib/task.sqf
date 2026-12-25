@@ -2566,8 +2566,9 @@ bcombat_fnc_task_move_to_cover = {
 		};
 		if (_step isEqualTo []) exitWith { false };
 		if (_left <= (_step select 2) - 0.2) then { _step set [2, _left]; _step set [3, time]; };
-		// Arma ends its own move within 1 m of the goal. Gone before that, somebody took it, as a doFollow does.
-		if (currentCommand _unit == "") exitWith { _orderTook = _left > 1.3; false };
+		// Arma ends its own move 1 m from the goal or nearer (VR probe, 156 moves). Gone before that, somebody took it, as a
+		// doFollow does. At a run he covers most of a metre in 0.2 s, so from here on it is looked at on every frame.
+		if (currentCommand _unit == "") exitWith { _orderTook = _left > 1.05; false };
 		time < (_step select 1) && { time - (_step select 3) < bcombat_cover_step_stall }
 			&& { !([_unit, getPosASL _unit, _threatASL, _threat] call bcombat_fnc_cover_shoulders_hidden) }
 	};
@@ -2623,7 +2624,7 @@ bcombat_fnc_task_move_to_cover = {
 		while { _travelling } do {
 			_travelling = false;
 			waitUntil {
-				sleep 0.1;
+				if (_step isEqualTo []) then { sleep 0.1; };
 				if (!(call _isCurrentTask) || { !local _unit } || { !alive _unit }) exitWith { true };
 				if (_contact && { (_args select 2) != "contact" }) then {
 					_contact = false;

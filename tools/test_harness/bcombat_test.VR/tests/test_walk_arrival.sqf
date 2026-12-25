@@ -228,9 +228,15 @@ bcombat_cover_walk_past = true;
 	private _label = format ["K3 %1", _x];
 	// Never hidden, so that he is on his way when the order comes.
 	bcombat_fnc_cover_shoulders_hidden = _neverHidden;
-	private _in = [_lane] call _sentOn;
+	// Nearer than a metre to the goal nobody can tell a doFollow from the end of the move: the order comes before that.
+	private _in = false;
+	for "_i" from 1 to 6 do {
+		_in = [_lane] call _sentOn && { _u distance2D ([_u, "past", _u] call bcombat_fnc_cover_field) > 1.3 };
+		if (_in) exitWith {};
+		[_lane] call _back;
+		sleep 0.5;
+	};
 	[_in, format ["%1: he should be sent on (log=%2)", _label, [_u] call BCT_ownerEntries]] call BCT_assertTrue;
-	sleep 0.05;
 	private _early = ([_u] call _ends) isEqualTo [];
 	private _at = time;
 	private _order = _x;

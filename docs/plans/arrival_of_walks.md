@@ -1,6 +1,14 @@
 # The last metre of a walk to cover
 
-**Status:** built behind `bcombat_dev_body`, under test. Follows [where a hop leaves the soldier](landing_of_hops.md), which found that a soldier who *walks* to his cover (`doMove`, no hop) ends in the open far more often than one who hops.
+**Status:** built and measured behind `bcombat_dev_body`, and **off inside it** (`bcombat_cover_walk_past = false`): it does what it is for and narrowly missed two of its limits. The maintainer's choice, [below](#for-the-maintainer). Follows [where a hop leaves the soldier](landing_of_hops.md), which found that a soldier who *walks* to his cover (`doMove`, no hop) ends in the open far more often than one who hops.
+
+## In short
+
+- **The fault is confirmed.** bCombat stops a walking soldier 0.90 m before the spot, and he never closes the rest. The middle is still open in 57% after five seconds.
+- **The one condition that was proposed does not mend it.** Arma ends its own `doMove` 0.5 to 1.0 m before the goal, so without bCombat's STOP he stands in the same place.
+- **Ordering him on does not work under fire.** A second `doMove` in the last one or two metres is lost or brings him to a stand in four walks of ten.
+- **What works is a goal behind the spot from the start,** and a STOP once the cover hides him. A second after the hold a shoulder was open in 80% before and in none of 68 after. The hold comes 0.4 s later.
+- **What it costs is not settled.** Hits in 20 s −0.22 [−0.66, +0.22], deaths after 20 s the same. On the last metre he is out for 0.4 s more: 17% against 11% were dead after 2 s, and 7% against 1% were alive without a hold. Each may be 5 points higher by the rule written first, and they are 5.4 and 6.0.
 
 ## What stops him
 
@@ -16,21 +24,16 @@
 **Arma ends the move itself up to a metre before its goal.** Plain Arma, [walk_end.sqf](../research/probes/moving_start/start/walk_end.sqf), soldiers sent 5 to 9 m by `doMove`:
 
 - The MOVE ends 0.5 to 1.0 m before the point, and most then rest 0.4 to 0.8 m short. So the condition as it was proposed, not to accept him within a metre while he is open, would only have him stopped by Arma in place of bCombat.
-- **A new `doMove` to a point less than 1.8 m from him ends at once.** One to 0.4, 0.6 or 0.8 m past the spot changed little.
+- **A new `doMove` given in that last metre to a point less than 1.8 m from him ends at once.** One to 0.4, 0.6 or 0.8 m past the spot changed little.
+- **The length of the move changes nothing** ([short_move.sqf](../research/probes/moving_start/start/short_move.sqf), 156 moves of 1.9 to 6 m, from rest or given on the way): the MOVE ends at 1.0 m from the goal or nearer in every one.
 - **One to 1.2 m past the spot carries him there.** 60 of 60 passed the spot, and Arma ended the move 0.2 to 0.8 m behind it.
 - **A `doFollow` in that metre looks like an end of the move:** the command is gone, as after an arrival. But Arma ends its own move only within a metre of the goal. Gone while he is farther off, somebody took it.
 
-## The change
+## First build: ordered on at one metre
 
-A soldier who comes within a metre of the spot by `doMove`, is open there to the threat his cover was chosen for, a shoulder at 0.6 m, and whose spot is hidden from it, is sent on once: `doMove` to 1.2 m past the spot (at least 1.85 m from him), if the ground there is free and the cover still hides him 0.6 m past the spot, 1.2 m if he runs. He stops, by the same STOP as before, as soon as both shoulders are hidden.
+A soldier who came within a metre of the spot by `doMove`, was open there and whose spot was hidden was given a second `doMove` to 1.2 m past it (commit `b7b5f50e`). It failed. What stands now is [further down](#what-is-built).
 
-- **The bound.** He also stops, and holds where he is as he did before, when Arma has ended the move, when he has come no 0.2 m nearer to that goal for 1 s, or after 2 s in all.
-- **Orders.** All checks of the walk go on on every pass: a MOVE elsewhere, a STOP, a lock, an ATTACK or a changed waypoint ends it as before. A command that is gone while he is more than 1.3 m from the goal counts as an order: the walk is given up without a command of bCombat's.
-- **Not:** voluntary walks and positions, a `moveTo` under an engine ATTACK, a hop that breaks off within a metre, a walk that Arma ends before bCombat has looked (it looks every 0.1 s).
-- **Cost:** once a walk, six rays and one collection of the obstacles within 3 m. Then two rays every 0.1 s for less than a second.
-- `bcombat_cover_step_on` takes the part out. With the dev feature off the question is answered with no before any ray.
-
-## Criteria, written before the panel
+### Criteria, written before the panel
 
 First look, 12 missions, 19 walks: a second after the hold a shoulder open in 7 of 9 who stopped and 0 of 7 who were sent on, 0.7 s from the last metre to the hold. The arms work and nothing else can be read from it.
 
@@ -44,7 +47,7 @@ First look, 12 missions, 19 walks: a second after the hold a shoulder open in 7 
 
 **One block of 24 against 24:** 48 missions, both villages and broken ground, every squad draws its arm. Squads of one fight meet the same enemies, so a man saved in one could in principle change another's hits. With about one such walk a fight that is far below what can be seen. The open share must fall by half there too. Hits are reported and decide nothing: some 50 walks are too few.
 
-## First panel: it fails one of its conditions
+### The panel: it fails one of its conditions
 
 120 ambush missions, addon `b7b5f50e`, 235 walks asked, 119 in squads without the part and 116 with it.
 
@@ -67,11 +70,9 @@ The share who never hold was allowed to be 10 points higher and is 19. By the ru
 
 Both have one cause: at 1 m Arma is already ending the old move, and an order given into that is lost or leaves him standing. The lanes had not shown it because nobody shot at those soldiers. Of the 74 who did not stand, 54 ended hidden.
 
-## The repair
+## Two trials of a repair
 
-He is asked **2 m before the spot**, while he still walks, instead of at 1 m. What is compared is the place where the walk would end, 0.9 m before the spot. If he then gets no nearer for 1 s and is still farther than a metre from the spot, he is sent to the spot again and the walk goes on as if nobody had asked. The bound in all is 3 s.
-
-**First trial, asked 2 m before the spot.** Rule written first: 24 ambush missions, everybody sent on, against the 116 above. It goes to a fresh panel if at most 5% lose the order (11% above) and at most 17% of those who hold do so with a shoulder open (33% above). Lost orders fell to 1 of 58. But 9 of 31 still held in the open, 29%, and 29 of the 58 stood for long after the order. So a new `doMove` costs a walker under fire his step wherever it comes, not only at the end. **Failed, taken out.**
+**First trial: the second order comes 2 m before the spot,** while he still walks. Rule written first: 24 ambush missions, everybody sent on, against the 116 above. It goes to a fresh panel if at most 5% lose the order (11% above) and at most 17% of those who hold do so with a shoulder open (33% above). Lost orders fell to 1 of 58. But 9 of 31 still held in the open, 29%, and 29 of the 58 stood for long after the order. So a new `doMove` costs a walker under fire his step wherever it comes, not only at the end. **Failed, taken out.**
 
 **So no second order.** Arma is told to walk past the spot *from the start*, and bCombat stops him when he is hidden. The goal of the one `doMove` that is given anyway lies 1.2 m behind the spot where the straight way would end in the open. Nothing is ordered in the last metres, so nothing can be lost there or bring him to a stand.
 
@@ -94,3 +95,73 @@ Changed from the first rule, before the run: "never holds" is split. In the squa
 - **It goes out if** a condition for staying fails, or if he fires fewer rounds in 20 s with an interval below zero and hits are not lower.
 
 **One block of 24 against 24** as before, 48 missions, every squad draws its arm: the open share at the hold must fall by half, and hits decide nothing.
+
+### Result
+
+Addon `eded3dee`, 120 of 120 missions healthy. 174 walks came within a metre while open, 1,460 requests were given a walk past the spot or would have been. Fewer than the 300 expected.
+
+| The last metre | To the spot, 90 | Past it, 84 | Difference |
+| --- | ---: | ---: | ---: |
+| a shoulder open at the hold | 0.99 | 0.00 | −0.99 [−1.00, −0.96] |
+| a shoulder open a second later | 0.80 | 0.00 | −0.80 [−0.88, −0.72] |
+| the middle open at the hold | 0.66 | 0.00 | −0.66 [−0.76, −0.55] |
+| the middle open a second later | 0.48 | 0.00 | −0.48 [−0.60, −0.36] |
+| an enemy who knows him sees 0.6 m, at the hold | 0.59 | 0.00 | −0.59 [−0.69, −0.48] |
+| the same a second later | 0.47 | 0.00 | −0.47 [−0.57, −0.37] |
+| hits in 20 s | 1.04 | 0.82 | −0.22 [−0.66, +0.22] |
+| dead after 20 s | 35% | 36% | 0 [−15, +15] |
+| rounds in 20 s | 5.25 | 6.08 | +0.83 [−1.61, +3.23] |
+| **dead after 2 s** | 11.2% | 16.7% | **+5.4** [−5, +15] |
+| **alive after 2 s, but no hold** | 1.1% | 7.1% | **+6.0** [0, +12] |
+| seconds from the last metre to the hold | 0.11 | 0.54 | +0.43 [+0.36, +0.50] |
+| seconds from the request to the hold | 4.38 | 4.65 | +0.27 [−0.34, +0.87] |
+| metres past the spot at the hold | −0.58 | −0.07 | +0.51 [+0.39, +0.62] |
+
+| Every walk | To the spot, 749 | Past it, 711 | Difference |
+| --- | ---: | ---: | ---: |
+| a shoulder open a second after the hold | 0.23 | 0.04 | −0.20 [−0.25, −0.15] |
+| hits in 20 s | 1.74 | 1.82 | +0.08 [−0.11, +0.27] |
+| dead after 20 s | 51% | 53% | +2 [−4, +8] |
+| rounds in 20 s | 4.36 | 4.28 | −0.08 [−0.83, +0.69] |
+| no hold | 53% | 55% | +1 [−5, +7] |
+
+- **It does its job:** met. He stops *because* the cover hides him, so the open share falls to nothing almost by construction. The enemies who see him are counted by Arma's own line of sight and say the same.
+- **It stays behind the switch if:** the hold 0.27 s later, met. Hits not higher, met in both counts. Dead after 20 s, met. **Dead after 2 s, 5.4 points for at most 5, missed. Alive without a hold, 6.0 points for at most 5, missed.**
+- **A gain in fights:** not shown.
+- **So by the rule it goes out.** It is switched off inside the dev feature and nothing else was changed after the panel.
+
+Looked at afterwards:
+
+- The two misses are 14 of 84 against 10 of 89 dead, and 6 of 84 against 1 of 89 without a hold. One man fewer in each and both limits hold. With 85 walks in each arm a limit of 5 points could not be judged either way. That was my mistake in writing the rule.
+- Four of the six without a hold lost their command 0.14 to 0.26 s into the last metre, 1.6 m or more from the goal. By the lanes that is no end of Arma's. Walks to the spot lose theirs too: over whole requests 5 past the spot and 8 to it. On the last metre bCombat used to hold him before it could happen. Of the other two one ended as *new order* and one as *order replaced*.
+- Of the requests with such a walk, 292 of 1,852 end as *order replaced*, alike in both arms, although nothing in the mission gives orders. Not part of this work, see the handoff.
+- In the second trial three of four who stopped in the open had just been let go by a hop that ended early (*wounded*, *blocked*), and stood while the new `doMove` started. The panel had none.
+
+**24 against 24,** 48 missions: 12 and 11 walks on the last metre, half a fight. A shoulder open a second after the hold 91% against 27%, −64 points [−92, −30]: more than half, met. Hits in 20 s 0.42 against 1.00, +0.58 [−0.83, +2.14], two dead in each arm. Too few to say anything, as written before.
+
+## What is built
+
+As bCombat gives the `doMove` of a reaction to fire (`bcombat_fnc_cover_travel`), it asks `bcombat_fnc_cover_walk_goal` whether the straight way would end in the open: 0.9 m before the spot a shoulder open to the threat his cover was chosen for, at the spot and 0.6 m past it both hidden, and the ground there free. Then the goal of that same `doMove` lies 1.2 m past the spot, at least 1.85 m from him.
+
+- **The stop.** Farther than a metre from the spot nothing changes. Within it he has arrived once both shoulders are hidden. Otherwise he walks on until they are, by the same STOP and into the same hold.
+- **The bound, so that he cannot hang short of a spot.** He also stops and holds where he is when he has come no 0.2 m nearer to the goal for 1 s, 2 s after he came within the metre, or when Arma has ended the move.
+- **Orders.** All checks of the walk go on on every pass. A MOVE elsewhere, a STOP, a lock or a changed waypoint ends it as before. A command that is gone while he is more than 1.3 m from the goal counts as an order: the walk is given up and bCombat gives no command.
+- **Not:** voluntary walks, contact, a `moveTo` under an engine ATTACK, hops.
+- **Cost:** once a `doMove` at most six rays along the cover, and if they pass, the obstacles within 3 m and the ground past the spot. In the last metre two rays every 0.1 s for half a second.
+- `bcombat_cover_walk_past` takes the part in and out. With the dev feature off the question is answered with no before any ray.
+
+## For the maintainer
+
+Whether the walk past the spot is **on inside the dev feature** for the playtest of the arrival.
+
+- **As it stands, off.** The rule says so, and fights show no fewer hits.
+- **On,** by `bcombat_cover_walk_past = true;` in `lib/hop.sqf`, one word. What one would see is a soldier who kneels behind the end of the wall instead of beside it, about one walk and a half in an ambush mission and one in two fights of 24 against 24.
+- **Recommended: on, for playing only.** This is a matter of how it looks as much as of hits, the two misses are one man each, and nothing measured over 20 s is worse. *A judgement, not a result.* A panel that could settle the 5 points needs about 500 missions.
+
+## Tests and handoff
+
+TESTS
+- **Watch for in play:** an unhurt soldier who comes in at a run slides on. In the lanes of the test he ends up to 1.7 m past the spot, in fights at most 1.23 m. The cover is only asked 0.6 m past it.
+- **Not measured:** a soldier near a player, who moves in finer steps; 24 against 24 with the part on and off in whole sides; covers narrower than the barrier of 3 m.
+- **For the coordinator:** 16% of the requests of this ambush end as *order replaced* with the part on or off, and nobody gives orders there. Who does is not known. A watch of these would come before any more work on the walk.
+- **Cost:** 24 ambush missions to watch, 20 for first looks and causes, 48 for the two trials, 4 to try the script, 240 for the two panels, twice 48 missions of 24 against 24, and 11 short lane missions.
