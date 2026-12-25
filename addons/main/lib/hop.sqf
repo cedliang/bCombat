@@ -969,10 +969,12 @@ bcombat_fnc_hop_start = {
 	) then {
 		// If even the refreshed first leg aged across the scheduler handoff, let the task try native travel.
 		if (!canSuspend && { _onStart isNotEqualTo [] }) exitWith { _plan = createHashMapFromArray [["why", "stale plan"]]; };
+		private _ordered = _plan getOrDefault ["ordered", []];
 		_plan = [
 			_unit, ASLToAGL (_plan get "dest"), [_plan get "gait", ""] select _upright, _plan get "maxDist", _plan get "corner",
 			_plan get "launch", _plan get "request", _taken || _upright
 		] call bcombat_fnc_hop_probe;
+		if (_ordered isNotEqualTo []) then { _plan set ["ordered", _ordered]; };
 	};
 	private _why = _plan getOrDefault ["why", "no plan"];
 	if (_why != "") exitWith { createHashMapFromArray [["result", _why]] };
@@ -1079,6 +1081,8 @@ bcombat_fnc_hop_start = {
 	};
 	if ("kneel" in _plan) then { _hop set ["kneel", true]; };
 	if ("screen" in _plan) then { _hop set ["screen", _plan get "screen"]; };
+	// He got a doMove of his own as the run began: the spot, whether his plan has been seen on it, and his speed limit.
+	if ("ordered" in _plan) then { _hop set ["ordered", [_plan get "ordered", false, getForcedSpeed _unit]]; };
 	if (_taken || { "kneel" in _plan }) then { _hop set ["gaitStop", [_plan get "stop", _plan get "slide"]]; };
 	_unit setVariable ["bcombat_hop", _hop];
 	// Chain the run cycle only when the run animation itself completes (not intermediate idle/stance transitions,

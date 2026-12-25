@@ -2272,6 +2272,22 @@ bcombat_fnc_cover_launch = {
 	true
 };
 
+// Dev feature Body: a follower whose leader runs to cover too gets his first direct run instead of the walk. Off, it is a
+// prototype under study (docs/plans/leader_rule.md). Part of the dev feature, no setting of its own.
+bcombat_cover_behind_leader = false;
+
+// The launch of such a run: with the claim he gets the doMove the walk would begin with. From then on his plan is his own,
+// and his leader's leaving does not change it.
+bcombat_fnc_cover_launch_ordered = {
+	params ["_unit", "", "_args", "", "_stance"];
+	if !(_this call bcombat_fnc_cover_launch) exitWith { false };
+	private _pos = _args select 0 select 0;
+	[_unit, _pos, _stance] call bcombat_fnc_cover_issue_move;
+	[_unit, _pos, "MOVE"] call bcombat_fnc_owner_move_order;
+	[_unit, _stance] call bcombat_fnc_cover_note_hop;
+	true
+};
+
 // Leaving first can replace a direct follower's formation plan before it
 // starts its own detour. Wait only on the tasks already admitted. Their
 // pending arrays empty in place at first issue, even if travel continues.
@@ -2471,13 +2487,17 @@ bcombat_fnc_task_move_to_cover = {
 					&& { _parent == formLeader _unit } && { group _parent == group _unit }
 					&& { [_parent] call bcombat_fnc_cover_moving }
 			};
-		if (_behind && { !(call _unled) }) exitWith { ["", "leader moving to cover"] };
-		if (_behind) then { _kind = _kind + " past the man ahead"; };
+		private _walkFirst = _behind && { !(call _unled) };
+		// Dev feature Body: with a doMove of his own to the spot he keeps his plan whatever his leader does, and runs.
+		private _ownFirst = _walkFirst && { bcombat_dev_body && { bcombat_cover_behind_leader } };
+		if (_walkFirst && { !_ownFirst }) exitWith { ["", "leader moving to cover"] };
+		if (_behind) then { _kind = _kind + ([" past the man ahead", " behind the leader"] select _ownFirst); };
 		_hopHandoff set [0, ""];
 		private _onEnd = [_hopOnEnd, [_pos, _threatASL, _threat, _claim, _hopHandoff, _position]];
 		private _onStart = if (_ownMoveDest isEqualTo []) then {
 			if (_next) exitWith { [{ params ["_u"]; [_u, "next hop"] call bcombat_fnc_cover_unpause; true }, [_unit]] };
-			[bcombat_fnc_cover_launch, [_unit, _taskHandle, _args, _claim, _plan get "stance"]]
+			private _launch = [_unit, _taskHandle, _args, _claim, _plan get "stance"];
+			[[bcombat_fnc_cover_launch, bcombat_fnc_cover_launch_ordered] select _ownFirst, _launch]
 		} else {
 			if (_position) then {
 				[{
@@ -2492,6 +2512,7 @@ bcombat_fnc_task_move_to_cover = {
 			"kneel" in _plan || { "takeover" in _plan }
 				|| { !_position && { !(_plan getOrDefault ["launch", false]) } && { [_unit] call bcombat_fnc_hop_screen_wanted } }
 		}) then { _plan set ["screen", [_threatASL, _threat]]; };
+		if (_ownFirst) then { _plan set ["ordered", _pos]; };
 		private _hop = [_unit, _plan, _arrive, _ownMoveDest, _onEnd, _onStart] call bcombat_fnc_hop_start;
 		if ((_hop get "result") == "launch veto") exitWith { ["launch veto", ""] };
 		// A first hop can end before its caller resumes. It still owned the first step.
