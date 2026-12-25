@@ -8,6 +8,7 @@ leader fell at least 20 s before the end of the scene. Intervals are 95% and dra
 """
 from collections import Counter, defaultdict
 import json
+from math import inf
 from pathlib import Path
 from random import Random
 from statistics import mean
@@ -47,6 +48,17 @@ def load(folders):
                 s = squads[key] = dict(arm=arm(f), fell=min(events[f, 0, "death"], default=None))
                 deaths = [d for w in range(1, 6) for d in events[f, w, "death"]]
                 s["deadAll"], s["foes"] = len(deaths), sum(bool(events[f, w, "death"]) for w in (10, 11, 12))
+                fell = s["fell"] if s["fell"] is not None else inf
+                kills = [min(events[f, w, "death"]) for w in (10, 11, 12) if events[f, w, "death"]]
+                everyone = deaths + events[f, 0, "death"]
+                for name, times in (("dead", everyone), ("kills", kills)):
+                    s[name + "Before"], s[name + "After"] = sum(t <= fell for t in times), sum(t > fell for t in times)
+                if s["fell"] is not None:
+                    for span in (10, 20):
+                        end = min(fell + span, meta["window"])
+                        s["living", span] = sum(max(0, min([end, *events[f, w, "death"]]) - fell) for w in range(1, 6))
+                        for name, times in (("shots", [t for w in range(1, 6) for t in events[f, w, "shot"]]), ("kills", kills), ("deaths", deaths)):
+                            s[name, span] = sum(fell < t <= end for t in times)
                 s["ok"] = s["fell"] is not None and s["fell"] + 20 <= meta["window"]
                 if s["ok"]:
                     late = lambda t: s["fell"] < t <= s["fell"] + 20
@@ -76,6 +88,15 @@ def interval(by, squads, draws=4000):
     return f"{one(strata):+.3f} [{drawn[len(drawn) // 40]:+.3f}, {drawn[-(len(drawn) // 40) - 1]:+.3f}]"
 
 
+def rate(name, squads, what, span, draws=4000):
+    """Shots, kills or deaths for each second one of the other five lives after the leader's fall."""
+    rng = Random(1)
+    arms = [[(s[what, span], s["living", span]) for s in squads.values() if s["arm"] == a and s["fell"] is not None] for a in (0, 1)]
+    ratio = lambda some: sum(n for n, _ in some) / max(1e-9, sum(t for _, t in some))
+    drawn = sorted(ratio(rng.choices(arms[1], k=len(arms[1]))) - ratio(rng.choices(arms[0], k=len(arms[0]))) for _ in range(draws))
+    print(f"| {name} | {ratio(arms[0]):.4f} | {ratio(arms[1]):.4f} | {ratio(arms[1]) - ratio(arms[0]):+.4f} [{drawn[len(drawn) // 40]:+.4f}, {drawn[-(len(drawn) // 40) - 1]:+.4f}] |")
+
+
 def line(name, by, squads):
     a, b = ([v for k, vs in by.items() if squads[k]["arm"] == arm for v in vs] for arm in (0, 1))
     if a and b:
@@ -99,6 +120,12 @@ def main():
     head("A squad's other five in the 20 s after its first leader fell")
     for name, key, need in (("deaths", "dead20", True), ("hits", "hits20", True), ("living when he fell", "living", True), ("deaths in the scene", "deadAll", False), ("ambushers killed", "foes", False)):
         line(name, {k: [s[key]] for k, s in squads.items() if s["ok"] or not need}, squads)
+    head("Looked at after the panel: what came before the first leader's fall, when the arms are alike, and what after")
+    for name, key in (("own dead before", "deadBefore"), ("own dead after", "deadAfter"), ("ambushers killed before", "killsBefore"), ("ambushers killed after", "killsAfter")):
+        line(name, {k: [s[key]] for k, s in squads.items()}, squads)
+    for span in (10, 20):
+        for what in ("shots", "kills", "deaths"):
+            rate(f"{what} a living second, {span} s after", squads, what, span)
     print("\nleader fell in time:", Counter((s["arm"], s["ok"]) for s in squads.values()))
     for arm in (0, 1):
         own = [h for h in holds if h["arm"] == arm]

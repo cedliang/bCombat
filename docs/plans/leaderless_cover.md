@@ -1,8 +1,8 @@
 # Cover while a squad has no leader
 
-State: part of the dev feature Body (`bcombat_dev_body`) on `claude/body_leaderless`, to be judged by watching. With the switch off the mod is as before. With it on, `bcombat_leaderless_cover` in [task.sqf](../../addons/main/lib/task.sqf) tells the part apart from the others: 0 is off, 1 is the default, 2 lets a man rejoin at once when a leader is named. [What changed on the way there](#in-the-dev-feature-body).
+State: part of the dev feature Body (`bcombat_dev_body`) on `claude/body_leaderless`, to be judged by watching. With the switch off the mod is as before. With it on, `bcombat_leaderless_cover` in [task.sqf](../../addons/main/lib/task.sqf) tells the part apart from the others: 0 is off, 1 is the default, 2 lets a man rejoin at once when a leader is named. [What changed on the way there, and what a fresh ambush panel says](#in-the-dev-feature-body). In short: men stay in the cover they reach, no more of them die, and the squad shoots and kills less just after its leader's fall.
 
-Everything above that section describes the prototype on `claude/leaderless_cover`, cut from `claude/sweep_and_routes` (`9d67a09`), as it was built and measured. It had no setting then.
+Everything above that section, except this paragraph and the one before, describes the prototype on `claude/leaderless_cover`, cut from `claude/sweep_and_routes` (`9d67a09`), as it was built and measured. It had no setting then.
 
 ## The problem
 
@@ -204,3 +204,62 @@ A squad that walks into fire at close range and loses its leader in the first se
 3. Reported, deciding nothing: holds, hits and deaths in the 20 s after a request, how far a held man has moved after 0.3, 2 and 5 s, and the hops from motion and after braking apart.
 
 One panel. It is not repeated for a clearer answer.
+
+### What the panel says
+
+48 of 48 missions, none left out, 216 squads in each arm, on `b8654fc6`. The mod's code has not changed since. Four queued runs of 12 missions, about a minute and a half each.
+
+| Runs with an order | Without the part, 1,484 | With it, 1,445 | Difference |
+| --- | ---: | ---: | ---: |
+| Order replaced | 20.1% | 5.2% | −14.9 points [−17.5, −12.2] |
+| Given up, nobody leads and no hop | 0 | 1.0% | +1.0 [+0.5, +1.6] |
+| Holds | 55% | 66% | +11 [+7, +15] |
+| Dead on the way | 23% | 26% | +3 [0, +6] |
+| Hits in 20 s | 2.28 | 2.34 | +0.06 [−0.13, +0.26] |
+| Dead in 20 s | 46% | 48% | +2 [−3, +7] |
+
+| A squad's other five, 20 s after their first leader fell | Without, 164 squads | With it, 160 | Difference |
+| --- | ---: | ---: | ---: |
+| Deaths | 1.59 | 1.50 | −0.09 [−0.40, +0.20] |
+| Hits | 8.2 | 7.4 | −0.8 [−2.2, +0.6] |
+
+**Against the rule.**
+
+1. *The forecast is missed by a hair:* 5.2% where at most 5% was written. The fall itself is as large as expected. 33 of the 75 replaced runs that are left ended with their first leader alive, which this part does not touch.
+2. *Hits and deaths are not worse.*
+
+**The cost, seen afterwards: the squad shoots less and kills less.** This was not in the rule. In the 10 s after the leader's fall the men with the part fire 0.61 rounds for each second one of them lives, against 0.76, −0.15 [−0.22, −0.08]. After the fall they kill 0.87 of their three ambushers, against 1.31, −0.44 [−0.69, −0.19]. It shows at 30 and at 60 frames a second. Their own deaths after the fall are the same, +0.08 [−0.24, +0.42].
+
+- The prototype's record had this as its doubt under RED (−0.19 kills over 96 missions) and did not have it under YELLOW (+0.18). Here it is there under YELLOW too, and larger. That doubt is therefore not smaller but wider: it no longer belongs to RED alone.
+- By the prototype's own second criterion, "the interval of the kills must not lie below 0", this panel would not have passed.
+- Part of the plain count of deaths in the scene, +0.35 a squad, is chance: 0.26 of it fell before the first leader died, when the arms are the same.
+- *Why* is not known. More men are hopping or held, and a man on a hop does not shoot. A held man fires 2.2 rounds from the second to the fifth second of his hold against 2.9, and as many as the others after that.
+
+**The parts of it.** A hold noted while nobody leads is now one: 211 of 214 have the cap, and 172 of the 176 seen alive after 5 s are within a metre of the place. None had moved more than 0.9 m after 0.3 s, so nobody was set back on his old path. Without the part 85 of 95 are, because the next leader is often named within seconds.
+
+| Hops of runs that ended after the first leader fell, with the part | Runs | Hold | Dead on the way | Replaced | Given up |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Taken over in his run | 33 | 15 | 17 | 1 | 0 |
+| Braked first | 32 | 16 | 4 | 6 | 6 |
+| Past the man ahead | 27 | 15 | 1 | 9 | 2 |
+
+So braking serves as many soldiers as the takeover does, and dropping it would leave them without a way to cover. Of the 54 requests given up, 47 are men with wounded legs, whom no hop carries. They cannot use the [longer walk](wounded_cover_time.md) either while nobody leads, unless they were already on it.
+
+### Checks
+
+`hemtt check`, `hemtt build --no-bin` and the self-test pass. Tier 3 with a Headless Client: 114 of 114, no script errors, `test_hc_locality` passed.
+
+- `test_leaderless_motion` is new: the switch off (no takeover, no braking, no cap, the ordinary STOP is noted), the part off with the switch on, the takeover and the braking under a dead leader, the extra stride at a barrier, the switch turned off during the hold, a dead player as leader. 10 of 10.
+- `test_leaderless_cover` runs with the switch on and turns it off in its lane M. 10 of 10.
+- `test_hc_framework_guards` has both lanes of soldiers who change machine: one in the stop of a takeover, one held without a leader. 10 of 10.
+- `test_moving_start` refused for the wrong reason now and then in its cases of blocked ground. Its fixture is steadier, the mod was not at fault. 10 of 10.
+
+**Not checked:** no person has played it. RED was not run again. The larger wounded panel was not run.
+
+### What to look for in play
+
+With **Dev: Body** on, a squad that walks into fire at close range and loses its leader in the first seconds. Set `bcombat_leaderless_cover = 0` in the debug console, where the AI runs, to see the same without this part.
+
+- *Working:* men who reach cover stay there, turn and shoot. Nobody runs on alone to where the leader fell. A man running the other way stops, turns and goes to his cover. They move again within seconds of the new leader.
+- *Wrong:* a man jumps several metres in one frame. A man stands frozen, or creeps, after somebody else has taken over. You become the leader and somebody does not follow your first order.
+- *The open question:* does the squad still fight back in the ten seconds after its leader falls, or do too many sit in cover? Under YELLOW and under RED.
