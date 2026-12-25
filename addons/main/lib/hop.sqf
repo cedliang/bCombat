@@ -985,12 +985,12 @@ bcombat_fnc_hop_start = {
 	) then {
 		// If even the refreshed first leg aged across the scheduler handoff, let the task try native travel.
 		if (!canSuspend && { _onStart isNotEqualTo [] }) exitWith { _plan = createHashMapFromArray [["why", "stale plan"]]; };
-		private _ordered = _plan getOrDefault ["ordered", []];
+		private _old = _plan;
 		_plan = [
 			_unit, ASLToAGL (_plan get "dest"), [_plan get "gait", ""] select _upright, _plan get "maxDist", _plan get "corner",
 			_plan get "launch", _plan get "request", _taken || _upright
 		] call bcombat_fnc_hop_probe;
-		if (_ordered isNotEqualTo []) then { _plan set ["ordered", _ordered]; };
+		{ if (_x in _old) then { _plan set [_x, _old get _x]; }; } forEach ["ordered", "screen"];
 	};
 	private _why = _plan getOrDefault ["why", "no plan"];
 	if (_why != "") exitWith { createHashMapFromArray [["result", _why]] };
@@ -1035,6 +1035,8 @@ bcombat_fnc_hop_start = {
 	if (_speedCap < 0) then { _unit forceSpeed 20; };
 	_unit setUnitPosWeak (_plan get "stance");
 	_unit setVariable ["bcombat_stance", _plan get "stance"];
+	// The plan may have been made anew since the task chose it, and the cover's clean-up releases the stance on record.
+	if ([_unit] call bcombat_fnc_cover_moving) then { [_unit, _plan get "stance"] call bcombat_fnc_cover_note_hop; };
 
 	private _now = time;
 	private _dist = _plan get "dist";
@@ -1060,6 +1062,7 @@ bcombat_fnc_hop_start = {
 		["speed", _plan get "speed"],
 		["slide", _plan get "slide"],
 		["start", _now],
+		["startFrame", diag_frameNo],
 		["deadline", _now + bcombat_hop_start_time + 1.5 * _dist / (_plan get "speed") + 0.5],
 		["animAt", -1],
 		["runAt", -1],
@@ -1098,7 +1101,8 @@ bcombat_fnc_hop_start = {
 	if ("kneel" in _plan) then { _hop set ["kneel", true]; };
 	if ("screen" in _plan) then { _hop set ["screen", _plan get "screen"]; };
 	// He got a doMove of his own as the run began: the spot, and whether his plan has been seen on it.
-	if ("ordered" in _plan) then { _hop set ["ordered", [_plan get "ordered", false]]; };
+	private _ordered = _plan getOrDefault ["ordered", []];
+	if (_ordered isNotEqualTo []) then { _hop set ["ordered", [_ordered, false]]; };
 	if (_taken || { "kneel" in _plan }) then { _hop set ["gaitStop", [_plan get "stop", _plan get "slide"]]; };
 	_unit setVariable ["bcombat_hop", _hop];
 	// Chain the run cycle only when the run animation itself completes (not intermediate idle/stance transitions,
@@ -1166,8 +1170,6 @@ bcombat_fnc_hop_tick = {
 			|| { _elapsed >= ([bcombat_hop_brake_max, bcombat_hop_kneel_max] select _kneels) }
 			|| { !_kneels && { _elapsed >= bcombat_hop_brake_min } && { vectorMagnitude (velocity _unit) < 0.25 } }
 		) then {
-			// A Move during the settle must survive both arrival doStop and launch doMove.
-			if ([_unit, _hop] call bcombat_fnc_hop_order_replaced) then { _braking = "order"; };
 			[_unit, _hop, _braking, false, true] call bcombat_fnc_hop_end;
 		};
 	};
@@ -1474,6 +1476,17 @@ bcombat_fnc_hop_end = {
 				if ([_unit] call bcombat_fnc_cover_moving) then { [_unit, "Middle"] call bcombat_fnc_cover_note_hop; };
 			};
 		};
+	};
+
+	// An order that came during the run outlasts whatever ends it now: his arrival, a grenade, a wound, a permission taken from
+	// him. Otherwise the hand-back, or the task after it, would put its own doMove or doStop over that order.
+	// A plan that was away for a moment only, and leads to the spot again now, was no order: the walk takes him on.
+	if (
+		!(_result in ["remote", "dead", "not eligible", "cover ended", "vehicle"])
+		&& { !isNull _unit } && { local _unit } && { alive _unit }
+	) then {
+		if ([_unit, _hop] call bcombat_fnc_hop_order_replaced || { (_hop get "braking") == "order" && { !("ordered" in _hop) } }) exitWith { _result = "order"; };
+		if (_result == "order") then { _result = "plan back"; };
 	};
 
 	private _onEnd = _hop get "onEnd";

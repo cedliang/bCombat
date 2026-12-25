@@ -32,6 +32,7 @@ private _tests = [
 	["test_cover_convention", "tests\test_cover_convention.sqf"],
 	["test_cover_followers", "tests\test_cover_followers.sqf"],
 	["test_cover_behind_leader", "tests\test_cover_behind_leader.sqf"],
+	["test_cover_run_interrupted", "tests\test_cover_run_interrupted.sqf"],
 	["test_smoke_evidence", "tests\test_smoke_evidence.sqf"],
 	["test_smoke_scores", "tests\test_smoke_scores.sqf"],
 	["test_smoke_decision", "tests\test_smoke_decision.sqf"],
