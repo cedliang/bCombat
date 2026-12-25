@@ -1253,7 +1253,7 @@ bcombat_fnc_cover_handback_target = {
 bcombat_cover_pause_speed = 0.01;
 
 // Cover for a soldier whose leader has just died, until Arma names the next one (lib/owner.sqf, "Cover without a leader").
-// Experimental, no setting. 0 off, 1 the hold goes on as any other once a leader is named, 2 he rejoins him at once.
+// Part of the dev feature Body, no setting of its own. 0 off, 1 the hold goes on as any other once a leader is named, 2 he rejoins him at once.
 bcombat_leaderless_cover = 1;
 // How often such a hold looks for a leader, a new order and a mission's locks, in seconds.
 bcombat_cover_lock_interval = 0.2;
@@ -2485,7 +2485,8 @@ bcombat_fnc_task_move_to_cover = {
 			[_unit,_pos,_gait,40,false] call bcombat_fnc_hop_probe
 		} else { [_unit, _pos, "", -1, true, false, createHashMap, true] call bcombat_fnc_hop_probe };
 		_hopWhy = _plan get "why";
-		// No hop can join a run, and no order slows him down. Brake him first.
+		// No order slows him down, and the hop neither joins his run nor takes him over (bcombat_fnc_hop_takeover_wanted): the
+		// spot lies ahead of him, or his stride is none of those the stop was measured in. The cap brakes him first.
 		if (_hopWhy != "" && { vectorMagnitude velocity _unit >= bcombat_hop_moving_speed } && { call _unled }) then {
 			isNil { if (call _isCurrentTask) then { [_unit, _pos, "brake"] call bcombat_fnc_cover_lock; }; };
 			private _until = time + 1.5;

@@ -91,11 +91,11 @@ bcombat_fnc_is_leaderless = {
 	!isNull _leader && { !alive _leader }
 };
 
-// True when cover must do without orders: hops carry the soldier there and a speed cap holds him
+// Dev feature Body: true when cover must do without orders, so that hops carry the soldier there and a speed cap holds him
 // (bcombat_fnc_cover_lock). A squad under a player keeps its own rules, also while that player is dead.
 bcombat_fnc_cover_unled = {
 	params ["_unit"];
-	bcombat_leaderless_cover > 0 && { [_unit] call bcombat_fnc_is_leaderless } && { !([_unit] call bcombat_fnc_is_player_led) }
+	bcombat_dev_body && { bcombat_leaderless_cover > 0 } && { [_unit] call bcombat_fnc_is_leaderless } && { !([_unit] call bcombat_fnc_is_player_led) }
 };
 
 // True when bCombat may assign an enemy target (doTarget) to _unit.
@@ -608,7 +608,7 @@ bcombat_fnc_hop_can_join = {
 // Only for a spot well beside or behind his motion. With the spot ahead Arma's own walk is there first, and
 // bcombat_fnc_hop_can_join never admits a man this one admits. The stop was measured with the rifle raised, out of a run,
 // and he has to be on his feet and in one posture. A man who lowers his rifle or walks stops too differently to say where.
-// Without a leader the arrival's doStop would be lost.
+// Without a leader the arrival's doStop is lost, so he is taken over only where the speed cap holds him instead.
 // The ground of the stop is another question (bcombat_fnc_hop_stop_ground).
 bcombat_fnc_hop_takeover_wanted = {
 	params ["_unit", "_toASL"];
@@ -633,7 +633,7 @@ bcombat_fnc_hop_takeover_wanted = {
 	(getUnitMovesInfo _unit) params ["", "", "_cycle", "", "_travel"];
 	private _more = if (_cycle > 0) then { vectorMagnitude _velocity - vectorMagnitude _travel / _cycle } else { 0 };
 	if (_anim find "amovpknl" == 0 && { _more > 0.3 || { _more < -0.3 && { _anim find "meva" >= 0 } } }) exitWith { false };
-	!([_unit] call bcombat_fnc_is_leaderless)
+	!([_unit] call bcombat_fnc_is_leaderless) || { [_unit] call bcombat_fnc_cover_unled }
 };
 
 // Dev feature Body: may _unit's first hop to cover start in the upright run? Only from standing upright with his rifle in
