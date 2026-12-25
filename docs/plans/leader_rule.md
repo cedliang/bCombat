@@ -459,7 +459,7 @@ No fire is seen to move from the follower to the leader. "Aimed at him" goes by 
 
 **What this leaves for the default.** *A judgement after the fact, not a result of the rule above.* The gain that is certain is about a second to cover. The possible cost is up to 10 of 100 defending leaders, and more than that at the start of a fight. By the reason given beforehand that speaks for merging the repairs with the rule set back to the walk (`bcombat_cover_behind_leader = false`). It is a close call, and leaving it on is defensible too.
 
-**With the rule set back, nothing else changed,** the full suite gave 121 of 123, no script error, `test_hc_locality` passed. One failure is the test's own: `test_cover_run_interrupted` counts on the default and would have to set the variable itself. The other is the ["duoCover" race](#checks), which stays.
+**With the rule set back, nothing else changed,** the full suite gave 121 of 123, no script error, `test_hc_locality` passed. One failure is the test's own: `test_cover_run_interrupted` counts on the default and would have to set the variable itself. The other is the ["duoCover" race](#checks), mended since.
 
 ### Does the fight shift toward the attackers?
 
@@ -516,7 +516,7 @@ The logger of the [first count](#does-the-wider-check-take-runs-for-orders-that-
 
 - **At one of the 108 the check would have seen an order:** a run whose task had ended ("cover ended"). There it is left out on purpose, so nothing was read as an order.
 - **With the count before the repairs** that is 0 of 278 and 0 of 108 broken-off runs.
-- **"New order before launch"** turned a man down before his first step 8 times on master and 16 times here. That is counted in the fights at 30 frames a second of `f46e5abc` and the third set, about 3,800 cover moves a side. [Why](#checks).
+- **"New order before launch"** turned a man down before his first step 8 times on master and 16 times here. In the deciding set it was the other way round, 25 and 12. That is counted in the fights at 30 frames a second of `f46e5abc` and the third set, about 3,800 cover moves a side. [Why](#checks).
 
 
 ## What the branch changes under `tools/`
@@ -549,12 +549,16 @@ The logger of the [first count](#does-the-wider-check-take-runs-for-orders-that-
 - **`test_edge_response`, case "ordered",** fails now and then on both builds: 3 of 60 here, 2 of 60 on master, in the same way.
 - **`test_harness_scheduler.py`** failed 9 of 15 times while Arma servers had more than 10 GiB in swap, on master as well. One of its tests uses a made-up machine but reads the real one's swap.
 
-**A man refused at the start because his leader has left.** `test_cover_launch_waypoints` failed on this branch and not on master at first (case "duoCover": one of two followers never starts). The test now names the reason: *new order before launch*. His leader's `doMove` changes the follower's plan while the follower's own start still waits for its turn, 0.2 to 0.4 s, and the start takes that for an order.
+**A man refused at the start because his leader has left.** `test_cover_launch_waypoints`, case "duoCover", failed now and then: one of two followers never started, refused as *new order before launch*. 1 of 80 missions on master, 14 of 260 here, 3 of 120 here with the rule off.
 
-- **It is master's race as well:** 1 of 80 missions there, 8 of 140 here. Side by side with the rule off and on it was 3 of 120 and 6 of 120, so switching the rule off does not cure it. The numbers do not settle whether the branch makes it more frequent. By reading it cannot in this case: the way is 19 m and nobody shoots, so neither build tries a direct run and both take the same path.
-- **In the fights** at 30 frames a second it met 8 men on master and 16 here, of about 3,800 cover moves a side. There a follower behind his leader tries the run first and has a little longer to wait.
-- **What it costs,** by reading: that one cover move. He stays in his squad until the next reason to take cover.
-- **Not repaired.** The check cannot tell this change of plan from an order, for the reasons [above](#1-can-the-plan-change-be-told-from-an-order).
+- **What happens:** the leader's `doMove` changes his follower's plan. If the follower's own start is still waiting for its turn, 0.2 to 0.4 s, it takes that for an order. Forced in a throwaway copy, by holding the follower back until his leader had left, it failed 10 of 10.
+- **It was the test's race.** The mod has a leader wait up to 0.25 s for followers who have a cover task when his own begins (`bcombat_fnc_cover_wait_followers`). The test gave the follower his task after that wait and then let the leader go after a fixed 0.2 s. Now the leader goes when the follower has left. The follower's start and his leaving are still asserted.
+- **Shown:** 0 failures of this case in 240 missions, 120 with the rule on and 120 with it off.
+- **The gap in the mod is real, small and on master too:** a follower who gets his task in the moment between his leader's wait and his leader's start. In the deciding set his leader's leaving can explain 3 of 25 refusals on master and 2 of 12 here, 5 of 13,677 cover moves. Four of the five men were on another cover move within 10 s. What the other refusals come from was not looked into.
+- **Not repaired in the mod.** Letting such a change of plan pass is no few lines: it reads the same as a mission's `doMove` to the squad's waypoint, and an [earlier study](cover_policy.md#a-change-after-the-engine-replans) lost real orders that way.
+- **The branch does not make refusals more frequent in fights.** Before the deciding set it looked so, 16 against 8. There it was 12 against 25, and in all these sets 28 against 33.
+
+**Another failure of the same test, rare:** "opening pending plan", 2 of about 700 missions. He moved 1.01 m in the one frame between plan and start, and the mod refuses a plan that far behind. It was there before and was left.
 
 **After the second review.** *Earlier revisions from here on.* The code under `addons/` is the same from `63e88601` on. One test and this record changed after it. Master `81b32367` is merged in.
 
