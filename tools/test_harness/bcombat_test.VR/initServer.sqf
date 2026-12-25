@@ -125,6 +125,8 @@ private _tests = [
 	["test_corner_guard", "tests\test_corner_guard.sqf"],
 	["test_corner_others", "tests\test_corner_others.sqf"],
 	["test_corner_orders", "tests\test_corner_orders.sqf"],
+	["test_corner_permission", "tests\test_corner_permission.sqf"],
+	["test_step_limits", "tests\test_step_limits.sqf"],
 	["test_cover_slope", "tests\test_cover_slope.sqf"],
 	["test_cover_slot", "tests\test_cover_slot.sqf"],
 	["test_attack_cover", "tests\test_attack_cover.sqf"],

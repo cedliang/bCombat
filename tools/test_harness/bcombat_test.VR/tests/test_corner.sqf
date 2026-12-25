@@ -8,7 +8,7 @@
 //   C4: Suppressed while out he goes back, and no turn is begun until it has worn off.
 //       Fire that would have him run for cover sends him back to his corner, if the corner covers him from it.
 //   C5: A grenade near him: hidden or out, he is the engine's.
-//   C6: What a mission locks while the routine has him stays locked: everything, FIREWEAPON alone while he hides and MOVE alone
+//   C6: What a mission locks while the routine has him ends it and stays locked: everything, FIREWEAPON alone while he hides and MOVE alone
 //       in the middle of a step. The routine itself switches nothing off.
 //   C7: A report that is wrong: turns that find nobody are few and then end.
 // test_corner_moment has the rest.
@@ -145,7 +145,7 @@ while { time < _actBy && { count _acted < count _acts || { time < selectMax (val
 							[!([_u] call bcombat_fnc_corner_acting) && { _off isEqualTo [] } && { !([_u] call bcombat_fnc_corner_down) }, "C5 with a grenade near he is the engine's. " + _state] call BCT_assertTrue;
 						};
 						case "lockFire": {
-							[!("result" in _r) && { _off isEqualTo ["FIREWEAPON"] } && { (_lane get "rounds") == (_lane get "roundsAtLock") }, "C6 the lock of his fire stands. " + _state] call BCT_assertTrue;
+							["result" in _r && { _r get "result" == "hold fire" } && { _off isEqualTo ["FIREWEAPON"] } && { (_lane get "rounds") == (_lane get "roundsAtLock") }, "C6 the lock of his fire stands. " + _state] call BCT_assertTrue;
 						};
 						case "lockMove": { ["result" in _r && { _r get "result" == "MOVE lock" } && { _off isEqualTo ["MOVE"] }, "C6 the lock of his walking stands. " + _state] call BCT_assertTrue; };
 						case "posed": { ["result" in _r && { count _off == 4 }, "C6 the lock of everything stands. " + _state] call BCT_assertTrue; };

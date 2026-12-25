@@ -6,6 +6,7 @@
 //   F3: Refused as well: open ground, a corner more than 2.2 m away, a spot where another man stands, or that a squadmate
 //       has reserved. His own reservation does not count against him.
 //   F4: What one look costs.
+//   F6: An enemy who stands at the corner counts only if he is known.
 //   F5: The line tried before a look: there wherever a corner is offered, and not from behind the middle of a long face. Costs a fraction.
 
 private _all = [];
@@ -82,6 +83,19 @@ _stranger setPosASL _anchor;
 _all pushBack _stranger;
 sleep 0.3;
 [([0] call _ask) select 1, "taken", "F3 a man of another squad stands there"] call BCT_assertEqual;
+_stranger setPosASL [6200, 3020, 0];
+// F6: an enemy crouches round the corner.
+private _lurker = [east, [6200, 3040, 0]] call BCT_spawnUnit;
+_lurker disableAI "ALL";
+_all pushBack _lurker;
+sleep 0.3;
+isNil {
+	_lurker setPosASL (_offer get "out");
+	[[(_man targetKnowledge _lurker) select 0, ([0] call _ask) select 1], [false, ""], "F6 an enemy he knows nothing of is not told to him by it"] call BCT_assertEqual;
+	_man reveal [_lurker, 4];
+	[[(_man targetKnowledge _lurker) select 0, ([0] call _ask) select 1], [true, "taken"], "F6 one he knows of takes the place"] call BCT_assertEqual;
+	_lurker setPosASL [6200, 3040, 0];
+};
 
 // --- F5 ---
 {

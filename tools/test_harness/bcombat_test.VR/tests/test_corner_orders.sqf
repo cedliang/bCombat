@@ -110,8 +110,8 @@ while { time < _until && { _lanes findIf { !(call _done) } >= 0 } } do {
 	private _record = _x get "record";
 	private _state = _record get "state";
 	private _seat = _label == "speedSeat";
-	private _what = format ["%1 (acted %2 s after the hold, over %3 s after that: '%4'; order known '%5', a pause %6, %7 m on, speed %8, command %9)", _label, ((_x get "acted") - (_x get "heldAt")) toFixed 1,
-		((_x get "over") - (_x get "acted")) toFixed 2, _record getOrDefault ["result", ""], _x get "given", _x get "paused", (_x get "far") toFixed 1, getForcedSpeed _u, currentCommand _u];
+	private _what = format ["%1 (acted %2 s after the hold, over %3 s after that: '%4'; order known '%5', a pause %6, %7 m on, speed %8, command %9, why '%10')", _label, ((_x get "acted") - (_x get "heldAt")) toFixed 1,
+		((_x get "over") - (_x get "acted")) toFixed 2, _record getOrDefault ["result", ""], _x get "given", _x get "paused", (_x get "far") toFixed 1, getForcedSpeed _u, currentCommand _u, _record get "why"];
 	diag_log text format ["[BCOMBAT_TEST] INFO test_corner_orders %1, turns %2, read as %3", _what, _record get "turns", _x get "reads"];
 	[(_x get "wrong") isEqualTo [], format ["Q1 %1: read as an order of somebody else: %2", _what, _x get "wrong"]] call BCT_assertTrue;
 	[(_record get "seats") > 0, "fixture, he was seated: " + _what] call BCT_assertTrue;

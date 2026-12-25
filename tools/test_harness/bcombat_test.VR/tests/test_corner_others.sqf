@@ -168,8 +168,27 @@ private _ask = {
 	_got
 };
 _asked = [call _ask];
-_hidden setPosASL ([_lane get "origin", _lane get "mirror", -1.1, -10] call BCT_cornerAt);
-sleep 0.3;
+// The enemy he was given now stands in the open behind him, and he does not know it yet.
+private _behind = [];
+isNil {
+	_hidden setPosASL ([_lane get "origin", _lane get "mirror", -1.1, -10] call BCT_cornerAt);
+	bcombat_dev_cover = true;
+	_u doTarget _hidden;
+	_behind = [[createHashMap, _u, _lane get "e"] call bcombat_fnc_corner_barred, [_u, _hidden] call bcombat_fnc_is_visible];
+};
+[_behind, ["", true], "E3 an open line to where that enemy really is says nothing to him"] call BCT_assertEqual;
+// Arma turns him back to his own enemy at times, before he has seen this one, and it tests for sight only now and then. A man who fires
+// is seen at once.
+_hidden setDir (_u getDir _hidden);
+private _seen = [{
+	private _age = [_u, _hidden] call bcombat_fnc_blind_sight_age;
+	if (_age >= 0 && { _age < 1 }) exitWith { true };
+	if (abs (_u getRelDir _hidden) > 30 && { abs ((_u getRelDir _hidden) - 360) > 30 }) then { _u setDir (_u getDir _hidden); };
+	_u reveal [_hidden, 4];
+	_hidden forceWeaponFire [currentWeapon _hidden, currentWeaponMode _hidden];
+	false
+}, 15, 0.1] call BCT_waitUntil;
+[_seen, "fixture: he has seen the enemy he was given"] call BCT_assertTrue;
 _asked pushBack (call _ask);
 [_asked, [["", true], ["not permitted", true]], "E3 he may look at another while he does not see the enemy he was given, and not when he does"] call BCT_assertEqual;
 [_all select { !isNull _x }] call BCT_cleanup;

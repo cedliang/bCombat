@@ -321,7 +321,8 @@ bcombat_fnc_task_set = {
 				if (_opening isNotEqualTo []) then {
 					_state set ["opening", _opening];
 					// Time of the choice, then of the raise, the pose and the sight of him: bcombat_fnc_opening_log.
-					_state set ["look", [_opening select 0, _opening param [3, ""], time, -1, -1, -1]];
+					// The decision log is short, so nobody but its readers has it written.
+					if (bcombat_dev_cover || { bcombat_action_record > 0 }) then { _state set ["look", [_opening select 0, _opening param [3, ""], time, -1, -1, -1]]; };
 					_state set ["lastIncoming", _unit getVariable ["bcombat_suppression_time", -1e6]];
 				};
 			};
@@ -400,7 +401,9 @@ bcombat_fnc_held_fire_intact = {
 		&& { currentCommand _unit == (_order select 2) }
 		&& { (group _unit call bcombat_fnc_group_get_waypoint) isEqualTo _waypoint }
 		&& { !("opening" in _state) || {
-			(_unit getVariable ["bcombat_suppression_time", -1e6]) == (_state get "lastIncoming")
+			// A look on a squadmate's sighting ends with the dev feature that chose it.
+			(bcombat_dev_cover || { ((_state get "opening") param [4, -1]) < 0 })
+			&& { (_unit getVariable ["bcombat_suppression_time", -1e6]) == (_state get "lastIncoming") }
 				// The lean's own root motion is not a walk, nor is the way up of a blind look (from lying it carries him).
 				&& { [_unit, _state get "enemy", ((_state get "opening") param [4, -1]) >= 0
 					|| { [_unit getVariable ["bcombat_peek_stance", ""]] call bcombat_fnc_lean_is_pose }] call bcombat_fnc_may_raise_in_cover }

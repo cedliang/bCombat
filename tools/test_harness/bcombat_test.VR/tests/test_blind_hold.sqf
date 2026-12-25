@@ -10,6 +10,10 @@
 //       time still ends it. An option of another module enters the comparison and is carried out by its own code.
 //   C6: a dead squadmate dates nothing. Another squad's sighting is none of his.
 //   C7: what the question costs.
+//   C8: a squadmate who is captive or unconscious dates nothing. A COVER lock, a TARGET lock and hold fire leave the threat to the hold's
+//       own rules. An open line to where an enemy he was given really is, unknown to him, keeps him from no look.
+//   C9: a look on a squadmate's sighting ends with the dev feature that chose it.
+//   C10: when the hold is over nothing of the clock is left on record.
 (call compile preprocessFileLineNumbers "tests\blind_hold_helpers.sqf") params ["_make", "_begin"];
 private _saved = [bcombat_dev_cover, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_contact_cover, bcombat_fnc_blind_sight_age];
 bcombat_degradation_distance = -1;
@@ -80,6 +84,13 @@ isNil {
 	private _opening = (_u getVariable ["bcombat_fire_state", createHashMap]) getOrDefault ["opening", []];
 	[[_opening param [0, ""], _opening param [3, ""]], ["Up", "blind"], "C1 he is to stand up"] call BCT_assertEqual;
 	[(_opening param [2, [0, 0, 9]]) distance2D _e < 2 && { abs (((ASLToAGL (_opening param [2, [0, 0, 9]])) select 2) - 1.05) < 0.3 }, format ["C1 for a kneeling man at the place: %1", _opening]] call BCT_assertTrue;
+	private _running = [];
+	{
+		bcombat_dev_cover = _x;
+		_running pushBack ([_u, _u getVariable ["bcombat_fire_state", createHashMap]] call bcombat_fnc_held_fire_intact);
+	} forEach [true, false];
+	bcombat_dev_cover = true;
+	[_running, [true, false], "C9 the look may go on while the dev feature is on"] call BCT_assertEqual;
 	bcombat_allow_initiative = true;
 };
 [[{ stance _u == "STAND" }, 6] call BCT_waitUntil, "C1 he stands up"] call BCT_assertTrue;
@@ -125,6 +136,28 @@ isNil {
 	["his own last look keeps him down", 1, "bcombat_initiative", [time - 4, 1, "fire"], false] call _case;
 	["a task that has just ended keeps him down", 1, "bcombat_task_end_time", time - 1, false] call _case;
 
+	// C8, the same report under what must not count.
+	{
+		_x params ["_what", "_set", "_back"];
+		1 call _report;
+		private _before = isNull ([_u] call bcombat_fnc_squad_contact);
+		call _set;
+		[[_before, isNull ([_u] call bcombat_fnc_squad_contact)], [false, true], "C8 no contact with " + _what] call BCT_assertEqual;
+		call _back;
+	} forEach [
+		["a captive squadmate", { _mate setCaptive true; }, { _mate setCaptive false; }],
+		["a COVER lock", { _u disableAI "COVER"; }, { _u enableAI "COVER"; }],
+		["a TARGET lock", { _u disableAI "TARGET"; }, { _u enableAI "TARGET"; }],
+		["hold fire", { _u setUnitCombatMode "GREEN"; }, { _u setUnitCombatMode "YELLOW"; }]
+	];
+	1 call _report;
+	private _other = [east, _u getPos [12, 180]] call BCT_spawnUnit;
+	_other setPosATL (_u getPos [12, 180]);
+	_u doTarget _other;
+	[[assignedTarget _u == _other, [_u, _other] call bcombat_fnc_is_visible, "look" in ((call _weigh) select 0)], [true, true, true], "C8 an open line to an enemy he does not know of keeps him from nothing"] call BCT_assertEqual;
+	_u doTarget objNull;
+	deleteVehicle _other;
+
 	bcombat_fnc_blind_sight_age = _age;
 	[(call _weigh) select 1, "look", "C7 the question measured ends in a look"] call BCT_assertEqual;
 	private _from = diag_tickTime;
@@ -169,6 +202,7 @@ isNil {
 	((_u getVariable "bcombat_owner") get "cover") set ["blindFrom", time - 20];
 	[[_u, objNull, true, false, true] call bcombat_fnc_initiative_try, "resume", "C5 going back is carried out"] call BCT_assertEqual;
 	[[_u, "move"] call bcombat_fnc_owner_holds, false, "C5 by the end of the hold"] call BCT_assertEqual;
+	["blindFrom" in ((_u getVariable ["bcombat_owner", createHashMap]) getOrDefault ["cover", createHashMap]), false, "C10 no clock is left"] call BCT_assertEqual;
 
 	call _ready;
 	([_u] call bcombat_fnc_cover_hold) set [4, time - 1];

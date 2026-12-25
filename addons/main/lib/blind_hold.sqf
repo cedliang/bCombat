@@ -49,14 +49,33 @@ bcombat_blind_fire_seconds = 6;
 // as [name, score, data, code], and the code is called with [_s, option] if that option wins.
 bcombat_blind_offers = [];
 
+// The men of his squad who see for him: neither unconscious nor captive.
+bcombat_fnc_squad_eyes = {
+	params ["_unit"];
+	(units _unit) select { alive _x && { local _x } && { !captive _x } && { lifeState _x != "INCAPACITATED" } }
+};
+
+// Has he one of _enemies in view, as far as he knows himself: a line to the place where he takes him to be, and a sight of his own that
+// is not older than a memory? Where the enemy really stands is not asked.
+bcombat_fnc_blind_in_view_of_his = {
+	params ["_unit", "_enemies"];
+	(_enemies findIf {
+		private _own = [_unit, _x] call bcombat_fnc_blind_sight_age;
+		_own >= 0 && { _own < bcombat_initiative_memory_seconds }
+			&& { ([_unit, "VIEW", _x] checkVisibility [eyePos _unit, (_unit targetKnowledge _x) select 6]) > bcombat_visibility_threshold }
+	}) >= 0
+};
+
 // An enemy a living member of his squad has had contact with inside bcombat_cover_threat_lost_age, _first if he is one,
 // else objNull. A heard shot counts: it keeps the threat alive. Only where the comparison below can end the hold.
 bcombat_fnc_squad_contact = {
 	params ["_unit", ["_first", objNull]];
 	if (!bcombat_allow_initiative || { currentCommand _unit != "STOP" } || { behaviour _unit != "COMBAT" }
 		|| { !local group _unit } || { [_unit] call bcombat_fnc_is_player_led }
-		|| { !([_unit] call bcombat_fnc_is_in_detail_range) }) exitWith { objNull };
-	private _members = (units _unit) select { alive _x && { local _x } };
+		|| { !([_unit] call bcombat_fnc_is_in_detail_range) } || { !bcombat_allow_cover } || { !([_unit] call bcombat_fnc_may_open_fire) }
+		|| { !(_unit checkAIFeature "COVER") } || { !(_unit checkAIFeature "FIREWEAPON") } || { [_unit, ["TARGET", "AUTOTARGET"]] call bcombat_fnc_feature_locked }
+		|| { !([_unit] call bcombat_fnc_can_move_to_cover) }) exitWith { objNull };
+	private _members = [_unit] call bcombat_fnc_squad_eyes;
 	private _known = {
 		params ["_enemy"];
 		_members findIf {
@@ -88,7 +107,7 @@ bcombat_fnc_squad_view_age = {
 			private _stamp = [_x, _enemy] call bcombat_fnc_blind_stamp_age;
 			if (_stamp >= 0 && { _best < 0 || { _stamp < _best } }) then { _best = _stamp; };
 		};
-	} forEach ((units _unit) select { alive _x && { local _x } });
+	} forEach ([_unit] call bcombat_fnc_squad_eyes);
 	_best
 };
 
@@ -101,11 +120,13 @@ bcombat_fnc_blind_dated = {
 	_dated
 };
 
-// Whether the look he is taking was chosen on a sighting of his squad.
+// Whether the look he is taking was chosen on a sighting of his squad and may go on against another assignment. It may as long as
+// it could have been chosen under it: he does not have that enemy in view either.
 bcombat_fnc_blind_looking = {
 	params ["_unit", "_enemy"];
 	private _state = _unit getVariable "bcombat_fire_state";
-	!isNil "_state" && { (_state get "enemy") == _enemy } && { ((_state getOrDefault ["opening", []]) param [4, -1]) >= 0 }
+	!isNil "_state" && { bcombat_dev_cover } && { (_state get "enemy") == _enemy } && { ((_state getOrDefault ["opening", []]) param [4, -1]) >= 0 }
+		&& { !([_unit, [assignedTarget _unit, getAttackTarget _unit] select { !isNull _x && { _x != _enemy } }] call bcombat_fnc_blind_in_view_of_his) }
 };
 
 // The perceived situation of a holder without a view: empty for everybody else. Asked on every sweep while he holds, which
@@ -119,7 +140,7 @@ bcombat_fnc_blind_situation = {
 	private _hold = [_unit] call bcombat_fnc_cover_hold;
 	if ((_hold param [3, -1]) < 0 || { currentCommand _unit != "STOP" } || { !([_unit] call bcombat_fnc_cover_owns_stop) }
 		|| { !([_unit] call bcombat_fnc_cover_at_hold) }) exitWith { _none };
-	private _members = (units _unit) select { alive _x && { local _x } };
+	private _members = [_unit] call bcombat_fnc_squad_eyes;
 	private _order = [];
 	private _enemies = [];
 	private _sees = time - (_unit getVariable ["bcombat_fire_time", -1e6]) < bcombat_blind_pause;
@@ -192,7 +213,7 @@ bcombat_fnc_blind_look = {
 		private _enemy = _x;
 		private _assigned = [assignedTarget _unit, getAttackTarget _unit] select { !isNull _x && { _x != _enemy } };
 		if !([_unit, _enemy, true] call bcombat_fnc_may_look_at) then { _said pushBack "not to be looked at"; continue };
-		if (_assigned findIf { [_unit, _x] call bcombat_fnc_is_visible } >= 0) then { _said pushBack "sees his target"; continue };
+		if ([_unit, _assigned] call bcombat_fnc_blind_in_view_of_his) then { _said pushBack "sees his target"; continue };
 		private _view = [_unit, _enemy] call bcombat_fnc_squad_view_age;
 		if (_view < 0) then { _said pushBack "no view in the squad"; continue };
 		private _sighting = time - _view;
@@ -349,7 +370,21 @@ bcombat_fnc_blind_place_shown = {
 	})
 };
 
+// The trace asks rules that keep a clock of their own: when the squad halted, whether players are near, when a grenade was gone. What
+// they note down on being asked is put back, so that a fight that is traced goes as it would have gone.
 bcombat_fnc_blind_trace = {
+	params ["_unit"];
+	private _group = group _unit;
+	private _halt = _group getVariable "bcombat_halt";
+	private _range = _unit getVariable "bcombat_degradation_cache";
+	private _grenade = _unit getVariable "bcombat_grenade_evade";
+	if (!isNil "_grenade") then { _grenade = +_grenade; };
+	_this call bcombat_fnc_blind_trace_write;
+	_group setVariable ["bcombat_halt", if (isNil "_halt") then { nil } else { _halt }];
+	_unit setVariable ["bcombat_degradation_cache", if (isNil "_range") then { nil } else { _range }];
+	_unit setVariable ["bcombat_grenade_evade", if (isNil "_grenade") then { nil } else { _grenade }];
+};
+bcombat_fnc_blind_trace_write = {
 	params ["_unit", "_hold", "_moment", "_anchor", "_episode"];
 	private _members = (units _unit) select { alive _x && { local _x } };
 	private _stance = [_unit] call bcombat_fnc_stance_get;

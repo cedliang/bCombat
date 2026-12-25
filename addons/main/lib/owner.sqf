@@ -305,6 +305,7 @@ bcombat_fnc_owner_release = {
 		_cover deleteAt "holdAt";
 		_cover deleteAt "review";
 		_cover deleteAt "looks";
+		_cover deleteAt "blindFrom";
 		_cover deleteAt "edge";
 		_cover deleteAt "leans";
 		_cover deleteAt "routeGroup";

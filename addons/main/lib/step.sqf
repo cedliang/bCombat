@@ -15,7 +15,8 @@
 // - The stride ignores every lock and order, and runs through walls and men. So this reads all of them itself.
 //
 // [unit, mark ASL, facing or -1, options] call bcombat_fnc_step_start returns the step's record, a HashMap whose
-// "result" is "" while it runs, "arrived" or "there" when he stands at the mark, else why not. The caller owns the
+// "result" is "" while it runs, "arrived" or "there" when he stands at the mark, else why not. No step runs without end: each
+// has a time by which it is over whatever became of it. The caller owns the
 // soldier: a step claims nothing and asks no admission. It switches nothing off either: a path to the mark does what taking
 // Arma's MOVE off would do, and a lock found on him while he steps is always the mission's. Only the engine's ATTACK, once it
 // has begun to walk him, can keep a stride from starting. The caller takes it off first (bcombat_fnc_attack_pulse).
@@ -49,6 +50,13 @@ bcombat_step_heights = createHashMapFromArray [["Up", [0.3, 0.8, 1.3, 1.7]], ["M
 bcombat_step_turn_rate = 300;
 // A mark nearer than this is where he stands already.
 bcombat_step_min = 0.06;
+// He has arrived when he stands within this of the mark. Farther off the step says why he does not.
+bcombat_step_near = 0.4;
+// Degrees a second for a man in his stride, the rate of a hop, and no more than so many at one jump. With a screen a man is
+// moved on in every frame, and an angle for each jump would have no bound in time.
+bcombat_step_steer = [170, 17];
+// No step takes longer than these seconds and twice its way: something keeps him from it.
+bcombat_step_patience = 5;
 bcombat_step_max = 3;
 // How long a stride goes on after its stop was asked for in the frame of a jump, by the length of Arma's interval. It
 // begins as measured and follows what the steps on this machine show.
@@ -91,10 +99,27 @@ bcombat_fnc_step_locked = {
 	""
 };
 
-// False when a mission has set him a stance other than the one he steps in.
+// False when his stance is set to another than the one he steps in. Not even bCombat's own tag excuses one: a mission can have
+// ordered the same.
 bcombat_fnc_step_stance_free = {
 	params ["_unit", "_pose"];
-	toUpperANSI (unitPos _unit) in ["AUTO", toUpperANSI _pose, toUpperANSI (_unit getVariable ["bcombat_stance", ""])]
+	toUpperANSI (unitPos _unit) in ["AUTO", toUpperANSI _pose]
+};
+
+// The speed cap a mission has set him, -1 for none: what lies beneath bCombat's own caps and its pause in cover. A played stride
+// does not heed it.
+bcombat_fnc_step_cap = {
+	params ["_unit"];
+	if (getForcedSpeed _unit < 0) exitWith { -1 };
+	private _cap = ([_unit] call bcombat_fnc_speed_beneath) select 0;
+	private _pause = _unit getVariable ["bcombat_cover_pause", []];
+	if (_pause isNotEqualTo [] && { _cap == bcombat_cover_pause_speed }) then { _cap = _pause param [1, -1]; };
+	_cap
+};
+bcombat_fnc_step_capped = {
+	params ["_unit", "_speed"];
+	private _cap = [_unit] call bcombat_fnc_step_cap;
+	_cap >= 0 && { _cap < _speed }
 };
 
 // Seconds Arma lets pass between two moves of this soldier. What his last step showed holds for a minute. Otherwise it
@@ -109,17 +134,20 @@ bcombat_fnc_step_interval = {
 bcombat_fnc_step_interval_class = { if (_this < 0.06) exitWith { "frame" }; ["far", "near"] select (_this < 0.15) };
 
 // "" when a body can walk from _fromASL to _toASL, else what is in the way. _boxes false leaves out the footprints of
-// the things nearby: beside the wall he hides behind, a footprint as wide as a man would always refuse him.
+// the things nearby: beside the wall he hides behind, a footprint as wide as a man would always refuse him. _men false leaves out men,
+// for a look at a place that nobody walks to yet.
 bcombat_fnc_step_lane = {
-	params ["_unit", "_fromASL", "_toASL", "_heights", ["_half", 0.3], ["_boxes", true]];
+	params ["_unit", "_fromASL", "_toASL", "_heights", ["_half", 0.3], ["_boxes", true], ["_men", true]];
 	private _len = _fromASL distance2D _toASL;
 	if (_len < 0.02) exitWith { "" };
-	if (surfaceIsWater _fromASL || { surfaceIsWater _toASL }) exitWith { "water" };
+	private _midASL = (_fromASL vectorAdd _toASL) vectorMultiply 0.5;
+	if ([_fromASL, _midASL, _toASL] findIf { surfaceIsWater _x } >= 0) exitWith { "water" };
 	private _fromZ = getTerrainHeightASL _fromASL;
 	private _toZ = getTerrainHeightASL _toASL;
 	if (abs ((_fromASL select 2) - _fromZ) > 0.35) exitWith { "off terrain" };
-	if (abs (_toZ - _fromZ) > 0.3 * (_len max 1)) exitWith { "ledge" };
-	if ([_unit, _fromASL, _toASL, _half + 0.35] call bcombat_fnc_hop_man_in_lane) exitWith { "man" };
+	// Neither its end nor its middle may lie far above or below: a ditch across the way.
+	if (abs (_toZ - _fromZ) > 0.3 * (_len max 1) || { abs ((getTerrainHeightASL _midASL) - (_fromZ + _toZ) / 2) > 0.3 }) exitWith { "ledge" };
+	if (_men && { [_unit, _fromASL, _toASL, _half + 0.35] call bcombat_fnc_hop_man_in_lane }) exitWith { "man" };
 	if (_boxes && { !([_unit, _fromASL, _toASL, _half] call bcombat_fnc_hop_boxes_clear) }) exitWith { "box" };
 	private _right = [((_toASL select 1) - (_fromASL select 1)) / _len, ((_fromASL select 0) - (_toASL select 0)) / _len, 0];
 	private _blocked = false;
@@ -161,6 +189,7 @@ bcombat_fnc_step_plan = {
 	// Nearer than half a jump a step could only carry him past it.
 	if (_dist < (bcombat_step_min max (0.5 * _interval * _speed))) exitWith { _plan set ["why", "there"]; _plan };
 	if (_dist > bcombat_step_max) exitWith { _plan set ["why", "too far"]; _plan };
+	if ([_unit, _speed] call bcombat_fnc_step_capped) exitWith { _plan set ["why", "speed cap"]; _plan };
 	// He can run on by one jump.
 	private _end = _mark vectorAdd (((_mark vectorDiff _from) vectorMultiply ((0.2 * _speed + 0.05) / _dist)));
 	_end set [2, getTerrainHeightASL _end];
@@ -180,7 +209,8 @@ bcombat_fnc_step_start = {
 	private _step = createHashMapFromArray [
 		["unit", _unit], ["mark", _mark], ["plan", _plan], ["commands", _commands], ["boxes", _boxes], ["stopBy", _options getOrDefault ["stopBy", bcombat_step_stop_by]],
 		["result", _plan get "why"], ["abort", ""], ["state", "turn"], ["start", time], ["from", _pos], ["pos", _pos], ["stillAt", time],
-		["turnAt", time], ["interval", _plan getOrDefault ["interval", 0.2]], ["jump", 0], ["jumps", 0], ["again", true],
+		["until", time + bcombat_step_patience + 2 * (_plan getOrDefault ["dist", 0]) / (_plan getOrDefault ["speed", 1])],
+		["turnAt", time], ["steerAt", time], ["interval", _plan getOrDefault ["interval", 0.2]], ["jump", 0], ["jumps", 0], ["again", true],
 		["orderAt", -1], ["orders", 0], ["stopAt", -1], ["stops", 0], ["stopPos", []], ["onJump", false], ["shownAt", -1], ["before", expectedDestination _unit]
 	];
 	if ((_step get "result") != "") exitWith { _step };
@@ -202,10 +232,12 @@ bcombat_fnc_step_stop = {
 	if ((_step get "orderAt") >= 0 && { (_step get "shownAt") < 0 || { (_step get "stopAt") < 0 } } && { local _unit } && { alive _unit }) then {
 		private _plan = _step get "plan";
 		// A body the mission has just claimed is not touched. If nothing else starts on it, the stride is ended half a second later.
+		// One that a player, Zeus, a wound or a carrier has taken over is left to them.
 		if ([_unit] call bcombat_fnc_body_claimed) then {
 			[_unit, createHashMapFromArray [["moveL", _plan get "animL"], ["stop", _plan get "stop"]]] call bcombat_fnc_hop_let_go;
 		} else {
-			if (isNull objectParent _unit && { (toLowerANSI (animationState _unit)) call bcombat_fnc_step_own_anim }) then { _unit playMoveNow (_plan get "stop"); };
+			if ([_unit] call bcombat_fnc_hop_may_brake && { [_unit] call bcombat_fnc_cover_duty_ai } && { isNull attachedTo _unit }
+				&& { (toLowerANSI (animationState _unit)) call bcombat_fnc_step_own_anim }) then { _unit playMoveNow (_plan get "stop"); };
 		};
 	};
 	[_step, _why] call bcombat_fnc_step_end;
@@ -274,7 +306,7 @@ bcombat_fnc_step_path = {
 // leaves behind. Somebody else's order or destination is left as it is.
 bcombat_fnc_step_path_end = {
 	params ["_unit", "_step"];
-	if ((_step get "orderAt") < 0 || { !(currentCommand _unit in (_step get "commands")) } || { [_unit, _step get "before"] call bcombat_fnc_step_sent }) exitWith {};
+	if ((_step get "orderAt") < 0 || { !([_unit, true] call bcombat_fnc_is_ai_unit) } || { !(currentCommand _unit in (_step get "commands")) } || { [_unit, _step get "before"] call bcombat_fnc_step_sent }) exitWith {};
 	_unit setDestination [getPosATL _unit, "DoNotPlan", true];
 };
 // True when somebody has sent him somewhere by a moveTo since _before, his expectedDestination then. That leaves his STOP as it
@@ -320,6 +352,9 @@ bcombat_fnc_step_tick = {
 	private _plan = _step get "plan";
 	if !([_unit, _plan get "pose"] call bcombat_fnc_step_stance_free) exitWith { [_unit, "mission stance"] call bcombat_fnc_step_stop; };
 	private _speed = _plan get "speed";
+	if ([_unit, _speed] call bcombat_fnc_step_capped) exitWith { [_unit, "speed cap"] call bcombat_fnc_step_stop; };
+	// The parts of a step have their own limits, but for the two in which he is turned and the wait until he rests.
+	if (time > (_step get "until")) exitWith { [_unit, "too long"] call bcombat_fnc_step_stop; };
 	private _mark = _step get "mark";
 	private _pos = getPosASL _unit;
 	private _moved = _pos distance2D (_step get "pos");
@@ -349,6 +384,7 @@ bcombat_fnc_step_tick = {
 		case "wait": {
 			if (_anim == (_plan get "animL")) exitWith {
 				_step set ["shownAt", time];
+				_step set ["steerAt", time];
 				_step set ["state", "go"];
 				// A mark one jump away: the stop asked for now lets him make the first jump only.
 				if ((_step get "stopBy") != "switch" && { _pos distance2D _mark <= 1.5 * (_plan get "interval") * _speed }) then {
@@ -380,11 +416,15 @@ bcombat_fnc_step_tick = {
 				// Somebody has come into what is left of the way: a stride goes through men. A little narrower than the look
 				// before the stride, so that nobody who was beside the way then stops him now.
 				if (_jumped && { [_unit, _pos, _mark] call bcombat_fnc_hop_man_in_lane }) exitWith { [_unit, "man in the way"] call bcombat_fnc_step_stop; };
+				// The same for a vehicle that has driven up or a door: one line at the middle of his body, where five were free before.
+				if (_jumped && { _left > 0.3 } && { [_pos vectorAdd [0, 0, 0.8], _mark vectorAdd [0, 0, 0.8], _unit, false] call bcombat_fnc_hop_ray_blocked }) exitWith { [_unit, "something in the way"] call bcombat_fnc_step_stop; };
 				// Steered right after a jump, so that Arma's drawn frames between two jumps stay smooth.
 				if (_jumped && { _left > 0.3 }) then {
 					private _diff = [(_pos getDir _mark) - (_plan get "offset"), getDir _unit] call bcombat_fnc_step_angle;
+					private _most = (bcombat_step_steer select 1) min ((bcombat_step_steer select 0) * (time - (_step get "steerAt")));
+					_step set ["steerAt", time];
 					if (abs _diff > 0.5) then {
-						private _dir = (getDir _unit) + ((_diff min 17) max -17);
+						private _dir = (getDir _unit) + ((_diff min _most) max -_most);
 						_unit setVectorDir [sin _dir, cos _dir, 0];
 					};
 				};
@@ -405,12 +445,14 @@ bcombat_fnc_step_tick = {
 			if ((_step get "again") && { _pos distance2D _mark > 0.62 * (_step get "interval") * _speed + 0.02 }) exitWith {
 				_step set ["again", false];
 				private _next = [_unit, _mark, _plan get "facing", _step get "commands", _step get "boxes"] call bcombat_fnc_step_plan;
-				if ((_next get "why") != "") exitWith {};
+				if ((_next get "why") != "") exitWith { _step set ["refused", _next get "why"]; };
 				_step set ["plan", _next];
 				_step deleteAt "restAt";
-				{ _step set _x; } forEach [["state", "turn"], ["stopAt", -1], ["stops", 0], ["orders", 0], ["orderAt", -1], ["shownAt", -1], ["jump", 0], ["onJump", false], ["turnAt", time]];
+				{ _step set _x; } forEach [["state", "turn"], ["stopAt", -1], ["stops", 0], ["orders", 0], ["orderAt", -1], ["shownAt", -1], ["jump", 0], ["onJump", false], ["turnAt", time], ["steerAt", time]];
 			};
-			if ([_unit, _step, _plan get "facing"] call bcombat_fnc_step_turn) then { [_step, "arrived"] call bcombat_fnc_step_end; };
+			if ([_unit, _step, _plan get "facing"] call bcombat_fnc_step_turn) then {
+				[_step, ["arrived", _step getOrDefault ["refused", "missed"]] select (_pos distance2D _mark > bcombat_step_near)] call bcombat_fnc_step_end;
+			};
 		};
 	};
 };

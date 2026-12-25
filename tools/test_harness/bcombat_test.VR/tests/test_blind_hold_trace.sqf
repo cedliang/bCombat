@@ -5,6 +5,7 @@
 //   B2: the hold ends as "threat lost" on his own knowledge while the squad's sight is fresh.
 //   B3: with a sight of his own the comparison runs, and its line names the offers.
 //   B4: a look leaves the owner record, the soldier's variables, stance and command as they were.
+//       So does one while the squad is on the move again and the hold belongs to its halt, which nobody else has noted yet.
 //   B5: what a look costs.
 (call compile preprocessFileLineNumbers "tests\blind_hold_helpers.sqf") params ["_make", "_begin"];
 private _saved = [bcombat_action_record, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_contact_cover];
@@ -60,6 +61,23 @@ isNil {
 	for "_i" from 1 to 20 do { [_u, [_u] call bcombat_fnc_cover_hold, "", _mate, createHashMap] call bcombat_fnc_blind_trace; };
 	diag_log format ["[blind trace] B5 one look %1 ms", ((diag_tickTime - _from) * 50) toFixed 3];
 	[(call _state) isEqualTo _before, "B4 a look changes nothing"] call BCT_assertTrue;
+
+	// As if the squad had stood until its waypoint changed.
+	private _group = group _u;
+	private _was = _group getVariable "bcombat_halt";
+	private _trigger = [_u, "trigger", ""] call bcombat_fnc_cover_field;
+	private _cover = (_u getVariable "bcombat_owner") get "cover";
+	private _note = _cover get "halt";
+	_cover set ["halt", 7];
+	bcombat_allow_halt_cover = true;
+	_group setVariable ["bcombat_halt", [time - 30, 7, [99, 99, [1, 2, 3]], getPosATL _mate]];
+	_before = call _state;
+	[_u, [_u] call bcombat_fnc_cover_hold, "", _mate, createHashMap] call bcombat_fnc_blind_trace;
+	[([_u] call bcombat_fnc_cover_halt_epoch), 7, "B4 fixture, a hold of a halt"] call BCT_assertEqual;
+	[(call _state) isEqualTo _before, format ["B4 a look notes no end of the halt: %1", _group getVariable "bcombat_halt"]] call BCT_assertTrue;
+	bcombat_allow_halt_cover = false;
+	if (isNil "_note") then { _cover deleteAt "halt"; } else { _cover set ["halt", _note]; };
+	_group setVariable ["bcombat_halt", if (isNil "_was") then { nil } else { _was }];
 
 	BCT_blindLines = [];
 	[_u, _mate, objNull, 0] call _begin;

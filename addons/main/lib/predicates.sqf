@@ -72,6 +72,16 @@ bcombat_fnc_may_open_fire = {
 
 // True when the mission has locked _unit's FIREWEAPON. bCombat's own line-of-fire lock does not count: its
 // snapshot records that FIREWEAPON was enabled before bCombat took it; a mission lock under it records nothing.
+// Is one of these AI features off by somebody else's hand? What a fire task or its pause has switched off for itself is no lock.
+bcombat_fnc_feature_locked = {
+	params ["_unit", "_features"];
+	(_features findIf {
+		private _feature = _x;
+		!(_unit checkAIFeature _feature)
+			&& { ["bcombat_task_ai_state", "bcombat_stop_ai_state"] findIf { _feature in ((_unit getVariable [_x, [[]]]) select 0) } < 0 }
+	}) >= 0
+};
+
 bcombat_fnc_fire_locked_by_mission = {
 	params ["_unit"];
 	!(_unit checkAIFeature "FIREWEAPON")

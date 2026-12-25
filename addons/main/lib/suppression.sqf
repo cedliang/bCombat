@@ -395,6 +395,9 @@ bcombat_fnc_react_return_fire = {
 			bcombat_allow_suppressive_fire
 			// Not alongside a reactive task or a burst still running; an initiative task is ended below.
 			&& { [_unit, bcombat_owner_prio_reaction, "fire"] call bcombat_fnc_owner_may_act }
+			// Hidden behind a corner his fire is held (lib/corner.sqf) and the burst would go into the wall. A throw stays open to him,
+			// so this is no matter of the "fire" resource.
+			&& { !([_unit] call bcombat_fnc_corner_down) }
 			// An initiative fire task on this shooter already lays the same burst (task_fire_engage, mode 1).
 			&& { !([_unit, _shooter] call bcombat_fnc_task_fires_at) }
 			&& { _ang < 75 || { _speed == 0 } }

@@ -209,6 +209,8 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_corner_guard": 45.0,
     "test_corner_others": 50.0,
     "test_corner_orders": 60.0,
+    "test_corner_permission": 50.0,
+    "test_step_limits": 20.0,
     "test_cover_slope": 25.0,
     "test_attack_cover": 55.0,
     "test_attack_codex": 16.0,
