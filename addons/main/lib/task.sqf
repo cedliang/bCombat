@@ -2536,6 +2536,15 @@ bcombat_fnc_task_move_to_cover = {
 		if ((_hop get "result") != "") exitWith { [_hop get "result", ""] };
 		waitUntil {
 			sleep 0.05;
+			// Its handler is lost, and with it MOVE and his speed. Asked and ended in one step, so that no frame of a handler
+			// that comes back falls in between. An order goes first, as at any end of a hop, also one the handler had
+			// already seen: he may since have slid to where it no longer shows.
+			isNil {
+				if !([_hop] call bcombat_fnc_hop_silent) exitWith {};
+				[_unit, "cover", "moving", "none", "direct hop fell silent, ended by the task"] call bcombat_fnc_owner_log;
+				private _ordered = (_hop get "braking") == "order" || { [_unit, _hop] call bcombat_fnc_hop_order_replaced };
+				[_unit, ["fell silent", "order"] select _ordered] call bcombat_fnc_hop_stop;
+			};
 			(_hop get "result") != "" || { !(call _carryOn) } || { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
 				|| { _contact && { !([_unit, _threat, _pos, _claim select 0] call bcombat_fnc_contact_keep) } }
 		};
