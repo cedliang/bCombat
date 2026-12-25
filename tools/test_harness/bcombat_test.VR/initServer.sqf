@@ -100,6 +100,7 @@ private _tests = [
 	["test_ai_locks", "tests\test_ai_locks.sqf"],
 	["test_framework_guards", "tests\test_framework_guards.sqf"],
 	["test_hc_framework_guards", "tests\test_hc_framework_guards.sqf"],
+	["test_leaderless_cover", "tests\test_leaderless_cover.sqf"],
 	["test_night", "tests\test_night.sqf"],
 	["test_c3_direct_hop", "tests\test_c3_direct_hop.sqf"],
 	["test_c3_hop_guards", "tests\test_c3_hop_guards.sqf"],

@@ -56,6 +56,8 @@ v1.29.1
 
 * During an attack, a soldier on his way to cover is less often led past it toward the enemy.
 
+* A soldier who reaches cover just after his squad leader died now stays there until the squad has a new leader. He used to run on alone towards the place where the leader fell. If he cannot reach cover by a direct run in that time, he still runs on. This does not apply to squads led by a player.
+
 v1.29
 -----
 

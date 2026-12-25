@@ -83,6 +83,21 @@ bcombat_fnc_is_player_led = {
 	!isNull _unit && { isPlayer (leader _unit) }
 };
 
+// True while the squad's leader is dead and Arma has not named the next one. Until it does, the engine takes no doMove,
+// doStop or doFollow for any of the men, and an order given then is lost for good (docs/research/leaderless_squad.md).
+bcombat_fnc_is_leaderless = {
+	params ["_unit"];
+	private _leader = leader _unit;
+	!isNull _leader && { !alive _leader }
+};
+
+// True when cover must do without orders: hops carry the soldier there and a speed cap holds him
+// (bcombat_fnc_cover_lock). A squad under a player keeps its own rules, also while that player is dead.
+bcombat_fnc_cover_unled = {
+	params ["_unit"];
+	bcombat_leaderless_cover > 0 && { [_unit] call bcombat_fnc_is_leaderless } && { !([_unit] call bcombat_fnc_is_player_led) }
+};
+
 // True when bCombat may assign an enemy target (doTarget) to _unit.
 // Player-led AI require bcombat_allow_player_group_targeting, must not be externally stopped/locked,
 // and never overwrite an alive assignedTarget (respecting explicit player ~2 Target orders).
@@ -587,14 +602,6 @@ bcombat_fnc_hop_can_join = {
 	private _alignment = cos (_bearing - getDir _unit) min cos (_bearing - ([0, 0, 0] getDir _velocity));
 	private _radius = _speed / (bcombat_hop_turn_rate * pi / 180);
 	_alignment >= 0.5 && { _radius * (1 - _alignment) <= 0.35 }
-};
-
-// True while the squad's leader is dead and Arma has not named the next one. Until it does, the engine takes no doMove,
-// doStop or doFollow for any of the men, and an order given then is lost for good (docs/research/leaderless_squad.md).
-bcombat_fnc_is_leaderless = {
-	params ["_unit"];
-	private _leader = leader _unit;
-	!isNull _leader && { !alive _leader }
 };
 
 // Dev feature Body: may a hop to _toASL take a moving soldier over, that is stop him itself, turn him meanwhile and run?

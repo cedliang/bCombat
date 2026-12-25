@@ -10,7 +10,7 @@
 
 **A cover move in this time goes wrong, and that is a fault on master.** A soldier who reaches his cover is not held there, because the stop is not taken. He walks on after his formation. One who is sent by `doMove` does not go to his cover at all. In eight fights 10 of 12 holds begun under a dead leader were gone in the same frame.
 
-**One command moves a man who already stands in a STOP: `moveTo`.** One lock holds a man who is free: `disableAI "PATH"`. Nothing was built. [The options](#options-for-the-maintainer) are the maintainer's.
+**One command moves a man who already stands in a STOP: `moveTo`.** Two locks hold a man who is free and still let him turn and fire: `disableAI "PATH"` and `forceSpeed`. A [prototype](../plans/leaderless_cover.md) of option 2 uses the second. [The options](#options-for-the-maintainer) are the maintainer's.
 
 ## Question and scope
 
@@ -82,10 +82,10 @@ Kept in a hold that is over costs 0.3 to 1.2 s a soldier minute over the whole f
 
 ## Options for the maintainer
 
-Not built. They can be combined.
+They can be combined. Option 2 is built as a [prototype](../plans/leaderless_cover.md), the others are not.
 
 1. **Leave the wait as it is.** The soldier stays behind his cover at his squad's worst moment. A player sees a man who does not react for half a minute, sometimes for a whole one.
-2. **Repair the walk to cover.** While the leader is dead, start only direct hops, and on arrival hold the man by a `PATH` lock of bCombat's own until somebody leads. Then the `doStop` is taken and the lock goes. *Supported:* the hop arrives, and `PATH` holds a free man. *Against it:* one more lock to own and give back, with a mission's own lock and a change of machine to respect. Not tested together. This is the smallest change that removes a fault.
+2. **Repair the walk to cover.** While the leader is dead, start only direct hops, and on arrival hold the man by a `PATH` lock of bCombat's own until somebody leads. Then the `doStop` is taken and the lock goes. *Supported:* the hop arrives, and `PATH` holds a free man. *Against it:* one more lock to own and give back, with a mission's own lock and a change of machine to respect. Not tested together. This is the smallest change that removes a fault. *Since then:* the prototype holds him by `forceSpeed 0.01` instead, which cannot be mistaken for a mission's `PATH` lock. A lock alone is not enough. In up to half of the hops Arma set the man back on his old path in one frame, 8 to 14 m, under every lock tried. One `setDestination` onto his own spot with `DoNotPlan` ended that ([probe](probes/leaderless_cover/README.md)).
 3. **Let a man whose hold is over move under his STOP** by `moveTo`, for example to a better cover within the leash, and hand him back after the promotion. *Supported:* 48 of 53 walked, and the STOP stays. *Against it:* a `moveTo` runs on until a `doStop` ends it. Under an `ATTACK`, under fire and across the promotion it is untested.
 4. **Name the next leader at once.** It would end the wait for the whole squad and make the other options needless. *Against it:* it changes the group, which belongs to the mission, and tells a squad of a death nobody has seen. Not tested, by instruction.
 

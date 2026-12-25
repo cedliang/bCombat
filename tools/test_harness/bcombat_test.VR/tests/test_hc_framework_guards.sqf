@@ -5,6 +5,7 @@
 // L2  the same, crouched
 // L3  a dash on HC1 when the soldier leaves it: nothing locked on the server, and nothing left behind on HC1
 // L4  a running soldier taken over by a hop on HC1 (dev feature Body) who leaves in the middle of his stop: the same
+// L5  held in cover on the server while his squad has no leader: no speed cap on HC1, and none on the server after the return
 // W1  watching the threat at the end of a peek when he leaves: does not turn to the old point when he comes back
 // W2  the same for the spot watched on a cover walk by moveTo
 // W3  a watch of the mission's own: still his when he comes back
@@ -46,14 +47,28 @@ private _runner = [[3300, 160, 0]] call _soldier;
 private _pin = createVehicle ["Land_HelipadEmpty_F", getPosATL _runner, [], 0, "CAN_COLLIDE"];
 _cleanup pushBack _pin;
 private _taken = [[3260, 160, 0]] call _soldier;
+private _held = [[10300, 400, 0]] call _soldier;
+private _dead = (group _held) createUnit ["B_Soldier_F", [10300, 490, 0], [], 0, "CAN_COLLIDE"];
+private _mate = (group _held) createUnit ["B_Soldier_F", [10354, 400, 0], [], 0, "CAN_COLLIDE"];
+// East of the map: the band at y 250 to 1000 across the map is test_attack_codex's.
+// The mate does not see him fall, so Arma takes its time to name the next leader.
+_cleanup append [_dead, _mate, createVehicle ["Land_CncWall4_F", [10300, 487, 0], [], 0, "CAN_COLLIDE"]];
+(group _held) selectLeader _dead;
 private _watchers = [["W1", 3340], ["W2", 3380], ["W3", 3420]] apply { [_x select 0, [[_x select 1, 160, 0]] call _soldier] };
-private _all = (_lanes apply { _x select 2 }) + [_runner, _taken] + (_watchers apply { _x select 1 });
+private _all = (_lanes apply { _x select 2 }) + [_runner, _taken, _held] + (_watchers apply { _x select 1 });
 sleep 3;
 {
 	_x params ["_label", "_stance", "_u"];
 	[toUpper unitPos _u, _stance, format ["%1 stance before the trip", _label]] call BCT_assertEqual;
 } forEach _lanes;
 
+isNil {
+	_dead setDamage 1;
+	[_held, _mate, getPosATL _held, [], time + 90, time + 90] call BCT_fakeCoverHold;
+	if (!isNil "bcombat_fnc_cover_lock") then { [_held, getPosATL _held] call bcombat_fnc_cover_lock; };
+};
+sleep 0.5;
+[getForcedSpeed _held > 0 && { !alive leader _held }, "L5 held without a leader before the trip"] call BCT_assertTrue;
 // They face east and leave in the frame that gives them a point behind them to watch. W1 and W2 leave in the middle of
 // the action, with the marks its task sets.
 private _transfers = [];
@@ -75,8 +90,8 @@ isNil {
 [_transfers, _all apply { true }, "transfer to HC1"] call BCT_assertEqual;
 [[{ _all findIf { local _x || { owner _x != _hc } } < 0 }, 40, 0.1] call BCT_waitUntil, "all on HC1"] call BCT_assertTrue;
 BCT_fgHc = nil;
-[[_runner, _pin, _lanes apply { _x select 2 }, _taken], {
-	params ["_u", "_pin", "_others", "_v"];
+[[_runner, _pin, _lanes apply { _x select 2 }, _taken, _held], {
+	params ["_u", "_pin", "_others", "_v", "_held"];
 	private _until = diag_tickTime + 10;
 	waitUntil { diag_tickTime > _until || { ([_u, _v] + _others) findIf { !local _x || { !(_x getVariable ["bcombat_init_done", false]) } } < 0 } };
 	private _hop = createHashMap;
@@ -103,15 +118,17 @@ BCT_fgHc = nil;
 		_v attachTo [_pin, [-40, 0, 0]];
 	};
 	sleep 0.5;
-	BCT_fgHc = [_hop get "result", _others apply { toUpper unitPos _x }, _u checkAIFeature "MOVE", _stop get "result", _stop getOrDefault ["takeover", "none"], _v checkAIFeature "MOVE"];
+	BCT_fgHc = [_hop get "result", _others apply { toUpper unitPos _x }, _u checkAIFeature "MOVE", _stop get "result", _stop getOrDefault ["takeover", "none"], _v checkAIFeature "MOVE",
+		getForcedSpeed _held, isNil { _held getVariable "bcombat_cover_pause" }];
 	publicVariableServer "BCT_fgHc";
 }] remoteExec ["spawn", _hc];
 [[{ !isNil "BCT_fgHc" }, 28, 0.1] call BCT_waitUntil, "HC1 answers"] call BCT_assertTrue;
-private _report = missionNamespace getVariable ["BCT_fgHc", ["none", [], true, "none", "none", true]];
+private _report = missionNamespace getVariable ["BCT_fgHc", ["none", [], true, "none", "none", true, 0, false]];
 diag_log format ["[BCOMBAT_TEST] INFO test_hc_framework_guards: on HC1 dash='%1' stances=%2 MOVE=%3", _report select 0, _report select 1, _report select 2];
 [_report select 0, "", "L3 the dash starts on HC1"] call BCT_assertEqual;
 [_report select 2, "L3 and holds MOVE there"] call BCT_assertFalse;
 [_report select [3, 3], ["", "slide", false], "L4 the running soldier is taken over on HC1 and leaves in his stop"] call BCT_assertEqual;
+[_report select [6, 2], [-1, true], "L5 speed and record on HC1"] call BCT_assertEqual;
 sleep 1;
 
 { [(group _x) setGroupOwner 2, "transfer to the server"] call BCT_assertTrue; } forEach _all;
@@ -129,6 +146,7 @@ private _features = ["MOVE", "TARGET", "AUTOTARGET", "PATH"];
 	[getForcedSpeed _u, -1, format ["%1 speed on the server", _label]] call BCT_assertEqual;
 	detach _u;
 } forEach [["L3", _runner], ["L4", _taken]];
+[[getForcedSpeed _held, isNil { _held getVariable "bcombat_cover_pause" }], [-1, true], "L5 speed and record on the server after the return"] call BCT_assertEqual;
 
 { [(group _x) setGroupOwner _hc, "L3 and L4 back to HC1"] call BCT_assertTrue; } forEach [_runner, _taken];
 [[{ !local _runner && { !local _taken } }, 40, 0.1] call BCT_waitUntil, "L3 and L4 on HC1 again"] call BCT_assertTrue;
