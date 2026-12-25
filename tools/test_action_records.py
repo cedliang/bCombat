@@ -125,6 +125,33 @@ class ReaderTests(unittest.TestCase):
         cover = self.figures(mixed)[("cover run", "incoming fire", "")]
         self.assertEqual((cover["chosen"], cover["arrived"]), (4, 2))
 
+    def test_opened_while_the_flush_ran(self):
+        # From a real log: opened 0.08 s before the END and closed 0.08 s after it, when the soldier was deleted.
+        opened, order, close = run("2:9", 199.92, "called off", "soldier deleted", legs=(("doMove", 0.03),),
+                                   half="na", two="na", took=0.16)
+        [ending] = [line for line in stretch("fight", [close])[-2:-1]]
+        body = FIGHT + [opened, order]
+        lines = stretch("fight", body, closed=4) + [ending]
+        for after in ([], stretch("next", FIGHT)):  # the ending may also come after the next stretch has begun
+            with self.subTest(next_stretch=bool(after)):
+                log = (lines[:-1] + after[:20] + [ending] + after[20:]) if after else lines
+                cover = self.figures(log)[("cover run", "incoming fire", "")]
+                self.assertEqual((cover["chosen"], cover["admitted"], cover["started"]), (4, 3, 2))
+                self.assertEqual(cover["results"]["open at end"], 1)
+        # Chosen after the END, before the level went to 0: no stretch counts it.
+        cover = self.figures(stretch("fight", FIGHT) + stretch("fight", run("2:9", 200.04, "refused", "", legs=()))[-3:-1])
+        self.assertEqual(cover[("cover run", "incoming fire", "")]["chosen"], 3)
+
+    def test_an_unfinished_action_is_still_refused(self):
+        opened = run("2:9", 199.92, "called off", "", legs=())[0]
+        early = run("2:9", 190.0, "called off", "", legs=())[0]
+        for name, lines in {
+            "the machine says that it closed it": stretch("fight", FIGHT + [opened]),
+            "opened long before the end": stretch("fight", FIGHT + [early], closed=4),
+        }.items():
+            with self.subTest(name), self.assertRaisesRegex(ar.RecordError, "opened and closed differ"):
+                ar.parse_lines(lines)
+
     def test_refusals(self):
         twice = stretch("fight", FIGHT + [["CLOSE", "2:1", 99.0, "arrived", "holding", [0.6, 0.6, 1.3, 0.3, 0.1], 0.8, "", 0]])
         still_open = stretch("fight", FIGHT[:-2])
@@ -157,6 +184,7 @@ class ReaderTests(unittest.TestCase):
                     if (build, index) == ("head", 3):
                         lines[1] = lines[1].replace(']"', ',3,0]"')
                     else:
+                        lines[1] = lines[1].replace(']"', ',4,1]"')
                         lines += stretch("broken_ground_24v24_w", body)
                         lines.append('12:00:10 "[BTF_ACTEFF] [""2:1"",3,12.5,[2,0],[2,1]]"')
                         lines.append('12:00:10 "[BTF_ACTEFF] [""2:2"",4,13.5,[4,1],[1,1]]"')
@@ -172,6 +200,15 @@ class ReaderTests(unittest.TestCase):
             self.assertRegex(text, r"at landing, hidden from, of enemies who know\s+88 %\s+88 %")
             self.assertRegex(text, r"effective, observed, of those seen\s+1\.0 of 2\.0\s+1\.0 of 2\.0")
             self.assertRegex(text, r"effective, his own view, of those judged\s+2\.0 of 2\.0")
+
+            # What an observer before version 4 saw of an arrival is left out: it counted the soldier's own side.
+            for log in run_dir.glob("*-s[12].log"):
+                log.write_text(log.read_text(encoding="utf-8").replace(',4,1]"', ',3,1]"'), encoding="utf-8")
+            text = ar.report([run_dir])
+            self.assertNotRegex(text, r"effective, observed, of those seen\s+1\.0 of 2\.0")
+            self.assertRegex(text, r"effective, his own view, of those judged\s+2\.0 of 2\.0")
+            for log in run_dir.glob("*-s[12].log"):
+                log.write_text(log.read_text(encoding="utf-8").replace(',3,1]"', ',4,1]"'), encoding="utf-8")
 
             # A build that writes another format cannot stand beside this one.
             log = run_dir / "head-s1.log"

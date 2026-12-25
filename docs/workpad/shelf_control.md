@@ -6,9 +6,35 @@
 
 **How to read it.** Each cell is the mean of the base build and the half-width of the 95% interval of the paired difference between the two copies. A difference from a screen that is not clearly larger than the half-width, at the same number of pairs, has shown nothing. With a quarter of the pairs the half-width doubles.
 
-## Master `f21eb230`, 25 December 2026
+## Master `74949a13`, 26 December 2026
 
-The current floors: the first run with the funnel records on, observer version 3 and the changed benchmark mission. One command, `python3 tools/panel.py run --base master --head master --pairs 10 --seed 251225`, panel `9e66e22d`, 9.6 server hours. Every pair kept. Runs `ab1-1a880caa063f` (fights, 60 frames), `ab1-093312a11c25` (fights, 30), `ab1-880606694fa4` (ambush), `ab1-fea4ab63fe58` (travel).
+The current floors. The first run on the repaired village, whose houses stand 10 cm higher so that soldiers find routes through their doors ([figures](../research/probes/real_ground/README.md#houses-on-level-ground)), with the order that ends a fire pause merged and with the launch order balanced within each scene. One command, `python3 tools/panel.py run --base master --head master --pairs 10 --seed 261226`, panel `eca8d273`, 9.6 server hours. Every pair kept. Runs `ab1-c7cc7dd667d4` (fights, 60 frames), `ab1-3b690fba1498` (fights, 30), `ab1-a5237fb00f7d` (ambush), `ab1-5c6b7a06df1f` (travel).
+
+| Scene | Frames | Sustained stops | Short moves | Stride, m | Ground gained, m | Lagging | Attackers alive | Defenders alive |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Broken ground | 60 | 0.40 ±0.020 | 0.30 ±0.047 | 27.0 ±1.7 | 68.3 ±14 | 0.08 ±0.035 | 0.83 ±0.087 | 0.12 ±0.045 |
+| Village | 60 | 0.40 ±0.025 | 0.36 ±0.047 | 15.9 ±2.6 | 35.7 ±12 | 0.16 ±0.051 | 0.55 ±0.16 | 0.27 ±0.14 |
+| Broken ground | 30 | 0.38 ±0.022 | 0.29 ±0.044 | 27.5 ±1.7 | 65.3 ±14 | 0.06 ±0.031 | 0.85 ±0.11 | 0.12 ±0.078 |
+| Village | 30 | 0.36 ±0.025 | 0.34 ±0.034 | 16.2 ±2.5 | 41.9 ±13 | 0.16 ±0.052 | 0.61 ±0.15 | 0.21 ±0.13 |
+
+Twenty mirrored pairs a scene, read as in the earlier sections.
+
+| Ambush, ten pairs | Ambushers killed | Own dead | Own hits | Hits taken | Exposed, first 10 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cover, 80 m, lethal | 1.68 ±0.68 | 3.73 ±1.05 | 10.0 ±4.1 | 18.2 ±4.9 | 0.89 ±0.027 |
+| Cover, 200 m, lethal | 1.85 ±0.66 | 1.40 ±0.58 | 11.7 ±3.0 | 9.5 ±2.4 | 0.86 ±0.043 |
+
+Steady travel, ten pairs: every squad arrived in the four quiet scenes, and the time taken differs by under 0.1 s between the copies. In `travel_ambush` 0.96 of the squad made its way, ±0.024.
+
+- **The floors are those of the earlier runs,** on the repaired village as well. Its attackers and defenders alive stay the widest figures there, ±0.15.
+- **Four of 59 intervals leave out zero,** between two copies of one build: stride on broken ground at 30 frames (−1.8 m), exposure in the first 10 s of the ambush at 200 m (+0.04), and two of no weight (frame rate in the village at 30, 0.05 of a frame; exposure in `travel_wall`, 0.02 s). About three are expected by chance.
+- **Against the run before it, not side by side:** ground gained on broken ground is 68 and 65 m where it was 58 and 59, and the stride 27 m where it was 25 and 26. The builds differ by the order that ends a fire pause, and the runs lie a day apart, so this shows nothing by itself. That repair's own comparison of 60 pairs found seven of eight figures within the floors ([work plan](workplan.md)).
+
+## Earlier: master `f21eb230`, 25 December 2026
+
+The village rows of this section are of the old village, whose houses soldiers could hardly enter, and no longer pool with new runs.
+
+The first run with the funnel records on, observer version 3 and the changed benchmark mission. One command, `python3 tools/panel.py run --base master --head master --pairs 10 --seed 251225`, panel `9e66e22d`, 9.6 server hours. Every pair kept. Runs `ab1-1a880caa063f` (fights, 60 frames), `ab1-093312a11c25` (fights, 30), `ab1-880606694fa4` (ambush), `ab1-fea4ab63fe58` (travel).
 
 | Scene | Frames | Sustained stops | Short moves | Stride, m | Ground gained, m | Lagging | Attackers alive | Defenders alive |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -31,7 +57,7 @@ Steady travel, ten pairs: every squad arrived in the four quiet scenes, and the 
 **Chance, as far as 466 pairs can say** ([record](../research/pair_symmetry.md), 25 December). In this run and the earlier one the copy called head gained 5.7 m more ground than the copy called base, and the mission launched second 6.7 m more, over 160 pairs. A contributor then counted 316 other same-build pairs the machine already held: −1.7 m by name and +1.2 m by order, each ±1.4. Nothing differs between the copies in the harness.
 
 - **By name it was within chance even in the four runs,** once all 38 measures are allowed for.
-- **By order it was rarer,** between one panel in a hundred and one in twenty. Over 1,141 pairs of any builds it is +1.8 m ±0.75: if real, under 3 m in 58, and no cause is known. A change that balances the launch order within each scene waits on `claude/pair_symmetry`.
+- **By order it was rarer,** between one panel in a hundred and one in twenty. Over 1,141 pairs of any builds it is +1.8 m ±0.75: if real, under 3 m in 58, and no cause is known. The launch order is balanced within each scene since 26 December.
 - **Many measures lean together** because they follow one thing, how well the attack went. A difference that was not named beforehand needs three standard errors or a second panel.
 - **Steadier floors** than one shelf run gives are in the record, from all those pairs: for 20 pairs, ground gained ±11 to 12 m and sustained stops ±0.02.
 - **A pair's two missions are no more alike than any two of one scene.** So a control from the shelf loses no precision against one run beside the panel.

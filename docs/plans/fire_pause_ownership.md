@@ -128,3 +128,139 @@ After the delayed-contact correction, `ab1-60d74f1fb80c` compared `1a91508` agai
 2. During that engagement give a personal Move away from the wall, then try an advance past it in another encounter. Compare time to make ground, exposure and fire delivered. Repeat when a second target appears. Watch the soldier's actual movement even if the command changes immediately.
 3. Try a shot initially blocked by the wall, a later mission speed lock, a normal walking fire pause, native ATTACK and an edited group waypoint. Include player and Zeus orders, before and after transfer. An unrelated STOP, overwatch and voluntary peeks must retain their own rules.
 4. Filter RPT levels 6 and 70 on the AI owner for task and command history. Add 7 and 8 for stance and fire. Record whether the unit saw the target, which task held speed, what it actually did and which order it followed next.
+
+## An order ends the pause
+
+25 December 2026 · `claude/order_ends_pause` · repair of order obedience, no setting
+
+[Orders that wait](../research/order_delay.md) measured what the pause costs an order. A soldier who fires in a fire pause when he is told to move took 8.8 s to go one metre, against 2.9 s in plain Arma, and a machine gunner did not go within 20 s. Mission and player orders come first ([charter](../../AGENTS.md)), so the pause gives way.
+
+### What it does
+
+- **An order is what the soldier is told to do now and was not told before.** While a fire task runs, bCombat reads his group, his command, his own plan and the squad's current waypoint every 0.1 s and compares them with the reading before (`bcombat_fnc_order_check`, [movement.sqf](../../addons/main/lib/movement.sqf)). It counts `doMove`, `commandMove`, a player's order, `doStop`, a `moveTo` under bCombat's own STOP, a call back to formation before he got there, get in, heal and the like, another group, and a waypoint that is new or has been moved.
+- **The pause ends at once.** His speed and TARGET go back to what they were. No command is given, or it would undo the order. The engagement runs on with its clock, and he shoots on the move as Arma lets him.
+- **No pause while the order stands,** in this fire task or a later one: until he is within 3 m of the place (5 m of a waypoint), or something else is ordered.
+- **An order from before the fight changes nothing.** The pause rules take it as before, so a LIMITED advance keeps its deliberate halts. "Before" means before his first shot or fire task after 10 s without either.
+- **The squad's waypoints.** For a leader every new current waypoint is an order. For a member it is one when it is given or moved. That ends the pause he is in, and the next engagement may pause him again: the squad's overwatch is what the pause is for. The squad reaching the next of its waypoints is no order to a member.
+- **bCombat's own movement orders** (sidestep, chase, scout, hand-back, cover) say so in the frame they are given (`bcombat_fnc_order_own`).
+- **The look from cover that a reaction takes over** drops its own memory of the order. The reading above does not, so the order ends that pause too.
+
+**How bCombat tells its own speed from a mission's.** It saves the speed it finds and gives it back only if the speed is still the one it set. The pause set 0, so a mission's own `forceSpeed 0` during it looked the same and was lifted at the end. The pause now sets 0.01, as the cover pause has done since v1.29. A soldier stands as firmly: 0.00 to 0.10 m in 5 s against 0.00 to 0.12 m at 0, 24 lanes each. So any speed a mission sets during a pause stays, and 0 ends the fire task.
+
+`bcombat_order_ends_pause = false` brings the old pause back, for a comparison only.
+
+**What it does not see.** The same place ordered twice. An order that Arma covers with its own `ATTACK` before the next look: such an order is not carried out in plain Arma either, and it ends the pause when it comes to light. A personal order to the leader of a squad on a SAD, GUARD or DESTROY waypoint, where Arma sends him about by itself. A throw's stop of a few seconds is as it was. A `moveTo` to a point within 3 m, under bCombat's own STOP: see [the edge walk](#the-edge-walk-read-as-an-order).
+
+### Rule for the result, written before the runs
+
+Written at 10:08 on 25 December 2026, before the first run. The rule for the second set of fights was added at 11:54, before that set.
+
+**Lanes.** The probe of the study, with the same cases and orders. The figure is the median time from the order to the first metre of soldiers Arma has not put under an ATTACK, beside the study's plain Arma lanes.
+
+- *Repaired* when no state (firing in the open, the machine gunner, the duel, behind a wall, a fire pause, a cover stop, a fire task without either, no task) is slower than plain Arma by more than 1 s, and no state has more soldiers over 5 s than plain Arma by 15 points. The study's own arms differ by up to 0.7 s where the pause plays no part.
+- *Not repaired* for a state that misses either. It is then named with its cause.
+- *The price* is reported, not judged: rounds fired and hits on the enemy before the first metre.
+
+**Fights of 24 against 24.** Two builds that differ in the one variable, broken ground, from both sides. Nobody there is ordered about by a player, so the fights should not move. *Unmoved* when sustained stops, stride and both sides' survivors differ by less than the floor at that number of pairs ([pair symmetry](../research/pair_symmetry.md)). A difference beyond it is looked into before delivery. The log of releases says how often and why the rule acted: a release without an order in the mission is a fault of the reading whatever the figures say.
+
+### Result: he goes as soon as Arma's own soldier
+
+Five missions an arm, run together: plain Arma, the build with its rule off, and the build. Seconds to the first metre, median, and the share over 5 s. Orders Arma had already covered with an `ATTACK` are left out.
+
+| He is | Arma | Rule off | Repaired |
+| --- | --- | --- | --- |
+| idle, no enemy | 1.4 (0%), 90 | 1.5 (0%), 120 | 1.4 (0%), 120 |
+| a rifleman firing in the open | 4.2 (37%), 60 | 6.9 (77%), 66 | **3.1 (27%)**, 55 |
+| a machine gunner firing | 3.3 (26%), 46 | never (100%), 61 | **3.3 (31%)**, 55 |
+| in a fire fight in the open | 4.3 (44%), 87 | 6.9 (74%), 117 | **3.2 (30%)**, 116 |
+| in a fire fight behind a low wall | 5.6 (59%), 66 | 5.4 (54%), 105 | **3.7 (25%)**, 103 |
+
+| bCombat at the order | Rule off | Repaired |
+| --- | --- | --- |
+| Fire pause | 8.3 (84%), 224 | **3.0 (24%)**, 229 |
+| Cover stop without a pause | 4.8 (45%), 71 | 3.9 (24%), 71 |
+| Fire task with neither | 9.0 (80%), 5 | 5.4 (50%), 2: too few |
+| No task | 8.2 (70%), 44 | **8.1 (74%)**, 27 |
+
+By the rule every situation is repaired, the machine gunner included, and every state but one. The pause itself ends 0.2 to 0.3 s after the order. Five of 47 machine gunners stayed in it, because an `ATTACK` came over the order first.
+
+**"No task" misses the rule** (Arma's soldier who fires: 4.3 s, 43%). Nothing of bCombat's holds him there: in both sets of repaired lanes, 79 soldiers, no pause was taken after the order except under an `ATTACK`. Two things make up the difference.
+
+- Arma's `ATTACK` came over the order before he had gone a metre in 31 of the 79, against 17 of 259 for Arma's soldiers. An attack usually comes early in an engagement, and so does the time before bCombat's first fire task. That this is all of it is a guess: whether bCombat's fire makes the leader order more attacks was not examined.
+- 59 of the 79 were members of a squad, who are slower to start than a leader in Arma too (6.0 against 3.0 s). Members without such an attack: 6.1 s (28) against 5.5 s (143) in plain Arma. Leaders: 3.0 s (20) against 3.0 s (99).
+
+**The price.** Rounds between the order and the first metre, and how many of them struck the enemy, mean:
+
+| | Arma | Rule off | Repaired |
+| --- | --- | --- | --- |
+| Rifleman firing in the open | 6.6, 4.4 struck | 8.5, 5.6 | 4.8, 3.4 |
+| Machine gunner | 15.8, 2.6 | 65.5, 13.3 | 22.2, 3.3 |
+| Fire fight in the open | 4.4, 2.3 | 6.9, 3.2 | 3.0, 1.3 |
+| Fire fight behind a low wall | 5.1, 2.3 | 6.8, 3.3 | 3.3, 1.5 |
+
+**After the first metre** he is not always as quick. In a fire fight in the open he has gone 3 m after 8.4 s, against 5.6 s in plain Arma and 11.0 s with the rule off. 115 of the 116 were prone at the order, 55 of 87 in plain Arma, and they crawl off. The pause has no part in it: bCombat's suppression keeps a man under fire low. In the other three situations 3 m come no later than in plain Arma, but for the machine gunner's 0.3 s.
+
+### In a fight nobody orders about
+
+What the reading takes for an order when there is none is a fault, so it was counted: 32 fights of 24 against 24 on broken ground, 180 s each, the mod on both sides, squads on MOVE waypoints in half of them and on SAD in the other half. In some 6,500 fire tasks it saw three orders, all in SAD fights, and ended no pause. The first draft saw 6 to 16 a fight. It mistook three things Arma does by itself:
+
+- It splits a formation in a fight. A member then leads himself to the squad's waypoint, with a plan like that of a personal order.
+- After an `ATTACK` the plan and the STOP from before it come to light again.
+- A `MOVE` can stand for seconds before its plan does, so bCombat's own order looked new when the plan came.
+
+### The screen of 24 against 24
+
+20 mission pairs a scene, the rule off on one side.
+
+| Scene | Measure | Off | On | Difference | Floor at 20 pairs |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Broken ground | Sustained stops | 0.401 | 0.395 | −0.006 | 0.021 |
+| | Stride, m | 26.3 | 26.8 | +0.5 | 1.6 |
+| | Attackers alive | 0.862 | 0.825 | −0.037 | 0.083 |
+| | Defenders alive | 0.089 | 0.161 | **+0.072** | 0.071 |
+| Village | Sustained stops | 0.402 | 0.399 | −0.003 | 0.018 |
+| | Stride, m | 17.6 | 15.9 | −1.7 | 2.5 |
+| | Attackers alive | 0.616 | 0.598 | −0.019 | 0.14 |
+| | Defenders alive | 0.223 | 0.227 | +0.004 | 0.099 |
+
+Seven of the eight are within the floor. Defenders alive on broken ground are just beyond it, at three standard errors. The rule has no known way to do that without acting, and in the 32 fights above it did not act. These runs did not log whether it did.
+
+**Second set, rule written before it ran.** Broken ground alone, 40 mission pairs, new missions. The side with the rule logs every order it reads and every pause it ends; the other reads none. The named measure is defenders alive, read from this set alone. *Real* if it is higher with the rule on by the floor at 40 pairs, 0.050, or more: then the rule is not delivered until the cause is found. *Chance* if it is less than that and no pause was ended. If pauses were ended, each is traced whatever the figure says.
+
+**Result of the second set.** Not real by the rule: +0.030 ±0.039 (standard error), 0.202 with the rule on against 0.173, floor 0.050. Sustained stops +0.009, stride +0.2 m, attackers alive −0.04: all within the floors at 40 pairs. It is not called chance either, because pauses were ended. Both sets lean the same way, 60 pairs together about +0.04, so a small gain for the defenders is neither shown nor excluded.
+
+The first sentence of the rule was wrong. The scene does give orders: its script sends the defenders' counterattack squad off at 40 s, the front squad at 60 s and an attacking squad at 70 s. In 40 fights the rule read 139 orders and ended 50 pauses, about one soldier a fight.
+
+| Read as | Orders | Pauses ended | What it was |
+| --- | ---: | ---: | --- |
+| A waypoint | 127 | 48 | The scripted ones, all of them. The rule does its work |
+| A move | 8 | 2 | Nobody's order: see below |
+| A stop | 4 | 0 | bCombat's own cover stop, read just after its mark was gone |
+
+**The moves nobody gave.** 40 more fights with the command and plan of every soldier on record showed 14 of them and 3 ended pauses, nearly all in the squad that never gets a waypoint. Arma itself has a `MOVE` out for such a squad. The same point, on the enemy's side of the field, comes up as the plan of several of its men at different times, its leader once among them. By command and plan this is what a mission's `doMove` to a whole squad looks like. The reading therefore keeps taking it for an order: to leave it out would hide real ones. The price is 5 pauses ended in 80 fights, each for a soldier Arma was sending somewhere. The 32 fights further up missed it. Their squad without a waypoint stands at the front.
+
+### Verification
+
+On the final code, with master at `6a31bccf` merged in:
+
+- `hemtt check` and `hemtt build --no-bin` clean, self-test passed.
+- The full suite with `--hc`: 109 of 109, no script error, `test_hc_locality` passed.
+- `test_order_ends_pause` and `test_hc_order_ends_pause` 40 of 40 each, replayed with `--hc --fixed-shards`. Earlier replays do not count: the fixture took the place of its lanes from `_forEachIndex` inside an `apply`, which does not define it (3,200 of 3,200 looks, 2.22), so all its soldiers stood on one spot. A script error in one full run gave it away. The fixture now checks that every soldier has a lane of his own.
+
+They cover an order given as `doMove`, `commandMove`, `moveTo`, a stop and a waypoint becoming current, bCombat's own order, a mission's `forceSpeed` set during a pause, the soldier on a Headless Client and the look from cover taken over by a reaction.
+
+**Open.** A player's radio order and a Zeus order in a real client, and how the lost fire feels in play. A throw's stop, an `ATTACK` that comes over an order, and the crawl under fire after the first metre are as they were.
+
+### The edge walk, read as an order
+
+Follow-up on `claude/order_edge_walk`, 25 December 2026. Found in review by reading, then measured.
+
+**The fault.** bCombat's walk to the end of a cover (`bcombat_fnc_owner_edge_move`) is one `moveTo` under its own STOP. When the walk completes, Arma keeps the point as the soldier's plan. The next look of a fire task within the 10 s memory took it for somebody's `moveTo`. A walk that is cut short leaves nothing: bCombat withdraws its point. The false order ended no pause, since the first look of a fire task comes before its pause, and it stood for nothing, since he is at the point. But it took the place of the order on record, and that one was gone.
+
+**The repair.** `bcombat_fnc_order_new` counts a new point under bCombat's own STOP only if it is more than 3 m from him. That is the distance up to which a `moveTo` never stands in `bcombat_fnc_order_check`, so nothing that could have held him is lost. It is measured from him and not from the earlier point, because there is none as a rule. The walk is not marked with `bcombat_fnc_order_own`: that wipes the reading, and an order that comes during the walk would pass for an old one.
+
+**The test.** Lane "ordered" of `test_edge_response`: an order on record, the mod's own cover stop, a real edge walk to its end, then a voluntary look within the memory. Without the change he pauses and the record is empty, in 6 of 6 runs. With it he does not pause and the record stands, and the same look with the record taken away pauses.
+
+On `afe2380c`: `test_edge_response` 20 of 20, `test_order_ends_pause` and `test_hc_order_ends_pause` 10 of 10 each. The full suite with the Headless Client failed `test_attack_codex` in the first of two runs, where Arma gave its own attack order to neither lane that waits for one. That test then passed 10 of 10 alone, and the second full suite passed 109 of 109.
+
+**What the test showed about the rule itself.** An edge walk is only for a squad without a waypoint and a hold with no move to go back to. So the order on record at that moment is always one already carried out. It still counts as standing, because under bCombat's own STOP every order but a `moveTo` does (`_kind == "own"` in `bcombat_fnc_order_check`). That is right for a man who took cover on his way and will go on. For one whose waypoint is behind him it means that he takes no fire pause until a look finds him out of that cover. The false reading happened to clear such a record. With it gone the finished order lasts through the edge walk, as it already did through every hold without one. **Open:** whether a waypoint should stand under bCombat's own STOP only while it is still the squad's current one. Not changed here, since it alters when soldiers in cover pause to fire. How often it occurs is not measured.

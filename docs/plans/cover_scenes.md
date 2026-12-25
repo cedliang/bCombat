@@ -1,6 +1,6 @@
 # Scenes with cover close together
 
-[Work plan, stream C](../workpad/workplan.md#c-what-the-features-need) · **Being built since 25 December 2026. Parts 1 and 2 of 4 are done.** · Base `9b2ac597` · Work `claude/cover_scenes`
+[Work plan, stream C](../workpad/workplan.md#c-what-the-features-need) · **Built 25 December 2026, all four parts. Merged 26 December 2026 with the repaired village.** · Base `9b2ac597` · Work `claude/cover_scenes`
 
 ## Decision and scope
 
@@ -62,20 +62,20 @@ No fight. One soldier is set down at spots of six places on Altis: Sofia, a seco
 
 Output: one table by kind of ground. The reader is a small script beside the probe.
 
-### 3. Fights with cover every 10 to 20 m: `bench_teamfight_close`
+### 3. Fights with cover every 10 to 20 m: `bench_close_fight`
 
 24 against 24 with the same squads, observer and readers as `bench_teamfight`, in a file of its own so that nothing standing changes. About 160 by 180 m. A grid with fixed offsets, no dice: every object has its nearest neighbour at 10 to 20 m **along and across the axis**. Low, tall and house in shares taken from part 2. At the start the scene measures its own spacing and fails if it is not what this record says.
 
 | Scene, each from the west and the east | Orders | For |
 | --- | --- | --- |
-| `close_free_24v24` | The focal side has no waypoint and begins in COMBAT 100 m from the enemy, who shifts at 45 and 95 s | Cover to cover with no order |
+| `close_free_24v24` | The focal side has no waypoint and begins in COMBAT 75 m from the enemy, who shifts at 45 and 95 s. Each squad knows of the one it faces | Cover to cover with no order |
 | `close_attack_24v24` | The focal side has MOVE waypoints through the ground, the enemy defends | Cover to cover under an order, corners in a fight |
 
 Measures: those of the panel, the funnel of the cover run, and by the action records the length of each run from hold to hold.
 
 ### 4. Lanes at a doorway: `bench_doorway`
 
-Three house types of the layouts. The destination is given, as in `bench_steady_travel`, so both builds go to the same place. An enemy watches from outside.
+Three house types that can be passed on the VR map: a stone shed, `Land_i_House_Small_02_V1_F`, `Land_i_Stone_HouseSmall_V1_F`. The destination is given, as in `bench_steady_travel`, so both builds go to the same place. An enemy watches from outside.
 
 | Scene | Set-up |
 | --- | --- |
@@ -133,7 +133,7 @@ The coordinator's answers of 25 December. The second is a choice made for the ma
 
 - **Initiative in lulls is what steps along cover to a firing angle today.** Without it nobody in YELLOW hits from a corner, and the row he can fire over is as before. That is the known difference and its control.
 - **The lean cannot show here.** It reaches 0.2 to 0.45 m inside the edge (`bench_lean`). He holds 0.9 to 1.5 m inside by the mean, and at the block and the wall 5 of 285 holds were within 0.45 m. The research's gain of 1 to 6 of 12 came from a soldier the scene had put inside that reach.
-- **The floor.** The shipped columns are one build, and so is dev body here, where nobody is wounded: 9 to 15 lanes at the block, 2 to 4 at the wall. With three repeats a side, a change under about seven lanes of 24 at the block is not a finding. The wall has the most room.
+- **The floor.** The shipped columns are one build, and so is dev body here, where nobody is wounded: 9 to 15 lanes at the block, 2 to 4 at the wall. With three repeats a side, a change under about nine lanes of 24 at the block is not a finding: the lanes of one mission move together, and in the review two copies of one build differed by seven lanes or more 15% of the time. The wall has the most room.
 - **What today's mod does at a corner:** he holds after 6 to 7 s, nothing of him shows 85 to 90% of the time, and he fires 2 to 7 rounds in the rest of the minute.
 - **Going round a corner:** the enemy fires 0.5 to 0.9 s after he comes into view. Of 24 told soldiers 5 to 11 fire back within ten seconds, of those not told at most one. Nobody comes within 5 m of the waypoint in the minute, so `arrived` says nothing here yet.
 
@@ -163,4 +163,84 @@ Two things differ from the plan. The enemy is believed only where he could have 
 
 **Runs.** About 30 missions of one server, 0.3 server hours.
 
-**Next action.** Part 3.
+### Part 3: close fights
+
+`bench_close_fight`, run by `python3 tools/panel.py run --only close …`. 160 things, the nearest neighbour 13 m away by the median (10.8 to 15.8), the nearest further along the axis 14 m.
+
+**They can tell a difference that is known.** The direct run on against off, four pairs from each side (`ab1-c8ba73f2d603`). Runs to cover for incoming fire, a mission:
+
+| Scene | Arrived, on | Arrived, off | Request to 2 m nearer, on | off |
+| --- | ---: | ---: | ---: | ---: |
+| `close_free_24v24_w` | 83 of 109 | 26 of 78 | 1.9 s | 3.1 s |
+| `close_free_24v24_e` | 58 of 81 | 35 of 96 | 2.1 s | 3.3 s |
+| `close_attack_24v24_w` | 64 of 83 | 41 of 85 | 2.0 s | 3.1 s |
+| `close_attack_24v24_e` | 73 of 94 | 40 of 81 | 2.1 s | 3.1 s |
+
+Every one of these intervals misses zero. **The panel's own measures do not show it at that size:** stops, short moves, ground gained and losses all have intervals across zero. So whatever is to be judged here, name a measure of the action records first and take losses as a check.
+
+**The floor.** One build against itself, and half the width of the 95% interval:
+
+| Scene | Measure | Level | 20 mission pairs (`ab1-ee9be82012e3`) | 10 mission pairs (`ab1-5b1ebb2a245a`) |
+| --- | --- | ---: | --- | --- |
+| `close_free_24v24` | sustained stops | 0.49 | +0.043 ± 0.029 | 0 ± 0.049 |
+| | ground gained, m | 2 | +0.3 ± 4.4 | −4.3 ± 7.5 |
+| | focal side alive | 0.60 | +0.02 ± 0.10 | +0.05 ± 0.16 |
+| `close_attack_24v24` | sustained stops | 0.37 | −0.018 ± 0.026 | +0.02 ± 0.041 |
+| | ground gained, m | 51 | +5.3 ± 7.7 | −8.0 ± 9.5 |
+| | focal side alive | 0.78 | −0.01 ± 0.07 | −0.05 ± 0.15 |
+
+The first interval of the table misses zero by chance: with some 15 measures one does. The frame rate stays at 57 to 60. Between copies the arrivals differ by at most 13% and the time to be 2 m nearer by at most 0.3 s, against 36 to 69% fewer arrivals and over a second in the comparison above.
+
+The run with the direct run off and that of 20 pairs stood on slightly other ground: every other house was `Land_i_House_Small_01_V1_F`, which can hardly be entered there. It was exchanged for `Land_i_House_Small_02_V1_F` before anybody used the scenes, and the 10 pairs are on the ground as it is now. Levels and spread are the same within chance.
+
+**What is there to be changed.** In the fight without an order the mod makes about 80 to 110 runs to cover for incoming fire a mission. Three in four arrive, after 4.5 s by the median, and on arrival 54 to 58% of the enemies who know the soldier cannot see him. "Effective, observed" is nearly zero in these fights as in the standard ones, so do not judge by it. *Corrected 26 December 2026: both of these figures counted the soldier's own side, a fault of the observer up to its version 3. They say nothing of his enemies. The first fight with the observer mended gave 34 of 42 arrivals effective as observed and 95% of the enemies who know him unable to see him.*
+
+### Part 4: doorway lanes
+
+`bench_doorway`, three scenes of six lanes. Lanes of 24, one build unless said otherwise:
+
+| Scene | Shipped | Initiative off | Plain Arma |
+| --- | --- | --- | --- |
+| `door_in`, past the door and at the cover in 35 s | 22, 21, 18 | 19 | |
+| `door_out`, at the waypoint in 40 s | 14, 20, 20, 18, 20, 15, 15 | 11 | 15, 18 |
+| `door_hold`, hit the enemy in 60 s | 11, 8, 18, 9, 10 | 9 | |
+
+- **There is no known difference to show them with.** No setting of today does anything about a door. They are a baseline for a feature that does, and copies of one build set the floor: `door_out` gave 14 against 20 lanes and `door_hold` 18 against 9 in one run. With four repeats a side only a change larger than that counts.
+- **The room is in the way in.** The shed's cover is reached in 6 s. In the two houses it takes 17 to 22 s for about 10 m of way, of which 7 to 14 s go by before he is through the door. The direct run refuses a goal under a roof, so this is Arma's own way of going in.
+- **On the way out Arma's handling is all there is,** and the mod neither helps nor harms: he is through the door after 5.5 s with and without it. Three in ten do not come to the waypoint in time with either.
+- **Behind the open door** he takes a hold in every lane, nearly always indoors, hidden about three quarters of the time.
+- **Three things of the pilots were the scene's.** Two houses cannot be entered or left on the VR map by Arma's own moves, so they are not used ([figures](../research/probes/real_ground/README.md#answers)). The mod counts 2.2 m as arrived at a cover, and the lane first asked for 1.5 m. The house's far rooms need more than 25 s.
+
+**Runs.** One build `ab1-37b6a6eabedd` (`door_in` there still with the old limit) and `ab1-cdf97c09d026`, initiative off `ab1-0c14a5788add`, plain Arma `ab1-666950cc72a5` and `ab1-a0df381249eb`: four repeats each, no script error, no fixture failure. `ab1-cdf97c09d026` was meant to have initiative off and named a setting that does not exist. Its report says so, and it counts as one build against itself.
+
+### What others should know
+
+- **The village of `bench_teamfight` had eight houses of twelve that could hardly be entered or left.** *Repaired on `claude/village_houses`:* they stood exactly on level ground, where Arma finds no way through their doors ([figures](../research/probes/real_ground/README.md#houses-on-level-ground)). They now stand 10 cm higher.
+  - **The village's fights hardly change.** The build of the shelf (`f21eb230`) against itself on the repaired village, twenty mirrored pairs at 60 frames (`ab1-7002461d5112`) and at 30 (`ab1-2b4bc63758f8`), all kept, set beside the shelf's forty missions each:
+
+    | | 60, shelf | 60, repaired | difference | 30, shelf | 30, repaired | difference |
+    | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+    | Sustained stops | 0.398 | 0.396 | −0.001 ±0.013 | 0.376 | 0.359 | −0.017 ±0.014 |
+    | Short moves | 0.35 | 0.39 | +0.04 ±0.03 | 0.35 | 0.34 | −0.01 ±0.03 |
+    | Stride, m | 17.2 | 15.4 | −1.8 ±1.9 | 16.1 | 16.7 | +0.5 ±1.6 |
+    | Ground gained, m | 42.0 | 34.3 | −7.7 ±7.7 | 39.3 | 40.9 | +1.6 ±8.4 |
+    | Lagging | 0.16 | 0.17 | +0.01 ±0.03 | 0.18 | 0.18 | 0.00 ±0.03 |
+    | Attackers alive | 0.58 | 0.53 | −0.06 ±0.10 | 0.55 | 0.58 | +0.03 ±0.10 |
+    | Defenders alive | 0.20 | 0.27 | +0.07 ±0.09 | 0.25 | 0.21 | −0.04 ±0.09 |
+
+  - Of 45 measures at each rate no behaviour moved the same way at both beyond its interval. The two sets were run hours apart, not side by side.
+  - **Hardly anybody goes into these houses.** Attackers spent under 0.2% of their living time within the footprint of the eight, defenders 5 to 6%, before and after. So the shelf's village figures did not rest on the fault, and the scene still asks little about houses.
+  - The floors of the repaired scene, half-widths over twenty pairs at 60 and 30: sustained stops 0.015 and 0.02, stride 2.2 and 2.1 m, ground gained 9.5 and 11 m, lagging 0.035 and 0.04.
+- **The digest of the benchmark mission changes with this branch.** Runs from before and after do not pool. The control on the shelf is rerun after the merge ([shelf control](../workpad/shelf_control.md)).
+
+### Checks on the final state
+
+`hemtt check` and build, the self-test and all `tools/test_*.py` pass. **The full suite with a Headless Client failed in three runs of three,** each time by one or two assertions and with no script error; `test_hc_locality` passed in all three. The addon is that of `master`, and the branch adds only benchmark files that the suite does not run.
+
+| Run | Failed |
+| --- | --- |
+| 1 | `test_peek_arrival` (sibling fire handoff), `test_opening` (move away from the wall on the replacement order) |
+| 2 | `test_cover_intents` (I7) |
+| 3 | `test_peek_arrival` (coast fire handoff) |
+
+`test_peek_arrival` and `test_opening` alone pass 10 of 10. `test_peek_arrival` and `test_cover_intents` are on record as failing by turns on `master` ([suite reliability](../research/suite_reliability.md), [work plan](../workpad/workplan.md)). `test_opening` is not, and its one failure is unexplained.

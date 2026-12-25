@@ -52,6 +52,7 @@ bcombat_fnc_eh_fired = {
 
 	if (_isAi) then {
 		_unit setVariable ["bcombat_fire_time", time];
+		[_unit] call bcombat_fnc_order_note;
 		// The native lean watches a cover holder's own rounds for his cover stopping them (lib/lean.sqf).
 		if (bcombat_allow_lean) then { [_unit, _weapon, _bullet] call bcombat_fnc_lean_watch_shot; };
 

@@ -1,6 +1,6 @@
 # When Arma looks again
 
-[Research index](README.md) · Complete, 26 December 2026 · Arma 3 2.22.154089, Linux dedicated server, 60 frames a second · bCombat switched off · [Replay](probes/sight_retest/README.md)
+[Research index](README.md) · Complete, 25 December 2026 · Arma 3 2.22.154089, Linux dedicated server, 60 frames a second · bCombat switched off · [Replay](probes/sight_retest/README.md)
 
 ## Question
 

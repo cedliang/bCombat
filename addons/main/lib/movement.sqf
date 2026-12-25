@@ -100,6 +100,7 @@ bcombat_fnc_move_team = {
 			&& { [_follower, _before, true] call bcombat_fnc_order_intact }
 			&& { [_follower] call bcombat_fnc_in_formation }
 			&& { [_follower] call bcombat_fnc_can_search }) then {
+			[_follower] call bcombat_fnc_order_own;
 			_follower doFollow _unit;
 			_follower setVariable ["bcombat_debug_last_move", ["follow chase", time]];
 		};
@@ -121,6 +122,7 @@ bcombat_fnc_stop_clear = {
 	if (_wasOverwatch && { [_unit] call bcombat_fnc_is_ai_unit } && { !([_unit, "move"] call bcombat_fnc_owner_holds) }) then {
 		private _target = [_unit, formationLeader _unit] call bcombat_fnc_cover_handback_target;
 		if (!isNull _target) then {
+			[_unit] call bcombat_fnc_order_own;
 			_unit doFollow _target;
 		};
 	};
@@ -322,6 +324,150 @@ bcombat_fnc_order_intact = {
 	if (_cmd != "MOVE") exitWith { true };
 	if (!_strict && { [_unit] call bcombat_fnc_in_formation }) exitWith { true };
 	_old == "MOVE" && { ((expectedDestination _unit) select [0,2]) isEqualTo _dest }
+};
+
+// --- An order that ends the fire pause ---
+
+// An order that is not bCombat's own ends the fire pause at once, and no pause is taken while it stands. False brings
+// back the pause that outlasts an order, for a comparison only.
+bcombat_order_ends_pause = true;
+// Seconds an order reading stays good for without a shot or a fire task. An order found standing after that was
+// there before the fight, and the pause rules take it as they always did.
+bcombat_order_memory = 10;
+// Seconds until an order bCombat gave him itself shows in his command and plan. Whatever he reads meanwhile is its doing.
+bcombat_order_settle = 0.5;
+
+// What the soldier has been told to do: [group, is leader, waypoint, kind, point].
+// waypoint is [index, count, position, type], or [] without one or under a player.
+// kind: "attack" (Arma's own), "own" (a STOP bCombat gave; with a point when a moveTo runs under it), "stop", a busy
+// command, "move" (a plan of his own, with its point), "unplanned" (a MOVE whose plan is still to come, which can take
+// seconds), "route" (on the group's waypoint), "formation" or "".
+bcombat_fnc_order_reading = {
+	params ["_unit"];
+	private _group = group _unit;
+	private _leads = _unit == leader _unit;
+	private _wp = [];
+	if !([_unit] call bcombat_fnc_is_player_led) then {
+		private _wps = waypoints _group;
+		private _n = currentWaypoint _group;
+		if (_n >= 0 && { _n < count _wps }) then {
+			private _type = waypointType [_group, _n];
+			if (_type != "") then { _wp = [_n, count _wps, waypointPosition [_group, _n], _type]; };
+		};
+	};
+	private _cmd = currentCommand _unit;
+	(expectedDestination _unit) params [["_plan", []], ["_mode", ""]];
+	private _personal = _mode in ["LEADER PLANNED", "LEADER DIRECT"] && { count _plan >= 2 };
+	private _point = [];
+	private _kind = switch (true) do {
+		case (_cmd in bcombat_engine_attack_commands): { "attack" };
+		case (_cmd == "STOP"): {
+			if !([_unit] call bcombat_fnc_cover_owns_stop) exitWith { "stop" };
+			if (_personal) then { _point = _plan select [0, 2]; };
+			"own"
+		};
+		case ([_unit] call bcombat_fnc_is_command_busy): { _cmd };
+		default {
+			if (_mode in ["DoNotPlanFormation", "FORMATION PLANNED"]) exitWith { "formation" };
+			if (!_personal) exitWith { ["", "unplanned"] select (_cmd == "MOVE") };
+			// Arma splits a formation in a fight and lets a member lead himself to the squad's waypoint or on his leader's
+			// way (VR, December 2026). Under some waypoints it sends the leader about by itself.
+			if (
+				_wp isNotEqualTo [] && { _plan distance2D (_wp select 2) < 1 || { _leads && { (_wp select 3) in ["SAD", "GUARD", "DESTROY"] } } }
+				|| { !_leads && { _plan distance2D ((expectedDestination leader _unit) select 0) < 1 } }
+			) exitWith { "route" };
+			_point = _plan select [0, 2];
+			"move"
+		};
+	};
+	[_group, _leads, _wp, _kind, _point]
+};
+
+// Why _now holds an order that _before did not, or "". Two readings of _unit.
+// A leader takes every new current waypoint for an order. A member takes one the squad was given, not the squad
+// reaching the next of its route: Arma then sends the whole squad on, and overwatch is what the pause is for.
+// The same point ordered twice cannot be told apart.
+bcombat_fnc_order_new = {
+	params ["_unit", "_before", "_now"];
+	_before params ["_group", "", "_wp", "_kind", "_point"];
+	_now params ["_groupNow", "_leads", "_wpNow", "_kindNow", "_pointNow"];
+	if (_groupNow != _group) exitWith { "group" };
+	if (_wpNow isNotEqualTo [] && { _wpNow isNotEqualTo _wp }
+		&& { (_wpNow select [2, 2]) isNotEqualTo (_wp select [2, 2]) }
+		&& { _leads || { _wp isEqualTo [] } || { (_wpNow select 0) == (_wp select 0) } || { (_wpNow select 1) != (_wp select 1) } }) exitWith { "waypoint" };
+	// The plan under an ATTACK is Arma's and a STOP lies buried there, so what comes to light after it may be old. So may
+	// the plan of a MOVE he had already.
+	if (_kind in ["attack", "unplanned"]) exitWith { "" };
+	switch (_kindNow) do {
+		case "attack"; case "unplanned"; case "route"; case "": { "" };
+		// A point within 3 m never stands as an order (bcombat_fnc_order_check), and bCombat's own walk to the end of a cover
+		// (bcombat_fnc_owner_edge_move) leaves one behind.
+		case "own": {
+			["", "moveto"] select (_kind == "own" && { _pointNow isNotEqualTo [] } && { _unit distance2D _pointNow > 3 }
+				&& { _point isEqualTo [] || { _pointNow distance2D _point > 0.1 } })
+		};
+		case "move": { ["move", ""] select (_kind == "move" && { _pointNow distance2D _point < 0.1 }) };
+		// Called back before he got there. One who has arrived falls in by himself.
+		case "formation": { ["", "formation"] select (_kind == "stop" || { _kind == "move" && { _unit distance2D _point > 5 } }) };
+		default { ["", toLower _kindNow] select (_kindNow != _kind) };
+	}
+};
+
+// Remembers what the soldier is told to do, for the next look. A fire task keeps it up to date, and his own shots
+// (event_handlers.sqf) begin it: an order that comes between two fire tasks counts too.
+bcombat_fnc_order_note = {
+	params ["_unit"];
+	private _seen = _unit getVariable ["bcombat_order_seen", []];
+	if (time < _unit getVariable ["bcombat_order_settled", 0]) exitWith {};
+	if (_seen isEqualTo [] || { time - (_seen select 0) > bcombat_order_memory }) exitWith {
+		_unit setVariable ["bcombat_order_seen", [time, [_unit] call bcombat_fnc_order_reading]];
+	};
+	_seen set [0, time];
+};
+
+// bCombat has just given him an order of its own: begin anew, so that it does not count as somebody else's.
+bcombat_fnc_order_own = {
+	params ["_unit"];
+	_unit setVariable ["bcombat_order_seen", nil];
+	_unit setVariable ["bcombat_order_settled", time + bcombat_order_settle];
+};
+
+// Looks for a new order and returns whether one given in this fight still stands: [new order or "", stands].
+bcombat_fnc_order_check = {
+	if (canSuspend) exitWith { [bcombat_fnc_order_check, _this] call CBA_fnc_directCall };
+	params ["_unit"];
+	if (!bcombat_order_ends_pause) exitWith { ["", false] };
+	private _seen = _unit getVariable ["bcombat_order_seen", []];
+	private _now = [_unit] call bcombat_fnc_order_reading;
+	_now params ["", "_leads", "_wp", "_kind", "_point"];
+	private _known = _seen isNotEqualTo [] && { time - (_seen select 0) <= bcombat_order_memory }
+		&& { time >= _unit getVariable ["bcombat_order_settled", 0] };
+	private _new = if (_known) then { [_unit, _seen select 1, _now] call bcombat_fnc_order_new } else { "" };
+	// While an ATTACK covers his orders, or a plan is to come, keep what was there before.
+	if (!_known || { _new != "" } || { !(_kind in ["attack", "unplanned"]) }) then { _seen = [time, _now]; } else { _seen set [0, time]; };
+	_unit setVariable ["bcombat_order_seen", _seen];
+	if (_new != "") then {
+		_unit setVariable ["bcombat_order_given", [_new, _point, _wp select [2, 2]]];
+		[{ format ["order given in a fight unit=%1 order=%2 at=%3", _unit, _new, [_point, _wp] select (_new == "waypoint")] }, 6] call bcombat_fnc_debug;
+	};
+	private _given = _unit getVariable ["bcombat_order_given", []];
+	if (_given isEqualTo []) exitWith { [_new, false] };
+	_given params ["_order", "_to", "_wpTo"];
+	private _stands = _kind == "attack" || { _kind == "own" && { _order != "moveto" } } || {
+		switch (_order) do {
+			case "move": { (_kind == "unplanned" || { _kind == "move" && { _point distance2D _to < 0.1 } }) && { _unit distance2D _to > 3 } };
+			case "moveto": { _kind == "own" && { _point isNotEqualTo [] } && { _point distance2D _to < 0.1 } && { _unit distance2D _to > 3 } };
+			// A member follows his leader: the squad's new waypoint ends the pause he is in and leaves him the squad's overwatch.
+			case "waypoint": { _leads && { _wp isNotEqualTo [] } && { (_wp select [2, 2]) isEqualTo _wpTo } && { _unit distance2D (_wpTo select 0) > 5 } };
+			case "formation": {
+				private _slot = formationPosition _unit;
+				_kind in ["formation", "unplanned"] && { count _slot >= 2 } && { _unit distance2D _slot > 10 }
+			};
+			default { toLower _kind == _order };
+		}
+	};
+	if (!_stands) then { _unit setVariable ["bcombat_order_given", nil]; };
+	[_new, _stands]
 };
 
 bcombat_fnc_player_order_free = {

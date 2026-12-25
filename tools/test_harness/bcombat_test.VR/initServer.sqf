@@ -5,7 +5,6 @@ if (!isServer) exitWith {};
 
 // Capture PreInit readiness immediately on frame 0 before any sleep/wait.
 BCT_bootInitDoneImmediate = !isNil "bcombat_init_done" && { bcombat_init_done };
-BCT_bootSuppressionDuration = missionNamespace getVariable ["BCT_initPostSuppressionDuration", []];
 
 call compile preprocessFileLineNumbers "tests\helpers.sqf";
 
@@ -28,6 +27,7 @@ private _tests = [
 	["test_tasks", "tests\test_tasks.sqf"],
 	["test_cover_launch", "tests\test_cover_launch.sqf"],
 	["test_cover_cooldown", "tests\test_cover_cooldown.sqf"],
+	["test_wounded_cover_time", "tests\test_wounded_cover_time.sqf"],
 	["test_cover_launch_waypoints", "tests\test_cover_launch_waypoints.sqf"],
 	["test_cover_convention", "tests\test_cover_convention.sqf"],
 	["test_cover_followers", "tests\test_cover_followers.sqf"],
@@ -36,6 +36,7 @@ private _tests = [
 	["test_smoke_decision", "tests\test_smoke_decision.sqf"],
 	["test_smoke_release", "tests\test_smoke_release.sqf"],
 	["test_throwables", "tests\test_throwables.sqf"],
+	["test_throw_over_wall", "tests\test_throw_over_wall.sqf"],
 	["test_evidence", "tests\test_evidence.sqf"],
 	["test_contact_loss", "tests\test_contact_loss.sqf"],
 	["test_chase_orders", "tests\test_chase_orders.sqf"],
@@ -98,15 +99,24 @@ private _tests = [
 	["test_halt_player_squad", "tests\test_halt_player_squad.sqf"],
 	["test_fire_pause", "tests\test_fire_pause.sqf"],
 	["test_fire_pause_ownership", "tests\test_fire_pause_ownership.sqf"],
+	["test_order_ends_pause", "tests\test_order_ends_pause.sqf"],
+	["test_hc_order_ends_pause", "tests\test_hc_order_ends_pause.sqf"],
 	["test_ai_locks", "tests\test_ai_locks.sqf"],
 	["test_framework_guards", "tests\test_framework_guards.sqf"],
 	["test_hc_framework_guards", "tests\test_hc_framework_guards.sqf"],
+	["test_leaderless_cover", "tests\test_leaderless_cover.sqf"],
+	["test_leaderless_motion", "tests\test_leaderless_motion.sqf"],
+	["test_body_orders", "tests\test_body_orders.sqf"],
 	["test_night", "tests\test_night.sqf"],
 	["test_c3_direct_hop", "tests\test_c3_direct_hop.sqf"],
 	["test_c3_hop_guards", "tests\test_c3_hop_guards.sqf"],
 	["test_c3_hop_extensions", "tests\test_c3_hop_extensions.sqf"],
 	["test_hop_motion", "tests\test_hop_motion.sqf"],
 	["test_wounded_hop", "tests\test_wounded_hop.sqf"],
+	["test_moving_start", "tests\test_moving_start.sqf"],
+	["test_upright_start", "tests\test_upright_start.sqf"],
+	["test_screened_stop", "tests\test_screened_stop.sqf"],
+	["test_walk_arrival", "tests\test_walk_arrival.sqf"],
 	["test_step", "tests\test_step.sqf"],
 	["test_corner_find", "tests\test_corner_find.sqf"],
 	["test_corner", "tests\test_corner.sqf"],
@@ -135,6 +145,7 @@ private _bench = [
 	["bench_detour", "bench\bench_detour.sqf"],
 	["bench_hop", "bench\bench_hop.sqf"],
 	["bench_wounded_hop", "bench\bench_wounded_hop.sqf"],
+	["bench_moving_start", "bench\bench_moving_start.sqf"],
 	["bench_evasive_cover", "bench\bench_evasive_cover.sqf"],
 	["bench_contact_loss", "bench\bench_contact_loss.sqf"],
 	["bench_close_awareness", "bench\bench_close_awareness.sqf"],

@@ -133,7 +133,7 @@ private _taskApplied = [{ !(_unit checkAIFeature "AUTOTARGET") }, 3, 0.02] call 
 	_unit getVariable ["bcombat_fire_stopped", false]
 }, 3, 0.02] call BCT_waitUntil;
 [_unit getVariable ["bcombat_fire_stopped", false], "the fire task should own the firing pause before transfer"] call BCT_assertTrue;
-[getForcedSpeed _unit, 0, "stop should apply an engine speed cap before transfer"] call BCT_assertEqual;
+[getForcedSpeed _unit, bcombat_fire_pause_speed, "stop should apply an engine speed cap before transfer"] call BCT_assertEqual;
 
 private _speedSnapshot = _unit getVariable ["bcombat_stop_ai_state", []];
 [_speedSnapshot param [1, -2], -1, "the interrupted pause should have captured unrestricted movement"] call BCT_assertEqual;
@@ -333,7 +333,10 @@ private _lofInhibited = [{
 	(_unit getVariable ["bcombat_lof_blocked", false])
 		&& { !(_unit checkAIFeature "FIREWEAPON") }
 }, 3, 0.05] call BCT_waitUntil;
-[_lofInhibited, "LOF fire task should enter LOF-inhibited state before HC transfer"] call BCT_assertTrue;
+[_lofInhibited, format ["LOF fire task should enter LOF-inhibited state before HC transfer (task=%1 blocked=%2 FIREWEAPON=%3 clear=%4 direct=%5 watch=%6 stance=%7 command=%8 at=%9)",
+	[_unit] call bcombat_fnc_task_get_name, _unit getVariable ["bcombat_lof_blocked", false], _unit checkAIFeature "FIREWEAPON",
+	[_unit, _watchTarget, false, _watchTarget, bcombat_allow_lof_sidestep] call bcombat_fnc_lof_eval, _lofState getOrDefault ["directActive", false],
+	_unit getVariable ["bcombat_lof_watch", []], stance _unit, currentCommand _unit, getPosATL _unit]] call BCT_assertTrue;
 
 private _lofTransfer = false;
 isNil {

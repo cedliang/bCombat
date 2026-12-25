@@ -18,7 +18,7 @@
 | [P4a](#p4a) | Is the proposed trip better than using the current opening? | Accepted at a free AI-led halt · [limits and evidence](plans/halt_position_value.md) |
 | [Formation and orders](#formation-and-orders) | Should cover replay a search that bCombat initiated? | Search return and interrupted peeks accepted · [ownership limits](plans/using_cover.md#movement-duties-and-voluntary-searches) |
 | [P5a](#p5a) | Can a soldier recover a useful view from a hold? | [Released in v1.28 · rise, edge walk and optional lean](plans/fighting_from_cover.md) |
-| [Replacement Move](plans/fire_pause_ownership.md) | Can a soldier move away while returning fire? | Released in v1.29 · the cover STOP can supply timing without a second speed lock |
+| [Replacement Move](plans/fire_pause_ownership.md) | Can a soldier move away while returning fire? | Released in v1.29 · the cover STOP can supply timing without a second speed lock. [An order now ends every fire pause](plans/fire_pause_ownership.md#an-order-ends-the-pause), on `claude/order_ends_pause`, waiting for review |
 | [ATTACK](#attack-as-an-objective) and [expiry](plans/cover_reassessment.md) | When can the soldier keep engaging from shelter? | Released in v1.29 · merge `3092c49` · watch for static holds |
 | [Movement fluidity](#movement-fluidity) | Can more soldiers make useful progress at once? | Long strides released in v1.29 · COMBAT hand-back merged · the stalled assault is open |
 | [Moving between positions](#moving-between-positions) | Can a soldier leave a blind hold for a better fighting position? | Voluntary positioning released in v1.29 · watch exposure at the shot |

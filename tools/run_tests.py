@@ -105,6 +105,7 @@ HC_TESTS: tuple[str, ...] = (
     "test_hc_corner",
     "test_hc_skill_baseline",
     "test_hc_framework_guards",
+    "test_hc_order_ends_pause",
     "test_mp_hearing",
 )
 
@@ -136,6 +137,8 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_t9_suppression": 38.0,
     "test_fire_pause": 31.0,
     "test_fire_pause_ownership": 5.0,
+    "test_order_ends_pause": 28.0,
+    "test_hc_order_ends_pause": 24.0,
     "test_cover_hold": 27.0,
     "test_cover_reassessment": 20.0,
     "test_successive_cover": 14.0,
@@ -162,6 +165,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_ownership_rules": 15.0,
     "test_cover_launch": 22.0,
     "test_cover_cooldown": 6.0,
+    "test_wounded_cover_time": 45.0,
     "test_cover_launch_waypoints": 35.0,
     "test_cover_convention": 31.0,
     "test_cover_followers": 12.0,
@@ -183,12 +187,20 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_smoke_decision": 6.0,
     "test_smoke_release": 9.0,
     "test_throwables": 14.0,
+    "test_throw_over_wall": 14.0,
     "test_c3_direct_hop": 40.0,
     "test_c3_hop_guards": 30.0,
     "test_framework_guards": 45.0,
+    "test_leaderless_cover": 40.0,
+    "test_leaderless_motion": 45.0,
+    "test_body_orders": 35.0,
     "test_c3_hop_extensions": 60.0,
     "test_hop_motion": 14.0,
     "test_wounded_hop": 25.0,
+    "test_moving_start": 75.0,
+    "test_upright_start": 55.0,
+    "test_screened_stop": 45.0,
+    "test_walk_arrival": 60.0,
     "test_step": 25.0,
     "test_corner_find": 4.0,
     "test_corner": 55.0,
@@ -1866,21 +1878,35 @@ def _run_single_shard(
 
 
 def build_ab_dispatch_order(
-    pair_count: int, *, randomize_order: bool, order_seed: int | None
+    pair_count: int, *, randomize_order: bool, order_seed: int | None, scenes: Sequence | None = None
 ) -> tuple[int | None, list[tuple[int, tuple[int, int]]]]:
-    """Return (resolved_seed, [(pair_idx, (first_side_offset, second_side_offset)), ...])."""
+    """Return (resolved_seed, [(pair_idx, (first_side_offset, second_side_offset)), ...]).
+
+    Each side is launched first in half of the pairs, and in half of each scene's where `scenes` names every pair's scene.
+    Balanced over the run alone, one scene of forty pairs drew 8 to 2 (docs/research/pair_symmetry.md).
+    """
     if not randomize_order:
         return None, [(p, (0, 1)) for p in range(pair_count)]
     seed = int(order_seed) if order_seed is not None else random.SystemRandom().randrange(1, 2**31)
     rng = random.Random(seed)
     pair_order = list(range(pair_count))
     rng.shuffle(pair_order)
-    half = pair_count // 2
-    flips = [False] * half + [True] * half
-    if pair_count % 2:
-        flips.append(bool(rng.randrange(2)))
-    rng.shuffle(flips)
-    return seed, [(p, (1, 0) if flip else (0, 1)) for p, flip in zip(pair_order, flips)]
+    by_scene: dict = {}
+    for p in pair_order:
+        by_scene.setdefault(scenes[p] if scenes else None, []).append(p)
+    flips: dict[int, bool] = {}
+    odd = []
+    for members in by_scene.values():
+        half = len(members) // 2
+        draw = [False] * half + [True] * half
+        rng.shuffle(draw)
+        flips.update(zip(members, draw))
+        odd += members[2 * half:]
+    # The one left over in each scene of an odd number: these are balanced among themselves.
+    spare = [False] * (len(odd) // 2) + [True] * (len(odd) // 2) + [bool(rng.randrange(2))] * (len(odd) % 2)
+    rng.shuffle(spare)
+    flips.update(zip(odd, spare))
+    return seed, [(p, (1, 0) if flips[p] else (0, 1)) for p in pair_order]
 
 
 def dispatch(
@@ -2630,6 +2656,8 @@ def cmd_ab(args: argparse.Namespace) -> int:
         frame = frame_settings(args)
         forced = parse_forced_settings(getattr(args, "force_setting", None))
         setups = side_setups(args, forced)
+        if args.clock and args.clock["time_scale"] == 2 and os.environ.get("BCOMBAT_ARMA_BACKGROUND") == "1":
+            raise RuntimeError("A run at twice the speed holds the others back, so it cannot be a background run")
         checkout = ab_checkout()
         src_mission_digest = artifacts.tree_digest(MISSION_SRC_DIR)
         src_config_digest = artifacts.file_digest(SERVER_CFG_PATH)
@@ -2651,7 +2679,8 @@ def cmd_ab(args: argparse.Namespace) -> int:
             load_test_weights().get("server_boot", 0), fresh_missions=fresh_missions,
         )
         resolved_seed, pair_order = build_ab_dispatch_order(
-            len(plan), randomize_order=randomize_order, order_seed=order_seed_arg
+            len(plan), randomize_order=randomize_order, order_seed=order_seed_arg,
+            scenes=[tuple(sorted(s.key for s in copies)) for copies in plan],
         )
         check_docker_available()
         if not docker_volume_exists(args.volume):
@@ -3161,6 +3190,14 @@ def _run_parser_unit_tests() -> None:
     assert sorted(p for p, _ in order_a) == list(range(10))
     assert sum(1 for _, (first, _) in order_a if first == 0) == 5
     assert sum(1 for _, (first, _) in order_a if first == 1) == 5
+    # Each scene has each side first equally often, and the odd ones out balance each other.
+    for seed in range(30):
+        scenes = [i % 4 for i in range(20)]
+        _, order_c = build_ab_dispatch_order(20, randomize_order=True, order_seed=seed, scenes=scenes)
+        assert sorted(p for p, _ in order_c) == list(range(20)) and sum(first for _, (first, _) in order_c) == 10
+        assert all(sum(first for p, (first, _) in order_c if scenes[p] == k) in (2, 3) for k in range(4)), order_c
+        _, order_d = build_ab_dispatch_order(7, randomize_order=True, order_seed=seed, scenes=[0, 0, 0, 1, 1, 1, 2])
+        assert sum(first for _, (first, _) in order_d) in (3, 4)
     assert build_ab_dispatch_order(4, randomize_order=False, order_seed=None) == (
         None, [(0, (0, 1)), (1, (0, 1)), (2, (0, 1)), (3, (0, 1))]
     )
@@ -3238,6 +3275,8 @@ def _run_parser_unit_tests() -> None:
         (Path(tmp) / "memory.current").write_text("1000\n")
         (Path(tmp) / "memory.stat").write_text("anon 700\nfile 300\npgmajfault 2\n")
         assert conditions.container_snapshot(Path(tmp))["held_bytes"] == 700, "cached files are given back"
+        (Path(tmp) / "memory.swap.current").write_text("250\n")
+        assert conditions.container_snapshot(Path(tmp))["held_bytes"] == 950, "pages in swap are still the server's"
     meter = conditions.Meter()
     for second, cpu, held in ((0, 0, 5), (5, 8e6, 9), (10, 10e6, 7)):
         meter.add({"mono": second, "usage_usec": cpu, "held_bytes": held})
