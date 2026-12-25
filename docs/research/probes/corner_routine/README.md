@@ -12,6 +12,7 @@ For [the plan](../../../plans/corner_routine.md). A whole fight says little abou
 - [test_probe_hold_leak.sqf](test_probe_hold_leak.sqf) — how tight the hold of his fire by the shot timer is, with more men and for longer. Run in the same way.
 - [guard.sqf](guard.sqf), read with [guard.py](guard.py) — what the look for enemies who have a held man in view costs, how often it finds one during a step, and a coin for every step: his fire given back, or held all the same. Put at the end of `corner.sqf`, both dev features on.
 - [test_probe_launcher.sqf](test_probe_launcher.sqf), read with [launcher.py](launcher.py) — a soldier with a launcher, or with a rifle only, hidden at a corner when a vehicle comes. Lanes, run like the other tests here.
+- [aimed.py](aimed.py) with [test_probe_aimed.sqf](test_probe_aimed.sqf) — [why the run that was aimed at the corner lost](../../../plans/corner_routine.md#why-the-aimed-run-lost), from fights already held. `aimed.py data` writes the recorded places to `aimed_data.txt`. The probe stands them on the same ground and asks the engine for the lines, without a fight. `aimed.py read` puts its answers and the logs together. The data file goes beside the probe into the harness's `tests` folder and is not committed. It reads the observer's own lines of the [team fight benchmark](../../../../tools/AGENTS.md).
 
 ```sh
 cat docs/research/probes/corner_routine/arms.sqf >> addons/main/lib/corner.sqf

@@ -115,7 +115,7 @@ The six choices of the research are answered for now by the coordinator on the m
 
 **The first build failed its rule, this one passes it:** half as many hits again, and no more taken. The gain is on broken ground and in the attack. Between squads that stand in cover without an order there is none.
 
-**Where the first build failed.** The runs themselves were alike: 4.1 s, 0.26 to 0.29 hits on the way, 78% arrived. The loss came after the arrival, at the corner: 0.49 hits against 0.26, and 0.17 killed against 0.08. Half of those who arrived there were never seated, because no turn was permitted or worth it, and took 1.7 hits in 100 s against 0.6 in the middle of the face. The same build's turns from holds whose run had not been moved dealt 23 hits and took 3. So the turn was worth its price and the waiting at the corner was not. That is what changed: he goes there for the turn.
+**Where the first build failed.** The runs themselves were alike: 4.1 s, 0.26 to 0.29 hits on the way, 78% arrived. The loss came after the arrival, at the corner: 0.49 hits against 0.26, and 0.17 killed against 0.08. Half of those who arrived there were never seated, because no turn was permitted or worth it, and took 1.7 hits in 100 s against 0.6 in the middle of the face. The same build's turns from holds whose run had not been moved dealt 23 hits and took 3. So the turn was worth its price and the waiting at the corner was not. That is what changed: he goes there for the turn. What made the waiting dear is read [below](#why-the-aimed-run-lost).
 
 **What happens now**, in 96 fights: holders found a corner beside them 2,886 times. The soldiers as built set off 733 times, were seated 654 times, began 609 turns and were out in 478, 263 of them with at least one round, the first 1.75 s after the word (half between 0.97 and 2.33). Per 100 s, seated and out he deals 3.4 hits and takes 0.6, between turns 1.4 and 0.3. Without the routine a soldier in the same hold deals 1.1 and takes 0.3. Both take four when they run on afterwards.
 
@@ -265,6 +265,54 @@ The routine is for riflemen, and nothing in it is made for a launcher. Lanes for
 - **The routine gives way when he takes the launcher:** it ends ("weapon"), or bCombat's return fire has him already and it waits without a claim on his fire and asks for no turn. The timer lay on the launcher for one frame at most.
 - **A timer on the launcher holds the launch and does not stick.** Set on purpose in every frame for ten seconds, bCombat off: none of 12 launched meanwhile, all 12 did 3.2 to 3.4 s after it was left alone, three times each, and those not held 6.0 s after they had it in hand. One second after the end the timer reads 0.
 - **The launcher put into his hands by script** in each state: hidden or on the way out the routine is over in the next frame and he launches after 6.7 to 8.4 s, one after 10.6. On the walk to the corner the step ends, nothing is held, 6.5 to 9.8 s. On the way back Arma, whose target is the rifleman, takes the rifle again within a second, and 5 of 6 did not launch.
+
+### Why the aimed run lost
+
+The [first build](#in-fights-soldier-against-soldier) ended the run to cover at the corner, and those who waited there took 1.7 hits in 100 s against 0.6 for cover as chosen. Two causes are possible. He may not stand where the spot is, and so be open to the man he hides from. Or he stands there, and others see him. Read from the same 48 fights (`ab1-70c4cd6b5c01`): 1,083 runs that arrived and held, 570 to the cover as chosen and 513 to the corner ([reader](../research/probes/corner_routine/aimed.py)).
+
+**What the logs hold and what they do not.** They name the man who fired every hit. The enemy the cover was chosen against is taken to be the last one who had fired at him when the run was asked for; there is one for 1,056 runs, in 976 of them from the same tenth of a second. Lines were not logged, and the observer's count of enemies who see a man (`[BTF_ACTEFF]`) is of no use here, because it counts his own side. The boxes of the logged objects would not do for them, so the recorded places were put back on the same ground and the engine asked, without a fight ([replay](../research/probes/corner_routine/test_probe_aimed.sqf), one server, 69 s). Places are known once a second to 0.1 m, and the shooter has a line in the replay for 172 of 208 hits.
+
+**Which place of the enemy.** For who could hit him, the true one. For whether the cover hides him from the man it was chosen against, both: the true place, and where he believed him, which is known for 69 runs only. There the two differ by 0.6 m and 0.2° in the median, three in four by less than 4 m and 1.2°, and one in ten by 47 m and 17° or more. The edge moves by 2 cm a degree at his depth behind the face, so the result is the same but for that tail: open to him 5.6% of the aimed men by the true place, 1 of 40 by the believed one.
+
+**1. He stands where the spot is.** The spot lies 0.30 to 0.35 m inside the edge of the hidden ground and 1.3 m behind the face, not 1.3 m inside the edge. So it is open to whoever stands some 15° further round.
+
+| At the hold, and 3 s later | Cover as chosen | Aimed at the corner |
+| --- | --- | --- |
+| Metres from the corner's spot, median and middle half | 0.94 (0.61 to 1.35) | 0.29 (0.15 to 0.63) |
+| Metres inside the edge of what hides him from the chosen enemy, median | 1.00 | 0.35 |
+| Past the edge | 6%, 11% | 10%, 16% |
+| Open to the chosen enemy: he sees his knee, middle or chest | 2.0%, 3.2% | 5.6%, 7.8% |
+| Only a shoulder open to him | 1.4%, 1.7% | 9.1%, 8.2% |
+| Living enemies with a line to his middle, a man | 0.32, 0.39 | 0.82, 0.85 |
+| None has one | 86% | 70% |
+
+The place makes that last difference, not the men who were sent there: of the men in cover as chosen who had a corner beside them, 0.32 enemies see each where he stands, and 0.81 would at the corner.
+
+**2. and 3. Two thirds of the loss are hits by others on men well hidden from the chosen one.** Hits a run in the 8 s after the hold, 95% intervals by whole fights:
+
+| How he stood to the chosen enemy, and who hit him | Hits | Cover as chosen → aimed | Difference |
+| --- | --- | --- | --- |
+| Open to him, hit by him | 1 → 9 | 0.002 → 0.018 | +0.016 [+0.002, +0.033] |
+| Open to him, hit by another | 1 → 4 | 0.002 → 0.008 | +0.006 [−0.003, +0.017] |
+| Hidden from him, hit by him later | 4 → 12 | 0.007 → 0.023 | +0.016 [+0.001, +0.033] |
+| **Hidden from him, hit by another** | 25 → 63 | 0.044 → 0.123 | **+0.079 [+0.033, +0.133]** |
+| The chosen one not known | 2 → 5 | 0.004 → 0.010 | +0.006 [−0.002, +0.015] |
+| All | 33 → 93 | 0.058 → 0.181 | +0.123 [+0.070, +0.181] |
+
+In 100 s until he is seated, the measure above, 0.58 → 1.67 (69 hits in 11,900 s, 83 in 5,000 s): open to the chosen enemy +0.25, hidden and hit by him +0.19, hidden and hit by another +0.57 [+0.17, +1.05], not known +0.08.
+
+**The aimed men within 0.3 m of the spot lose as much as all:** 218 men, 0.197 against 0.058, +0.139 [+0.068, +0.222], none of them hit while open to the chosen one. Of the 63 hits by another on hidden men, that other had a line to him at the hold already in 40. In the 15 s before the run was asked for he had been a target of the man himself, or had fired at him, in 6 cases, and of somebody in his squad in 21. In 10 both held, his squad's knowledge and the line. These are lower bounds: knowledge itself is not logged.
+
+**4. By the way he came.** The direct run brought nearly all of them.
+
+| | Runs | Hits in 8 s | Difference | Past the edge | Open to the chosen enemy |
+| --- | --- | --- | --- | --- | --- |
+| Direct run | 529 / 477 | 0.060 → 0.178 | +0.118 [+0.065, +0.177] | 4.5% → 8.9% | 1.4% → 4.3% |
+| Walk | 41 / 36 | 0.024 → 0.222 (1 → 8 hits) | +0.198 [+0.016, +0.406] | 22% → 32% | 10% → 24% |
+
+A walk does stop short of the corner: 0.95 m from the spot in the median, a third past the edge. But 36 of 513 aimed runs were walks, so it explains 8 of the 93 hits at most.
+
+**What follows.** The place lost, not the stop. The same run with arrivals repaired can win back about a fifth of the difference, the part of the men who stood open to the chosen enemy, so little is to be expected from it. A price for every known enemy who sees the place would go to the larger part, with one limit: for certain his squad had met only a third of those who then hit him.
 
 ### What it costs the machine
 
