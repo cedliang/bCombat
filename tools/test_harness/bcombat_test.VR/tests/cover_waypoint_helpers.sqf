@@ -63,6 +63,19 @@ BCT_routeEdit = {
 		_u setVariable ["BCT_editFrame", diag_frameNo];
 	};
 	if (canSuspend && { _case in BCT_routeSettled }) then { sleep 0.2; };
+	// The partner goes first and the leader after him. In the mod a leader waits for followers who have a cover task when his
+	// own begins (bcombat_fnc_cover_wait_followers). This one got his later, so the fixture waits in his place. A leader who
+	// leaves in between changes his partner's plan, and the partner's start is refused as "new order before launch".
+	if (canSuspend && { _case == "duoCover" }) then {
+		private _teams = (_u getVariable "BCT_routePair") apply { _x select 1 };
+		private _until = time + 3;
+		waitUntil {
+			sleep 0.02;
+			time >= _until || { _teams findIf {
+				([_x select 1, "moving"] call BCT_ownerEntries) isEqualTo [] || { count formationMembers (_x select 0) >= 2 }
+			} < 0 }
+		};
+	};
 	_u setVariable ["BCT_attachedAfter", count formationMembers _u >= 2];
 };
 
