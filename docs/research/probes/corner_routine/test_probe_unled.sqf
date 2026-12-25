@@ -10,7 +10,8 @@
 //   sentFire    an ordinary hold without the routine: a moveTo, and at once a fire task
 //   ordered     an ordinary hold without the routine, in view of his enemy: he has fired and gets a doMove
 //   [CUL] [lane, side, [[seconds since the hold, state, why, command, forced speed, does somebody lead], ... at every change]]
-//   [CUS] [lane, side, result of the step, seconds, metres to go at the start, metres off the mark at its end, five seconds later]
+//   [CUS] [lane, side, result of the step, seconds, metres to go at the start, metres off the mark at its end, five seconds later, his own combat
+//         mode before "BLUE" was given and half a second after, does somebody lead by then]
 //   [CUD] [lane, side, frames by [seated or not, stance], seats, turns, what ended the routine]
 //   [CUM] [lane, side, metres on six seconds later, command, forced speed]
 private _names = ["bcombat_dev_body", "bcombat_degradation_distance", "bcombat_allow_grenades", "bcombat_allow_halt_cover"];
@@ -86,6 +87,9 @@ CU_tick = {
 		private _key = [_r getOrDefault ["state", "none"], _r getOrDefault ["why", ""], currentCommand _u, getForcedSpeed _u toFixed 2, parseNumber (alive leader _u)];
 		if (_key isNotEqualTo (_lane get "key")) then { _lane set ["key", _key]; (_lane get "log") pushBack ([parseNumber (_since toFixed 1)] + _key); };
 	};
+	// Does a combat mode of his own reach him while nobody leads? The pulse against an ATTACK needs that.
+	if (_label == "stride" && { _since > 0.5 } && { !("own" in _lane) } && { !alive leader _u }) then { _lane set ["own", [unitCombatMode _u]]; _u setUnitCombatMode "BLUE"; };
+	if ("own" in _lane && { count (_lane get "own") == 1 } && { _since > 1 }) then { (_lane get "own") append [unitCombatMode _u, parseNumber (alive leader _u)]; _u setUnitCombatMode "YELLOW"; };
 	if (_label in ["duck", "duckAlone"]) then {
 		_u setVariable ["bcombat_evasive_cover", ["stay", _lane get "e", getPosASL _u, time + 5, "Down", [], time + 5]];
 		if (diag_frameNo mod 15 == 0) then { [_u] call bcombat_fnc_corner_state; private _st = [_u, 0, 0, 1e9] call bcombat_fnc_stance_set; if (_st != "") then { _u setUnitPosWeak _st; _u setVariable ["bcombat_stance", _st]; }; };
@@ -147,7 +151,7 @@ while { time < _until } do {
 	diag_log text format ["[CUO] %1", _head + [([_x get "u"] call BCT_ownerEntries) apply { [(_x select 0) toFixed 1] + (_x select [1, 6]) }]];
 	switch (_x get "label") do {
 		case "locked": { diag_log text format ["[CUL] %1", _head + [_x get "log"]]; };
-		case "stride"; case "strideFree"; case "strideStop": { diag_log text format ["[CUS] %1", _head + (_x getOrDefault ["ended", ["never ended"]]) + [_x getOrDefault ["last", -1]]]; };
+		case "stride"; case "strideFree"; case "strideStop": { diag_log text format ["[CUS] %1", _head + (_x getOrDefault ["ended", ["never ended"]]) + [_x getOrDefault ["last", -1], _x getOrDefault ["own", []]]]; };
 		case "duck"; case "duckAlone": { diag_log text format ["[CUD] %1", _head + [_x get "frames"] + (["seats", "turns", "result"] apply { _r getOrDefault [_x, -1] })]; };
 		case "sentFire"; case "ordered": { diag_log text format ["[CUM] %1", _head + (_x getOrDefault ["last", []])]; };
 	};

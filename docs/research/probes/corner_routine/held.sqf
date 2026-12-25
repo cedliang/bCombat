@@ -49,7 +49,7 @@ CH_tick = {
 	private _r = _h get "r";
 	private _state = _r getOrDefault ["state", ""];
 	private _since = time - (_h get "at");
-	if ((_h get "found") < 0 && { "offer" in _r }) then { _h set ["found", _since]; };
+	if ((_h get "found") < 0 && { "anchor" in (_r getOrDefault ["offer", createHashMap]) }) then { _h set ["found", _since]; };
 	if ((_h get "sent") < 0 && { _state in ["wait", "seat"] }) then { _h set ["sent", _since]; };
 	if ((_h get "seated") < 0 && { _state in ["hold", "out", "fire", "back", "fix"] }) then { _h set ["seated", _since]; };
 	if (_state != (_h get "last")) then {
