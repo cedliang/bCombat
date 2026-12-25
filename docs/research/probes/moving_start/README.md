@@ -111,6 +111,15 @@ python3 -I $P/leaderless_seconds.py ARMS            # --known 5 counts only the 
 
 [leaderless_seconds.py](fights/leaderless_seconds.py) reads the same logs and splits the seconds after the leader's fall by what each man is doing, with the rounds he fires in them ([result](../../../plans/leaderless_cover.md#where-the-lost-fire-goes)). The end of a hold, the posture in it and what the man can see are not in these logs.
 
+[leaderless_sight.sqf](fights/leaderless_sight.sqf) adds them: five times a second for the first 10 s of every hold after the leader's fall, the man's posture, target, own last sight, fire task and rounds, and whether a line runs from his eye and shoulder to each enemy. [leaderless_sight.py](fights/leaderless_sight.py) says [what the silent ones lack](../../../plans/leaderless_cover.md#can-the-silent-men-see). The panel is `--first 9800` to `9847`, in the same blocks of 12, on `d36268d6`. [leaderless_duck.sqf](fights/leaderless_duck.sqf) notes which rule lays a man down, in `9790` to `9793`.
+
+```bash
+python3 $P/run.py 12 --kind cover --range 80 --fps 60 --first 9800 --jobs 12 --ref d36268d6 --extra $P/leaderless_arms.sqf $P/leaderless_sight.sqf --out SIGHT
+python3 -I $P/leaderless_sight.py SIGHT
+python3 $P/run.py 4 --kind cover --range 80 --fps 60 --first 9790 --jobs 4 --ref d36268d6 --extra $P/leaderless_arms.sqf $P/leaderless_sight.sqf $P/leaderless_duck.sqf --out DUCK
+python3 -I $P/leaderless_sight.py --rules DUCK
+```
+
 How plain Arma ends a `doMove` is in [walk_end.sqf](start/walk_end.sqf), with orders in the last metre, and in [short_move.sqf](start/short_move.sqf), by the length of the move:
 
 ```bash

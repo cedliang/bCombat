@@ -1,6 +1,6 @@
 # Cover while a squad has no leader
 
-State: part of the dev feature Body (`bcombat_dev_body`) on `claude/body_leaderless`, to be judged by watching. With the switch off the mod is as before. With it on, `bcombat_leaderless_cover` in [task.sqf](../../addons/main/lib/task.sqf) tells the part apart from the others: 0 is off, 1 is the default, 2 lets a man rejoin at once when a leader is named. [What changed on the way there, and what a fresh ambush panel says](#in-the-dev-feature-body). In short: men stay in the cover they reach, no more of them die, and the squad shoots and kills less just after its leader's fall.
+State: part of the dev feature Body (`bcombat_dev_body`) on `claude/body_leaderless`, to be judged by watching. With the switch off the mod is as before. With it on, `bcombat_leaderless_cover` in [task.sqf](../../addons/main/lib/task.sqf) tells the part apart from the others: 0 is off, 1 is the default, 2 lets a man rejoin at once when a leader is named. [What changed on the way there, and what a fresh ambush panel says](#in-the-dev-feature-body). In short: men stay in the cover they reach, no more of them die, and the squad shoots less just after its leader's fall, because once a new leader is named they [lie down behind the cover](#can-the-silent-men-see). Fewer kills in one panel were not there in the next. The maintainer has decided that the part stays on inside the dev feature.
 
 Everything above that section, except this paragraph and the one before, describes the prototype on `claude/leaderless_cover`, cut from `claude/sweep_and_routes` (`9d67a09`), as it was built and measured. It had no setting then.
 
@@ -329,6 +329,67 @@ The part takes its seconds from "none", where a man fires most. Each state is th
 - *A man* belongs where he spends most of the samples of the span.
 - *Answered* if among the held men who are silent in seconds 2 to 5 the largest group stands clear of the next: the interval of the difference of their shares, over whole squads, lies above 0. The gap to the other arm counts as explained by where the men are if the shares, at the mean rates, make up at least half of it.
 
+**The answer: they cannot see, because they lie down behind their cover.** 48 missions of 48, on `d36268d6`. After the first 24 the rule was not met (+0.33 [−0.05, +0.68]), after 48 it is.
+
+*Held* is a hold without a leader with the part. *Loose* is the same note without the part, where Arma does not take the STOP. *Ordinary* is a hold begun under the new leader, both arms together.
+
+| Seconds 2 to 5 | Held, 151 men | Loose, 73 | Ordinary, 318 |
+| --- | ---: | ---: | ---: |
+| Rounds a second | 0.90 | 1.63 | 0.50 |
+| Silent | 42 (28%) | 9 (12%) | 185 (58%) |
+| *All men, share of the time:* no line | 44% | 6% | 63% |
+| none known | 3% | 6% | 14% |
+| cannot shoot over it | 2% | 0% | 1% |
+| not seen | 0% | 0% | 0% |
+| no target | 3% | 4% | 2% |
+| ready | 47% | 83% | 20% |
+| Rounds a second while ready | 1.67 | 1.84 | 1.68 |
+| Prone | 43% | 11% | 59% |
+
+| The silent men, each where he spends most of the span | Held, 42 | Loose, 9 | Ordinary, 185 |
+| --- | ---: | ---: | ---: |
+| no line | 28 (67%) | 2 | 138 (75%) |
+| none known | 4 (10%) | 2 | 38 (21%) |
+| no target | 1 (2%) | 0 | 3 (2%) |
+| ready, and does not fire | 9 (21%) | 5 | 6 (3%) |
+
+- **The rule is met.** Among the silent held men "no line" leads the next group by 45 points [20, 71].
+- **It explains the gap to the loose men.** Held men fire 0.73 [0.45, 1.01] rounds a second less. 0.60 [0.44, 0.75] of that is where they are, 0.14 [−0.09, +0.38] how they fire there. A held man with a line, a sight and a target fires like the others.
+- **Over the first 10 s it is the same:** 41% of the time without a line against 5%, 0.79 rounds a second against 1.21, and all of the difference lies in where they are (−0.43 [−0.55, −0.32]). 14 of 150 held men are silent for the whole 10 s, 10 of them for want of a line.
+- **It is the posture.** 86% of the held samples without a line are of a prone man. On his knees he would have a line in 97% of all of them.
+- **What it is not.** Arma's late second look plays no part: the ambushers fire, and who fires is seen at once. Line-of-fire safety blocked nobody. A held man has a fire task as often as a loose one (69% and 70%).
+- **The ready who are silent** are few: 25 man-seconds among the held. In 37% a comrade stood within 0.6 m of the line, in 44% nothing was found.
+
+**What lays them down** *(looked at after the count above)*. Not the hold. It is bCombat's own rule for a man under fire who decides to stay where he is: he takes the highest posture his cover hides, and behind this low barrier that is prone (`"stay"` in `bcombat_fnc_cover_held`, carried out by `bcombat_fnc_stance_set`). The rule leaves out a man whose command is MOVE.
+
+| Seconds 2 to 5 | Men | Rounds a second | Prone | Lies down, times for each second he is up |
+| --- | ---: | ---: | ---: | ---: |
+| Held, command still MOVE (nobody leads, the speed cap on) | 65 | 1.95 | 4% | 0.03 |
+| Held, command STOP (mostly after the leader is named, the cap off) | 143 | 0.71 | 50% | 0.42 |
+| Loose, MOVE | 77 | 1.64 | 7% | 0.05 |
+| Ordinary, STOP | 305 | 0.51 | 58% | 0.32 |
+
+- **The speed cap and the destination on his own place do not keep him from firing.** While they act he fires as much as a loose man. The drop comes when the hold turns into the ordinary STOP: −1.23 [−1.57, −0.87] rounds a second. Of 134 men who were up at that moment 80 were prone within a second and 106 within three.
+- **The rule itself was watched** in four more missions (`9790` to `9793`, [leaderless_duck.sqf](../research/probes/moving_start/fights/leaderless_duck.sqf)), a check of the cause and not part of the count. Under MOVE a held man had decided to duck 89 times and was not laid down once. Under STOP he was put or left prone 69 times of 71. No other rule laid a held man down.
+- **So a loose man shoots more because he never got his STOP.** Every man in an ordinary hold is under the same rule, and is silent more often still.
+- **Half of them go up and down.** 89 of 181 held men lay down more than once in 10 s. In 42% of the time without a line a fire task had already told him to rise, in another 42% he had no fire task.
+- **Lying down is worth something.** Within 10 s of the hold 19% of the held men are dead and 43% of the loose, −24 points [−36, −13]. The two are not the same men, so this is no measure of the rule.
+
+*A repair in a sentence, not built:* a man in cover who has a fire task and a living enemy he has just seen stays at the lowest posture that has a line to him, and ducks to prone only while his suppression is high. That is a change to every hold of the mod, not to this part.
+
+**The kills did not repeat.** The same 48 missions are a second panel, with the walk past the spot on in both arms and the observer running. Read with the panel's own reader, for all squads:
+
+| With the part less without | First panel | This one | Both, 432 squads an arm |
+| --- | ---: | ---: | ---: |
+| Ambushers killed after the leader's fall | −0.44 [−0.69, −0.19] | +0.01 [−0.23, +0.26] | −0.22 [−0.39, −0.04] |
+| Rounds a living second, 10 s after | −0.15 [−0.22, −0.08] | −0.10 [−0.17, −0.02] | −0.12 [−0.18, −0.07] |
+| Deaths of the other five in 20 s | −0.09 [−0.40, +0.20] | −0.29 [−0.62, +0.02] | −0.19 [−0.42, +0.02] |
+| Orders replaced, points | −14.9 | −13.7 | −14.3 [−16.2, −12.4] |
+
+The lost fire is there again. The lost kills are half of what the first panel said, and their interval still lies below 0.
+
+**Limits.** One low barrier, one range, YELLOW, ambushers who fire all the time. Behind a wall that hides a kneeling man the rule asks for a kneel, and nothing of this need hold.
+
 ### With the rule that an order ends the fire pause
 
 25 December 2026. Master has since learned to end a soldier's [fire pause](fire_pause_ownership.md#an-order-ends-the-pause) when somebody else orders him to move. Every `doMove`, `doFollow` or `moveTo` of the mod's own has to be marked before it is given (`bcombat_fnc_order_own`), or it counts as such an order. The pause now caps the speed at 0.01, and only a cap of exactly 0 keeps a soldier from being moved.
@@ -351,7 +412,9 @@ Two `moveTo` without a mark of their own were seen beside the way, both master's
 
 ### Checks
 
-After the merge of master, on `8e17b7b6`: `hemtt check`, `hemtt build --no-bin` and the self-test pass. Tier 3 with a Headless Client: 117 of 117, no script errors, `test_hc_locality` passed. `test_body_orders` 20 of 20.
+After the second merge of master, with the walk past the spot on, on `d36268d6`: `hemtt check`, `hemtt build --no-bin` and the self-test pass. Tier 3 with a Headless Client: 117 of 117, no script errors, `test_hc_locality` passed.
+
+After the first merge of master, on `8e17b7b6`: `hemtt check`, `hemtt build --no-bin` and the self-test pass. Tier 3 with a Headless Client: 117 of 117, no script errors, `test_hc_locality` passed. `test_body_orders` 20 of 20.
 
 Before it, on `928ceb66`: `hemtt check`, `hemtt build --no-bin` and the self-test pass. Tier 3 with a Headless Client: 114 of 114, no script errors, `test_hc_locality` passed.
 
@@ -368,4 +431,4 @@ With **Dev: Body** on, a squad that walks into fire at close range and loses its
 
 - *Working:* men who reach cover stay there, turn and shoot. Nobody runs on alone to where the leader fell. A man running the other way stops, turns and goes to his cover. They move again within seconds of the new leader.
 - *Wrong:* a man jumps several metres in one frame. A man stands frozen, or creeps, after somebody else has taken over. You become the leader and somebody does not follow your first order.
-- *The open question:* does the squad still fight back in the ten seconds after its leader falls, or do too many sit in cover? Under YELLOW and under RED.
+- *The open question:* does the squad still fight back in the ten seconds after its leader falls, or do too many lie flat behind their cover? Under YELLOW and under RED.
