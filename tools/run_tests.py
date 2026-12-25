@@ -555,9 +555,6 @@ PLAN_HC_SHARDS = 3
 # Run at the end of their shard. test_hc_long_strides switches a setting on the client, and in the first seconds of a
 # mission the client can lose that change again.
 HC_LAST = ("test_hc_long_strides", "test_hc_locality", "test_mp_hearing")
-# Kept off the shards with a client. Behind one a soldier can stay in an idle pose for seconds after an order, more often
-# after certain other tests, and each of these needs him to set off at once. Without a client they pass.
-HC_NEVER = ("test_fire_pause_ownership", "test_leaderless_motion", "test_screened_stop", "test_upright_start")
 
 
 def generate_shard_plan(tests: Sequence[str], weights: dict[str, float], *, shards: int = PLAN_SHARDS,
@@ -580,8 +577,7 @@ def generate_shard_plan(tests: Sequence[str], weights: dict[str, float], *, shar
     for bucket in buckets[:hc_shards]:
         bucket["estimate"] += HC_BOOT_OVERHEAD_WEIGHT
     for name in sorted((t for t in tests if t not in hc), key=lambda t: (-weight(t), tests.index(t))):
-        first = hc_shards if name in HC_NEVER else 0
-        target = buckets[min(range(first, shards), key=lambda i: (buckets[i]["estimate"], i))]
+        target = buckets[min(range(shards), key=lambda i: (buckets[i]["estimate"], i))]
         target["tests"].append(name)
         target["estimate"] += weight(name)
     plan = []

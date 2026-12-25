@@ -12,7 +12,7 @@
     "test_evidence",
     "test_peek_completion",
     "test_halt_cover_rules",
-    "test_evade_posture",
+    "test_cover_lock",
     "test_hc_long_strides"
    ]
   },
@@ -41,9 +41,9 @@
     "test_contact_cover_guards",
     "test_halt_cover",
     "test_fire_pause",
-    "test_fire_pause_ownership",
     "test_frame_watch",
-    "test_leaderless_cover"
+    "test_leaderless_cover",
+    "test_evade_posture"
    ]
   },
   {
@@ -91,7 +91,7 @@
     "test_contact_loss",
     "test_combat_stress",
     "test_halt_cover_leader",
-    "test_cover_lock",
+    "test_fire_pause_ownership",
     "test_mp_hearing"
    ]
   },

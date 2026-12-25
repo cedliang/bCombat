@@ -1,8 +1,10 @@
 # Full-suite reliability
 
-[Research queue](README.md) · Last updated 2026-12-25 · Tested ref: branch `claude/suite_reliability` from master `c95a855` (bCombat 1.28) · [Arma 3 2.22.154089](engine_builds/2.22.154089.md) Linux x64 dedicated, CBA 3.20.0.261124 · [Probes and reader](probes/suite_reliability/README.md)
+[Research queue](README.md) · Last updated 2026-12-26 · Tested ref: branch `claude/suite_reliability` from master `c95a855` (bCombat 1.28) · [Arma 3 2.22.154089](engine_builds/2.22.154089.md) Linux x64 dedicated, CBA 3.20.0.261124 · [Probes and reader](probes/suite_reliability/README.md)
 
 ## Answer
+
+> **Updated on 26 December 2026** on branch `claude/tests_hc_shards`. Four tests that had been kept off the shards with a headless client are mended and [back on them](#four-tests-back-on-the-client-shards).
 
 > **Updated on 25 December 2026** on branch `claude/steady_tests`. The tests that still failed by turns are traced and [repaired](#full-runs-of-25-december): eight tests, each a fault of its fixture, none of load. After it 10 of 10 full runs passed, where 17 of 36 had been red the day before.
 
@@ -301,6 +303,41 @@ The three failures of the last column, none of them the old ones:
 - `test_hc_locality`, "LOF-inhibited state before HC transfer" (2 to 3 times in 72 hours). Not reproduced: 504 of 504 soldiers of a probe were inhibited within 0.2 s, and 99 replays did not show it. The message now prints what held him.
 - `test_opening`, "standing contact seen before the wall appears" (one mission). Not reproduced. The message now prints his knowledge, the visibility and what stands in the way.
 - The drag pose. 6 of 2,766 missions on the host, none in a full run of these days. The replay of `test_hc_locality` met one, and both its tests failed.
+
+### Four tests back on the client shards
+
+*(added 26 December, branch `claude/tests_hc_shards`, addon unchanged)*
+
+Four tests had been kept off the shards with a headless client, because there they failed more often than not. Nothing is kept off them any more. 20 missions in each condition, before and after, passed of 20. `test_fire_pause_ownership` ran after `test_halt_position`, the other three in one mission after `test_leaderless_cover`:
+
+| Test | Client, uncapped | Client, 60 frames | No client, 60 | No client, 30 |
+| --- | --- | --- | --- | --- |
+| `test_fire_pause_ownership` | 2 → 20 | 7 → 20 | 10 → 20 | 20 → 20 |
+| `test_leaderless_motion` | 10 → 20 | 19 → 20 | 17 → 20 | 20 → 20 |
+| `test_upright_start` | 8 → 20 | 20 → 20 | 20 → 20 | 20 → 20 |
+| `test_screened_stop` | 6 → 20 | 20 → 20 | 20 → 20 | 20 → 20 |
+
+**The movement tests failed before any order,** in the fixture they share (`moving_start_helpers.sqf`). Every failed case was a soldier who had not been made ready within 20 s. Two causes, both Arma's handling of a body and neither bCombat's:
+
+1. **A standing soldier did not stay in the ready pose.** An AWARE soldier goes into an idle animation. Arma puts him into it on a beat of 0.2 s. The fixture put him out of it with `switchMove` and asked for 0.1 s in the ready pose, and if he did not stay that long it tried again a second later. A second is five beats, so each try met the same moment of the beat, one frame later. At 30 frames that is 33 ms, and a few tries go through the whole beat. At 900 it is 1 ms: one soldier stood ready for 71, 70, 69, 68 and 67 ms at five tries in a row. In a probe of 40 soldiers at a time the slowest was ready after 5 s at 30 frames and after 19 s with a client, and 5 of 80 were not ready within 20 s there. Now he is put out of the idle pose in the frame he goes into it, and has a whole beat. All 320 soldiers of the probe, at every rate, were ready within 1.3 s.
+2. **A runner weaved.** Now and then a runner swings some 15° to either side of his way, a full swing in two to three seconds, and Arma can keep that up for over 20 s. This was behind the failures at 60 frames. Turning him straight or giving him a new waypoint does not end it reliably, and turning made it worse. A second and a half at walking pace does: of 144 runners pushed out of their course and slowed down if they still weaved six seconds later, all ran steadily within 9.1 s. With nothing done, 5 of 144 had not settled 40 s later. The fixture does that to whoever has not run steadily for six seconds.
+
+What the tests ask of the run that follows is unchanged, and so is what they need before it: the ready pose where they need that one, a second of steady running where he runs. `test_upright_start` needs both poses and compares them. A soldier who could not be made ready is now one failure and nothing more. Before, it brought several others with it, and script errors.
+
+**`test_fire_pause_ownership` met the mod.** For a few frames after a `doMove` Arma reports `MOVE` without saying where to. bCombat does not count it as an order until then, so fire that begins in those frames takes its pause. It gives it back at the next look at his orders, 0.1 s later. By the maintainer's decision this stays. The test now lets the second fire task begin once the destination is there, and still asks for no pause under a standing Move. A case of its own begins it in the frame after the order and records what happens: with an uncapped client a pause of 0.10 s in 20 of 20 missions, in the other three conditions none in 60. If there is a pause it must end by itself within half a second and give the mission's speed cap back.
+
+**They still fail when they should.** Each was run twice on a build with one thing broken on purpose, and failed both times:
+
+| Test | Broken | Fails on |
+| --- | --- | --- |
+| `test_fire_pause_ownership` | A fire task takes no notice of orders | The pause under a standing Move, the delayed Move, and an early pause that does not end |
+| `test_leaderless_motion` | Nobody counts as without a leader | The takeover, the speed cap and the place, from L3 on |
+| `test_screened_stop` | Nobody takes the last stride | The comparison, and soldiers beside their barrier with the part on |
+| `test_upright_start` | Every first hop is crouched | "He runs upright", U2 and U3 |
+
+**Full suite.** Four runs with a client: three passed, 120 of 120, and one failed two tests, both in shards this work did not change. In one a soldier stood in the drag pose (`test_lof_safety`). The other was `test_cover_followers`, which fails now and then and is [still open](#full-runs-of-23-december). No script error in any, and `test_hc_locality` passed each time.
+
+**Not mended here:** `test_moving_start` uses the same fixture. In 36 missions it failed twice, both at 60 frames, against 6 times before. Both came in the run and not in the preparation (`M4` "keeps to the checked ground", which failed before too, and `M5` "way shut", seen once and not looked into).
 
 #### What it says about the mod
 
