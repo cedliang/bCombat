@@ -171,6 +171,33 @@ class ReaderTests(unittest.TestCase):
                 ar.parse_lines(lines)
             self.assertIn(message, str(caught.exception))
 
+    def test_kinds_of_a_build_under_development(self):
+        # As real logs hold them: a build that wrote more than this reader knows, under the same format version.
+        named = ["FLD", 2, "TRIP", ["machine", "time", "soldier", "kind"], ["gain", "metres"]]
+        extra = [["TRIP", 2, 41.0, "2:300", "search", [2.9, 22.7]], ["TRIP", 2, 42.0, "2:301", "search", [1.0, 9.0]],
+                 ["LOOK", "2:1", 42.0, 0.5]]
+        names = [named, ["FLD", 2, "LOOK", ["id", "time", "seen"]]]
+        plain, lines = stretch("fight", FIGHT), stretch("fight", names + FIGHT + extra)
+        self.assertEqual(self.figures(lines), self.figures(plain))
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "fight.rpt"
+            log.write_text("\n".join(lines), encoding="utf-8")
+            self.assertIn("lines of kinds this reader does not know, left out: 1 LOOK, 2 TRIP", ar.report([log]))
+            log.write_text("\n".join(plain), encoding="utf-8")
+            self.assertNotIn("left out", ar.report([log]))
+
+    def test_refusals_name_the_log_and_the_line(self):
+        nameless = [line.replace('"id",', '') if '"FLD",2,"LEG"' in line else line for line in stretch("fight", FIGHT)]
+        for message, lines in {
+            "a line of the kind TRIP, which this reader does not know and the log does not name":
+                stretch("fight", FIGHT + [["TRIP", 2, 41.0, "2:300"]]),
+            "a LEG line without the field 'id'": nameless,
+        }.items():
+            with self.subTest(message), self.assertRaises(ar.RecordError) as caught:
+                ar.parse_lines(lines, "old.log")
+            self.assertRegex(str(caught.exception), r"^old\.log:\d+: ")
+            self.assertIn(message, str(caught.exception))
+
     def test_ab_run(self):
         with tempfile.TemporaryDirectory() as tmp:
             run_dir = make_synthetic_ab_run(Path(tmp), "run_records", scenarios=("broken_ground_24v24_w",), repeats=3)
