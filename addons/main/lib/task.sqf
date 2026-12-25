@@ -1988,9 +1988,9 @@ bcombat_fnc_cover_retry_check = {
 	[_unit, _enemy, true, true, [], "reconsider", -1, _oldPos] call bcombat_fnc_evasive_cover;
 };
 
-// A wounded soldier on his way to cover. The ordinary 10 s fit a soldier who runs. One with wounded legs walks at about
+// Dev feature Body: a wounded soldier on his way to cover. The ordinary 10 s fit a soldier who runs. One with wounded legs walks at about
 // 1 m/s and is stopped in the open part way. With this on he goes on while he gets nearer (docs/plans/wounded_cover_time.md).
-bcombat_cover_wounded_walk_on = false;
+bcombat_cover_wounded_walk_on = true;
 // But never longer than the spot is reserved for him (bcombat_fnc_cover_dispatch): 25 s from the start of the task.
 bcombat_cover_wounded_max = 25;
 
@@ -1998,7 +1998,7 @@ bcombat_cover_wounded_max = 25;
 // a metre nearer than ever before on this move.
 bcombat_fnc_cover_wounded_until = {
 	params ["_unit", "_until", "_max", "_gainedAt"];
-	if (!bcombat_cover_wounded_walk_on || { damage _unit < 0.5 && { (_unit getHitPointDamage "hitLegs") < 0.5 } }) exitWith { _until };
+	if (!bcombat_dev_body || { !bcombat_cover_wounded_walk_on } || { damage _unit < 0.5 && { (_unit getHitPointDamage "hitLegs") < 0.5 } }) exitWith { _until };
 	_until max ((_gainedAt + 2) min _max)
 };
 
