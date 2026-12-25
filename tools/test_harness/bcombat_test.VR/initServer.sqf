@@ -104,6 +104,7 @@ private _tests = [
 	["test_ai_locks", "tests\test_ai_locks.sqf"],
 	["test_framework_guards", "tests\test_framework_guards.sqf"],
 	["test_hc_framework_guards", "tests\test_hc_framework_guards.sqf"],
+	["test_frame_watch", "tests\test_frame_watch.sqf"],
 	["test_leaderless_cover", "tests\test_leaderless_cover.sqf"],
 	["test_leaderless_motion", "tests\test_leaderless_motion.sqf"],
 	["test_body_orders", "tests\test_body_orders.sqf"],
@@ -254,7 +255,113 @@ if (!_bootReady) then {
 	BCT_perfSettle = 1;
 	BCT_frameLongest = [-1, -1];
 	BCT_frameFrom = diag_tickTime;
+	// Only the scheduled sampler diagnoses a stall. These callbacks just leave stamps.
+	BCT_frameNative = diag_frameNo;
+	BCT_frameProbes = [];
+	BCT_frameLanes = [];
+	BCT_frameReports = 0;
+	BCT_frameFresh = -1;
+	BCT_frameLost = [];
+	BCT_framePending = [];
+	BCT_frameAdd = {
+		params ["_name", "_delay"];
+		private _p = [_name, _delay, -1, diag_frameNo, diag_tickTime];
+		isNil {
+			_p set [2, [{
+				private _stamp = _this select 0;
+				_stamp set [3, diag_frameNo];
+				_stamp set [4, diag_tickTime];
+			}, _delay, _p] call CBA_fnc_addPerFrameHandler];
+			BCT_frameProbes pushBack _p;
+		};
+		_p
+	};
+	if ((_tests findIf { ((_x select 0) select [0,5]) == "test_" }) >= 0) then {
+		["zero", 0] call BCT_frameAdd;
+		["timed", 0.5] call BCT_frameAdd;
+	};
+	BCT_frameClocks = {
+		[diag_frameNo, time, diag_tickTime, BCT_frameNative,
+			missionNamespace getVariable ["cba_common_lastTickTime", -1],
+			missionNamespace getVariable ["cba_common_nextFrameNo", -1],
+			missionNamespace getVariable ["CBA_missionTime", -1]]
+	};
+	BCT_framePrevious = call BCT_frameClocks;
+	BCT_frameFlush = {
+		if (BCT_framePending isEqualTo []) exitWith {};
+		BCT_framePending params ["_lines", "_reply"];
+		{ diag_log text ("[BCOMBAT_TEST] INFO frame " + _x); } forEach _lines;
+		BCT_frameFresh = _reply select 0;
+		diag_log text format ["[BCOMBAT_TEST] INFO frame end freshNextFrame=%1 now=%2 probes=%3", BCT_frameFresh, call BCT_frameClocks, BCT_frameProbes];
+		BCT_framePending = [];
+		BCT_frameReports = BCT_frameReports + 1;
+	};
+	BCT_checkFrames = {
+		if (BCT_frameProbes isEqualTo []) exitWith {};
+		call BCT_frameFlush;
+		private _prev = BCT_framePrevious;
+		private _now = call BCT_frameClocks;
+		BCT_framePrevious = _now;
+		_now params ["_f", "_t", "_tick", "_native"];
+		private _lost = [];
+		if (_f - _native > 4) then { _lost pushBack "native"; };
+		{
+			_x params ["_name", "_delay", "", "_last", "_at"];
+			if (_f - _last > 4 && { _tick - _at > _delay + 0.35 }) then { _lost pushBack _name; };
+		} forEach BCT_frameProbes;
+		{
+			_x params ["_label", "_u"];
+			private _hop = _u getVariable "bcombat_hop";
+			if (!isNil "_hop" && { _t - (_hop get "start") > 0.4 } && { _f - (_hop getOrDefault ["LLC_frame", -1]) > 4 }) then {
+				_lost pushBack ("hop " + _label);
+			};
+		} forEach BCT_frameLanes;
+		if (_lost isEqualTo []) exitWith { BCT_frameLost = []; };
+		if (BCT_frameLost isNotEqualTo []) exitWith {};
+		BCT_frameLost = _lost;
+
+		// Freeze the evidence before asking whether fresh work still gets through.
+		private _lines = [format ["begin test=%1 silent=%2", BCT_currentTest, _lost],
+			"clocks [frame,time,tick,native,lastTick,nextFrame,CBA] previous=" + str _prev + " fault=" + str _now,
+			"probes [name,delay,id,frame,tick]=" + str BCT_frameProbes];
+		_lines pushBack format ["suppression/lof/burst=%1", ["bcombat_suppression_pfh", "bcombat_lof_pfh", "bcombat_suppress_burst_pfh"] apply { missionNamespace getVariable [_x,-1] }];
+		private _map = missionNamespace getVariable ["cba_common_PFHhandles", []];
+		{
+			private _table = _x;
+			private _rows = missionNamespace getVariable ["cba_common_" + _table + "HandlerArray", []];
+			private _remove = missionNamespace getVariable ["cba_common_" + _table + "HandlersToRemove", []];
+			_lines pushBack format ["%1 rows=%2 pending=%3", _table, count _rows, _remove];
+			{
+				if (_x isEqualType [] && { count _x >= 6 }) then {
+					private _id = _x param [5,-1,[0]];
+					private _index = if (_id < 0) then { "invalid" } else { _map param [_id,"missing"] };
+					private _expected = if (_table == "eachFrame") then { -1 - _forEachIndex } else { _forEachIndex };
+					_lines pushBack format ["%1 id=%2 map=%3 expected=%4 empty=%5 delay=%6 due=%7",
+						_table, _id, _index, _expected, (_x select 0) isEqualTo {}, _x select 1, _x select 2];
+				} else { _lines pushBack format ["%1 bad row %2 type=%3", _table, _forEachIndex, typeName _x]; };
+			} forEach _rows;
+		} forEach ["perFrame", "eachFrame"];
+		{
+			_x params ["_label", "_u"];
+			private _hop = _u getVariable "bcombat_hop";
+			if (!isNil "_hop") then {
+				_lines pushBack format ["hop %1 id=%2 frame=%3 brake=%4 at=%5 due=%6 result=%7 speed=%8 MOVE=%9",
+					_label, _hop get "pfh", _hop getOrDefault ["LLC_frame",-1], _hop get "braking", _hop get "brakeAt",
+					_hop get "deadline", _hop get "result", getForcedSpeed _u, _u checkAIFeature "MOVE"];
+			};
+		} forEach BCT_frameLanes;
+		_lines pushBack format ["queues A/B/wait/until=%1 sorted=%2", ["nextFrameBufferA", "nextFrameBufferB",
+			"waitAndExecArray", "waitUntilAndExecArray"] apply { count (missionNamespace getVariable ["cba_common_" + _x, []]) },
+			missionNamespace getVariable ["cba_common_waitAndExecArrayIsSorted", "missing"]];
+		private _reply = [-2];
+		BCT_framePending = [_lines, _reply];
+		if (!isNil "cba_common_nextFrameNo" && { !isNil "cba_common_nextFrameBufferA" } && { !isNil "cba_common_nextFrameBufferB" }) then {
+			_reply set [0,-1];
+			[{ _this set [0, diag_frameNo]; }, _reply] call CBA_fnc_execNextFrame;
+		};
+	};
 	addMissionEventHandler ["EachFrame", {
+		BCT_frameNative = diag_frameNo;
 		if (diag_tickTime - BCT_frameFrom >= BCT_perfSettle && { diag_deltaTime * 1000 > BCT_frameLongest select 0 }) then {
 			BCT_frameLongest = [diag_deltaTime * 1000, diag_tickTime - BCT_frameFrom];
 		};
@@ -315,6 +422,7 @@ if (!_bootReady) then {
 		while { true } do {
 			sleep 0.5;
 			isNil {
+				call BCT_checkFrames;
 				call BCT_settingsNote;
 				BCT_perfWindow params ["_tick", "_time", "_fpsMin", "_ratioMin", "_lagMax"];
 				private _real = diag_tickTime - _tick;
@@ -458,6 +566,7 @@ if (!_bootReady) then {
 		};
 	} forEach _tests;
 
+	isNil { call BCT_frameFlush; };
 	private _total = _passed + _failed + _skipped;
 	diag_log format ["[BCOMBAT_TEST] SUITE_DONE total=%1 passed=%2 failed=%3 skipped=%4", _total, _passed, _failed, _skipped];
 };

@@ -70,6 +70,13 @@ private _lanes = [];
 { [[_x get "u"] call BCT_waitUnitInit, format ["%1: unit init", _x get "label"]] call BCT_assertTrue; } forEach _lanes;
 sleep 4;
 
+// CBA stores this code at registration. Stamp the actual hop, including K's second move.
+LLC_tick = bcombat_fnc_hop_tick;
+bcombat_fnc_hop_tick = {
+	(_this select 0) set ["LLC_frame", diag_frameNo];
+	_this call LLC_tick
+};
+BCT_frameLanes = _lanes apply { [_x get "label", _x get "u"] };
 LLC_ask = {
 	params ["_lane", "_goal"];
 	private _u = _lane get "u";
@@ -224,6 +231,7 @@ private _left = (_h get "u") distance2D (_h get "order");
 private _j = ("J" call _unit) distance2D (("J" call _lane) get "at");
 [_j > 2, format ["J: he should be back in formation (%1 m from the cover)", _j toFixed 1]] call BCT_assertTrue;
 
+isNil { BCT_frameLanes = []; bcombat_fnc_hop_tick = LLC_tick; };
 bcombat_fnc_hop_eligibility = _eligible;
 bcombat_fnc_is_player_led = _playerLed;
 call BCT_endThrowControl;
