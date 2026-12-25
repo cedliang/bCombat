@@ -663,6 +663,7 @@ bcombat_fnc_hop_order_replaced = {
 		private _ordered = _hop get "ordered";
 		_ordered params ["_spot", "_seen"];
 		if (_cmd == "STOP") exitWith { true };
+		if (_cmd in bcombat_engine_attack_commands) exitWith { false };
 		(expectedDestination _unit) params [["_pos", []], ["_mode", ""]];
 		private _planned = _mode == "LEADER PLANNED" && { count _pos >= 2 };
 		if (_planned && { _cmd == "MOVE" } && { _pos distance2D _spot <= 2 }) exitWith { _ordered set [1, true]; false };

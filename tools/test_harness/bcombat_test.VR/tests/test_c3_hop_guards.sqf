@@ -493,6 +493,11 @@ for "_try" from 0 to 2 do {
 private _g9StartCmd = currentCommand _sub9;
 [_g9GotAttack, format ["G9 squad leader should assign ATTACK before cover hop (cmd=%1)", _g9StartCmd]] call BCT_assertTrue;
 private _g9Dest = (getPosATL _sub9) vectorAdd [8, 0, 0];
+// The same for a run that began with a doMove of its own (dev feature Body, behind a leader who runs to cover).
+private _g9Ordered = createHashMapFromArray [["ordered", [_g9Dest, true]], ["start", time - 1]];
+private _g9Asked = [];
+isNil { _g9Asked = [currentCommand _sub9, [_sub9, _g9Ordered] call bcombat_fnc_hop_order_replaced]; };
+[(_g9Asked select 0) in bcombat_engine_attack_commands && { _g9Asked select 1 }, format ["G9 an ATTACK is no order against a run with its own move (%1)", _g9Asked]] call BCT_assertFalse;
 _sub9 setVariable ["bcombat_owner_log", []];
 _sub9 setVariable ["bcombat_move_to_cover_checktime", time + 60];
 BCT_g9MaxStep = 0;

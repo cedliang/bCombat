@@ -3,6 +3,7 @@
     python3 orders.py LOG... [--misses]
 
 A lane counts when both men started, and with a real order when that came at least 0.15 s before the follower's run ended.
+"Before" are lanes in which the judge had taken the plan change for an order already, so the real one no longer mattered.
 """
 import collections
 import json
@@ -47,17 +48,24 @@ def main():
                            and (leader == "stays" or r["short"] == short)]
                     if sel:
                         print(f"  {squad:6} leader {leader:6}{' short way' if short == '1' else '':10} " + "  ".join(f"{j} {sum(bool(r[j]) for r in sel)}/{len(sel)}" for j in judges))
-        print(f"== {way}: a real order given. Missed until the run ended (of all lanes), slowest answer in seconds")
-        for squad in ("march", "halt"):
-            for order in sorted({r["order"] for r in rows} - {"none"}, key=lambda o: (o in SQUAD, o)):
-                sel = [r for r in rows if r["way"] == way and r["squad"] == squad and r["order"] == order]
-                if not sel:
-                    continue
-                out = []
-                for j in judges:
-                    seen = [r[j][1] - r["given"] for r in sel if r[j] and r[j][1] >= r["given"] - 0.001]
-                    out.append(f"{j} {len(sel) - len(seen)}/{len(sel)} ({max(seen):.2f})" if seen else f"{j} {len(sel)}/{len(sel)}")
-                print(f"  {squad:6} {order:22} " + "  ".join(out))
+        for title, picked in (("the leader leaves", ("runs", "walks")), ("the leader stays, as with any first run today", ("stays",))):
+            print(f"== {way}: a real order given, {title}. Missed until the run ended / before / of all lanes, slowest answer in seconds")
+            total = {j: [0, 0, 0] for j in judges}
+            for squad in ("march", "halt"):
+                for order in sorted({r["order"] for r in rows} - {"none"}, key=lambda o: (o in SQUAD, o)):
+                    sel = [r for r in rows if r["way"] == way and r["squad"] == squad and r["order"] == order and r["leader"] in picked]
+                    if not sel:
+                        continue
+                    out = []
+                    for j in judges:
+                        early = sum(bool(r[j]) and r[j][1] < r["given"] - 0.001 for r in sel)
+                        seen = [r[j][1] - r["given"] for r in sel if r[j] and r[j][1] >= r["given"] - 0.001]
+                        missed = len(sel) - early - len(seen)
+                        if order not in SQUAD:
+                            total[j] = [a + b for a, b in zip(total[j], (missed, early, len(sel)))]
+                        out.append(f"{j} {missed}/{early}/{len(sel)}" + (f" ({max(seen):.2f})" if seen else ""))
+                    print(f"  {squad:6} {order:22} " + "  ".join(out))
+            print("  all but the squad's waypoints  " + "  ".join(f"{j} {'/'.join(map(str, t))}" for j, t in total.items()))
         print()
     if "--misses" in sys.argv:
         for r in rows:

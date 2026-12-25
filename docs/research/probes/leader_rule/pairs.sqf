@@ -6,7 +6,8 @@
 //   LR_scene  "march" (AWARE, on a waypoint), "combat" (COMBAT, on a waypoint), "halt" (COMBAT, no waypoint, they stand)
 //   LR_size   2 or 6 men
 //   LR_event  what a mission does 0.3 s after the shots: "none", "move" (the follower ordered away), "stop" (he is stopped),
-//             "squad" (all are ordered away), "follow" (he is called back)
+//             "squad" (all are ordered away), "follow" (he is called back),
+//             "waypoint" (the squad's waypoint is moved to where it goes later in every other trial)
 // A close pass for every man in the same frame, the leader first in one lane and last in the next. A rock 12 m to the left of
 // the leader and 12 m to the right of his follower, as in the study. With six men each has a rock of his own.
 private _patched = LR_arm != "bare";
@@ -97,6 +98,7 @@ private _clear = {
 				case "stop": { doStop _p; };
 				case "squad": { _team doMove _away; };
 				case "follow": { _p doFollow _u; };
+				case "waypoint": { [group _u, currentWaypoint (group _u)] setWaypointPosition [_away vectorAdd [-520, 50, 0], 0]; };
 			};
 		}, [_team, (_lane get "base") vectorAdd [120, 60, 0]], 0.3] call CBA_fnc_waitAndExecute;
 	};
