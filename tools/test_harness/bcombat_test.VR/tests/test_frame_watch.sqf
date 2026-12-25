@@ -1,0 +1,20 @@
+// Remove only our own probe. Both ordinary probes and the independent sampler must survive.
+private _before = BCT_frameReports;
+private _probe = ["control", 0] call BCT_frameAdd;
+private _born = diag_frameNo;
+private _live = [{ (_probe select 3) > _born }, 3, 0.05] call BCT_waitUntil;
+[_live, "control must tick before removal"] call BCT_assertTrue;
+sleep 1.2;
+[BCT_frameReports, _before, "no report while healthy"] call BCT_assertEqual;
+private _cut = diag_frameNo;
+private _removed = [_probe select 2] call CBA_fnc_removePerFrameHandler;
+[_removed, "removed only the control"] call BCT_assertTrue;
+private _reported = [{ BCT_frameReports > _before }, 5, 0.05] call BCT_waitUntil;
+[_reported, "scheduled watch must report the missing control"] call BCT_assertTrue;
+[BCT_frameFresh > _cut, "fresh next-frame work still ran"] call BCT_assertTrue;
+sleep 1.2;
+[BCT_frameReports, _before + 1, "one dump during continuous silence"] call BCT_assertEqual;
+[BCT_frameLost, ["control"], "only the control should be silent"] call BCT_assertEqual;
+isNil { BCT_frameProbes = BCT_frameProbes - [_probe]; };
+private _clear = [{ BCT_frameLost isEqualTo [] }, 3, 0.05] call BCT_waitUntil;
+[_clear, "watch must rearm after cleanup"] call BCT_assertTrue;
