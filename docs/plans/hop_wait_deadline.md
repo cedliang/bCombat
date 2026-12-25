@@ -1,6 +1,6 @@
 # A direct run whose frame handler is lost
 
-[Adoption of the body line, open points](body_adoption.md#tests) · Built, waits for review · 26 December 2026 · Base `1a2429ac` · Work `claude/hop_wait_deadline`
+[Adoption of the body line, open points](body_adoption.md#tests) · Built, reviewed once and repaired · 26 December 2026 · Base `f9ae2730` · Work `claude/hop_wait_deadline`
 
 ## Decision and scope
 
@@ -31,6 +31,8 @@ The second sign was built first and stood alone. The first came after the test h
 
 *Verify:* the 0.1 s has not been measured on a player's own machine or with time sped up in single-player.
 
+**The second is when he is found out, not a promise that he is free by then.** It is a second of mission time without a stamp. The task has to get its turn to ask, so a script scheduler that is behind adds its delay. A handler that stamps and gets nowhere falls under the deadline rule, 9 to 10 s after the start for a run of 8 m. And he goes on to his cover only if he still may: the usual conditions for a cover move apply.
+
 **The deadline rule in parts:**
 
 | Part | Value | Why |
@@ -50,10 +52,11 @@ A run of 8 m is ended 9.0 to 10.3 s after its start by this rule. Left alone it 
 
 ## How the run ends
 
+- **Asked and ended in one step.** No frame runs between the question and the end. Before the review there were two steps, and a handler that came back between them had its good run ended as *cannot reposition*. Such a return has never been seen, and no test makes one at that moment.
 - **The way out** is `bcombat_fnc_hop_stop`, as before when the task loses its permission. The animation handler goes, the stop is played if he has not braked yet, the task's own handoff runs, then `MOVE`, `TARGET`, `AUTOTARGET` and the speed come back.
 - **The handle may be stale.** CBA looks it up and does nothing if it has gone (read in CBA's source). The test removes it twice.
 - **The result is `fell silent`.** The handoff treats it like a run out of time: at the cover he stops and holds it, short of it he walks on by `doMove`.
-- **An order given meanwhile goes first.** The handler checks for one at every end of a run, so the task does too. The result is then `order`, the cover is given up and he follows the order.
+- **An order given meanwhile goes first.** The handler checks for one at every end of a run, so the task does too. If the handler had already seen one and was braking for it, that counts. A `doFollow` during the last metres of a walk shows only more than 3 m from the spot, and he may slide nearer than that before the task asks. The first build then took the run for an ordinary one and sent him to the cover again. The result is then `order`, the cover is given up and he follows the order.
 - **It can be counted.** In both cases the owner log and the action records (`LEG`) say *direct hop fell silent, ended by the task*.
 
 ## Which waits are covered
@@ -73,30 +76,38 @@ The panel was run once for the deadline rule alone and once more for the build w
 
 ## Results
 
-**The fault, made by hand.** `test_hop_silent_handler` starts real runs of 8 m through the cover task and takes the handler away. On `master` `MOVE` stays off, speed 20 stays set, the task waits on and a later `doMove` is not carried out. With the change, 20 of 20 copies, 20 soldiers a row:
+**The fault, made by hand.** `test_hop_silent_handler` starts real runs of 8 m through the cover task and takes the handler away. On `master` `MOVE` stays off, speed 20 stays set, the task waits on and a later `doMove` is not carried out. With the change, 20 of 20 copies, 20 soldiers a row. *Goes on* means that he comes to his cover, at most 2.0 m from the spot, and holds it with his claim and his reserved place kept. The test asserts that, and at the end `MOVE`, targeting, speed and stance as they were:
 
 | Handler | Free after the loss | Farthest past the spot | Result | Then |
 | --- | --- | --- | --- | --- |
-| Lost soon after he began to run | 1.06 to 1.13 s | Not reached | `fell silent` | Goes on to his cover, holds it and obeys a `doMove` |
-| Lost just before he would brake, upright | 1.03 to 1.13 s | 2.4 to 3.2 m | `fell silent` | The same |
-| The same, crouched | 1.03 to 1.13 s | 1.8 to 2.4 m | `fell silent` | The same |
+| Lost soon after he began to run | 1.04 to 1.13 s | Not reached | `fell silent` | Goes on to his cover and later obeys a `doMove` |
+| Lost just before he would brake, upright | 1.06 to 1.13 s | 2.4 to 3.6 m | `fell silent` | The same |
+| The same, crouched | 1.04 to 1.13 s | 1.8 to 2.4 m | `fell silent` | The same |
 | Lost while he brakes | 1.03 to 1.13 s | At most 0.9 m | `fell silent` | The same |
-| Never runs once | 1.04 to 1.13 s after the start | Not reached | `fell silent` | The same |
-| Runs and does nothing | 9.0 s after the start, by the deadline rule | Up to 26 m | `fell silent` | The same |
-| Lost, and a `doMove` 0.5 s later | 1.03 to 1.14 s | Not reached | `order` | Follows the order |
+| Never runs once | 1.06 to 1.13 s after the start | Not reached | `fell silent` | The same |
+| Runs and does nothing | 8.8 to 9.1 s after the start, by the deadline rule | Up to 26 m | `fell silent` | The same |
+| Lost, and a `doMove` 0.5 s later | 1.06 to 1.16 s | Not reached | `order` | Follows the order |
+| Lost while he brakes for a `doFollow` it has seen, and the order no longer shows | 1.09 to 1.13 s | Not reached | `order` | No further cover command, no claim, back to his leader. On the first build he was sent to the cover again, in 7 of 7 copies |
 | Alive | Not cut off | At most 0.2 m | `arrived` | Holds his cover |
 | Alive, one frame of 2 s in mid-run | Not cut off | At most 0.4 m | `arrived` | Holds his cover |
 
-**In normal play neither rule ever fired:**
+**In the runs that were counted neither rule fired:**
 
 | Where | Direct runs, build with the stamp | Ended by the task | Deadline rule alone |
 | --- | --- | --- | --- |
 | Fights of the panel, head (40 missions) | 2,346 | 0 | 0 of 2,315 |
-| Twelve tests of direct runs, ten times each | 1,160 | 0 | 0 of 1,162 |
+| Twelve tests of direct runs, ten times each | 1,160, and 1,161 after the repair | 0 | 0 of 1,162 |
 
-The ambush and travel scenes write no action records, so nothing was counted there.
+The ambush and travel scenes write no action records, so nothing was counted there and nothing is known of them. The fights were played before the review's repair. That repair changes only what happens after a rule has fired, so they were not played again.
 
-**Tests.** Full suite with a Headless Client on the delivered build, twice: 121 of 121, no script errors, `test_hc_locality` passed. The twelve tests that run directly to cover passed 10 of 10 each, the new one 20 of 20. Two faults of the new test itself came out on the way (8 and 9 of 10): it missed the moment before the brake in a long step, and it silenced a second run of the same soldier too. The self-test and the tools' tests pass. `test_analyze_benchmarks.py` failed once and passed the next 39 times. Its output was not kept and the cause is not known. This branch does not touch what it tests.
+**Tests after the repair** (`1c65904b`, with `master` at `f9ae2730`). The new test passed 20 of 20. Eleven of the twelve tests that run directly to cover passed 10 of 10 and `test_moving_start` 9 of 10. The full suite with a Headless Client ran twice: 120 of 121, then 121 of 121, no script errors, `test_hc_locality` passed both times. The self-test and the tools' tests pass. The two failures lie outside this change:
+
+- `test_moving_start` "M3 crouched run": 0.32 m beside the checked ground, where 0.3 m is allowed. His own handler steers him there, and that is unchanged. Alone with the next one it passed 40 of 40 on `master`'s mod code and 40 of 40 here.
+- `test_halt_player_squad` "G": the sighting was 31.2 s old and the case needs one under 30 s, as [seen before](release_1_29.md). Repeated, it passed 40 of 40 on `master`'s mod code and 39 of 40 here. That one failed at its first fixture, where Arma had given the soldier an attack order, before any run to cover.
+
+When the new test fails it leaves nothing behind: with `master`'s mod code it failed in 2 of 2 missions, and the test after it passed without a script error.
+
+**Tests before the repair.** The suite passed twice, 121 of 121, and the twelve tests 10 of 10 each. `test_analyze_benchmarks.py` failed once and passed the next 39 times. Its output was not kept and the cause is not known. This branch does not touch what it tests.
 
 On the build with the deadline rule alone the suite ran three times: 120 of 120, 119 and 120. The one failure was `test_hc_cover_launch` "opening", the rare miss [known from before](body_adoption.md#tests). It fails at the first issue of a cover move, before any run is waited for. Repeated 40 times on each build, it passed 40 of 40 on the base and 39 of 40 there, where one mission got no client.
 
@@ -113,7 +124,8 @@ Bold leaves out zero. In the second panel one interval of all does, the time exp
 
 ## Open
 
-- **He still runs up to 3 m past his cover** if the handler is lost just before he would brake. A shorter second would shorten that and leave fewer frames as proof.
+- **He still runs up to 3.6 m past his cover** if the handler is lost just before he would brake. A shorter second would shorten that and leave fewer frames as proof.
 - **An order given in that second can cost a jump.** The order plans his way from where he then was. When he gets `MOVE` back up to a second later he has run on, and Arma puts him back on that way: steps of 1.4 to 2.1 m in the test, once 2.3 m. In a run that ends normally the handler sees the order within 0.1 s and lets him settle. It takes a lost handler and an order in the same second, so it was left.
+- **A `doFollow` in that second can be missed.** This is the order above that shows only more than 3 m from the spot. If the handler was lost before it saw it, and he is nearer than 3 m when the task asks, nothing shows it any more and he goes on to his cover. It takes a lost handler, a `doFollow` in the last metres of a walk and the same second.
 - **Whether handlers registered later still run** in the state of the two missions is not certain. If they do not, a second run in the same cover move is ended after a second as well. The number of runs in a move is bounded.
 - **The cause** is not known. The harness now has a [watch for silent frame work](../../tools/AGENTS.md#running), which logs CBA's tables when it happens again. `test_hop_silent_handler` does not set it off: the watch looks at runs only where a test lists them (`BCT_frameLanes`), and only `test_leaderless_cover` does.
