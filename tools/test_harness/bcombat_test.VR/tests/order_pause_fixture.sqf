@@ -33,7 +33,8 @@ private _paused = {
 	params ["_u"];
 	_u getVariable ["bcombat_fire_stopped", false] && { getForcedSpeed _u == bcombat_fire_pause_speed }
 };
-private _lanes = _cases apply {
+private _lanes = [];
+{
 	private _case = _x;
 	private _at = _origin vectorAdd [130 * _forEachIndex, 0, 0];
 	private _solo = _case in ["added", "edited"];
@@ -57,10 +58,12 @@ private _lanes = _cases apply {
 	};
 	private _e = (createGroup [east, true]) createUnit ["O_Soldier_F", _at vectorAdd [0, 90, 0], [], 0, "CAN_COLLIDE"];
 	_e allowDamage false; _e disableAI "ALL"; removeAllWeapons _e; _e setDir 180;
-	createHashMapFromArray [["case", _case], ["u", _u], ["boss", _boss], ["e", _e], ["g", _g], ["at", _at], ["goal", _at vectorAdd [40, -10, 0]]]
-};
+	_lanes pushBack createHashMapFromArray [["case", _case], ["u", _u], ["boss", _boss], ["e", _e], ["g", _g], ["at", _at], ["goal", _at vectorAdd [40, -10, 0]]];
+} forEach _cases;
 {
 	[[{ (_x get "u") getVariable ["bcombat_init_done", false] }, 10] call BCT_waitUntil, (_x get "case") + ": init"] call _say;
+	private _lane = _x;
+	[_lanes findIf { _x isNotEqualRef _lane && { (_x get "u") distance2D (_lane get "u") < 100 } } < 0, (_x get "case") + ": a lane of his own"] call _say;
 } forEach _lanes;
 sleep 3;
 {

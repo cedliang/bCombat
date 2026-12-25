@@ -241,11 +241,11 @@ The first sentence of the rule was wrong. The scene does give orders: its script
 
 ### Verification
 
-On the final code:
+On the final code, with master at `7ba22b35` merged in:
 
 - `hemtt check` and `hemtt build --no-bin` clean, self-test passed.
-- The full suite with `--hc`: 108 of 108, no script error, `test_hc_locality` passed.
-- `test_order_ends_pause` 40 of 40 and `test_hc_order_ends_pause` 20 of 20, the second replayed with `--hc --fixed-shards`.
+- The full suite with `--hc`: 109 of 109, no script error, `test_hc_locality` passed.
+- `test_order_ends_pause` and `test_hc_order_ends_pause` 40 of 40 each, replayed with `--hc --fixed-shards`. Earlier replays do not count: the fixture took the place of its lanes from `_forEachIndex` inside an `apply`, which does not define it (3,200 of 3,200 looks, 2.22), so all its soldiers stood on one spot. A script error in one full run gave it away. The fixture now checks that every soldier has a lane of his own.
 
 They cover an order given as `doMove`, `commandMove`, `moveTo`, a stop and a waypoint becoming current, bCombat's own order, a mission's `forceSpeed` set during a pause, the soldier on a Headless Client and the look from cover taken over by a reaction.
 
