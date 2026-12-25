@@ -14,6 +14,8 @@
 // ("" while running) -> on anything but "arrived", the caller decides what the engine does next. A caller may pass
 // its own arrival test to bcombat_fnc_hop_start; the hop then ends "arrived" as soon as that test holds (the cover
 // task passes the test its doMove would end on), and otherwise on the spot.
+// Everything the hop does, its own time limit included, runs in its per-frame handler. So whoever waits for the result
+// also asks bcombat_fnc_hop_silent and ends the hop himself if it stays away.
 
 // Length a hop may cover, in metres (both legs of a corner hop together).
 bcombat_hop_min_dist = 1.5;
@@ -67,6 +69,9 @@ bcombat_hop_brake_min = 0.35;
 bcombat_hop_brake_max = 0.75;
 // Longest settle of a soldier who kneels after an upright run under an engine ATTACK.
 bcombat_hop_kneel_max = 2;
+// A hop without a result this long after its handler must have ended it has lost the handler (seconds of mission time,
+// which gains at most 0.1 s a frame, so ten frames at the least).
+bcombat_hop_silent_margin = 1;
 
 // Gaits: [stance, [rifle, pistol], capsule heights]. Each set has forward, stop, speed (m/s),
 // slide (m), two diagonals and optional short runs. Directions can override speed and slide.
@@ -1133,6 +1138,15 @@ bcombat_fnc_hop_start = {
 	_unit setVariable ["bcombat_debug_last_move", ["direct hop", _now]];
 	[{ format ["bcombat_fnc_hop_start() - unit=%1 dist=%2 gait=%3 legs=%4", _hop get "unit", (_hop get "dist") toFixed 1, _hop get "stance", count (_hop get "path")] }, 30] call bcombat_fnc_debug;
 	_hop
+};
+
+// True when the handler of a running hop must have ended it by now and has not: by its deadline it begins to brake at the
+// latest, and the longest settle comes after that. Read anew each time, on the clock the deadline was set by.
+bcombat_fnc_hop_silent = {
+	params ["_hop"];
+	(_hop get "result") == "" && {
+		time >= (_hop get "deadline") + ([bcombat_hop_brake_max, bcombat_hop_kneel_max] select ("kneels" in _hop)) + bcombat_hop_silent_margin
+	}
 };
 
 bcombat_fnc_hop_tick = {

@@ -113,6 +113,7 @@ private _tests = [
 	["test_c3_hop_extensions", "tests\test_c3_hop_extensions.sqf"],
 	["test_hop_motion", "tests\test_hop_motion.sqf"],
 	["test_wounded_hop", "tests\test_wounded_hop.sqf"],
+	["test_hop_silent_handler", "tests\test_hop_silent_handler.sqf"],
 	["test_moving_start", "tests\test_moving_start.sqf"],
 	["test_upright_start", "tests\test_upright_start.sqf"],
 	["test_screened_stop", "tests\test_screened_stop.sqf"],
