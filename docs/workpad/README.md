@@ -2,6 +2,8 @@
 
 **Updated 24 December 2026 by the coordinator who took over on 22 December** · [How to take over](../coordinator.md) · [Decision roadmap](../decision_roadmap.md)
 
+**Put aside, unread** · [Proposals by other models](proposals/README.md): designs and diagnoses from Codex and Gemini, filed for the builder who takes each up. The current state of work is in the [work plan](workplan.md).
+
 **A discussion in progress, 24 December** · [Back into the fight from cover, and what the squad tells a soldier](rejoining_the_fight.md): what the maintainer wants of a soldier who hid to survive, what the code does today at the end of a hold and with a squadmate's report, what was agreed, and drafts toward the charter. Nothing is commissioned.
 
 **Start with the afternoon of 24 December** · [The body, and six branches on today's master](body_round.md): the maintainer made the soldier's execution the first priority and drew the line for driving the body, a study of it is briefed for a Codex session, the danger fallback is gone from master, and six waiting branches hold today's master.
