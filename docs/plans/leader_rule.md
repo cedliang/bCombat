@@ -144,7 +144,24 @@ With the variable off none of these is reached.
 | A real order obeyed late | Up to 0.9 s at 30 frames a second, up to 0.46 s at 60. Walks up to 0.43 s and 0.34 s |
 | Leader and followers all leave at once | They do so with the walk too, 0.05 to 0.12 s after the shots (medians). All 180 followers of six-man squads reached shelter in both arms and were in formation at 45 s |
 
-## If it is adopted
+## Adopted, 26 December
+
+**The maintainer's decision:** the rule goes, by the prototype of this record, and is off the table as a choice in the settings. A follower may finish his run to cover before he takes the squad's edited route.
+
+- **On by default.** `bcombat_cover_behind_leader` is a script variable set to true, with no setting and no dev switch. Set to false it brings the rule back, for benchmarks. With **Driven Movement** off he walks, as everybody does.
+- **On the adopted body line.** The branch is merged with master `4f407737` ([adoption](body_adoption.md)). The probes above ran with the parts of that line switched on, before the merge.
+
+### Before the panel on the merged build
+
+*Written and committed before its first run.*
+
+**The question.** Does the default do harm to a squad on the move, on the build as it will ship?
+
+**The run.** `tools/panel.py run --base 4f407737 --head <this branch> --only travel --pairs 20`: 20 missions a side at 60 frames a second, base and head side by side. Only `travel_ambush` has squads on the move, two squads of six on a waypoint in each mission, ambushed by four riflemen. The other four scenes have no leader who runs to cover, so they show what chance does.
+
+**What counts as harm.** In `travel_ambush` the share of runs to cover that got there (`made`), with its 95% interval wholly below zero and the mean change beyond 0.024, the floor of that measure in the adoption's record. Seconds standing still (`still`), long stops (`stops`) and the squad's route are shown beside it and decide nothing. One panel, no second one. Damage is off in this scene, so it says nothing about hits.
+
+## What was listed for an adoption
 
 1. Set `bcombat_cover_behind_leader` to true inside the dev feature, or drop the variable, and play it with the body line.
 2. Add the `doMove` at the start of the run to [command ownership](../command_ownership.md).
