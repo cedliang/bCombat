@@ -1,12 +1,12 @@
-// The first hop of a run to cover by a soldier who stands upright (dev feature Body; bcombat_fnc_hop_upright_wanted and
+// The first hop of a run to cover by a soldier who stands upright (bcombat_fnc_hop_upright_wanted and
 // the "kneel" branches of lib/hop.sqf). Every soldier stands still when he is given the cover.
-//   U1: Off, he runs crouched, as before the dev feature.
+//   U1: Off (bcombat_hop_upright_start), he runs crouched.
 //   U2: On, he runs upright and ends on one knee at the spot, with everything he was locked in given back: ready or in one
 //       of Arma's idle animations, cover ahead or behind, a barrier behind the spot. A mission's UP leaves out the kneel.
 //   U3: On, ended in the run by a leg hit, a new order, a PATH lock, captivity: the hop ends for that reason and leaves
 //       nothing locked. The new order is carried out.
 //   U4: On, who gets the crouched hop, by the dry run: on his way down, his pistol in hand, a later hop of the run, a
-//       mission's MIDDLE, a man close past the spot, a corner on the way, the part or the dev feature off.
+//       mission's MIDDLE, a man close past the spot, a corner on the way, the part off. With direct hops off there is none.
 //   U5: On, he begins to go down between the dry run and the start: he runs crouched.
 
 call compile preprocessFileLineNumbers "tests\moving_start_helpers.sqf";
@@ -14,7 +14,6 @@ private _savedDetail = bcombat_degradation_distance;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
 private _savedAllowHop = bcombat_allow_direct_hop;
 private _savedSides = +bcombat_allowed_sides;
-private _savedDev = bcombat_dev_body;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
@@ -56,12 +55,12 @@ private _late = ["U5", "stand", 0, 6] call _new;
 // ============================================================================
 // U1, U2: he gets there
 // ============================================================================
-bcombat_dev_body = false;
+bcombat_hop_upright_start = false;
 [[_off], 6] call BCT_msRunBatch;
 private _hop = _off getOrDefault ["hop", createHashMap];
-[[_hop getOrDefault ["move", ""], "kneel" in _hop, _hop getOrDefault ["result", ""]], [_crouched, false, "arrived"], "U1: with the dev feature off he runs crouched"] call BCT_assertEqual;
+[[_hop getOrDefault ["move", ""], "kneel" in _hop, _hop getOrDefault ["result", ""]], [_crouched, false, "arrived"], "U1: with the part off he runs crouched"] call BCT_assertEqual;
 
-bcombat_dev_body = true;
+bcombat_hop_upright_start = true;
 {
 	if ("barrier" in _x) then {
 		private _wall = createVehicle ["Land_CncBarrier_F", [0, 0, 0], [], 0, "CAN_COLLIDE"];
@@ -149,10 +148,13 @@ _mate disableAI "ALL";
 	[_out, ["", "crouch", false], format ["U4 %1", _label]] call BCT_assertEqual;
 } forEach [
 	["the part switched off", { bcombat_hop_upright_start = false; }, { bcombat_hop_upright_start = true; }],
-	["the dev feature off", { bcombat_dev_body = false; }, { bcombat_dev_body = true; }],
 	["a mission's MIDDLE", { _u4 setUnitPos "MIDDLE"; }, { _u4 setUnitPos "AUTO"; }],
 	["his pistol in his hands", { _u4 selectWeapon handgunWeapon _u4; }, { _u4 selectWeapon primaryWeapon _u4; }]
 ];
+call _stands;
+bcombat_allow_direct_hop = false;
+[(call _dry) select 0, "disabled", "U4 direct hops switched off"] call BCT_assertEqual;
+bcombat_allow_direct_hop = true;
 _mate setPosATL (_goal vectorAdd [0, 1.4, 0]);
 sleep 0.1;
 call _stands;
@@ -199,7 +201,6 @@ sleep 0.2;
 
 [_cleanup] call BCT_cleanup;
 BCT_msBatch = nil;
-bcombat_dev_body = _savedDev;
 bcombat_allowed_sides = _savedSides;
 bcombat_allow_direct_hop = _savedAllowHop;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;

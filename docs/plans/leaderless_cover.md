@@ -1,6 +1,6 @@
 # Cover while a squad has no leader
 
-State: part of the dev feature Body (`bcombat_dev_body`), on master since 26 December 2026 (merge `f42da69b`), to be judged by watching. With the switch off the mod is as before. With it on, `bcombat_leaderless_cover` in [task.sqf](../../addons/main/lib/task.sqf) tells the part apart from the others: 0 is off, 1 is the default, 2 lets a man rejoin at once when a leader is named. [What changed on the way there, and what a fresh ambush panel says](#in-the-dev-feature-body). In short: men stay in the cover they reach, no more of them die, and the squad shoots less just after its leader's fall, because once a new leader is named they [lie down behind the cover](#can-the-silent-men-see). Fewer kills in one panel were not there in the next. The maintainer has decided that the part stays on inside the dev feature.
+State: [adopted](body_adoption.md) after the maintainer watched it: the mod does this by default and the dev switch is gone. It acts only while direct hops are on. `bcombat_leaderless_cover` in [task.sqf](../../addons/main/lib/task.sqf) tells the part apart from the others: 0 is off, 1 is the default, 2 lets a man rejoin at once when a leader is named. [What changed on the way there, and what a fresh ambush panel says](#in-the-dev-feature-body). In short: men stay in the cover they reach, no more of them die, and the squad shoots less just after its leader's fall, because once a new leader is named they [lie down behind the cover](#can-the-silent-men-see). Fewer kills in one panel were not there in the next. The maintainer has decided that the part stays on.
 
 Everything above that section, except this paragraph and the one before, describes the prototype on `claude/leaderless_cover`, cut from `claude/sweep_and_routes` (`9d67a09`), as it was built and measured. It had no setting then.
 
@@ -427,7 +427,7 @@ Before it, on `928ceb66`: `hemtt check`, `hemtt build --no-bin` and the self-tes
 
 ### What to look for in play
 
-With **Dev: Body** on, a squad that walks into fire at close range and loses its leader in the first seconds. Set `bcombat_leaderless_cover = 0` in the debug console, where the AI runs, to see the same without this part.
+A squad that walks into fire at close range and loses its leader in the first seconds. Set `bcombat_leaderless_cover = 0` in the debug console, where the AI runs, to see the same without this part.
 
 - *Working:* men who reach cover stay there, turn and shoot. Nobody runs on alone to where the leader fell. A man running the other way stops, turns and goes to his cover. They move again within seconds of the new leader.
 - *Wrong:* a man jumps several metres in one frame. A man stands frozen, or creeps, after somebody else has taken over. You become the leader and somebody does not follow your first order.

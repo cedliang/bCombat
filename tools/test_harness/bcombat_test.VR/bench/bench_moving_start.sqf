@@ -3,15 +3,15 @@
 // motion (five from the way he faces where he stands), 3, 6 and 10 m away. They are asked one after the other once their
 // gait is steady. The cover is a high wall 2.4 m beyond the spot, square to
 // a threat 60 m off, which is a point and nobody.
-//   _side     cover at 90, 135 and 180 degrees, where the dev feature Body takes a runner over
+//   _side     cover at 90, 135 and 180 degrees, where a hop takes a runner over
 //   _ahead    cover at 45, 60 and 75 degrees with the limit on the bearing lowered to 45, to show where the gain begins
-//   _off      the dev feature off: today's rule, a walk
+//   _off      the takeover off: a walk
 // The slow gait is the upright tactical pace, where nobody is taken over: a run passes through it as it begins, and its stop
 // is the least certain. Its two scenes show the walk he gets instead.
 //   _wounded  overall damage 0.7 with the legs sound
 //   stand, idle, kneel  he stands upright and ready, stands in one of Arma's idle animations, or is going down on a knee
 //   idle_shut  the cover is a low barrier straight ahead of his run, 0.4 m past the spot
-// A build from before the takeover gives today's behaviour in every scene, which makes it the control. Read it by cell: a
+// A build from before the takeover lets him walk in every scene of a runner, which makes it the control. Read it by cell: a
 // mean over a scenario mixes them.
 // Metrics: steady is 1 when he reached his gait and was asked. taken says that a hop took him over in his run and first
 // what the cover move noted first. up is 1 when his hop began in the upright run. t05 and t2 are seconds from the request until he is 0.5 and 2 m nearer the spot, tNear
@@ -22,8 +22,6 @@
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 call compile preprocessFileLineNumbers "tests\moving_start_helpers.sqf";
 private _savedDetail = bcombat_degradation_distance;
-private _hadDev = !isNil "bcombat_dev_body";
-private _savedDev = missionNamespace getVariable ["bcombat_dev_body", false];
 private _hasTakeover = !isNil "bcombat_fnc_hop_stop_ground";
 bcombat_degradation_distance = -1;
 if (_hasTakeover) then {
@@ -36,7 +34,7 @@ if (_hasTakeover) then {
 	};
 };
 
-// [id, window, trials, gait, bearings, the dev feature, overall damage]
+// [id, window, trials, gait, bearings, the takeover, overall damage]
 private _scenarios = [
 	["sprint_side", 55, 36, "sprint", [90, 135, 180], true, 0],
 	["sprint_ahead", 55, 36, "sprint", [45, 60, 75], true, 0],
@@ -110,9 +108,9 @@ BCB_msFollow = {
 };
 
 {
-	_x params ["_name", "_window", "_trials", "_gait", "_bearings", "_dev", "_damage"];
+	_x params ["_name", "_window", "_trials", "_gait", "_bearings", "_takeover", "_damage"];
 	if !([_name] call BCB_runScenario) then { continue; };
-	bcombat_dev_body = _dev;
+	bcombat_hop_takeover = _takeover;
 	bcombat_hop_takeover_bearing = [90, 45] select ("_ahead" in _name);
 	BCB_msShut = "_shut" in _name;
 	BCB_msThings = [];
@@ -172,5 +170,4 @@ BCB_msFollow = {
 BCB_msRuns = nil;
 BCB_msThings = nil;
 bcombat_degradation_distance = _savedDetail;
-if (_hasTakeover) then { bcombat_fnc_hop_stop_ground = BCB_msGround; bcombat_hop_takeover_bearing = 90; };
-if (_hadDev) then { bcombat_dev_body = _savedDev; } else { bcombat_dev_body = nil; };
+if (_hasTakeover) then { bcombat_fnc_hop_stop_ground = BCB_msGround; bcombat_hop_takeover_bearing = 90; bcombat_hop_takeover = true; };

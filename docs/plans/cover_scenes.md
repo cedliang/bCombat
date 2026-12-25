@@ -148,7 +148,7 @@ The coordinator's answers of 25 December. The second is a choice made for the ma
 **Runs.** Initiative off `ab1-d57e3058b9df`, lean `ab1-ab3435151158`, dev body `ab1-ab3f24bc4c62`: three repeats of eight lanes each, 42 servers, 0.9 server hours and about three minutes each on 32 CPUs, no script error, no fixture failure.
 
 **For whoever judges a change by them:**
-`python3 tools/run_tests.py ab --base . --head . -k bench_corner --repeat 3 --head-setting bcombat_dev_body=true --randomize-order --order-seed 1`
+`python3 tools/run_tests.py ab --base . --head . -k bench_corner --repeat 3 --head-setting <switch>=true --randomize-order --order-seed 1` (`<switch>` is the dev feature or variable of the work to be judged. `bcombat_dev_body`, used above, is [gone](body_adoption.md))
 
 ### Part 2: dry run on real ground
 

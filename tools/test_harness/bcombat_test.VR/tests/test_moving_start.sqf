@@ -1,6 +1,6 @@
-// A hop that takes over a moving soldier (dev feature Body; bcombat_fnc_hop_takeover_wanted, bcombat_fnc_hop_stop_ground
+// A hop that takes over a moving soldier (bcombat_fnc_hop_takeover_wanted, bcombat_fnc_hop_stop_ground
 // and the "takeover" branches of lib/hop.sqf). Every soldier runs along a waypoint when he is given the cover.
-//   M1: Off, cover behind his shoulder is walked to: "no room to blend", as before the dev feature.
+//   M1: Off (bcombat_hop_takeover), cover behind his shoulder is walked to: "no room to blend".
 //   M2: On, an upright runner is taken over: stopped, turned, run to the spot over the checked ground, on one knee there,
 //       with everything he was locked in given back. Two asked in one frame are both taken over.
 //   M3: On, a crouched runner is taken over in the crouched run. A mission's MIDDLE gives an upright runner the crouched
@@ -11,7 +11,7 @@
 //       from the place he came to stand is not free, he does not run it.
 //   M6: On, who is refused, asked as a start that is vetoed at the last moment: cover ahead, ground of the stop or past
 //       the spot not free, going down, another weapon, no leader and nothing to hold him by, a mission's speed or stance,
-//       the tactical pace that a run passes through.
+//       the tactical pace that a run passes through, the part or direct hops off.
 //   M7: On, the ground of a slow man's stop is looked at from where he is. His first two steps are shorter than the least
 //       length that is checked, so they are checked as one.
 
@@ -20,7 +20,6 @@ private _savedDetail = bcombat_degradation_distance;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
 private _savedAllowHop = bcombat_allow_direct_hop;
 private _savedSides = +bcombat_allowed_sides;
-private _savedDev = bcombat_dev_body;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
@@ -84,16 +83,16 @@ private _askedDown = ["M6 going down", "run", 135, 6] call _new;
 // ============================================================================
 // M1: off
 // ============================================================================
-bcombat_dev_body = false;
+bcombat_hop_takeover = false;
 [[_off], 1.5] call BCT_msRunBatch;
 private _first = ([_off get "unit"] call BCT_msNotes) param [0, ["", ""]];
-[_first select 0 == "doMove" && { "no room to blend" in (_first select 1) }, format ["M1: with the dev feature off he is given a doMove that says why (log=%1)", [_off get "unit"] call _log]] call BCT_assertTrue;
+[_first select 0 == "doMove" && { "no room to blend" in (_first select 1) }, format ["M1: with the part off he is given a doMove that says why (log=%1)", [_off get "unit"] call _log]] call BCT_assertTrue;
 ["hop" in _off, "M1: no hop may run"] call BCT_assertFalse;
 
 // ============================================================================
 // M2-M4: taken over
 // ============================================================================
-bcombat_dev_body = true;
+bcombat_hop_takeover = true;
 { [(_arrive select _x) get "unit", 0.7] call _wound; } forEach [6, 7];
 [_arrive, 7] call BCT_msRunBatch;
 {
@@ -261,7 +260,7 @@ isNil { _near = [_u6, AGLToASL ((getPosATL _u6) vectorAdd ((call _fwd) vectorMul
 	["a mission's DOWN", { _u6 setUnitPos "DOWN"; }, { _u6 setUnitPos "AUTO"; }, "mission stance"],
 	["his pistol in his hands", { _u6 selectWeapon handgunWeapon _u6; }, { _u6 selectWeapon primaryWeapon _u6; }, "no room to blend"],
 	["the part switched off", { bcombat_hop_takeover = false; }, { bcombat_hop_takeover = true; }, "no room to blend"],
-	["the dev feature off", { bcombat_dev_body = false; }, { bcombat_dev_body = true; }, "no room to blend"]
+	["direct hops switched off", { bcombat_allow_direct_hop = false; }, { bcombat_allow_direct_hop = true; }, "disabled"]
 ];
 
 // Upright at the tactical pace, which every run passes through in its first moments. The cap that holds him there is
@@ -352,7 +351,6 @@ while { time < _until } do {
 [_cleanup] call BCT_cleanup;
 BCT_msBatch = nil;
 BCT_msShut = nil;
-bcombat_dev_body = _savedDev;
 bcombat_allowed_sides = _savedSides;
 bcombat_allow_direct_hop = _savedAllowHop;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;

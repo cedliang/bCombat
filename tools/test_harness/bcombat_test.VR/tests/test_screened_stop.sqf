@@ -1,25 +1,23 @@
-// Where a run to cover stops (dev feature Body; bcombat_fnc_hop_run_on in lib/hop.sqf). Arma moves a distant soldier in
+// Where a run to cover stops (bcombat_fnc_hop_run_on in lib/hop.sqf). Arma moves a distant soldier in
 // strides of 0.76 m upright and 0.57 m crouched, so his run can end up to half a metre short of the spot and leave him beside his cover.
 //   S1: The comparison itself, with a soldier put 1.3 m before the spot: he takes one more stride where the stop now is open
 //       and the next one screened. Not where both are screened or both open, where the stop is no more than 0.15 m short, where something
 //       stands in the way, where nobody named a threat, or with the part switched off.
 //   S2: Runs of six lengths along a low barrier whose near end is at the spot, the threat beside it. With the part off at
 //       least one of them ends in the open, with it on none does, and none runs far past the spot.
-//   S3: The same for the ordinary crouched hop, whose part has a switch of its own. With the dev feature off nobody hands
-//       him a threat to choose against.
+//   S3: The same for the ordinary crouched hop, whose part has a switch of its own (bcombat_hop_stop_screened_any). With
+//       it off nobody hands him a threat to choose against.
 
 call compile preprocessFileLineNumbers "tests\moving_start_helpers.sqf";
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
 private _savedAllowHop = bcombat_allow_direct_hop;
 private _savedSides = +bcombat_allowed_sides;
-private _savedDev = bcombat_dev_body;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
 bcombat_allow_direct_hop = true;
 bcombat_allowed_sides = [west];
-bcombat_dev_body = true;
 
 private _base = [6440, 2600, 0];
 private _cleanup = [];
@@ -146,15 +144,14 @@ for "_i" from 0 to 5 do {
 	sleep 0.5;
 } forEach [["S2", false], ["S2", true], ["S3", false], ["S3", true]];
 
-bcombat_dev_body = false;
-[[_man] call bcombat_fnc_hop_screen_wanted, "S3 the dev feature off"] call BCT_assertFalse;
+bcombat_hop_stop_screened_any = false;
+[[_man] call bcombat_fnc_hop_screen_wanted, "S3 the part switched off"] call BCT_assertFalse;
 
 [_cleanup] call BCT_cleanup;
 BCT_msBatch = nil;
 bcombat_hop_stop_screened = true;
 bcombat_hop_stop_screened_any = true;
 bcombat_hop_upright_start = true;
-bcombat_dev_body = _savedDev;
 bcombat_allowed_sides = _savedSides;
 bcombat_allow_direct_hop = _savedAllowHop;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;

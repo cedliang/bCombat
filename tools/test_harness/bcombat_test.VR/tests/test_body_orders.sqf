@@ -1,4 +1,4 @@
-// Where the dev feature Body meets the rule that an order ends the pause a soldier makes to fire.
+// Where a run to cover meets the rule that an order ends the pause a soldier makes to fire.
 //   O1: A running soldier pauses to fire and is given a cover behind him in the same frame. The hop takes him over in his run,
 //       the pause's speed limit does not refuse it, and none is left on him.
 //   Held in cover by a speed cap while nobody leads his squad, he fires at an enemy he sees:
@@ -10,7 +10,7 @@
 
 call compile preprocessFileLineNumbers "tests\moving_start_helpers.sqf";
 private _names = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_allow_smoke_grenades", "bcombat_allow_direct_hop",
-	"bcombat_allow_initiative", "bcombat_allow_halt_cover", "bcombat_dev_body"];
+	"bcombat_allow_initiative", "bcombat_allow_halt_cover"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
@@ -18,7 +18,6 @@ bcombat_allow_smoke_grenades = false;
 bcombat_allow_direct_hop = true;
 bcombat_allow_initiative = false;
 bcombat_allow_halt_cover = false;
-bcombat_dev_body = true;
 
 private _base = [9000, 3300, 0];
 private _cleanup = [];

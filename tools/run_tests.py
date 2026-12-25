@@ -3904,7 +3904,7 @@ def build_parser() -> argparse.ArgumentParser:
         p_ab.add_argument(
             f"--{side}-setting", action="append", metavar="NAME=VALUE",
             help=f"Force a bCombat setting on the {side} side alone, which leaves it at its default on {other}. Repeatable. "
-                 "`--base . --head . --head-setting bcombat_dev_body=true` compares one build with a switch on and off.",
+                 "`--base . --head . --head-setting bcombat_dev_<line>=true` compares one build with a switch on and off.",
         )
     p_ab.add_argument(
         "--action-records", choices=["both", "base", "head", "none"], default=None,

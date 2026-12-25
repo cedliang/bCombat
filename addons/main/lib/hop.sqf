@@ -32,22 +32,22 @@ bcombat_hop_snap_dist = 8;
 // Continue a forward stride when the turn can stay close to the cleared line.
 bcombat_hop_moving_speed = 1.2;
 bcombat_hop_turn_rate = 170;
-// Dev feature Body: a hop that takes over a moving soldier (bcombat_fnc_hop_takeover_wanted). It is a part of its own, so
-// that a benchmark can leave it out. The least angle between his motion and the way to the spot, in degrees. Whether a
-// soldier who is up runs upright, or crouched like the other hops. The frame of this machine's last check of a stop's ground.
+// A hop that takes over a moving soldier (bcombat_fnc_hop_takeover_wanted). A script variable and no setting, so that a
+// benchmark can leave it out, as with the parts below. The least angle between his motion and the way to the spot, in
+// degrees. Whether a soldier who is up runs upright, or crouched like the other hops. The frame of this machine's last check of a stop's ground.
 bcombat_hop_takeover = true;
 bcombat_hop_takeover_bearing = 90;
 bcombat_hop_takeover_upright = true;
 bcombat_hop_takeover_frame = -1;
-// Dev feature Body: the first hop of a run to cover starts in the upright run if he stands upright
-// (bcombat_fnc_hop_upright_wanted). Also a part of its own.
+// The first hop of a run to cover starts in the upright run if he stands upright
+// (bcombat_fnc_hop_upright_wanted).
 bcombat_hop_upright_start = true;
 // The same for the last stride: false lets a run end wherever its strides bring it nearest the spot, screened or not.
 bcombat_hop_stop_screened = true;
 // And for every other hop that ends at the cover (bcombat_fnc_hop_screen_wanted).
 bcombat_hop_stop_screened_any = true;
-// Dev feature Body: a walk to cover that would end short of the spot and in the open is sent past the spot from the start
-// (bcombat_fnc_cover_walk_goal), and bCombat stops him once the cover hides him. A part of its own. Seconds from a metre
+// A walk to cover that would end short of the spot and in the open is sent past the spot from the start
+// (bcombat_fnc_cover_walk_goal), and bCombat stops him once the cover hides him. Seconds from a metre
 // before the spot that this may take in all, and without coming nearer.
 bcombat_cover_walk_past = true;
 bcombat_cover_step_time = 2;
@@ -462,10 +462,10 @@ bcombat_fnc_hop_past_spot = {
 	_past
 };
 
-// Dev feature Body: may an ordinary hop of _unit, neither an upright start nor a takeover, choose its last stride too?
+// May an ordinary hop of _unit, neither an upright start nor a takeover, choose its last stride too?
 bcombat_fnc_hop_screen_wanted = {
 	params ["_unit"];
-	bcombat_dev_body && { bcombat_hop_stop_screened_any }
+	bcombat_hop_stop_screened_any
 };
 
 // Would both shoulders of _unit, 0.6 m up, be hidden from _threatASL if he stood at _atASL? _facing: the place from which
@@ -490,7 +490,7 @@ bcombat_fnc_cover_beside_spot = {
 	_at
 };
 
-// Dev feature Body: where Arma shall walk _unit to for the cover at _pos, or [] for the spot itself. Arma ends a doMove up to
+// Where Arma shall walk _unit to for the cover at _pos, or [] for the spot itself. Arma ends a doMove up to
 // 1 m before its goal, and there bCombat stopped him too, beside the cover rather than behind it. So where the straight way
 // would end open to the threat his cover was chosen for, 0.9 m before a spot that is hidden from it, the goal lies past the
 // spot. It has to from the start: a doMove given again in the last two metres left four walkers in ten standing under fire.
@@ -500,7 +500,7 @@ bcombat_fnc_cover_beside_spot = {
 bcombat_fnc_cover_walk_goal = {
 	params ["_unit", "_pos", "_threatASL", "_threat"];
 
-	if (!bcombat_dev_body || { !bcombat_cover_walk_past } || { _threatASL isEqualTo [] }) exitWith { [] };
+	if (!bcombat_cover_walk_past || { _threatASL isEqualTo [] }) exitWith { [] };
 	private _from = getPosASL _unit;
 	private _spot = AGLToASL _pos;
 	private _left = _from distance2D _spot;

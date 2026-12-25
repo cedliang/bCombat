@@ -229,7 +229,7 @@ bcombat_fnc_cover_lock_review = {
 	private _why = switch (true) do {
 		case ([_unit] call bcombat_fnc_grenade_evading): { "grenade" };
 		case (!([_unit] call bcombat_fnc_in_scope)): { "out of scope" };
-		case (!bcombat_dev_body || { bcombat_leaderless_cover <= 0 }): { "switched off" };
+		case (!bcombat_allow_direct_hop || { bcombat_leaderless_cover <= 0 }): { "switched off" };
 		case (isNil { _unit getVariable "bcombat_cover_pause" } || { _speed != bcombat_cover_pause_speed }): { "new speed" };
 		case (!([_unit] call bcombat_fnc_is_ai_unit)): { [_unit] call bcombat_fnc_describe_ineligibility };
 		// A throw stands him still by a cap of its own.

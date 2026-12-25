@@ -1,14 +1,14 @@
 // The time limit of a wounded soldier's run to cover (lib/task.sqf bcombat_fnc_cover_wounded_until).
 // Wounded legs walk at about 1 m/s, so 20 m take longer than the ordinary 10 s.
-// It is part of the dev feature Body.
-//   W1: with the switch on he goes on past 10 s while he gets nearer, and arrives.
+//   W1: with the part on (bcombat_cover_wounded_walk_on) he goes on past 10 s while he gets nearer, and arrives.
 //   W2: with it off he is stopped at 10 s, part way.
 //   W3: boxed in by walls he gets no nearer and is stopped at 10 s, rule or no rule.
 //   W4: a whole soldier boxed in the same way keeps the ordinary limit.
 //   W5: the walk ends at the upper bound even while he still gets nearer.
 private _savedDetail = bcombat_degradation_distance;
 private _savedHop = bcombat_allow_direct_hop;
-private _savedBody = bcombat_dev_body;
+private _savedOn = bcombat_cover_wounded_walk_on;
+[_savedOn, "the part is on"] call BCT_assertTrue;
 private _savedMax = bcombat_cover_wounded_max;
 bcombat_degradation_distance = -1;
 bcombat_allow_direct_hop = false;
@@ -54,8 +54,7 @@ private _outcome = {
 	[(_end select 2) != "abandoned", (_end select 5) == "timed out", (_end select 0) - (_u getVariable "BCT_sent"), _u distance2D (_u getVariable "BCT_dest"), _log]
 };
 
-// All at once: with the switch on.
-bcombat_dev_body = true;
+// All at once: with the part on.
 private _w1 = [5000, true, false] call _mk;
 private _w3 = [5060, true, true] call _mk;
 private _w4 = [5120, false, true] call _mk;
@@ -72,15 +71,15 @@ private _w4 = [5120, false, true] call _mk;
 	};
 } forEach [[_w1, "W1 a wounded soldier who gets nearer", true], [_w3, "W3 a wounded soldier who is stuck", false], [_w4, "W4 a whole soldier who is stuck", false]];
 
-// With the switch off, as shipped.
-bcombat_dev_body = false;
+// With the part off.
+bcombat_cover_wounded_walk_on = false;
 private _w2 = [5180, true, false] call _mk;
 [_w2] call _send;
 ([_w2] call _outcome) params ["", "_timedOut", "_took", "_left", "_log"];
-[_timedOut && { _took < 12 } && { _left > 3 }, format ["W2 with the switch off the ordinary limit stops him part way (%1 s, %2 m left, %3)", _took, _left, _log]] call BCT_assertTrue;
+[_timedOut && { _took < 12 } && { _left > 3 }, format ["W2 with the part off the ordinary limit stops him part way (%1 s, %2 m left, %3)", _took, _left, _log]] call BCT_assertTrue;
 
 // The upper bound.
-bcombat_dev_body = true;
+bcombat_cover_wounded_walk_on = true;
 bcombat_cover_wounded_max = 13;
 private _w5 = [5240, true, false] call _mk;
 [_w5] call _send;
@@ -89,6 +88,6 @@ private _w5 = [5240, true, false] call _mk;
 
 bcombat_degradation_distance = _savedDetail;
 bcombat_allow_direct_hop = _savedHop;
-bcombat_dev_body = _savedBody;
+bcombat_cover_wounded_walk_on = _savedOn;
 bcombat_cover_wounded_max = _savedMax;
 { deleteVehicle _x; } forEach _cleanup;

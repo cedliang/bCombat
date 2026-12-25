@@ -105,6 +105,15 @@ around a corner. On a longer move you may see a quick start, ordinary Arma
 movement and a final dash. Turning off Direct Cover Hops leaves the choice
 of cover in place and lets Arma handle the whole journey.
 
+A soldier who stands upright runs there upright and kneels behind it. One
+who is running the other way is stopped, turned and sent back in one go.
+A wounded soldier dashes too, unless it is his legs. If the last stride
+would end beside the cover, he takes one more. A soldier who has to walk
+there goes all the way behind it.
+
+If the squad leader has just died, soldiers still make for cover and stay
+there until somebody takes over.
+
 Under fire, Keep Moving Under Fire lets a soldier run the whole way
 instead, up to 60 m outdoors and round walls. It also takes over when
 Arma leaves a soldier standing on the way to cover.

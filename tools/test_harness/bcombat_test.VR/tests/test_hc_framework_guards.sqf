@@ -4,7 +4,7 @@
 // L1  suppressed prone on the server, to HC1 and back: free to stand again
 // L2  the same, crouched
 // L3  a dash on HC1 when the soldier leaves it: nothing locked on the server, and nothing left behind on HC1
-// L4  a running soldier taken over by a hop on HC1 (dev feature Body) who leaves in the middle of his stop: the same
+// L4  a running soldier taken over by a hop on HC1 who leaves in the middle of his stop: the same
 // L5  held in cover on the server while his squad has no leader: no speed cap on HC1, and none on the server after the return
 // W1  watching the threat at the end of a peek when he leaves: does not turn to the old point when he comes back
 // W2  the same for the spot watched on a cover walk by moveTo
@@ -13,12 +13,12 @@ private _ready = [{ !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 } }, 8, 0
 if (!_ready) exitWith { ["HC1 not connected"] call BCT_skip; };
 private _hc = owner HC1;
 private _names = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_stance_prone_min_distance", "bcombat_allow_prone_rolls",
-	"bcombat_allow_direct_hop", "bcombat_hop_start_time", "bcombat_hop_stall_time", "bcombat_dev_body"];
+	"bcombat_allow_direct_hop", "bcombat_hop_start_time", "bcombat_hop_stall_time"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
 // A transfer takes 6 to 16 s and a dash about 3, so the runner is pinned and its time limits stretched.
 private _set = _names apply { [_x, createHashMapFromArray [["bcombat_degradation_distance", -1], ["bcombat_player_positions_until", -1],
 	["bcombat_stance_prone_min_distance", 0], ["bcombat_allow_prone_rolls", false], ["bcombat_allow_direct_hop", true],
-	["bcombat_hop_start_time", 90], ["bcombat_hop_stall_time", 90], ["bcombat_dev_body", true]] get _x] };
+	["bcombat_hop_start_time", 90], ["bcombat_hop_stall_time", 90]] get _x] };
 private _apply = { { missionNamespace setVariable _x; } forEach _this; };
 _set call _apply;
 [_set, _apply] remoteExec ["call", _hc];
@@ -99,8 +99,6 @@ BCT_fgHc = nil;
 		_hop = [_u, [_u, (getPosATL _u) vectorAdd [7, 0, 0]] call bcombat_fnc_hop_probe] call bcombat_fnc_hop_start;
 		_u attachTo [_pin];
 	};
-	// The client's own settings can still arrive after the ones this test sent it.
-	bcombat_dev_body = true;
 	((group _v) addWaypoint [(getPosATL _v) vectorAdd [0, 300, 0], 0]) setWaypointType "MOVE";
 	_until = diag_tickTime + 15;
 	private _spot = [0, 0, 0];

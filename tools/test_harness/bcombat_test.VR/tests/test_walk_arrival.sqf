@@ -1,10 +1,10 @@
-// The end of a walk to cover (dev feature Body; bcombat_fnc_cover_walk_goal in lib/hop.sqf, _walkOn in
+// The end of a walk to cover (bcombat_fnc_cover_walk_goal in lib/hop.sqf, _walkOn in
 // task_move_to_cover). Arma ends a doMove up to 1 m before its goal, and there the walk used to count as arrived. So where
 // that place is open, Arma is told to walk him past the spot, and bCombat stops him once the cover hides him.
 //   K1: Who is sent past the spot, and where to: a soldier who would stop open to the threat 0.9 m before a spot that is
 //       hidden from it. The goal lies past the spot, at least 1.85 m from him. Not one who would be hidden there too, one
 //       whose spot is open or whose cover ends just past it, one with something in the way, one without a threat, and
-//       nobody with the part or the dev feature off. Nor one who walks to a position or away from contact.
+//       nobody with the part off (bcombat_cover_walk_past). Nor one who walks to a position or away from contact.
 //   K2: Walks of six lengths along a low barrier that begins at the spot. With the part off nobody walks on within the last
 //       metre. With it on some do, none of those ends beside the barrier or far past the spot, and every walk ends in a hold.
 //   K3: A new order in the last metre wins: doMove, doStop and doFollow. The walk ends within 0.6 s, and bCombat gives no STOP
@@ -19,9 +19,8 @@ private _savedAllowSmoke = bcombat_allow_smoke_grenades;
 private _savedAllowHop = bcombat_allow_direct_hop;
 private _savedSteady = bcombat_allow_steady_travel;
 private _savedSides = +bcombat_allowed_sides;
-private _savedDev = bcombat_dev_body;
 private _savedPast = bcombat_cover_walk_past;
-[_savedPast, "the part is on inside the dev feature"] call BCT_assertTrue;
+[_savedPast, "the part is on"] call BCT_assertTrue;
 private _hidden = bcombat_fnc_cover_shoulders_hidden;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
@@ -29,7 +28,6 @@ bcombat_allow_smoke_grenades = false;
 bcombat_allow_direct_hop = false;
 bcombat_allow_steady_travel = false;
 bcombat_allowed_sides = [west];
-bcombat_dev_body = true;
 bcombat_cover_walk_past = true;
 
 private _base = [6440, 3400, 0];
@@ -151,9 +149,6 @@ private _ask = {
 bcombat_cover_walk_past = false;
 [[0.8] call _ask, [], "K1 the part switched off"] call BCT_assertEqual;
 bcombat_cover_walk_past = true;
-bcombat_dev_body = false;
-[[0.8] call _ask, [], "K1 the dev feature off"] call BCT_assertEqual;
-bcombat_dev_body = true;
 {
 	_x params ["_label", "_thing", "_by"];
 	private _was = getPosATL _thing;
@@ -324,7 +319,6 @@ bcombat_fnc_cover_shoulders_hidden = _neverHidden;
 bcombat_fnc_cover_shoulders_hidden = _hidden;
 { [_x get "man"] call bcombat_fnc_task_clear; } forEach _lanes;
 [_cleanup] call BCT_cleanup;
-bcombat_dev_body = _savedDev;
 bcombat_cover_walk_past = _savedPast;
 bcombat_allowed_sides = _savedSides;
 bcombat_allow_direct_hop = _savedAllowHop;

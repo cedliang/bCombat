@@ -6,14 +6,13 @@
 //   P3: A spot off the ground, as on the floor of a house, keeps its height at every place along the way.
 //   P4: Walks and hops up and down the slope end behind the barrier, near the spot, in a hold.
 private _names = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_allow_smoke_grenades", "bcombat_allow_direct_hop",
-	"bcombat_allow_steady_travel", "bcombat_dev_body"];
+	"bcombat_allow_steady_travel"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
 bcombat_allow_direct_hop = false;
 bcombat_allow_steady_travel = false;
-bcombat_dev_body = true;
 
 private _base = [324, 2900, 0];
 private _tilt = 0.35;

@@ -6,12 +6,11 @@
 //   C3: The same through any other release of the claim.
 //   C4: An ordinary lock is not touched by a second call, and its release gives everything back.
 private _base = [7825, 7175, 0];
-private _names = ["bcombat_degradation_distance", "bcombat_allow_initiative", "bcombat_allow_halt_cover", "bcombat_dev_body"];
+private _names = ["bcombat_degradation_distance", "bcombat_allow_initiative", "bcombat_allow_halt_cover"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
 bcombat_degradation_distance = -1;
 bcombat_allow_initiative = false;
 bcombat_allow_halt_cover = false;
-bcombat_dev_body = true;
 
 private _u = [west, _base] call BCT_spawnUnit;
 private _g = group _u;

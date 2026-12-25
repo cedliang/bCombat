@@ -1,6 +1,6 @@
 # Where a hop leaves the soldier
 
-**Status:** built behind `bcombat_dev_body`, not played. Follows [the arrival at the cover](arrival_at_cover.md), which repaired the stop of the upright start and the takeover and found the ordinary hop's 20 open places of 80 in the ambush at 40 m.
+**Status:** [adopted](body_adoption.md) after the maintainer watched it: the mod does this by default and the dev switch is gone. Follows [the arrival at the cover](arrival_at_cover.md), which repaired the stop of the upright start and the takeover and found the ordinary hop's 20 open places of 80 in the ambush at 40 m.
 
 ## In short
 
