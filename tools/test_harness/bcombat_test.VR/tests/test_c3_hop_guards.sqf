@@ -10,6 +10,7 @@
 //   G7: A crouched hop arriving under active suppression holds crouch (no transient prone drop in AUTO).
 //   G8: A standalone hop over an active doMove settles before restoring MOVE/PATH and never teleports onto the stale spline.
 //   G9: An engine ATTACK under COMBAT/RED neither aborts a cover hop nor teleports when MOVE/PATH return on arrival.
+//       He runs it upright and kneels at the spot, and gets MOVE back only on his knee.
 //   G10: Stall detection requires closing toward the leg target (progDist), not sideways drift at constant distance.
 //   G11: An outgoing sprint cannot pull the body back on a zero-time tick during the blend.
 

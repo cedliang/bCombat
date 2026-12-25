@@ -65,6 +65,8 @@ bcombat_hop_aim_interval = 0.1;
 // snaps the soldier back onto the stale spline (VR probe, December 2026: 1.8-4.4 m teleport without settle).
 bcombat_hop_brake_min = 0.35;
 bcombat_hop_brake_max = 0.75;
+// Longest settle of a soldier who kneels after an upright run under an engine ATTACK.
+bcombat_hop_kneel_max = 2;
 
 // Gaits: [stance, [rifle, pistol], capsule heights]. Each set has forward, stop, speed (m/s),
 // slide (m), two diagonals and optional short runs. Directions can override speed and slide.
@@ -1149,11 +1151,16 @@ bcombat_fnc_hop_tick = {
 	private _braking = _hop get "braking";
 	if (_braking != "") exitWith {
 		private _elapsed = _now - (_hop get "brakeAt");
+		// Under an ATTACK Arma keeps its own path. Given MOVE back while he still goes down on one knee, one soldier in four
+		// was set back 4 to 5 m onto it (VR probe). So he keeps still until he kneels.
+		private _kneels = "kneels" in _hop
+			&& { [_unit] call bcombat_fnc_in_engine_attack }
+			&& { toLowerANSI (animationState _unit) find "amovpknl" != 0 };
 		if (
 			!([_unit] call bcombat_fnc_is_ai_unit)
 			|| { !isNull objectParent _unit }
-			|| { _elapsed >= bcombat_hop_brake_max }
-			|| { _elapsed >= bcombat_hop_brake_min && { vectorMagnitude (velocity _unit) < 0.25 } }
+			|| { _elapsed >= ([bcombat_hop_brake_max, bcombat_hop_kneel_max] select _kneels) }
+			|| { !_kneels && { _elapsed >= bcombat_hop_brake_min } && { vectorMagnitude (velocity _unit) < 0.25 } }
 		) then {
 			// A Move during the settle must survive both arrival doStop and launch doMove.
 			if ([_unit, _hop] call bcombat_fnc_hop_order_replaced) then { _braking = "order"; };
@@ -1459,6 +1466,7 @@ bcombat_fnc_hop_end = {
 				_hop set ["stance", "Middle"];
 				_unit setVariable ["bcombat_stance", "Middle"];
 				_unit playMove "AmovPknlMstpSrasWrflDnon";
+				_hop set ["kneels", true];
 				if ([_unit] call bcombat_fnc_cover_moving) then { [_unit, "Middle"] call bcombat_fnc_cover_note_hop; };
 			};
 		};
