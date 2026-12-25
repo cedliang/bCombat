@@ -516,6 +516,29 @@ The way was looked over for men once, before the stride. A stride of his takes u
 - **The body's two stopping parts are rare in fights,** two in a hundred runs and three in a hundred walks. Whether they pay there cannot be seen from fights of this size.
 - **For the maintainer, later:** should the routine run in a hold without a leader? It is one gate and a list of commands. *Recommended: yes, after the baseline has been watched,* because the holds are long (13.5 s by the median, the longest 52 s) and he mostly kneels there anyway. It touches about three holds in a hundred, 57 of 2,104 in the 24 fights.
 
+## After the body's adoption
+
+**Stopped on 26 December 2026, at a pause asked for by the coordinator. Not finished: the fights are missing.**
+
+**Merged and adapted,** revision `3a749a68`, which holds master `4f407737` ([the adoption](body_adoption.md)):
+
+- `bcombat_dev_body` is registered again and stands for the corner routine alone. `bcombat_dev_cover` stays for the blind hold. Nothing of the adopted body line asks a dev switch. On conflicts there master's side stands.
+- The routine asks one question, `bcombat_fnc_corner_allowed`: the dev switch, **Driven Movement** and its own script variable. The step asks for Driven Movement itself. Native Lean stays separate.
+- *Changed in behaviour:* with Driven Movement off there is no routine. Either switch turned off in the middle ends the routine in the next frame. Before, it could wait for the state's own pause.
+- `test_corner_moment` M1 and `test_step` T2 have cases for this. `test_settings_init` counts 89 settings, two of them dev features. The shard plan is written anew. `HC_NEVER` is master's, and no test of this line needed to go on it.
+
+**Finished, on `3a749a68`:** `hemtt check` and build without a warning, the self-test, the nine `tools/test_*.py`. The suite with a Headless Client: 129 of 129 in the first run, no script error, `test_hc_locality` passed. Ten times each, all 10 of 10: this line's tests, `test_settings_init` and `test_c3_hop_guards` with and without a client, `test_hc_corner` with one, and twelve tests of the body line without one.
+
+**With both switches off,** by reading: every place where the branch touches a file of master's asks for a switch first, or for a record that only switched-on code makes. The two exceptions are those [named before](#with-both-switches-off).
+
+**Cut off, no result:** two sets of fights, 24 against 24, in the scenes used above. Their partial logs are not to be read.
+
+**What remains:**
+
+1. Master `4f407737` against this branch, shipped settings, 12 fights a side.
+2. `d15ff63c` against this branch with both dev switches on, 24 a side: the funnel, and whether the routine ends more often with "MOVE lock". The adopted line keeps `MOVE` off until a man kneels after an upright run, and the routine reads a `MOVE` that is off as the mission's.
+3. The result of both in this section.
+
 ## Next action
 
 The coordinator reviews the branch and the maintainer watches it. What came next is built on it: [corners against the other enemies he knows of](corner_known_enemies.md), offered through the blind hold's comparison.
