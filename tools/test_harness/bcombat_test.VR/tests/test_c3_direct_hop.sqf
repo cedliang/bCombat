@@ -281,7 +281,9 @@ private _pPre = getPosATL _u6;
 sleep 0.4;
 [_tracePfh] call CBA_fnc_removePerFrameHandler;
 if ((_u6 distance2D _pPre) >= 0.3) then {
-	{ diag_log format ["[BCOMBAT_TEST] INFO test_c3_direct_hop: hop-6 trace %1", _x]; } forEach (BCT_c3Trace select { _forEachIndex % 3 == 0 });
+	{
+		if (_forEachIndex % 3 == 0) then { diag_log format ["[BCOMBAT_TEST] INFO test_c3_direct_hop: hop-6 trace %1", _x] };
+	} forEach BCT_c3Trace;
 };
 BCT_c3Trace = nil;
 [(_u6 distance2D _pPre) < 0.3, format ["hop-6 the preempted soldier must stop (drifted %1 m, log=%2)", (_u6 distance2D _pPre) toFixed 2, _u6 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;

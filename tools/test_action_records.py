@@ -8,6 +8,7 @@ a log without records, and an A/B run directory.
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -169,6 +170,52 @@ class ReaderTests(unittest.TestCase):
         for message, lines in cases.items():
             with self.subTest(message), self.assertRaises(ar.RecordError) as caught:
                 ar.parse_lines(lines)
+            self.assertIn(message, str(caught.exception))
+
+    def test_kinds_of_a_build_under_development(self):
+        # As real logs hold them: a build that wrote more than this reader knows, under the same format version.
+        named = ["FLD", 2, "TRIP", ["machine", "time", "soldier", "kind"], ["gain", "metres"]]
+        extra = [["TRIP", 2, 41.0, "2:300", "search", [2.9, 22.7]], ["TRIP", 2, 42.0, "2:301", "search", [1.0, 9.0]],
+                 ["LOOK", "2:1", 42.0, 0.5]]
+        names = [named, ["FLD", 2, "LOOK", ["id", "time", "seen"]]]
+        plain, lines = stretch("fight", FIGHT), stretch("fight", names + FIGHT + extra)
+        self.assertEqual(self.figures(lines), self.figures(plain))
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "fight.rpt"
+            log.write_text("\n".join(lines), encoding="utf-8")
+            self.assertIn("lines of kinds this reader does not know, left out: 1 LOOK, 2 TRIP", ar.report([log]))
+            log.write_text("\n".join(plain), encoding="utf-8")
+            self.assertNotIn("left out", ar.report([log]))
+
+    def test_every_kind_the_mod_writes_is_known(self):
+        source = (TOOLS_DIR.parent / "addons/main/lib/action.sqf").read_text(encoding="utf-8")
+        table = source[source.index("bcombat_action_fields = ["):source.index("];", source.index("bcombat_action_fields = ["))]
+        kinds = dict(re.findall(r'^\t\["([A-Z]+)", \["(id|machine|version)"', table, re.M))
+        self.assertLessEqual({"DEF", "HOLD", "HTRY", "OPEN"}, set(kinds))
+        self.assertEqual({kind for kind, first in kinds.items() if first != "id"}, ar.MACHINE_LINES - {"FLD"})
+        self.assertEqual({kind for kind, first in kinds.items() if first == "id"}, ar.ACTION_LINES)
+
+    def test_looks_at_a_holder_are_read_and_count_for_nothing(self):
+        names = [["FLD", 2, "HOLD", ["machine", "time", "soldier", "moment", "body"], ["stance", "level"]],
+                 ["FLD", 2, "HTRY", ["machine", "time", "soldier", "winner"]]]
+        looks = [["HOLD", 2, 41.0, "2:300", "", ["Middle", 12]], ["HTRY", 2, 41.0, "2:300", "corner"]]
+        plain, lines = stretch("fight", FIGHT), stretch("fight", names + FIGHT + looks)
+        self.assertEqual(self.figures(lines), self.figures(plain))
+        read = ar.parse_lines(lines)["stretches"][0]
+        self.assertFalse(read.unread)
+        self.assertEqual([(kind, look["soldier"]) for kind, look in read.looks], [("HOLD", "2:300"), ("HTRY", "2:300")])
+        self.assertEqual((read.looks[0][1]["body"]["level"], read.looks[1][1]["winner"]), (12, "corner"))
+
+    def test_refusals_name_the_log_and_the_line(self):
+        nameless = [line.replace('"id",', '') if '"FLD",2,"LEG"' in line else line for line in stretch("fight", FIGHT)]
+        for message, lines in {
+            "a line of the kind TRIP, which this reader does not know and the log does not name":
+                stretch("fight", FIGHT + [["TRIP", 2, 41.0, "2:300"]]),
+            "a LEG line without the field 'id'": nameless,
+        }.items():
+            with self.subTest(message), self.assertRaises(ar.RecordError) as caught:
+                ar.parse_lines(lines, "old.log")
+            self.assertRegex(str(caught.exception), r"^old\.log:\d+: ")
             self.assertIn(message, str(caught.exception))
 
     def test_ab_run(self):

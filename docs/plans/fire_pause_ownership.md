@@ -263,4 +263,26 @@ Follow-up on `claude/order_edge_walk`, 25 December 2026. Found in review by read
 
 On `afe2380c`: `test_edge_response` 20 of 20, `test_order_ends_pause` and `test_hc_order_ends_pause` 10 of 10 each. The full suite with the Headless Client failed `test_attack_codex` in the first of two runs, where Arma gave its own attack order to neither lane that waits for one. That test then passed 10 of 10 alone, and the second full suite passed 109 of 109.
 
-**What the test showed about the rule itself.** An edge walk is only for a squad without a waypoint and a hold with no move to go back to. So the order on record at that moment is always one already carried out. It still counts as standing, because under bCombat's own STOP every order but a `moveTo` does (`_kind == "own"` in `bcombat_fnc_order_check`). That is right for a man who took cover on his way and will go on. For one whose waypoint is behind him it means that he takes no fire pause until a look finds him out of that cover. The false reading happened to clear such a record. With it gone the finished order lasts through the edge walk, as it already did through every hold without one. **Open:** whether a waypoint should stand under bCombat's own STOP only while it is still the squad's current one. Not changed here, since it alters when soldiers in cover pause to fire. How often it occurs is not measured.
+**What the test showed about the rule itself.** An edge walk is only for a squad without a waypoint and a hold with no move to go back to. So the order on record at that moment is always one already carried out. It still counts as standing, because under bCombat's own STOP every order but a `moveTo` does (`_kind == "own"` in `bcombat_fnc_order_check`). That is right for a man who took cover on his way and will go on. For one whose waypoint is behind him it means that he takes no fire pause until a look finds him out of that cover. The false reading happened to clear such a record. With it gone the finished order lasts through the edge walk, as it already did through every hold without one. **Open:** whether a waypoint should stand under bCombat's own STOP only while it is still the squad's current one. Not changed here, since it alters when soldiers in cover pause to fire. How often it occurs was counted afterwards: [almost never](#how-often-a-finished-waypoint-costs-a-pause).
+
+### How often a finished waypoint costs a pause
+
+Counted on master `b90220cf`, which holds the edge walk's repair, 25 December 2026. Eight standard scenes of `bench_teamfight`, six fights each, 48 fights of 24 against 24 (`ab1-89525f0aed64`, [probe](../research/probes/finished_order/README.md)). No held log could say it: the debug lines give the order and the end of a pause, but not a pause that was refused.
+
+| 24 against 24, 150 s, 48 fights | In all | A fight |
+| --- | ---: | ---: |
+| Fire tasks | 10,535 | 219.5 |
+| begun under bCombat's own cover stop | 1,597 | 33.3 (4 to 73) |
+| of these, a waypoint on record that is no longer the squad's current one | **3** (0.2%) | 0.06 |
+| of these, a pause refused for it | 3 | 0.06 |
+| for comparison, a pause refused for any order on record | 55 (3.4%) | 1.1 (0 to 10) |
+
+**The three tasks are one soldier**, a follower, in `waypointless_shift_24v24_w`. He went 12.7 s without a pause that he would otherwise have taken three times, until he left the stop. He fired 3, 2 and 3 rounds in the three tasks, 17 rounds in 20 s from the first, stayed within 2 m and lived. One man says nothing about what such soldiers do differently.
+
+**What a refused pause changes** can be seen a little better over all 55. Under bCombat's own stop the pause is mostly a clock (1,395 of 1,469 pauses taken): he stands already, and the pause only keeps the fire task going. Without it the task lasted 1.9 s instead of 4.4 s and held 1.4 rounds instead of 3.2. Over 10 s and 20 s he fired as much as the others (+0.1 ±1.1 and +1.3 ±2.7 rounds). He was out of the stop within 10 s in 65% against 51% of cases (+0.21 ±0.08 inside 16 missions). The two groups were not assigned by chance, so none of this proves a cause: men with a fresh order may leave because of the order.
+
+**The other 52 refusals** are for an order that was still current. 43 are for the squad's current waypoint with a soldier who does not lead. Elsewhere such a waypoint does not stand for a follower. Under bCombat's own stop it does, since every order but a `moveTo` stands there. 8 are for a leader still on his way to the waypoint, and 1 is for a personal move.
+
+**Limits.** Fights of 150 s with few waypoints a squad, on the VR map, on the server alone. A mission that gives waypoints more often would show more.
+
+**Proposal.** Leave the rule as it is. If it is touched for another reason, let a waypoint under bCombat's own stop stand as it does elsewhere: for the leader, while it is the squad's current one and he is not there yet.

@@ -16,6 +16,9 @@ counts or the median of their medians, and a difference is taken inside a pair o
 A percentage is a share of the step before it. A median covers only the runs that got that far, and the share that did
 stands beside it, so that a build cannot look faster by losing its slow runs. "not recorded" is never printed as 0.
 
+Lines of a kind that this reader does not know, from a build under development, are left out and named in the output,
+provided that the log names their fields. No action is counted from them.
+
 A log is refused when an action was opened and never closed, closed twice, or when the stretch has no END: the
 records promise that opened equals closed, and a count from a log that breaks the promise means nothing. One gap in the
 promise is known and mended here: the mod's flush takes a few frames, and an action a soldier opens during them is
@@ -48,8 +51,12 @@ OBSERVED_SINCE = 4
 # Results in the order a table prints them.
 RESULTS = ("arrived", "called off", "refused", "replaced", "dead", "changed machine", "open at end")
 NOT_ADMITTING = {"taken over"}
-# Lines of level 2 that are no part of an action.
+# Lines of level 2 that are no part of an action: a look at a holder and a comparison made for him (tools/blind_holds.py).
 LOOKS = ("HOLD", "HTRY")
+# The kinds of line this reader counts from or passes over, each with the place of its machine: a field of its own, or
+# the first half of the action's id.
+MACHINE_LINES = {"DEF", "ACT", "FLD", "WIN", "END", *LOOKS}
+ACTION_LINES = {"OPEN", "LEG", "CLOSE", "EFF", "OPT"}
 # Seconds of mission time round an END in which the flush was still running. It is scheduled code: 0.08 s was seen, and
 # a frame gains at most 0.1 s.
 FLUSH_SPAN = 0.5
@@ -78,6 +85,7 @@ class Stretch:
         # Level 2: the looks at holds and the comparisons made for holders, read by tools/blind_holds.py.
         self.looks: list[tuple[str, dict[str, Any]]] = []
         self.late: list[str] = []
+        self.unread: dict[str, int] = defaultdict(int)
         if self.version not in VERSIONS:
             raise RecordError(f"{where}: record format {self.version}, this reader knows {sorted(VERSIONS)}")
 
@@ -193,9 +201,17 @@ def parse_lines(lines: Iterable[str], where: str = "log") -> dict[str, Any]:
             continue
         if kind == "OPT":
             continue
-        whole = ("ACT", "FLD", "WIN", "END", *LOOKS)
-        machine = line[1] if kind in whole else int(str(line[1]).split(":")[0])
-        if kind not in whole:
+        if kind not in MACHINE_LINES | ACTION_LINES:
+            # A build under development writes further kinds under the same version. The log names them itself, and no
+            # action is counted from them: they are left out and said to be.
+            machine = line[1] if line[1] in live else int(str(line[1]).split(":")[0])
+            stretch = live.get(machine)
+            if stretch is None or kind not in stretch.fields:
+                raise RecordError(f"{here}: a line of the kind {kind}, which this reader does not know and the log does not name")
+            stretch.unread[kind] += 1
+            continue
+        machine = line[1] if kind in MACHINE_LINES else int(str(line[1]).split(":")[0])
+        if kind in ACTION_LINES:
             # Chosen between the END and the moment the level went to 0: it belongs to no stretch.
             if kind == "OPEN" and machine not in live and machine in ended and 0 <= line[2] - ended[machine] <= FLUSH_SPAN:
                 late.add(line[1])
@@ -209,13 +225,15 @@ def parse_lines(lines: Iterable[str], where: str = "log") -> dict[str, Any]:
             stretch.table[line[2]] = line[2:]
         elif kind == "FLD":
             stretch.fields[line[2]] = line[3:]
-        elif kind == "END":
-            stretch.finish(line)
-            late.update(stretch.late)
-            ended[machine] = stretch.end
-            done.append(live.pop(machine))
         else:
-            stretch.take(line)
+            try:
+                stretch.finish(line) if kind == "END" else stretch.take(line)
+            except KeyError as error:
+                raise RecordError(f"{here}: a {kind} line without the field {error}") from None
+            if kind == "END":
+                late.update(stretch.late)
+                ended[machine] = stretch.end
+                done.append(live.pop(machine))
     if live:
         raise RecordError(f"{where}: the log ends before the flush of machine {', '.join(str(m) for m in live)} "
                           "(no END line): the mission did not finish, or the log is cut")
@@ -353,6 +371,16 @@ def mission_figures(parsed: dict[str, Any], label: str, split: str = "none") -> 
 
 # ---------------------------------------------------------------- a run, or loose logs
 
+def _unread(parsed: dict[str, Any], label: str) -> dict[str, int]:
+    """Lines of one label in kinds that this reader left out."""
+    out: dict[str, int] = defaultdict(int)
+    for stretch in parsed["stretches"]:
+        if stretch.label == label:
+            for kind, count in stretch.unread.items():
+                out[kind] += count
+    return dict(out)
+
+
 def load_missions(paths: Sequence[Path], split: str = "none") -> list[dict[str, Any]]:
     """One entry for each mission and scene: {"scene", "build", "pair", "figures" or None, "why"}.
     `figures` is None where nothing was recorded, with the reason in `why`."""
@@ -377,8 +405,8 @@ def load_missions(paths: Sequence[Path], split: str = "none") -> list[dict[str, 
                     # scene's own record where the mission held one scene.
                     whole = len(run["plan"][mission["pair_index"] - 1]) == 1 and mission["bench"] in labels
                     if mission["scenario"] in labels or whole:
-                        entry["figures"] = mission_figures(
-                            parsed, mission["scenario"] if mission["scenario"] in labels else mission["bench"], split)
+                        label = mission["scenario"] if mission["scenario"] in labels else mission["bench"]
+                        entry["figures"], entry["unread"] = mission_figures(parsed, label, split), _unread(parsed, label)
                     elif parsed["fights"].get(mission["scenario"]) == 0:
                         entry["why"] = "records off in this scene, or a build without them"
                     else:
@@ -388,7 +416,7 @@ def load_missions(paths: Sequence[Path], split: str = "none") -> list[dict[str, 
             parsed = parse_log(path)
             for number, label in enumerate(dict.fromkeys(s.label for s in parsed["stretches"]), 1):
                 missions.append({"scene": label or "(no label)", "build": path.name, "pair": (path.name, number),
-                                 "figures": mission_figures(parsed, label, split), "why": ""})
+                                 "figures": mission_figures(parsed, label, split), "why": "", "unread": _unread(parsed, label)})
             if not parsed["stretches"]:
                 missions.append({"scene": "(no label)", "build": path.name, "pair": (path.name, 0), "figures": None,
                                  "why": "no records in the log"})
@@ -534,6 +562,13 @@ def render(missions: Sequence[dict[str, Any]]) -> str:
                         return f"{name} {mean(values):.1f}" if values else f"{name} –"
                     counts = "; old counts a mission, from the decision log: " + ", ".join(avg(n) for n in ("covReq", "covArr", "covHold", "covAband"))
                 lines.append(f"- {build}: not recorded in {len(unrecorded)} of {len(by_build[build])} mission(s) ({why}){counts}")
+            left_out: dict[str, int] = defaultdict(int)
+            for m in by_build[build]:
+                for kind, count in m.get("unread", {}).items():
+                    left_out[kind] += count
+            if left_out:
+                lines.append(f"- {build}: lines of kinds this reader does not know, left out: "
+                             + ", ".join(f"{count} {kind}" for kind, count in sorted(left_out.items())))
         if not keys:
             lines += ["- no action was recorded in this scene", ""]
             continue

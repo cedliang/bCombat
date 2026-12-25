@@ -66,7 +66,8 @@ private _scenarios = [
 	{
 		_x params ["_team", "", "", "_east", "_before", "_hit", "_turn"];
 		private _u = _team select 0;
-		private _gain = _team apply { (_before select _forEachIndex) - (_x distance2D _east) };
+		private _gain = [];
+		{ _gain pushBack ((_before select _forEachIndex) - (_x distance2D _east)) } forEach _team;
 		private _return = ([_u, "released"] call BCT_ownerLastEntry) param [4, ""];
 		[_name, _forEachIndex, [
 			["editInPhase", parseNumber _hit], ["turnSeconds", _turn toFixed 1],
