@@ -9,4 +9,5 @@ When one is taken up, the builder's own record in `docs/plans/` says what of it 
 | Proposal | By | For | State |
 | --- | --- | --- | --- |
 | [Four ways an interrupted run to cover can lose a mission's order](interrupted_run_repairs.md) | Codex, 26 December 2026 | A repair of how a direct run ends when it is interrupted. By its own summary two of the four are real command paths on master and two apply to narrower kinds of run than first reported. The leader-rule builder is sizing the same four | Filed, unread |
-| [A term for exposure in the cover score](exposure_term_codex.md) | Codex, 26 December 2026 | The next step queued on the body line: what a cover place is open to, from every enemy the squad can place and from what is not known. A second design by Gemini to the same brief is to follow, for comparison | Filed, unread |
+| [A term for exposure in the cover score](exposure_term_codex.md) | Codex, 26 December 2026 | The next step queued on the body line: what a cover place is open to, from every enemy the squad can place and from what is not known. | Filed, unread |
+| [A term for exposure in the cover score](exposure_term_gemini.md) | Gemini, 26 December 2026 | The same brief as Codex's design above, written independently, so that the builder can set the two side by side | Filed, unread |
