@@ -13,13 +13,15 @@
 //   control Left alone the handler ends the hop, and nothing is said of silence.
 //   long    Nor does a frame of two seconds in mid-run make the task end a hop whose handler is alive.
 
-private _names = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_allow_smoke_grenades", "bcombat_allow_driven_movement", "bcombat_allowed_sides"];
+private _names = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_allow_smoke_grenades", "bcombat_allow_driven_movement", "bcombat_allowed_sides", "bcombat_hop_snap_dist"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
 bcombat_allow_driven_movement = true;
 bcombat_allowed_sides = [west];
+// For "follow": the run that ends his walk begins at 11 m instead of 8, so that there is time for an order before the last 3 m.
+bcombat_hop_snap_dist = 11;
 
 // ============================================================================
 // limit
@@ -138,8 +140,10 @@ private _eh = addMissionEventHandler ["EachFrame", {
 				_rec set ["from", _u distance2D (_rec get "order")];
 				_u doMove (_rec get "order");
 			};
-			if (_when == "follow" && { !("ordered" in _rec) } && { _running } && { _left > 3.8 }) then {
+			// As soon as he runs. He needs up to a third of a second for that, and moves on by up to 1 m at a time.
+			if (_when == "follow" && { !("ordered" in _rec) } && { (_hop get "runAt") >= 0 } && { (_hop get "braking") == "" } && { _left > 4.2 }) then {
 				_rec set ["ordered", time];
+				_rec set ["given", [(time - (_hop get "start")) toFixed 2, _left toFixed 1]];
 				_u doFollow (_rec get "leader");
 				// Seen in the next frame, before he is too near.
 				_hop set ["nextCheck", 0];
@@ -195,8 +199,8 @@ private _log = { params ["_u"]; ([_u] call BCT_ownerEntries) apply { [(_x select
 	private _free = _x getOrDefault ["free", 1e6];
 	private _after = _free - ((_x getOrDefault ["lost", [0]]) select 0);
 	private _past = _x getOrDefault ["past", 99];
-	diag_log text format ["[BCOMBAT_TEST] INFO test_hop_silent_handler %1: lost=%2 free after %3 s, past the spot %4 m, longest step %5 m, hop took %6 s, result=%7 held=%9 stance=%10 log=%8", _label, _x getOrDefault ["lost", []],
-		_after toFixed 2, _past toFixed 2, (_x getOrDefault ["step", 0]) toFixed 2, (_free - (_hop getOrDefault ["start", 0])) toFixed 2, _hop getOrDefault ["result", "no hop"], _entries, _x getOrDefault ["held", []], unitPos _u];
+	diag_log text format ["[BCOMBAT_TEST] INFO test_hop_silent_handler %1: lost=%2 free after %3 s, past the spot %4 m, longest step %5 m, hop took %6 s, result=%7 held=%9 stance=%10 order given=%11 log=%8", _label, _x getOrDefault ["lost", []],
+		_after toFixed 2, _past toFixed 2, (_x getOrDefault ["step", 0]) toFixed 2, (_free - (_hop getOrDefault ["start", 0])) toFixed 2, _hop getOrDefault ["result", "no hop"], _entries, _x getOrDefault ["held", []], unitPos _u, _x getOrDefault ["given", []]];
 	private _ordered = _when in ["order", "follow"];
 	if (_when != "follow") then { ["kneel" in _hop, !(_x get "crouched"), format ["%1 fixture: his gait (%2)", _label, _hop getOrDefault ["move", ""]]] call BCT_assertEqual; };
 	if (_when in ["", "long"]) then {
@@ -207,7 +211,7 @@ private _log = { params ["_u"]; ([_u] call BCT_ownerEntries) apply { [(_x select
 			private _late = _free - (_hop getOrDefault ["deadline", 0]);
 			[_late >= 1.75 && { _late < 2.75 }, format ["%1: free by the deadline (%2 s after it)", _label, _late]] call BCT_assertTrue;
 		} else {
-			["lost" in _x, format ["%1 fixture: the handler was taken away (%2)", _label, _entries]] call BCT_assertTrue;
+			["lost" in _x, format ["%1 fixture: the handler was taken away (order given %2, %3)", _label, _x getOrDefault ["given", []], _entries]] call BCT_assertTrue;
 			[_after > 0.9 && { _after < 1.5 }, format ["%1: free a second after the loss (%2 s)", _label, _after]] call BCT_assertTrue;
 			[_past < 4, format ["%1: how far past the spot he came (%2 m)", _label, _past]] call BCT_assertTrue;
 		};
