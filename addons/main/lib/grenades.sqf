@@ -47,7 +47,14 @@ bcombat_fnc_throw_envelope = {
 		if (_fn == 0) then {
 			if (!(terrainIntersectASL [_p1, _pm]) && { !(terrainIntersectASL [_p2, _pm]) }) then {
 				if (!(lineIntersects [_p1, _pm, _unit, _enemy]) && { !(lineIntersects [_p2, _pm, _unit, _enemy]) }) then {
-					_ret = true;
+					// The lines above leave from the eye at 45 degrees. The grenade flies on an arc that starts lower: the hand
+					// throws along a line up to 0.37 m under the eye of a standing or kneeling man, and the grenade falls away
+					// from it. A wall whose top lies between sends it back at him, so ask the first four metres again there.
+					private _drop = [0.45, 0] select (stance _unit == "PRONE");
+					private _ahead = 4 min (_distance / 2);
+					private _low = _p1 vectorAdd ((_p1 vectorFromTo [_p2 select 0, _p2 select 1, _p1 select 2]) vectorMultiply _ahead);
+					_low set [2, (_p1 select 2) - _drop + _ahead - _ahead ^ 2 / _distance];
+					_ret = !(lineIntersects [_p1 vectorAdd [0, 0, -_drop / 4], _low, _unit, _enemy]);
 				};
 			};
 		};
