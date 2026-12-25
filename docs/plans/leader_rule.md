@@ -390,6 +390,19 @@ The same kind of reading, of the repairs of the second review only. It confirms 
 - **How E8 is staged:** a wrapper holds the task back until the run is over, and his `MOVE` is put into the list of attack commands. Neither can be had for a chosen moment in play. The case holds that no move, stop or lock of bCombat follows, that claim, speed and stance are gone and that he goes where he was told.
 @@EARLY@@
 
+### Do the leaders pay for it?
+
+**The question came from two fight comparisons,** `5f01b72e` and `f46e5abc`, 80 missions a side together: a little more ground for the attackers, a few more defenders dead. Looked into by side, one thing stood out. *It was found by looking and not named beforehand.*
+
+A squad leader is on his way to cover, and a follower of his decides to go to cover too. The leader was dead within 30 s:
+
+| | Master | With the rule loosened | Difference, 95% by mission |
+| --- | ---: | ---: | --- |
+| Defenders | 0.285 of 214 | 0.431 of 216 | **+0.146 [+0.066, +0.222]** |
+| Attackers | 0.052 of 329 | 0.030 of 332 | −0.022 [−0.054, +0.007] |
+
+**Before the test of it.** *Written and committed before the end of the run that decides.* A third set of fights is running, master `0c51ad89` against `bbc1b65c`, the four scenes at 30 frames a second, 32 missions a side. The first line of the table is counted there in the same way, by the same script. It is confirmed if its interval lies wholly above zero in the new set alone. It is refuted if the difference is zero or below. Otherwise it stays open and all three sets are given together.
+
 @@SIZE@@
 
 ## What the branch changes under `tools/`
