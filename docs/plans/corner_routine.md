@@ -649,6 +649,32 @@ Two reviews of `48fc9655`, both by reading only, 26 December 2026. Each claim wa
 2. *Should a target order that comes in the middle of a blind look end it?* My view: no. An order of the squad's leader and one of a mission look the same.
 3. *Two gaps in master's own code:* `lean_exit` plays an animation on a captive or a carried man, and `lean_guard` waits for the next maintenance after a change of machine, up to three seconds. Both are small, and neither is this branch's.
 
+### After a third outside review
+
+A third review, of `07332b27`, 26 December 2026: 18 findings, by reading. Each was looked up or run. "Before" is a run of the reviewer's probes or of the new tests on the mod of `db28172f`, the branch without these repairs. The repairs are three commits: one to master's own lean and brake, one to the routine and the step, one for the [look on a report](#a-look-on-a-squad-mates-report).
+
+*The table of the findings follows here with the results of the runs.*
+
+### A look on a squad mate's report
+
+**Decided by the maintainer, 26 December 2026.** A squad mate's report permits the look. The target order (`doWatch` and `doTarget`) waits until the soldier has seen the enemy himself within the last second. A clear line to where the enemy really stands is not enough. Its cost is to be measured, and the rule looked at again if that is large. The fallback then is the old order with the allowance cut from 8 m to the 2 m of master's own opening.
+
+**Written before the fights.** Two comparisons, 24 against 24, 60 frames a second, launch order randomized.
+
+*The rule's cost:* `322dfa8d`, the branch without the rule, against the branch, both dev switches on, action records on, 20 pairs on broken ground and 8 in the village. Read by `tools/voluntary_looks.py`, looks on a report only, split at 50 m. The cost is large, and goes to the maintainer with the fallback, if any of these holds:
+
+| Measure, looks on a report | Large is |
+| --- | --- |
+| Share of them in which he fires | Lower by a third or more of what it was |
+| Rounds a look | Lower by a third or more, with a 95% interval by whole fights that leaves out zero |
+| Up to the first round | A median 3 s later or more |
+| Hits taken in the 10 s after a look without a target order | More than after such looks without the rule by an interval that leaves out zero |
+| Whole fight on broken ground: attackers and defenders alive, sustained stops | A difference beyond 0.087, 0.045 and 0.020 |
+
+*The shipped mod:* master `509d3c17` against the branch with its repairs, shipped settings, **no action records on either side**. The third review found that both earlier comparisons had them on and so never ran the mod as it ships. 20 pairs on broken ground, 10 each in `close_free` and `close_attack`. Harm is a script error, or a difference beyond the floor of one build against itself: broken ground sustained stops 0.020, ground gained 14 m, attackers alive 0.087, defenders alive 0.045; the close scenes stops 0.049 and 0.041, ground 7.5 and 9.5 m, focal side alive 0.16 and 0.15. Runs to cover are not counted here, since the records count them.
+
+
+
 ## Next action
 
 The coordinator reviews the branch and the maintainer watches it. What came next is built on it: [corners against the other enemies he knows of](corner_known_enemies.md), offered through the blind hold's comparison.
