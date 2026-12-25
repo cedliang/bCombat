@@ -490,7 +490,8 @@ class Request:
         self.file = self.place = None
 
     def entry(self, now):
-        return {**self.gate.about(), "arrived": self.gate.arrived, "asked": self.asked, "seen": now, "need": self.need,
+        # Keep the same sort key across checkouts. Each group joins when it asks.
+        return {**self.gate.about(), "arrived": self.asked, "asked": self.asked, "seen": now, "need": self.need,
                 "kind": self.kind, "why": self.why, "detail": self.detail, "alone": self.alone,
                 "place": self.place is not None}
 
@@ -613,7 +614,6 @@ class Admission:
         # latest when one of them ends.
         self.background = os.environ.get("BCOMBAT_ARMA_BACKGROUND") == "1"
         self.hold = os.environ.get("BCOMBAT_ARMA_HOLD", "")
-        self.arrived = self.machine.now()
 
     # Asking and giving back ---------------------------------------------------------------------------------------------
 
@@ -781,7 +781,7 @@ class Admission:
     def in_order(entries, tickets):
         """The line. First whoever already keeps older checkouts out, so that it cannot be passed again. Then sessions in
         turn: the next place goes to the one with the fewest server processes, and among equals to the one that has
-        waited longest since it last got a place. Within a session the run that came first goes first. Background runs come
+        the oldest pending request. Within a session each new group joins at the back. Background runs come
         after everyone else, in turn among themselves, and what they hold does not count against their session."""
         line = sorted((e for e in entries if e.get("place")), key=lambda e: e.get("asked", 0))
         for later in (False, True):
