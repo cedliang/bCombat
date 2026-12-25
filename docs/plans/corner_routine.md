@@ -757,6 +757,8 @@ The third review argues for a narrower exception: keep the assignments that stoo
 
 On the branch with master `1f41653c` merged in: `hemtt check` and build clean, the self-test passes, the full suite with a headless client passes 134 of 134 with no script error. The touched tests, repeated: 9 of 10 without a client, 10 of 10 with one. The one failure was in the crowd case of `test_corner_handover`, where the crowd was in place before every soldier had knelt. It now comes after. With that change the touched tests pass 20 of 20 without a client, and the corner and stride tests 10 of 10 with one. The full suite was not run again for that change to one test.
 
+*After the [brake](#a-brake-that-was-given-up) and the step were put right:* check, build and self-test clean, the full suite with a headless client 134 of 134 with no script error. Ten times each, all 10 of 10: `test_c3_hop_guards`, `test_framework_guards` and this line's tests of the step, the corner and the lean without a client, and `test_hc_framework_guards`, `test_framework_guards`, `test_c3_hop_guards`, `test_hc_corner` and `test_step_limits` with one. F11 and the new L6 fail 3 of 3 on the revision before.
+
 Still open after this pass:
 
 - What the maintainer makes of the cost of the own-sight rule.

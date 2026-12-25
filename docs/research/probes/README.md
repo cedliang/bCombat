@@ -39,6 +39,8 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Full-suite reliability](suite_reliability/README.md): engine probes, archive reader and shard replay
 - [When Arma looks again](sight_retest/README.md): the clock behind a soldier's sight beyond 50 m
 - [Two arms within one fight](corner_routine/README.md) for the corner routine
+- [A target he has not seen himself](report_target/README.md): whether `doTarget` makes a soldier fire at an enemy only his squad has seen
+- [Who ends the stride of a soldier who is taken twice](brake_release/README.md): claimed in mid-run, then attached or under a remote-control module, and let go
 - [Orders carried out late](order_delay/README.md): an order to a firing soldier, and a walk that does not start
 - [Finished orders and the fire pause](finished_order/README.md): in 24 against 24, how often an order already carried out costs a soldier in cover his pause to fire
 - [Runs to cover that are called off](called_off/README.md): readers for logs already held, no game process
