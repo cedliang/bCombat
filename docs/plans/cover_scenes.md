@@ -1,6 +1,6 @@
 # Scenes with cover close together
 
-[Work plan, stream C](../workpad/workplan.md#c-what-the-features-need) · **Built 25 December 2026, all four parts. To be merged.** · Base `9b2ac597` · Work `claude/cover_scenes`
+[Work plan, stream C](../workpad/workplan.md#c-what-the-features-need) · **Built 25 December 2026, all four parts. Merged 26 December 2026 with the repaired village.** · Base `9b2ac597` · Work `claude/cover_scenes`
 
 ## Decision and scope
 
@@ -133,7 +133,7 @@ The coordinator's answers of 25 December. The second is a choice made for the ma
 
 - **Initiative in lulls is what steps along cover to a firing angle today.** Without it nobody in YELLOW hits from a corner, and the row he can fire over is as before. That is the known difference and its control.
 - **The lean cannot show here.** It reaches 0.2 to 0.45 m inside the edge (`bench_lean`). He holds 0.9 to 1.5 m inside by the mean, and at the block and the wall 5 of 285 holds were within 0.45 m. The research's gain of 1 to 6 of 12 came from a soldier the scene had put inside that reach.
-- **The floor.** The shipped columns are one build, and so is dev body here, where nobody is wounded: 9 to 15 lanes at the block, 2 to 4 at the wall. With three repeats a side, a change under about seven lanes of 24 at the block is not a finding. The wall has the most room.
+- **The floor.** The shipped columns are one build, and so is dev body here, where nobody is wounded: 9 to 15 lanes at the block, 2 to 4 at the wall. With three repeats a side, a change under about nine lanes of 24 at the block is not a finding: the lanes of one mission move together, and in the review two copies of one build differed by seven lanes or more 15% of the time. The wall has the most room.
 - **What today's mod does at a corner:** he holds after 6 to 7 s, nothing of him shows 85 to 90% of the time, and he fires 2 to 7 rounds in the rest of the minute.
 - **Going round a corner:** the enemy fires 0.5 to 0.9 s after he comes into view. Of 24 told soldiers 5 to 11 fire back within ten seconds, of those not told at most one. Nobody comes within 5 m of the waypoint in the minute, so `arrived` says nothing here yet.
 
@@ -231,7 +231,7 @@ The run with the direct run off and that of 20 pairs stood on slightly other gro
   - Of 45 measures at each rate no behaviour moved the same way at both beyond its interval. The two sets were run hours apart, not side by side.
   - **Hardly anybody goes into these houses.** Attackers spent under 0.2% of their living time within the footprint of the eight, defenders 5 to 6%, before and after. So the shelf's village figures did not rest on the fault, and the scene still asks little about houses.
   - The floors of the repaired scene, half-widths over twenty pairs at 60 and 30: sustained stops 0.015 and 0.02, stride 2.2 and 2.1 m, ground gained 9.5 and 11 m, lagging 0.035 and 0.04.
-- **The digest of the benchmark mission changes with this branch.** Runs from before and after do not pool. Rerun the control on the shelf after the last of these scenes is merged.
+- **The digest of the benchmark mission changes with this branch.** Runs from before and after do not pool. The control on the shelf is rerun after the merge ([shelf control](../workpad/shelf_control.md)).
 
 ### Checks on the final state
 
