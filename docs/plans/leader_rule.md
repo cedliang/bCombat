@@ -418,6 +418,16 @@ A squad leader is on his way to cover, and a follower of his decides to go to co
 - **No cause was found.** Looked at in the first two sets: at the start of the leader's move the groups are alike in distance, stance, wounds and men alive. The extra deaths begin early (dead after 5 s 0.075 and 0.130, after 10 s 0.145 and 0.236). A defending leader also reaches his cover less often, 0.64 instead of 0.71, and after 6.9 instead of 5.9 s. His men fire as much as before. *A guess, not tested:* on master the follower who still walks and stands about draws fire that now falls on the leader.
 - **What would settle it:** the same count in a fresh set, at least twice as large as the third. *For the maintainer to weigh:* if it is real, about 10 to 13 more of 100 defending leaders die whose follower ran behind them. A narrow remedy would be to keep the old rule for a squad that stands in contact. Not built, not tried.
 
+#### The deciding set
+
+*Written and committed before its first mission.* Master `ec034d05` against `0d7d5ec2`, the four scenes at 30 frames a second, 96 missions a side, run once and counted once at its end, by the same script. The same rule for this set alone: confirmed if the defenders' interval lies wholly above zero, refuted if the difference is zero or below, otherwise open.
+
+**What the answer will mean for the default, as a recommendation.** *Refuted:* the rule stays loosened. *Open:* the repairs are merged and the rule goes back to the walk, unless the upper end of the interval is below +0.10. A possible loss of leaders then weighs more than a gain that no whole fight has shown. *Confirmed:* the same, and a narrower rule would be a piece of work of its own.
+
+**In the same data, the guess about the cause.** Hits on the leader and on his follower in the first 10 s after the leader starts, with the shots aimed at each and the near misses beside them. The guess is borne out if defending leaders are hit more and their followers less, both intervals without zero. The records hold a man's hits in full, but at most one near miss in 2 s and one burst of a shooter in 1.2 s.
+
+*Running.*
+
 ### Does the fight shift toward the attackers?
 
 **Not in all fights together.** The two comparisons suggest it, the third set and this branch's earlier fights point the other way.
