@@ -57,9 +57,9 @@
     "test_combat_order",
     "test_halt_cover_rules",
     "test_fire_pause",
-    "test_fire_pause_ownership",
     "test_frame_watch",
-    "test_leaderless_cover"
+    "test_leaderless_cover",
+    "test_cover_lock"
    ]
   },
   {
@@ -120,7 +120,7 @@
     "test_hearing_evidence",
     "test_combat_stress",
     "test_halt_cover_leader",
-    "test_cover_lock",
+    "test_fire_pause_ownership",
     "test_hc_long_strides"
    ]
   },

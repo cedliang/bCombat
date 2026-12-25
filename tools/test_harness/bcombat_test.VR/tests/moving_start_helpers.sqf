@@ -33,47 +33,72 @@ BCT_msRun = {
 	_u forceSpeed _cap;
 	if (_stance != "AUTO") then { _u setUnitPos _stance; };
 	if ((BCT_msGaits get (_u getVariable "BCT_msGait")) select 5 > 0) then { (_g addWaypoint [(getPosATL _u) vectorAdd [0, 700, 0], 0]) setWaypointType "MOVE"; };
+	_u setVariable ["BCT_msWeave", [time + 6]];
 	_u setVariable ["BCT_msFrom", getPosATL _u];
 	_u setVariable ["BCT_msSteady", [time, 999]];
 };
 
 // True once he has run at his gait's pace for a second, 6 m from where he began, with his body along a steady course.
 // Arma lets a soldier with a cap of 4 m/s sprint now and then. _anyPace is for a test that does not care.
+// Now and then a runner weaves, 15 degrees to either side of his way, and Arma can keep that up for over 20 s. A slower
+// step ends it, turning him straight does not: whoever has not been steady for six seconds walks for a second and a half.
 BCT_msSteady = {
 	params ["_u", ["_anyPace", false]];
 	(BCT_msGaits get (_u getVariable "BCT_msGait")) params ["", "", "", "", "_lo", "_hi"];
 	if (_hi == 0) exitWith { [_u] call BCT_msStands };
 	if (_anyPace) then { _lo = 2.5; _hi = 6; };
+	// When he is to be slowed down, or how long he walks and the speed cap he had.
+	(_u getVariable "BCT_msWeave") params ["_until", "_cap"];
+	if (!isNil "_cap") exitWith {
+		if (time > _until) then { _u forceSpeed _cap; _u setVariable ["BCT_msWeave", [time + 6]]; };
+		_u setVariable ["BCT_msSteady", [time, 999]];
+		false
+	};
 	(_u getVariable "BCT_msSteady") params ["_since", "_course"];
 	private _speed = vectorMagnitude velocity _u;
 	private _now = [0, 0, 0] getDir velocity _u;
 	private _off = [3, 10] select _anyPace;
 	if (_speed < _lo || { _speed > _hi } || { cos (_now - getDir _u) < cos 8 } || { cos (_now - _course) < cos _off }) exitWith {
 		_u setVariable ["BCT_msSteady", [time, _now]];
+		if (time > _until) then {
+			_u setVariable ["BCT_msWeave", [time + 1.5, getForcedSpeed _u]];
+			_u forceSpeed 1.5;
+		};
 		false
 	};
-	time - _since >= 1 && { _u distance2D (_u getVariable "BCT_msFrom") > 6 }
+	if (time - _since < 1 || { _u distance2D (_u getVariable "BCT_msFrom") <= 6 }) exitWith { false };
+	_u setVariable ["BCT_msWeave", [time + 6]];
+	true
 };
 
 // The same for one who stands. A soldier who is aware, but not in combat, goes into an idle animation as soon as he
-// stands with his rifle up, so the other two are put out of it by hand.
+// stands with his rifle up, so the other two are put out of it by hand: for the first time after a second, from then on in
+// the frame he goes into it. Arma puts him into it on a beat of 0.2 s of his own, so he then stands ready for one whole
+// beat. Put out of it at any fixed interval he stands ready for what is left of the beat, and at 900 frames a second that
+// is the same few hundredths of a second every time.
 BCT_msStands = {
 	params ["_u"];
 	private _anim = toLowerANSI animationState _u;
 	private _gait = _u getVariable "BCT_msGait";
 	private _idle = _anim find "aidlperc" == 0;
-	(_u getVariable "BCT_msSteady") params ["_since"];
+	(_u getVariable "BCT_msSteady") params ["_since", "_mark"];
 	if (_gait == "idle") exitWith {
 		if (!_idle) then { _u setVariable ["BCT_msSteady", [time, 0]]; };
 		_idle && { time - _since > 1 }
 	};
 	if (_gait == "kneel" && { _anim find "amovpercmstpsraswrfldnon_amovpknl" == 0 }) exitWith { true };
-	if (_idle && { time - _since > 1 }) then {
+	// The mark is 0 once he has been put out of it (see BCT_msRun).
+	if (_idle && { _mark == 0 || { time - _since > 1 } }) then {
 		_u switchMove "AmovPercMstpSrasWrflDnon";
 		_u setVariable ["BCT_msSteady", [time, 0]];
 	};
 	if (_anim != "amovpercmstpsraswrfldnon" || { time - _since <= 0.1 }) exitWith { false };
-	if (_gait == "kneel") then { _u setUnitPosWeak "MIDDLE"; _u playMoveNow "AmovPknlMstpSrasWrflDnon"; };
+	// He goes down even if Arma puts him into the idle animation first, which takes him a second longer. Leave him to it.
+	if (_gait == "kneel") then {
+		_u setUnitPosWeak "MIDDLE";
+		_u playMoveNow "AmovPknlMstpSrasWrflDnon";
+		_u setVariable ["BCT_msSteady", [time + 3, 1]];
+	};
 	_gait == "stand"
 };
 
@@ -152,6 +177,8 @@ BCT_msAskCover = {
 // Runs a batch side by side: each soldier is asked once he is steady and followed for _seconds after it. "before" is done to
 // him in the frame of the request, ahead of it. "act" is done to
 // him 0.2 s after the start of his hop, or after its first stride where "actFrom" is "runAt".
+// Returns the records of those who were given their cover. Whoever was not is one failure here, and has no "goal": there
+// is nothing more to ask about him.
 BCT_msRunBatch = {
 	params ["_recs", "_seconds"];
 	{ [_x get "unit"] call BCT_msRun; _x set ["phase", 0]; _x set ["born", time]; } forEach _recs;
@@ -186,6 +213,9 @@ BCT_msRunBatch = {
 	}];
 	[{ (_recs findIf { (_x get "phase") < 2 }) < 0 }, 45, 0.1] call BCT_waitUntil;
 	removeMissionEventHandler ["EachFrame", _eh];
-	{ [("asked" in _x) && { _x get "accepted" }, format ["%1: a steady run and an accepted cover move (asked=%2 accepted=%3 speed=%4 anim=%5 body=%6 course=%7 steady=%8)", _x get "label", "asked" in _x, _x getOrDefault ["accepted", false],
-		vectorMagnitude velocity (_x get "unit"), animationState (_x get "unit"), getDir (_x get "unit"), [0, 0, 0] getDir velocity (_x get "unit"), (_x get "unit") getVariable "BCT_msSteady"]] call BCT_assertTrue; } forEach _recs;
+	private _given = _recs select { _x getOrDefault ["accepted", false] };
+	{ [format ["%1: %2 (speed=%3 anim=%4 body=%5 course=%6 steady=%7)", _x get "label",
+		["not prepared, he never stood or ran as asked and was given no cover", "the cover move was refused"] select ("asked" in _x),
+		vectorMagnitude velocity (_x get "unit"), animationState (_x get "unit"), getDir (_x get "unit"), [0, 0, 0] getDir velocity (_x get "unit"), (_x get "unit") getVariable "BCT_msSteady"]] call BCT_fail; } forEach (_recs select { !(_x getOrDefault ["accepted", false]) });
+	_given
 };
