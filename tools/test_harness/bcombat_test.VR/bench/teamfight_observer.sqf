@@ -16,7 +16,8 @@
 // 2: BTF_LEAD, and searches timed only on request.
 // 3: action records on in the mod where it has them, BTF_ACTEFF, the netId at the end of a BTF_ROSTER entry and the
 // records' level at the end of BTF_META.
-BTF_observerVersion = 3;
+// 4: BTF_ACTEFF counts his enemies. Up to 3 it counted the soldiers of his own side, and readers leave it out.
+BTF_observerVersion = 4;
 
 BTF_round1 = { (round ((_this) * 10)) / 10 };
 BTF_round2 = { (round ((_this) * 100)) / 100 };
@@ -123,7 +124,7 @@ BTF_torsoScreen = {
 BTF_actTruth = {
 	params ["_u"];
 	if (!alive _u) exitWith { [-1, -1] };
-	private _knowers = (BTF_actSides select ([1, 0] select (_u getVariable ["BTF_isAtk", false]))) select { alive _x && { _x knowsAbout _u > 0 } };
+	private _knowers = (BTF_actSides select ([0, 1] select (_u getVariable ["BTF_isAtk", false]))) select { alive _x && { _x knowsAbout _u > 0 } };
 	[count _knowers, { ([_u, _x] call BTF_torsoScreen) < 2 } count _knowers]
 };
 

@@ -193,7 +193,7 @@ The first interval of the table misses zero by chance: with some 15 measures one
 
 The run with the direct run off and that of 20 pairs stood on slightly other ground: every other house was `Land_i_House_Small_01_V1_F`, which can hardly be entered there. It was exchanged for `Land_i_House_Small_02_V1_F` before anybody used the scenes, and the 10 pairs are on the ground as it is now. Levels and spread are the same within chance.
 
-**What is there to be changed.** In the fight without an order the mod makes about 80 to 110 runs to cover for incoming fire a mission. Three in four arrive, after 4.5 s by the median, and on arrival 54 to 58% of the enemies who know the soldier cannot see him. "Effective, observed" is nearly zero in these fights as in the standard ones, so do not judge by it.
+**What is there to be changed.** In the fight without an order the mod makes about 80 to 110 runs to cover for incoming fire a mission. Three in four arrive, after 4.5 s by the median, and on arrival 54 to 58% of the enemies who know the soldier cannot see him. "Effective, observed" is nearly zero in these fights as in the standard ones, so do not judge by it. *Corrected 26 December 2026: both of these figures counted the soldier's own side, a fault of the observer up to its version 3. They say nothing of his enemies. The first fight with the observer mended gave 34 of 42 arrivals effective as observed and 95% of the enemies who know him unable to see him.*
 
 ### Part 4: doorway lanes
 
