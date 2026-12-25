@@ -35,3 +35,31 @@ Seconds from standing to his first round, least to most:
 - `doWatch` at the place is no substitute. At 150 m it was the slowest.
 
 Not asked: how much of this is the target and how much the look at the man himself, since `doWatch` at an enemy names him as well. The soldiers are ordinary riflemen at the harness's skill, on open VR ground.
+
+# The same with bCombat's own look
+
+`look_gate.sqf`: a holder behind the barrier looks over it on his squad mate's report, dev feature Cover on. When does the enemy become his target? *Line* is the rule until 26 December 2026: a clear line to where the enemy really is, up to 8 m from the place reported. *2 m* is the same with the allowance of master's own opening. *Own sight* is the rule since: a sight time of his own not over 1 s old.
+
+```bash
+python3 docs/research/probes/holds_and_places/run.py docs/research/probes/report_target/look_gate.sqf 4 --ref HEAD --timeout 420 --out <folder>
+python3 docs/research/probes/holds_and_places/run.py docs/research/probes/report_target/look_gate.sqf 2 --set "HP_ranges=[100,150];" --ref HEAD --timeout 420 --out <folder>
+```
+
+Engine 2.22.154089, 26 December 2026. 16 looks a case at 35 and 75 m, 8 at 100 and 150 m. Seconds from the choice, median.
+
+| Metres | Enemy | First round: line | 2 m | own sight | Rounds in 20 s: line | 2 m | own sight |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 35 | still | 2.2 | 2.5 | 1.6 | 34 | 34 | 38 |
+| 35 | walks | 1.3 | 1.2 | 1.2 | 40 | 42 | 43 |
+| 75 | still | 15.6, 13 of 16 | 14.2, 11 of 16 | 11.5 | 7 | 7 | 16 |
+| 75 | walks | 2.1 | 2.2 | 1.6 | 26 | 26 | 28 |
+| 100 | still | 4.8 | 5.8 | 6.8 | 20 | 21 | 21 |
+| 100 | walks | 2.5 | 2.3 | 2.1 | 20 | 20 | 20 |
+| 150 | still | 4.0 | 3.5 | 5.2 | 14 | 14 | 13 |
+| 150 | walks | 2.3 | 1.8 | 2.7 | 15 | 14 | 13 |
+
+- **Waiting for his own sight costs up to 2 s at 100 m and beyond and nothing nearer.**
+- **At 75 m against a man who stands still it is better.** The six seconds he has to fire used to run from the clear line and were over before he had seen anybody: he came down after 7 s, and Arma shows him the man after 11.
+- The first version of the rule asked for the flag "he knows the man" as well. It comes about 1.5 s after the sight time, by when he could have fired, and cost him 1.0 to 1.4 s at 35 m. The rule reads the sight time alone.
+
+The enemy is unarmed, and nobody shoots at the holder.

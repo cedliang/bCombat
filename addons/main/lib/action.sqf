@@ -384,7 +384,8 @@ bcombat_fnc_action_effect = {
 // heard shot sets as well. "drift" is how far the enemy stood from the place he looked at when he was given him as a target.
 bcombat_fnc_action_look = {
 	params ["_unit", "_state"];
-	private _record = createHashMapFromArray [["from", time], ["enemy", _state get "enemy"], ["point", (_state get "opening") param [2, []]], ["rounds", 0], ["hits", 0]];
+	(_state get "opening") params ["", "", "_point", ["_trigger", ""], ["_report", -1]];
+	private _record = createHashMapFromArray [["from", time], ["enemy", _state get "enemy"], ["point", _point], ["trigger", _trigger], ["report", _report], ["rounds", 0], ["hits", 0]];
 	_record set ["distance", _unit distance2D (_record get "point")];
 	_state set ["lookRecord", _record];
 	_unit setVariable ["bcombat_look_record", _record];
@@ -407,12 +408,14 @@ bcombat_fnc_action_look_note = {
 	private _record = _state get "lookRecord";
 	if (_what in _record) exitWith {};
 	_record set [_what, time - (_record get "from")];
-	if (_what == "order") then { _record set ["drift", (_state get "enemy") distance2D ((_state get "opening") param [2, [0, 0, 0]])]; };
+	if (_what == "order") then { _record set ["drift", (_record get "enemy") distance2D (_record get "point")]; };
 };
 
 bcombat_fnc_action_look_watch = {
 	params ["_unit", "_state"];
 	private _record = _state get "lookRecord";
+	// The task drops the opening once he fires, and the place moves with what he knows until then.
+	if ("opening" in _state) then { _record set ["point", (_state get "opening") select 2]; };
 	private _seen = ((_unit targetKnowledge (_record get "enemy")) select 2) - (_record get "from");
 	if (_seen > 0 && { !("seen" in _record) }) then { _record set ["seen", _seen]; };
 };
@@ -423,7 +426,7 @@ bcombat_fnc_action_look_end = {
 	private _record = _state deleteAt "lookRecord";
 	private _look = _state get "look";
 	private _after = [3, 4] apply { ["na", (_look select _x) - (_look select 2)] select ((_look select _x) >= 0) };
-	private _line = ["PEEK", clientOwner, time, _unit, (_state getOrDefault ["opening", []]) param [3, ""], (_state getOrDefault ["opening", []]) param [4, -1], (_state get "look") select 0,
+	private _line = ["PEEK", clientOwner, time, _unit, _record get "trigger", _record get "report", _look select 0,
 		_record get "distance", time - (_record get "from"),
 		[_after select 0, _after select 1, _record getOrDefault ["line", "na"], _record getOrDefault ["seen", "na"], _record getOrDefault ["order", "na"], _record getOrDefault ["round", "na"]],
 		_record get "rounds", _record getOrDefault ["drift", "na"], _why];
