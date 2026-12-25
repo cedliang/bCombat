@@ -174,6 +174,8 @@ A second, smaller one: when `hop_start` checks a stale route again it drops the 
   - *The mend:* it waits until the order is planned, which is what "the Move still stands" meant. 40 of 40 passed.
   - *In play* it is a pause of 0.1 s for a man who is ordered away and engages within the same 20 ms. Left as it is.
 
+- **`test_leaderless_motion`: one wait added.** It failed in both full suites of `8c73fabb`, always with "the hold is noted with a STOP". Repeated with three neighbours it failed in 4 of 40 on that revision and in 4 of 40 on master `982c8bca`, so it is *an unsteady test of master*. The man stops 3.5 to 4.9 s after he was asked (12 timed runs on master), and the test could read his log after 3 s. It now waits for the entry. 40 of 40 passed.
+
 ## Not confirmed
 
 - All engine facts above are from VR on 2.22. No terrain and no real mission was tried.
@@ -184,4 +186,15 @@ A second, smaller one: when `hop_start` checks a stale route again it drops the 
 
 ## Checks
 
-*To be filled in.*
+The code under `addons/` is the same from `a86cdf2b` on. Later commits change tests and documents.
+
+| Check | Revision | Result |
+| --- | --- | --- |
+| `hemtt check`, `hemtt build --no-bin`, self-test | `24b7223e` | Clean, passed |
+| The eight `tools/test_*.py` | `8c73fabb`, before its commit | All passed |
+| Full suite with a client | `24b7223e` | **118 of 118, no script error, `test_hc_locality` passed** |
+| The same | `a86cdf2b` | 117 of 118: `test_fire_pause_ownership`, see above |
+| The same, twice | `8c73fabb` | 117 of 118 each time: `test_leaderless_motion`, see above |
+| `test_cover_behind_leader`, `test_cover_followers`, `test_c3_hop_guards`, ten times each | `a86cdf2b` | 10 of 10 each |
+
+**One failure is not explained:** `test_initiative_guards` failed once in 40 repeats beside the mended leaderless test: under a `HOLD` waypoint the soldier fired suppressively on his own initiative. It is the only failure among 233 recorded runs of that test, 40 of them on master in the same evening. The prototype was off, and the test does not touch what the branch changes.
