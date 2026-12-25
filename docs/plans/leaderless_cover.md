@@ -311,7 +311,23 @@ The part takes its seconds from "none", where a man fires most. Each state is th
 - **Posture:** known only up to the last tenth of a second before the hold. 121 of the 213 held men were upright and 92 kneeling, against 48 and 77 without the part. It makes no difference to their fire: 0.95 and 0.89 rounds a second.
 - The two groups are not the same men. 100 of the 182 came walking, against 14 of the 101, because without the part most walkers never reach a hold. Among those who came by an ordinary hop the gap is the same, 0.96 against 1.67 (63 and 72 men). So it is without the autoriflemen, 0.90 against 1.38.
 
-*What an answer would take:* new missions with an observer that notes, several times a second from the hold on, his posture, his target and whether the line from his eye to each ambusher is free. It was not run.
+*What an answer took:* new missions with an observer, [next](#can-the-silent-men-see).
+
+### Can the silent men see
+
+**Written before the runs** (one mission in advance was read, to see that the observer works, and one more was run with it).
+
+- *Missions:* the panel's own ambush, 80 m, YELLOW, both arms as before, on the build with the [walk past the spot](arrival_of_walks.md) on. 24 missions, `--first 9800` to `9823`, half at 60 and half at 30 frames a second. If the rule below is not met, 24 more (`9824` to `9847`), then no more.
+- *Observer:* [leaderless_sight.sqf](../research/probes/moving_start/fights/leaderless_sight.sqf), five times a second for the first 10 s of every hold that begins after the first leader fell. The enemies are taken by `BIS_fnc_sideIsEnemy`.
+- *Each sample goes to the first of these that is true,* over the living enemies the man or his squad knows:
+  1. *None known.*
+  2. *No line:* nothing free from his eye to the head or chest of any of them.
+  3. *Cannot shoot over it:* free from the eye, but not from the shoulder, where bCombat measures the line of fire.
+  4. *Not seen:* a line from eye and shoulder, but his own last sight of all of those is more than a second old. Beyond 50 m Arma [looks again](../research/sight_retest.md) only after up to 20 s.
+  5. *No target:* a line, seen, and neither `assignedTarget` nor `getAttackTarget` names one of those.
+  6. *Ready:* a line, seen and a target. A silent man there is asked further: line-of-fire safety, a comrade in the line, reloading, his aim more than 10 degrees off, his posture changing.
+- *A man* belongs where he spends most of the samples of the span.
+- *Answered* if among the held men who are silent in seconds 2 to 5 the largest group stands clear of the next: the interval of the difference of their shares, over whole squads, lies above 0. The gap to the other arm counts as explained by where the men are if the shares, at the mean rates, make up at least half of it.
 
 ### With the rule that an order ends the fire pause
 
