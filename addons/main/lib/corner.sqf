@@ -25,6 +25,8 @@
 // of a face from many (docs/plans/corner_routine.md#results-and-handoff).
 //
 // It never fires for him, never aims for him, and knows of the enemy only what he does.
+//
+// Its lean does not ask bcombat_allow_lean. That setting is for the lean of a soldier who looks round his cover (lib/lean.sqf).
 
 // Script variables, no settings: the parts that a benchmark or a playtest may want to tell apart.
 if (isNil "bcombat_corner_routine") then { bcombat_corner_routine = true; };

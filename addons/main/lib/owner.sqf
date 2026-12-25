@@ -920,6 +920,12 @@ bcombat_fnc_cover_note_look = {
 	_cover set ["looks", _looks];
 };
 
+// Since when he has had no view of an enemy at this stop (lib/blind_hold.sqf). It goes with the claim of his next cover move.
+bcombat_fnc_cover_note_blind = {
+	params ["_unit", "_from"];
+	((_unit getVariable "bcombat_owner") get "cover") set ["blindFrom", _from];
+};
+
 // Count leans on this stop. Each restore leaves a sideways residual (lib/lean.sqf).
 bcombat_fnc_cover_note_lean = {
 	params ["_unit"];

@@ -376,6 +376,9 @@ bcombat_fnc_step_tick = {
 				if (_stop || { _left <= 0 } || { time - (_step get "orderAt") > 2 + 1.5 * (_plan get "dist") / _speed }) exitWith {
 					[_unit, _step, _pos] call bcombat_fnc_step_ask_stop;
 				};
+				// Somebody has come into what is left of the way: a stride goes through men. A little narrower than the look
+				// before the stride, so that nobody who was beside the way then stops him now.
+				if (_jumped && { [_unit, _pos, _mark] call bcombat_fnc_hop_man_in_lane }) exitWith { [_unit, "man in the way"] call bcombat_fnc_step_stop; };
 				// Steered right after a jump, so that Arma's drawn frames between two jumps stay smooth.
 				if (_jumped && { _left > 0.3 }) then {
 					private _diff = [(_pos getDir _mark) - (_plan get "offset"), getDir _unit] call bcombat_fnc_step_angle;

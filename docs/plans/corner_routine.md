@@ -69,6 +69,8 @@ The six choices of the research are answered for now by the coordinator on the m
 | `setUnitPosWeak "Middle"` | While seated, under bCombat's stance tag | `AUTO` at the end, if the tag is still the routine's |
 | `setUnitCombatMode` | The pulse, seated and hidden or before and during a step, at most twice a second | In the same call |
 
+**Its lean does not ask the setting for leans.** "Experimental: Native Lean" (`bcombat_allow_lean`, off by default) is for the lean of a soldier who looks round his cover. The routine leans whatever it says.
+
 **No feature of his is switched off,** so a lock found on him is always the mission's: it ends what it forbids, and it stays ([The mission's locks](#the-missions-locks)). The first build switched `FIREWEAPON` and `MOVE` off for a time, and a mission's lone lock given meanwhile went when it gave them back.
 
 **Rejected.** The routine as a task that runs as long as he is seated: it would hide the hold from the sweep that ends it, and every reaction would have to preempt it. A rewrite of the held edge walk (`bcombat_fnc_task_peek`): its rules belong to the halt posture, and it stays for places without a corner. Holding `MOVE` off for the whole time: Arma then plans nothing for him, and the way out on release was seen in the lanes. Holding his fire by unit combat mode GREEN: a script cannot tell its own GREEN from a mission's, and an explicit `doFire` outranks it.
@@ -445,7 +447,7 @@ A man under fire who decides to stay takes the highest posture his cover hides, 
 
 Then the build has to play as master does. Three things say so:
 
-- **Reading.** Every place where this branch touches a file that master has was read. The code behind it asks for its switch first, or for a record that only the switched-on code makes. Two things are left that run with the switches off, and neither decides anything: the rules for a look out of cover are now two functions with the same conditions, and a look that is over writes a line to the decision log.
+- **Reading.** Every place where this branch touches a file that master has was read. The code behind it asks for its switch first, or for a record that only the switched-on code makes. Two things are left that run with the switches off, and neither decides anything: the rules for a look out of cover are now two functions with the same conditions, and at the end of every voluntary look a line "look ended ..." goes to the decision log. *That line is not the routine's.* It came with the blind hold's work, tells how the look went, and is written with both switches off too.
 - **Tests.** The suite runs with both switches off unless a test turns one on. Master's 117 tests are all in it and pass, 116 of them unchanged. `test_settings_init` alone was changed: it counts one setting more. `test_corner_moment` M1 and `test_blind_hold` C0 hold that with the switch off there is no record, no step and no lock, and that a hold ends on his own knowledge.
 - **Fights.** 12 of master `982c8bca` and 12 of this build, 24 against 24 in the six scenes below, shipped settings (run `ab1-cda5634d098b`). Runs to cover that hold: 84.4 a fight on master and 85.2 here, singly 44 to 111 and 42 to 124. Seconds to the hold 4.4 and 4.6. No soldier was sent to a corner and none made a turn. *So few fights would not show a small difference. The reading and the tests are what counts.*
 

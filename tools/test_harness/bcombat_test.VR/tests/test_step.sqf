@@ -7,6 +7,7 @@
 //   T3: A lock or an order in the middle of a stride ends it: he stands within a second and a half, less than a metre further
 //       on. So does a mission that puts him somewhere else, plays an animation on him or sends him on by a moveTo, and the
 //       animation and the moveTo go on.
+//       So does a man who comes into the rest of his way. One who stands a step beside it does not.
 //   T4: What a mission locks in the middle of a stride stays locked: MOVE alone, and everything.
 //   T5: The caller's own stop, death and deletion in the middle of a stride. No handler is left when the last step is over.
 
@@ -44,7 +45,9 @@ private _walks = [
 private _steppers = [];
 { _steppers pushBack ([[10 * _forEachIndex, 0, 0], _x select 1] call _spawn); } forEach _walks;
 private _locked = [[0, 40, 0]] call _spawn;
-private _broken = ["PATH", "FORMATION", "order", "captive", "stop", "dead", "deleted", "pose", "MOVE", "moved", "animation", "stance", "sent"] apply { [_x, [[10 * count _all, 80, 0]] call _spawn] };
+private _broken = ["PATH", "FORMATION", "order", "captive", "stop", "dead", "deleted", "pose", "MOVE", "moved", "animation", "stance", "sent", "man", "beside"] apply { [_x, [[10 * count _all, 80, 0]] call _spawn] };
+private _walkIn = [[0, 60, 0]] call _spawn;
+private _besideHim = [[10, 60, 0]] call _spawn;
 private _other = [[1.1, 40, 0]] call _spawn;
 { [[_x, 8] call BCT_waitUnitInit, "unit init"] call BCT_assertTrue; } forEach _all;
 { [_x, _x, getPosATL _x, [], time + 300, time + 300] call BCT_fakeCoverHold; } forEach _all;
@@ -155,6 +158,9 @@ isNil {
 			case "sent": { _u moveTo (_u getRelPos [30, 0]); };
 			case "moved": { _u setPosASL ((getPosASL _u) vectorAdd [0, 12, 0]); };
 			case "animation": { _u switchMove "Acts_CivilTalking_1"; };
+			// Each at the mark, 1.6 m and more ahead: one in the way, one 0.8 m to its side.
+			case "man": { _walkIn setPosASL (((_runs select _forEachIndex) select 2) get "mark"); };
+			case "beside": { _besideHim setPosASL ((((_runs select _forEachIndex) select 2) get "mark") vectorAdd [0, 0.8, 0]); };
 		};
 	} forEach _runs;
 };
@@ -166,7 +172,7 @@ private _expected = createHashMapFromArray [
 ];
 {
 	_x params ["_case", "_u", "_step"];
-	if (_case == "FORMATION") then { continue };
+	if (_case in ["FORMATION", "man", "beside"]) then { continue };
 	private _got = _step get "result";
 	[_got in (_expected get _case), format ["T3 %1 ends the stride: '%2'", _case, _got]] call BCT_assertTrue;
 	if (_case in ["PATH", "order", "captive", "stop"]) then {
@@ -193,6 +199,17 @@ sleep 1.5;
 	// The walk is not left running on a man the mission has taken over. Captives are not walked on.
 	if (_case in ["captive", "pose"]) then {
 		[(toLowerANSI (animationState _u)) find "mwlk" < 0, format ["T3 %1: the walk is over (%2)", _case, animationState _u]] call BCT_assertTrue;
+	};
+	if (_case == "man") then {
+		private _on = (getPosASL _u) distance2D (_at select _forEachIndex);
+		private _gap = _u distance2D _walkIn;
+		diag_log text format ["[BCT_STEP] man: %1 after %2 jumps, %3 m on, %4 m before him, %5", _step get "result", _step get "jumps", _on, _gap, animationState _u];
+		[_step get "result", "man in the way", "T3 a man in the rest of his way ends the stride"] call BCT_assertEqual;
+		[_on < 1 && { _gap > 0.6 } && { ([_u] call bcombat_fnc_step_pose) == "Middle" }, format ["T3 he stands %1 m on, %2 m before the man (%3)", _on, _gap, animationState _u]] call BCT_assertTrue;
+	};
+	if (_case == "beside") then {
+		[{ (_step get "result") != "" }, 4] call BCT_waitUntil;
+		[_step get "result", "arrived", "T3 a man beside the way ends nothing"] call BCT_assertEqual;
 	};
 	if (_case == "FORMATION") then {
 		[{ (_step get "result") != "" }, 4] call BCT_waitUntil;

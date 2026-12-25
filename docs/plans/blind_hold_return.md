@@ -120,6 +120,10 @@ Answered on 25 December 2026. Those marked *maintainer* are the maintainer's, th
 | "Threat lost" after 10 s | 60 s in the hold of a halted squad |
 | The nearest known enemy | `findNearestEnemy` gives nothing for a soldier whose squad alone knows the enemy, until his own flag turns true some seconds later. The draft's "enemy his squad knows best" therefore needs a list of its own: `targetsQuery` has it |
 
+### The line "look ended"
+
+The decision log has a line for the end of every voluntary look over or round cover: `look ended`, with the seconds from the choice to the raise, the pose and the sight of the enemy, whether he fired, and why it was over (`bcombat_fnc_opening_log`). It is written whether the dev feature Cover is on or off, for the shipped look as well as for the blind one, and decides nothing.
+
 ### The trace
 
 `lib/blind_hold.sqf` writes one line for each look the mod takes at a begun hold, at level 2 of the [action records](funnel_logging.md) and never otherwise. It says how the hold ends, what he and his squad know, what his spot would show of an enemy's place by a rise and by a step to the edge, at 1.5 m and at the height of a kneeling man's eyes, and **every** rule that refuses each. The questions about the spot are the mod's own (`bcombat_fnc_cover_rises`, `bcombat_fnc_cover_find_peek_pos`), asked as if the squad's sight time were his. It gives no command, rolls no die and leaves no variable. `tools/blind_holds.py` reads it.

@@ -119,7 +119,6 @@ bcombat_fnc_blind_situation = {
 	private _hold = [_unit] call bcombat_fnc_cover_hold;
 	if ((_hold param [3, -1]) < 0 || { currentCommand _unit != "STOP" } || { !([_unit] call bcombat_fnc_cover_owns_stop) }
 		|| { !([_unit] call bcombat_fnc_cover_at_hold) }) exitWith { _none };
-	private _cover = (_unit getVariable "bcombat_owner") get "cover";
 	private _members = (units _unit) select { alive _x && { local _x } };
 	private _order = [];
 	private _enemies = [];
@@ -144,13 +143,15 @@ bcombat_fnc_blind_situation = {
 		if (_contact < 0 || { _age < _contact }) then { _contact = _age; };
 		_known pushBack _enemy;
 	} forEach _order;
-	if (_sees) exitWith { _cover set ["blindFrom", time]; _none };
+	if (_sees) exitWith { [_unit, time] call bcombat_fnc_cover_note_blind; _none };
 	// A new hold takes over how long he had been without a view when he got there.
-	if !("blindFrom" in _cover) then {
+	private _from = [_unit, "blindFrom", 1e9] call bcombat_fnc_cover_field;
+	if (_from > time) then {
 		private _last = (_known apply { [_unit, _x] call bcombat_fnc_blind_stamp_age }) call bcombat_fnc_blind_youngest;
-		_cover set ["blindFrom", time - (_last max 0)];
+		_from = time - (_last max 0);
+		[_unit, _from] call bcombat_fnc_cover_note_blind;
 	};
-	createHashMapFromArray [["seconds", time - (_cover get "blindFrom")], ["contact", _contact], ["enemies", _known], ["hold", _hold]]
+	createHashMapFromArray [["seconds", time - _from], ["contact", _contact], ["enemies", _known], ["hold", _hold]]
 };
 
 // The best look his spot offers: [score, enemy, place, pose, time of the sighting, whether he may take it now], or []. The
@@ -331,7 +332,7 @@ bcombat_fnc_blind_youngest = {
 // What his spot shows of one enemy's place, whatever the rules say: [place or [], error, view of it now, of a man who
 // kneels there, rises and leans that would show it, the same for the kneeling man, length of the step to the edge that
 // would, the same]. The questions are the mod's own, asked as if the sight time of _age seconds were his.
-bcombat_fnc_blind_offers = {
+bcombat_fnc_blind_place_shown = {
 	params ["_unit", "_enemy", "_age", "_stance"];
 	private _what = _unit targetKnowledge _enemy;
 	// As if new: his own old sight time would refuse a fresh report of his squad.
@@ -377,13 +378,13 @@ bcombat_fnc_blind_trace = {
 		_index = _gaps find (selectMin _gaps);
 	};
 	(_enemies param [_index max 0, [objNull, -1, -1]]) params ["_enemy", "_squadAge", "_listAge"];
-	([_unit, _enemy, _squadAge, _stance] call bcombat_fnc_blind_offers) params ["_at", "_error", "_view", "_viewLow", "_rises", "_risesLow", "_step", "_stepLow"];
+	([_unit, _enemy, _squadAge, _stance] call bcombat_fnc_blind_place_shown) params ["_at", "_error", "_view", "_viewLow", "_rises", "_risesLow", "_step", "_stepLow"];
 	private _bestOk = _at isNotEqualTo [];
 
 	// Of the eight his squad had contact with last, within the memory of an initiative: how many he has in view, could see
 	// by a rise, could see from the edge. In front of them the youngest sight time of all.
 	private _dated = _enemies select { _x select 1 < bcombat_initiative_memory_seconds };
-	private _shown = (_dated select [0, 8]) apply { [_unit, _x select 0, _x select 1, _stance] call bcombat_fnc_blind_offers };
+	private _shown = (_dated select [0, 8]) apply { [_unit, _x select 0, _x select 1, _stance] call bcombat_fnc_blind_place_shown };
 	private _hidden = _shown select { _x select 2 <= bcombat_visibility_threshold };
 	private _counts = [(_enemies param [0, [objNull, -1]]) select 1, count _dated, count _shown - count _hidden, { _x select 4 isNotEqualTo [] } count _hidden, { _x select 6 > 0 } count _hidden];
 
