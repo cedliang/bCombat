@@ -43,6 +43,14 @@ class PanelTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "No scenario is named"):
             run_tests.filter_scenarios(run_tests.load_bench_scenarios(["bench_first_contact"]), "=cover_80_leth")
 
+    def test_a_panel_runs_the_standard_members_unless_told(self) -> None:
+        asked = []
+        with patch.object(panel, "run_block", side_effect=lambda _folder, _number, state: asked.append(state["members"]) or {}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(panel.main(["run", "--base", ".", "--pairs", "1"]), 0)
+            self.assertEqual(panel.main(["run", "--base", ".", "--pairs", "1", "--only", "close"]), 0)
+        self.assertEqual(asked, [["fights60", "fights30", "ambush", "travel"], ["close"]])
+
     def test_rule_is_checked_before_anything_runs(self) -> None:
         self.assertEqual(panel.parse_rule("fights60/broken_ground_24v24:aSustStp:down:0.05", ["fights60"]), DOWN)
         for bad, why in (("aSustStp:down:0.05", "needs MEMBER"), ("fights60/broken_ground_24v24:aSustStp:down:0", "above 0"),

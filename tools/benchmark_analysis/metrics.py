@@ -177,6 +177,10 @@ NOTES = {
     ),
 }
 
+# The same squads and observer on closer ground.
+for _table in (UNITS, RELATED, NOTES):
+    _table["bench_close_fight"] = _table["bench_teamfight"]
+
 
 def unit(bench: str, metric: str) -> str:
     for label, names in UNITS.get(bench, {}).items():
