@@ -142,12 +142,14 @@ private _u = [_from, "run"] call BCT_msRunner;
 _cleanup pushBack _u;
 _u allowDamage false;
 _u disableAI "FSM";
-private _e = (_from vectorAdd [0, 130, 0]) call _enemyAt;
+// Out of his sight until he runs. In 3 of 100 runs he saw the enemy ahead by himself, lay down and never ran.
+private _e = (_from vectorAdd [0, -700, 0]) call _enemyAt;
 [[_u, 8] call BCT_waitUnitInit, "O1: unit init"] call BCT_assertTrue;
 (group _u) setCombatMode "BLUE";
 private _rec = createHashMapFromArray [["label", "O1"], ["unit", _u], ["bearing", 135], ["dist", 6]];
 [_u] call BCT_msRun;
 [[{ [_u, true] call BCT_msSteady && { (toLowerANSI animationState _u) find "percmtac" < 0 } }, 20, 0.02] call BCT_waitUntil, "O1: a steady run"] call BCT_assertTrue;
+_e setPosATL (_from vectorAdd [0, 130, 0]);
 (group _u) setCombatMode "YELLOW";
 (group _u) setSpeedMode "LIMITED"; // every pause is a full one, on the move as well
 _u reveal [_e, 4];

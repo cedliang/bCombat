@@ -53,6 +53,8 @@ private _lanes = [];
 	_m setRank "SERGEANT";
 	_g selectLeader _l;
 	_s setDir 180;
+	// A grenade of his would send a soldier out of his hold.
+	{ if ("grenade" in toLowerANSI _x || { "smoke" in toLowerANSI _x }) then { _s removeMagazines _x; }; } forEach magazines _s;
 	{ _s disableAI _x } forEach ["MOVE", "PATH", "TARGET", "AUTOTARGET", "FIREWEAPON"];
 	{ _x allowFleeing 0; } forEach [_u, _l, _m, _s];
 	{ _x allowDamage false; } forEach [_u, _s];
@@ -61,6 +63,8 @@ private _lanes = [];
 	{ _x disableAI "PATH" } forEach [_u, _l, _m];
 	if (_x == "O") then { (_g addWaypoint [_start vectorAdd [0, 700, 0], 0]) setWaypointType "MOVE"; };
 	_u setVariable ["LLC_nohop", _x == "D"];
+	// In COMBAT Arma led 3 in 100 of them away to the north on their 7 m, and more lay down on the way.
+	if (_x == "D") then { { _x disableAI "AUTOCOMBAT"; } forEach units _g; _g setBehaviour "AWARE"; };
 	_lanes pushBack createHashMapFromArray [["label", _x], ["u", _u], ["l", _l], ["m", _m], ["s", _s], ["g", _g], ["far", 0], ["to", 0]];
 } forEach ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O"];
 { [[_x get "u"] call BCT_waitUnitInit, format ["%1: unit init", _x get "label"]] call BCT_assertTrue; } forEach _lanes;
@@ -85,19 +89,23 @@ isNil {
 		private _u = _x get "u";
 		private _label = _x get "label";
 		if (_label != "C") then { _u enableAI "PATH"; };
-		if (_label == "D") then { _u forceSpeed 1.5; };
+		// Fast enough for the ten seconds he has, of which Arma can let six pass before his first step.
+		if (_label == "D") then { _u forceSpeed 3; };
 		_x set ["from", getPosATL _u];
 		[_x, (getPosATL _u) vectorAdd [[9, 7] select (_label == "D"), 0, 0]] call LLC_ask;
 	} forEach _lanes;
 };
-sleep 1.5;
-{ if ((_x get "label") == "D") then { (_x get "l") setDamage 1; }; } forEach _lanes;
-
+private _story = { params ["_u"]; ([_u] call BCT_ownerEntries) apply { [(_x select 0) toFixed 1] + (_x select [2, 4]) } };
 private _lane = { params ["_label"]; _lanes select (_lanes findIf { (_x get "label") == _label }) };
 private _walkers = _lanes select { (_x get "label") != "C" };
 [{
 	{
 		private _u = _x get "u";
+		// An order that Arma has not begun is lost with the leader, and half the time a soldier takes more than a second to begin.
+		if ((_x get "label") == "D" && { alive (_x get "l") } && { _u distance2D (_x get "goal") < ((_x get "from") distance2D (_x get "goal")) - 1 }) then {
+			(_x get "l") setDamage 1;
+			_x set ["fell", _u distance2D (_x get "goal")];
+		};
 		if (isNil { _x get "at" } && { _u distance2D (_x get "goal") < 2 } && { !([_u] call bcombat_fnc_cover_moving) }) then {
 			_x set ["at", getPosATL _u];
 			_x set ["there", time];
@@ -108,10 +116,11 @@ private _walkers = _lanes select { (_x get "label") != "C" };
 	_walkers findIf { isNil { _x get "seen" } } < 0
 }, 12, 0.05] call BCT_waitUntil;
 {
-	[!isNil { _x get "at" }, format ["%1: he should reach the cover (%2 m off)", _x get "label", ((_x get "u") distance2D (_x get "goal")) toFixed 1]] call BCT_assertTrue;
+	[!isNil { _x get "at" }, format ["%1: he should reach the cover (%2 m off, %3)", _x get "label", ((_x get "u") distance2D (_x get "goal")) toFixed 1, [_x get "u"] call _story]] call BCT_assertTrue;
 	if (isNil { _x get "at" }) then { _x set ["at", getPosATL (_x get "u")]; };
 } forEach _walkers;
 diag_log format ["[BCOMBAT_TEST] INFO test_leaderless_cover: cap and command in the hold %1", _walkers apply { [_x get "label", _x getOrDefault ["seen", []]] }];
+[(("D" call _lane) getOrDefault ["fell", 0]) > 2.5, format ["D: fixture, the leader falls while he is on his way (%1 m left)", ("D" call _lane) getOrDefault ["fell", 0]]] call BCT_assertTrue;
 [("N" call _lane) getOrDefault ["seen", []], [-1, "STOP"], "N: under a living leader the hold is a STOP without a cap"] call BCT_assertEqual;
 
 private _watch = {
@@ -132,7 +141,7 @@ private _stood = {
 	{
 		private _in = _x;
 		private _e = _in call _lane;
-		[(_e get "far") < 1.5, format ["%1: he should stay at the cover while nobody leads (%2 m away)", _in, (_e get "far") toFixed 1]] call BCT_assertTrue;
+		[(_e get "far") < 1.5, format ["%1: he should stay at the cover while nobody leads (%2 m away, %3)", _in, (_e get "far") toFixed 1, [_e get "u"] call _story]] call BCT_assertTrue;
 		[!alive leader (_e get "g"), format ["%1: fixture, nobody leads yet", _in]] call BCT_assertTrue;
 	} forEach _this;
 };
@@ -182,17 +191,21 @@ isNil {
 	("J" call _unit) doFollow (("J" call _lane) get "m");
 };
 [{
-	{ if (isNil { _x get "stop" } && { currentCommand (_x get "u") == "STOP" }) then { _x set ["stop", time - (_x get "named")]; }; } forEach [("A" call _lane)];
+	{
+		// If the threat is lost by then, the hold ends in the same frame as any other would, and only the log shows the STOP.
+		private _stop = ([_x get "u", "retained"] call BCT_ownerEntries) select { (_x select [4, 2]) isEqualTo ["doStop", "leader named"] };
+		if (isNil { _x get "stop" } && { _stop isNotEqualTo [] }) then { _x set ["stop", time - (_x get "named")]; };
+	} forEach [("A" call _lane)];
 	!isNil { ("A" call _lane) get "stop" }
 }, 1, 0] call BCT_waitUntil;
-[!isNil { ("A" call _lane) get "stop" }, "A: under a new leader the hold should be a STOP within a second"] call BCT_assertTrue;
+[!isNil { ("A" call _lane) get "stop" }, format ["A: under a new leader the hold should be a STOP within a second (named %1, %2)", ("A" call _lane) get "named", ["A" call _unit] call _story]] call BCT_assertTrue;
 [getForcedSpeed ("M" call _unit) > 0, "M: fixture, still held"] call BCT_assertTrue;
 bcombat_leaderless_cover = 0;
 sleep 1;
 {
 	[getForcedSpeed (_x call _unit), -1, format ["%1: his speed should be his own again", _x]] call BCT_assertEqual;
 } forEach ["A", "B", "G", "H", "I", "J", "K", "M", "O"];
-[getForcedSpeed ("D" call _unit), 1.5, 0.01, "D: he should have the mission's pace again"] call BCT_assertNear;
+[getForcedSpeed ("D" call _unit), 3, 0.01, "D: he should have the mission's pace again"] call BCT_assertNear;
 [("B" call _unit) checkAIFeature "PATH", "B: the mission's PATH lock should stay after the hold"] call BCT_assertFalse;
 diag_log format ["[BCOMBAT_TEST] INFO test_leaderless_cover: STOP after %1 s, commands %2", ("A" call _lane) getOrDefault ["stop", -1],
 	["A", "B", "D", "G", "H", "I", "J", "K", "M", "O"] apply { [_x, currentCommand (_x call _unit), [_x call _unit, "move"] call bcombat_fnc_owner_holds] }];

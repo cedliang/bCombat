@@ -95,7 +95,8 @@ sleep 1;
 	_x params ["_recs", "_hops", "_leaderless"];
 	bcombat_allow_driven_movement = _hops;
 	bcombat_leaderless_cover = _leaderless;
-	[_recs, 3] call BCT_msRunBatch;
+	// A hop of 8 m from a standstill, its stop and the note of the hold can take over three seconds.
+	[_recs, 6] call BCT_msRunBatch;
 	{
 		private _u = _x get "unit";
 		private _label = _x get "label";
