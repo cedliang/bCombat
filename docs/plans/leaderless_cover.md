@@ -1,6 +1,8 @@
 # Cover while a squad has no leader
 
-State: prototype on `claude/leaderless_cover`, cut from `claude/sweep_and_routes` (`9d67a09`), built and measured. Experimental. The maintainer decides whether it merges. Switch: `bcombat_leaderless_cover` in [task.sqf](../../addons/main/lib/task.sqf), a script variable without a CBA setting. 0 is off, 1 is the default, 2 lets a man rejoin at once when a leader is named.
+State: part of the dev feature Body (`bcombat_dev_body`) on `claude/body_leaderless`, to be judged by watching. With the switch off the mod is as before. With it on, `bcombat_leaderless_cover` in [task.sqf](../../addons/main/lib/task.sqf) tells the part apart from the others: 0 is off, 1 is the default, 2 lets a man rejoin at once when a leader is named. [What changed on the way there](#in-the-dev-feature-body).
+
+Everything above that section describes the prototype on `claude/leaderless_cover`, cut from `claude/sweep_and_routes` (`9d67a09`), as it was built and measured. It had no setting then.
 
 ## The problem
 
@@ -178,3 +180,27 @@ A squad that walks into fire at close range and loses its leader in the first se
 - *Working:* men who reach cover stay there, turn and shoot. Nobody runs on alone to where the leader fell. Within a few seconds of the new leader they move again.
 - *Wrong:* a man jumps several metres in one frame. A man stands frozen or creeps after somebody else has taken over. You become the leader and somebody does not follow your first order.
 - *The open question:* squads under RED. Do they fight on after their leader falls, or do too many sit in cover? Compare with `bcombat_leaderless_cover = 0`.
+
+## In the dev feature Body
+
+25 December 2026, on `claude/body_leaderless`, together with the [takeover of a moving soldier](moving_start_build.md).
+
+**The switch.** `bcombat_fnc_cover_unled`, the one question everything here hangs on, asks for `bcombat_dev_body` first. A switch that goes off during a hold ends the hold within 0.2 s.
+
+**Decided by reading the code.**
+
+| Question | Decision | Why |
+| --- | --- | --- |
+| The takeover refused every soldier whose leader was dead | It takes him over wherever this part holds him at the cover. It still refuses in a player's squad and with the part off | Its only reason was that the stop at the cover would be lost |
+| Braking a running man first | Kept, as the second choice | The takeover admits him only with the cover beside or behind him, with his rifle up, and out of the strides it was measured in. A man who runs *towards* his cover is refused, no order slows him, and he would run past it. He is asked for the takeover first and braked only when it says no |
+| The first hop when the man ahead is moving to cover | Goes on as in the prototype | That man is the dead leader, or somebody who is as unled |
+| A further hop (`_next` in `_runHop`) | Starts from rest, never a takeover and never upright | He stands under the cap when it is asked for |
+| The extra stride at the cover, and the kneel after an upright run | Nothing to do | Both are the end of the same hop. It ends through the same handoff, which sets the cap where it would have given the STOP |
+
+**The ambush panel, with its rule. Written before the runs.** The walking ambush of the takeover's own panel: nine squads of six on a MOVE, low barriers, three ambushers at 80 m, YELLOW. 48 missions, 24 at 60 and 24 at 30 frames a second, `--first 9700` to `9747` in blocks of 12, with [leaderless_arms.sqf](../research/probes/moving_start/fights/leaderless_arms.sqf). The dev switch is on in every squad, this part in every second one.
+
+1. **The forecast.** Of the runs with an order, about 20% end with "order replaced" without the part. With it at most 5% do. A run the part itself gives up because no hop is possible is another end, and is reported beside it, so that a change of name does not pass for a success.
+2. **Hits and deaths not worse.** Counted for a squad's other five in the 20 s after their first leader fell, because up to then the arms are the same. *Worse* is an interval wholly above 0 for either, or more than 0.3 deaths a squad above the other arm. A difference of less than about 0.25 deaths cannot be seen with this many squads.
+3. Reported, deciding nothing: holds, hits and deaths in the 20 s after a request, how far a held man has moved after 0.3, 2 and 5 s, and the hops from motion and after braking apart.
+
+One panel. It is not repeated for a clearer answer.
