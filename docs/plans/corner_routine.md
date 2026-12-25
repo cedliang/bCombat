@@ -451,7 +451,8 @@ Then the build has to play as master does. Three things say so:
 
 ### Checks
 
-- The first full suite, with a Headless Client, on `6072b8dd`: 127 of 127, no script error, `test_hc_locality` passed.
+- Revision `9b2d6244`, which holds master `982c8bca`. Only this record came after it. `hemtt check` and build without a warning, the self-test and the nine `tools/test_*.py` pass.
+- The suite with a Headless Client on that revision: 127 of 127 in the first run, no script error, `test_hc_locality` passed. The same on `6072b8dd`, which has the same code.
 - The lanes and fights above ran on that revision or on the merge before it, whose `addons/` are the same.
 - **Ten times over, as the suite runs them** (a server without a client, 30 frames a second): `test_corner`, `test_corner_find`, `test_corner_guard`, `test_corner_moment`, `test_corner_orders`, `test_corner_others`, `test_step`, `test_leaderless_cover`, `test_walk_arrival`, `test_moving_start`, `test_upright_start`, `test_screened_stop` 10 of 10 each. `test_body_orders` and `test_leaderless_motion` 9 of 10. `test_hc_corner`, with a client, 10 of 10.
 - `test_corner_orders` is new: nothing the routine does reads as an order in YELLOW and RED, orders on the way out, while out and on the way back, the return to the leader, a speed of 0.
