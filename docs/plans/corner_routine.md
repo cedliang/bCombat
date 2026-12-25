@@ -533,7 +533,7 @@ The way was looked over for men once, before the stride. A stride of his takes u
 
 ### In fights
 
-**Written before the runs, 26 December 2026.** Two comparisons, 24 against 24, 60 frames a second, action records on, launch order randomized. Head is `48fc9655`.
+**Written before the runs, 26 December 2026.** Two comparisons, 24 against 24, 60 frames a second, action records on, launch order randomized. Head has the mod of `48fc9655`.
 
 *First: master `4f407737` against the branch, shipped settings.* The branch has to play as master. 20 pairs on broken ground, 8 pairs each in `close_free` and `close_attack`. Harm is:
 
@@ -541,8 +541,8 @@ The way was looked over for men once, before the stride. A stride of his takes u
 | --- | --- |
 | Soldiers sent to a corner, turns, soldiers with a corner record | One. The reading says there can be none |
 | Broken ground: sustained stops, ground gained, attackers and defenders alive | A difference beyond the [floor of one build against itself](../workpad/shelf_control.md) at 20 pairs: 0.020, 14 m, 0.087, 0.045. An interval that leaves out zero inside the floor is a reason to look, no more |
-| The close scenes | No shelf floor. With 8 pairs only a gross difference shows. An interval that leaves out zero in the same measure and the same direction as on broken ground |
-| Runs to cover asked for and held, seconds to the hold | A mean outside the range of single fights of master is no use as a limit. So: a paired difference in holds whose interval leaves out zero |
+| The close scenes | A difference beyond [their own floor](cover_scenes.md) at 10 pairs, which is a little narrow for 8: sustained stops 0.049 and 0.041, ground 7.5 and 9.5 m, focal side alive 0.16 and 0.15 |
+| Runs to cover asked for and held, seconds to the hold | A paired difference a fight whose interval leaves out zero, in all 36 pairs together |
 | Script errors | One |
 
 *Second: `d15ff63c`, the branch before this merge, against the branch, both dev switches on.* Eight pairs in each of the three scenes. The adoption changed the run to cover, so small differences there are expected. Harm is:
