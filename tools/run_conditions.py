@@ -311,7 +311,8 @@ def container_snapshot(directory: Path | None) -> dict | None:
         snap["swap_bytes"] = int(swap)
     held = _read(str(directory / "memory.current"))
     if held and held.strip().isdigit():
-        snap["held_bytes"] = int(held) - cached
+        # What the kernel has moved to swap is the container's as well, and it will want it back.
+        snap["held_bytes"] = int(held) - cached + snap.get("swap_bytes", 0)
     return snap
 
 

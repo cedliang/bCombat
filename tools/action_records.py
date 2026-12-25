@@ -43,6 +43,8 @@ VERSIONS = {1}
 RE_ACT = re.compile(r"\[BC_ACT\] (\[.*\])\s*$")
 RE_OBSERVED = re.compile(r'\[BTF_ACTEFF\]\s+(\[.*\])(?:"\s*$|\s*$)')
 RE_META = re.compile(r'\[BTF_META\]\s+(\[.*\])(?:"\s*$|\s*$)')
+# The observer's own view of an arrival counts from this version of it on: before, it counted the soldier's own side.
+OBSERVED_SINCE = 4
 # Results in the order a table prints them.
 RESULTS = ("arrived", "called off", "refused", "replaced", "dead", "changed machine", "open at end")
 NOT_ADMITTING = {"taken over"}
@@ -143,6 +145,7 @@ def parse_lines(lines: Iterable[str], where: str = "log") -> dict[str, Any]:
     done: list[Stretch] = []
     observed: dict[str, list] = {}
     fights: dict[str, int | None] = {}
+    observer = 1
     # Actions the flush ran past, which go on after the END, and when each machine wrote its last END.
     late: set[str] = set()
     ended: dict[int, float] = {}
@@ -156,7 +159,8 @@ def parse_lines(lines: Iterable[str], where: str = "log") -> dict[str, Any]:
                     continue
                 if "[BTF_META]" in raw:
                     fights[data[0]] = data[8] if len(data) > 8 else None
-                else:
+                    observer = data[7] if len(data) > 7 else 1
+                elif observer >= OBSERVED_SINCE:
                     observed[data[0]] = data
             continue
         if "[BC_ACT]" not in raw:

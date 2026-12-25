@@ -6,7 +6,7 @@ bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_initiative = false;
 bcombat_allow_halt_cover = false;
-private _cases = ["complete","stop","move","lock","reaction","preLock","preMove","incoming","route"];
+private _cases = ["complete","stop","move","lock","reaction","preLock","preMove","incoming","route","ordered"];
 if (_hc > 0) then { _cases = ["transfer"]; };
 private _lanes = [];
 private _all = [];
@@ -21,6 +21,8 @@ private _moved = {
 	// state tied to a place after a fight there, and the lane then sometimes never saw its contact
 	// (docs/research/suite_reliability.md). It stands in the north-west corner, which no other test uses.
 	if (_hc > 0) then { _base = [250,7650,0]; };
+	// The grid is full, and off the map rays go through walls.
+	if (_x == "ordered") then { _base = [7375,4340,0]; };
 	private _pos = _base vectorAdd [1.39,-2.45,0];
 	private _u = [west,_pos] call BCT_spawnUnit;
 	private _e = [east,_base vectorAdd [0,75,0]] call BCT_spawnUnit;
@@ -40,6 +42,17 @@ private _moved = {
 	_u setVariable ["bcombat_stance","Middle"];
 	_e setUnitPos "UP";
 	_e setDir 180;
+	if (_x == "ordered") then { isNil {
+		// A waypoint he was given in a fight, and has behind him: a walk to the edge is only for a squad without one. The record of
+		// an order lasts until a look finds it done, and under bCombat's own STOP every order but a moveTo counts as standing.
+		private _grp = group _u;
+		_grp setSpeedMode "LIMITED"; // a soldier free to stop for his shots
+		[_u] call bcombat_fnc_order_note;
+		private _wp = _grp addWaypoint [_base vectorAdd [-25,0,0],0];
+		_grp setCurrentWaypoint _wp;
+		[([_u] call bcombat_fnc_order_check) select 0,"waypoint","ordered: the waypoint is an order"] call BCT_assertEqual;
+		deleteWaypoint _wp;
+	}; };
 	doStop _u;
 	[group _u] call bcombat_fnc_group_halt_state;
 	_lanes pushBack [_u,_e,_base,_x];
@@ -84,6 +97,7 @@ isNil {
 		_x pushBack ([_u] call bcombat_fnc_cover_hold);
 		_x pushBack (time + 60);
 		_x pushBack _at;
+		_x pushBack _wall;
 	} forEach _lanes;
 };
 // Let native aiming settle behind the new obstruction before testing
@@ -130,6 +144,8 @@ isNil {
 			_grp setVariable ["bcombat_cover_blacklist",([_grp] call bcombat_fnc_cover_blacklist_purge) select { _x select 2 == _u }];
 			[isNil { _u getVariable "bcombat_initiative" },"no backoff from declined probes"] call BCT_assertTrue;
 		};
+		// The last look of a fire task before the lull.
+		if (_case == "ordered") then { [[_u] call bcombat_fnc_order_check,["",true],"ordered: the order stands before the walk"] call BCT_assertEqual; };
 		private _result = call _try;
 		[_result,"shift",format ["%1 admission %2",_case,[_u targetKnowledge _e,animationState _u,unitPos _u,expectedDestination _u,_hold,[_u,_e] call bcombat_fnc_may_raise_in_cover]]] call BCT_assertEqual;
 		[count ([_grp] call bcombat_fnc_cover_blacklist_purge),2,"keep both footprints while pending"] call BCT_assertEqual;
@@ -151,6 +167,13 @@ private _issued = [{
 		case "stop": { doStop _u; };
 		case "incoming": { _u setVariable ["bcombat_suppression_time",time]; };
 		case "lock": { _u disableAI "PATH"; };
+		case "ordered": {
+			// He walks to the end only while the enemy stays out of sight.
+			private _screen = createVehicle ["Land_CncWall4_F",_base vectorAdd [0,71,0],[],0,"CAN_COLLIDE"];
+			_screen setPosATL (_base vectorAdd [0,71,0]);
+			_all pushBack _screen;
+			_x pushBack _screen;
+		};
 		case "route": {
 			private _wp = (group _u) addWaypoint [_base vectorAdd [-25,0,0],0];
 			_wp setWaypointType "MOVE";
@@ -249,6 +272,47 @@ if (_hc > 0) then {
 		if (_case == "lock") then { [_u checkAIFeature "PATH","leave PATH locked"] call BCT_assertFalse; _u enableAI "PATH"; };
 		if (_case == "preLock") then { [_u checkAIFeature "MOVE","leave MOVE locked"] call BCT_assertFalse; };
 	} forEach _lanes;
+	// The walk is a moveTo under bCombat's own STOP, and its end leaves the point behind as his plan. That is nobody's order.
+	(_lanes select -1) params ["_u","_e","","","","","_at","_wall","_screen"];
+	private _plan = [];
+	for "_try" from 1 to 3 do {
+		[[{ [_u] call bcombat_fnc_task_get_name != "bcombat_fnc_task_peek" },6,0.02] call BCT_waitUntil,"ordered: the walk is over"] call BCT_assertTrue;
+		_plan = ([_u] call bcombat_fnc_order_reading) select [3,2];
+		if (_try == 3 || { (_plan select 1) isNotEqualTo [] }) exitWith {};
+		// Now and then Arma leads him off course. The mod ends that walk and withdraws its point, so he walks once more from the start.
+		diag_log format ["[edge walk again] %1",([_u] call BCT_ownerLastEntry) param [5,""]];
+		private _hides = getPosATL _screen;
+		_screen setPosATL (_hides vectorAdd [40,0,0]); // the end of the wall has to promise a view
+		_u setPosATL _at;
+		_u setDir 0;
+		((_u getVariable "bcombat_owner") get "cover") deleteAt "edge";
+		[{ animationState _u == "amovpknlmstpsraswrfldnon" && { (expectedDestination _u) select 1 == "DoNotPlan" } },3,0.02] call BCT_waitUntil;
+		isNil {
+			[_u] call _quiet;
+			_u setVariable ["bcombat_initiative",nil];
+			[_u] call bcombat_fnc_order_check;
+			[[_u,_e,true] call bcombat_fnc_initiative_try,"shift","ordered: the walk is decided again"] call BCT_assertEqual;
+		};
+		[{ [_u,"edge",false] call bcombat_fnc_cover_field },2,0.02] call BCT_waitUntil;
+		_screen setPosATL _hides;
+	};
+	[_plan select 0 == "own" && { (_plan select 1) isNotEqualTo [] },format ["ordered: its point is still his plan %1",[_plan,expectedDestination _u,_u getVariable ["bcombat_owner_log",[]]]]] call BCT_assertTrue;
+	{ deleteVehicle _x; } forEach [_wall,_screen]; // from the end of the wall alone the view comes and goes
+	[[{ [_u,_e] call bcombat_fnc_is_visible },2,0.02] call BCT_waitUntil,"ordered: the enemy in view"] call BCT_assertTrue;
+	[time - ((_u getVariable ["bcombat_order_seen",[-1e6]]) select 0) < bcombat_order_memory,"ordered: he remembers his orders from before the walk"] call BCT_assertTrue;
+	private _look = {
+		[_u] call bcombat_fnc_task_clear;
+		[_u,"bcombat_fnc_task_fire",bcombat_task_prio_initiative,[_e,2]] call bcombat_fnc_task_set;
+		private _state = _u getVariable ["bcombat_fire_state",createHashMap];
+		private _held = [{ _u getVariable ["bcombat_fire_stopped",false] },1.5,0.02] call BCT_waitUntil;
+		[_state getOrDefault ["visible",false],_held]
+	};
+	[call _look,[true,false],"ordered: he engages and takes no pause while the order stands"] call BCT_assertEqual;
+	[(_u getVariable ["bcombat_order_given",[""]]) select 0,"waypoint","ordered: the order is still on record"] call BCT_assertEqual;
+	_u setVariable ["bcombat_order_given",nil];
+	[call _look,[true,true],"ordered: the same look without the order pauses"] call BCT_assertEqual;
+	[_u] call bcombat_fnc_task_clear;
+
 	(_lanes select 0) params ["_u","_e","","","_hold","_cap","_at"];
 	[[{ [_u] call bcombat_fnc_task_get_name != "bcombat_fnc_task_peek" },6] call BCT_waitUntil,"bounded walk"] call BCT_assertTrue;
 	[[_u] call bcombat_fnc_cover_hold isEqualRef _hold,"original hold after arrival"] call BCT_assertTrue;
