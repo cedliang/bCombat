@@ -4,7 +4,8 @@
 //   L3: A mission's speed limit refuses a step and ends one, and it stands afterwards. bCombat's own pause in cover does neither.
 //   L4: A mission's stance refuses a step also when it is spelled as bCombat's last own.
 //   L5: Moved on in every frame he is steered no faster than a man turns.
-//   L6: Tied to something in his stride he has nothing more played on him.
+//   L6: Tied to something in his stride he is left alone at first. Then the stride is ended, so that he does not walk on once he is
+//       let go a second later.
 //   L7: A vehicle that stops across what is left of his way ends the stride, and so does a wall that reaches in from the side past his
 //       shoulder only. One that comes while he still turns keeps the stride from starting.
 //   L8: Taken captive in his stride and let go a second later he does not walk on to the mark.
@@ -119,7 +120,7 @@ isNil {
 };
 private _met = createHashMap;
 private _until = time + 12;
-while { time < _until && { values _done findIf { (_x get "result") == "" } >= 0 || { count _met < 6 } } } do {
+while { time < _until && { values _done findIf { (_x get "result") == "" } >= 0 || { count _met < 6 || { "tied" in _met && { !("untied" in _met) } } } } } do {
 	isNil {
 		{
 			private _step = _y;
@@ -158,6 +159,11 @@ while { time < _until && { values _done findIf { (_x get "result") == "" } >= 0 
 		_met set ["freedAt", getPosASL _u];
 		_u setCaptive false;
 	};
+	if ("tied" in _met && { !("untied" in _met) } && { time - (_met get "tied") > 1.25 }) then {
+		private _u = "tied" call _of;
+		detach _u;
+		_met set ["untied", getPosASL _u];
+	};
 	if ("tied" in _met && { !("tiedAnim" in _met) } && { time - (_met get "tied") > 0.45 }) then { _met set ["tiedAnim", toLowerANSI (animationState ("tied" call _of))]; };
 	sleep 0.01;
 };
@@ -165,7 +171,7 @@ bcombat_fnc_step_turn = _saved select 2;
 bcombat_fnc_step_tick = _saved select 3;
 private _text = { private _step = _done get _this; format ["%1: '%2' after %3 s, %4 m off", _this, _step get "result", ((_step getOrDefault ["end", 1e6]) - (_step get "start")) toFixed 2, (_step getOrDefault ["error", -1]) toFixed 2] };
 { diag_log text ("[BCT_STEP] limits " + (_x call _text)); } forEach (keys _done);
-{ [_x in _met, "fixture, it came in his stride: " + _x] call BCT_assertTrue; } forEach ["missed", "capped", "tied", "vehicle", "shoulder", "freed", "freedAt"];
+{ [_x in _met, "fixture, it came in his stride: " + _x] call BCT_assertTrue; } forEach ["missed", "capped", "tied", "vehicle", "shoulder", "freed", "freedAt", "untied"];
 
 [(_done get "turned") get "result", "too long", "L1 " + ("turned" call _text)] call BCT_assertEqual;
 [(_done get "missed") get "result", "man", "L2 " + ("missed" call _text)] call BCT_assertEqual;
@@ -182,15 +188,16 @@ diag_log text format ["[BCT_STEP] limits steered at %1 degrees a second", _rates
 [count _rates >= 3 && { selectMax _rates > 20 } && { selectMax _rates <= 1.05 * bcombat_hop_turn_rate }, format ["L5 steered at %1 degrees a second in any frame", _rates]] call BCT_assertTrue;
 private _stride = ((_done get "tied") get "plan") get "animL";
 [(_done get "tied") get "result", "attached", "L6 " + ("tied" call _text)] call BCT_assertEqual;
-[_met getOrDefault ["tiedAnim", ""], _stride, "L6 no stop is played on him"] call BCT_assertEqual;
+[_met getOrDefault ["tiedAnim", ""], _stride, "L6 left alone at first"] call BCT_assertEqual;
 [(_done get "vehicle") get "result", "something in the way", "L7 " + ("vehicle" call _text)] call BCT_assertEqual;
 [(_done get "shoulder") get "result", "something in the way", "L7 " + ("shoulder" call _text)] call BCT_assertEqual;
 [[(_done get "door") get "result" in ["solid", "box"], (_done get "door") get "orderAt"], [true, -1], "L7 " + ("door" call _text)] call BCT_assertEqual;
-waitUntil { sleep 0.1; time > (_met get "freed") + 5 };
+waitUntil { sleep 0.1; time > ((_met get "freed") max (_met get "tied")) + 5 };
+private _tiedOn = ("tied" call _of) distance2D (_met get "untied");
+[_tiedOn < 0.3, format ["L6 let go he walks on %1 m, %2", _tiedOn toFixed 2, animationState ("tied" call _of)]] call BCT_assertTrue;
 private _on = ("freed" call _of) distance2D (_met get "freedAt");
 [[(_done get "freed") get "result", _on < 0.3], ["captive", true], format ["L8 he goes on %1 m. %2", _on toFixed 2, "freed" call _text]] call BCT_assertEqual;
 
-detach ("tied" call _of);
 [_all select { !isNull _x }] call BCT_cleanup;
 { missionNamespace setVariable [_x, nil]; } forEach ["BCT_limitsTurned", "BCT_limitsDoor", "BCT_limitsSteered", "BCT_limitsSteps", "BCT_limitsReal"];
 bcombat_dev_body = _saved select 0;

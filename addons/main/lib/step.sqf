@@ -244,13 +244,13 @@ bcombat_fnc_step_stop = {
 	if (isNil "_step") exitWith {};
 	if ((_step get "orderAt") >= 0 && { (_step get "shownAt") < 0 || { (_step get "stopAt") < 0 } } && { local _unit } && { alive _unit }) then {
 		private _plan = _step get "plan";
-		// A body the mission has just claimed is not touched. If nothing else starts on it, the stride is ended half a second later.
-		// One that a player, Zeus, a wound or a carrier has taken over is left to them.
-		if ([_unit] call bcombat_fnc_body_claimed) then {
+		// A body that the mission, a carrier or a remote-control module has just taken is not touched. If nothing else starts on it, the
+		// stride is ended half a second later: he would walk on for 5 m once he is let go (VR probe). One that a player or a wound has
+		// taken over is left to them.
+		if ([_unit] call bcombat_fnc_body_claimed || { [_unit] call bcombat_fnc_body_taken }) then {
 			[_unit, createHashMapFromArray [["moveL", _plan get "animL"], ["stop", _plan get "stop"]]] call bcombat_fnc_hop_let_go;
 		} else {
-			if ([_unit] call bcombat_fnc_hop_may_brake && { [_unit] call bcombat_fnc_cover_duty_ai } && { isNull attachedTo _unit }
-				&& { (toLowerANSI (animationState _unit)) call bcombat_fnc_step_own_anim }) then { _unit playMoveNow (_plan get "stop"); };
+			if ([_unit] call bcombat_fnc_hop_may_brake && { (toLowerANSI (animationState _unit)) call bcombat_fnc_step_own_anim }) then { _unit playMoveNow (_plan get "stop"); };
 		};
 	};
 	[_step, _why] call bcombat_fnc_step_end;
