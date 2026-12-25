@@ -27,7 +27,7 @@ bcombat_allow_initiative = false;
 LR_ask = bcombat_fnc_hop_order_replaced;
 bcombat_fnc_hop_order_replaced = {
 	private _answer = _this call LR_ask;
-	if (_answer) then { (_this select 0) setVariable ["LR_replaced", time]; };
+	if (_answer && { isNil { (_this select 0) getVariable "LR_replaced" } }) then { (_this select 0) setVariable ["LR_replaced", time]; };
 	_answer
 };
 
@@ -130,8 +130,7 @@ while { time < _end } do {
 			private _ordered = _m getVariable ["LR_orderAt", []];
 			if (_ordered isNotEqualTo []) then {
 				private _since = time - (_ordered select 0);
-				// When bCombat let go of him, and how far he had come from where the order reached him two seconds after it.
-				if !("free" in _r) then { if (!([_m, "move"] call bcombat_fnc_owner_holds)) then { _r set ["free", _since]; }; };
+				// How far he had come from where the order reached him two seconds after it.
 				if (_since >= 2 && { !("moved" in _r) }) then { _r set ["moved", _m distance2D (_ordered select 1)]; };
 			};
 			if (_t > 4 && { _r get "back" < 0 } && { !([_m, "move"] call bcombat_fnc_owner_holds) }) then { _r set ["back", _t]; };
@@ -155,13 +154,13 @@ while { time < _end } do {
 		private _started = _log select { (_x select 2) == "moving" };
 		private _held = _log select { (_x select 2) in ["holding", "arrived"] };
 		private _lost = _log select { (_x select 2) == "abandoned" };
-		["MAN|n=%1|man=%2|speed=%3|spot=%4|first=%5|start=%6|near=%7|held=%8|heldAt=%9|lost=%10|shelter=%11|open=%12|replaced=%13|lostAt=%14|free=%15|moved=%16",
+		["MAN|n=%1|man=%2|speed=%3|spot=%4|first=%5|start=%6|near=%7|held=%8|heldAt=%9|lost=%10|shelter=%11|open=%12|replaced=%13|lostAt=%14|moved=%15",
 			_lane get "n", _forEachIndex, (_r get "speed") toFixed 1, if ((_r get "spot") isEqualTo []) then { -1 } else { ((_r get "at") distance2D (_r get "spot")) toFixed 1 },
 			if (_started isEqualTo []) then { "" } else { (_started select 0) select [4, 2] }, if (_started isEqualTo []) then { -1 } else { ((_started select 0 select 0) - _t0) toFixed 2 },
 			(_r get "near") toFixed 2, _held isNotEqualTo [], if (_held isEqualTo []) then { -1 } else { ((_held select 0 select 0) - _t0) toFixed 2 },
 			if (_lost isEqualTo []) then { "" } else { _lost select 0 select 5 }, (_r get "shelter") toFixed 2, ((_r get "exposed") / ((_r get "seen") max 1)) toFixed 2,
 			((_m getVariable ["LR_replaced", -1 + _t0]) - _t0) toFixed 2, if (_lost isEqualTo []) then { -1 } else { ((_lost select 0 select 0) - _t0) toFixed 2 },
-			(_r getOrDefault ["free", -1]) toFixed 2, (_r getOrDefault ["moved", -1]) toFixed 1] call MS_log;
+			(_r getOrDefault ["moved", -1]) toFixed 1] call MS_log;
 		["AFTER|n=%1|man=%2|back=%3|formation=%4|leader=%5|toLeader=%6|gain=%7|goal=%8|command=%9|entries=%10",
 			_lane get "n", _forEachIndex, (_r get "back") toFixed 1, [_m] call bcombat_fnc_in_formation, _m == leader _m, (_m distance2D leader _m) toFixed 0,
 			(((_r getOrDefault ["turnFrom", _r get "at"]) distance2D _goal) - (_m distance2D _goal)) toFixed 0, (_m distance2D _goal) toFixed 0,
