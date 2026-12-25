@@ -1,6 +1,6 @@
 # Fighting from a corner: the driven step and the corner routine
 
-[Roadmap: what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · Built and through its test, 25 December 2026, not watched yet · Base `271fdcd8` · Work `claude/corner_routine`, since then together with the body's line on `claude/body_corner` ([the merged build](#the-merged-build), [after the body's adoption](#after-the-bodys-adoption))
+[Roadmap: what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · Built and through its tests, answered two outside reviews on 26 December 2026, not watched yet · Base `271fdcd8` · Work `claude/corner_routine`, since then together with the body's line on `claude/body_corner` ([the merged build](#the-merged-build), [after the body's adoption](#after-the-bodys-adoption))
 
 ## Decision and scope
 
@@ -568,6 +568,25 @@ The last line is just over its floor. The interval holds zero, the floor is one 
 | Seated a hold, turns a seat, turns with a round | A paired difference a fight whose interval leaves out zero on the side of fewer |
 | Attackers and defenders alive, sustained stops | On broken ground beyond the floor widened for 8 pairs (by √(20/8), 1.6 times): 0.14, 0.071, 0.032 |
 | Script errors | One |
+
+**Result: no harm by these measures.** Run `ab1-7e27c2095520`, head `d6bdc14b`, so with the [repairs](#after-two-outside-reviews) in: it measures the adoption and the repairs together. 28 pairs, all healthy: the eight in each scene, and four more on broken ground in each of two forms with less or with search records.
+
+| A fight, all 28 pairs | Before | After | Difference |
+| --- | --- | --- | --- |
+| Ends, called-off ways and turns with "MOVE lock", or any other lock | 0 | 0 | 0 |
+| Soldiers sent to a corner | 21.0 | 20.1 | −0.9 ± 3.6 |
+| Seated | 19.8 | 19.3 | −0.5 ± 3.5 |
+| Turns | 24.2 | 23.1 | −1.1 ± 5.1 |
+| Turns with a round | 9.7 | 9.7 | 0.0 ± 3.0 |
+| Runs to cover, held | 85.2 | 80.7 | −4.5 ± 7.4 |
+| Seconds to the hold | 4.60 | 4.76 | +0.17 ± 0.22 |
+| Script errors | 0 | 0 | 0 |
+
+- **The wait for the kneel is not read as a lock.** The hold begins only when the run to cover has given `MOVE` back, and the routine begins with the hold. Nothing to repair.
+- **Broken ground, 8 pairs:** attackers alive +0.07 [−0.05, +0.22] (floor 0.14), defenders −0.06 [−0.24, +0.07] (0.071), sustained stops +0.01 (0.032). With the eight others, 16 pairs, attackers +0.07 ± 0.14 and defenders −0.11 ± 0.15. That is more than chance usually gives at 16 pairs (0.05), and the interval holds zero. No list written before asked for it, so it is noted and not read.
+- **The close scenes:** alive within 0.08 either way, stops within 0.04. In `close_free` ground gained is −7.0 m [−12.1, −1.4], inside the floor of 7.5 m, though the interval leaves out zero.
+- **What the new guards refuse, all 28 fights:** a seat because he lays down fire 137 times, for want of a leader 7, under an `ATTACK` that may not be taken off him 3; a turn because he lays down fire 4. The numbers seated stay level all the same: 0.23 a hold before and 0.24 after, with 1.2 turns a seat in both.
+- **One end is more frequent:** "weapon", 8 of 488 routines against none of 507. He has drawn a launcher or a pistol, with which he can neither step nor lean. Older runs of this line have it in about 3 of 1000. It is now asked in every frame and also on the way, and five ways or turns were called off for it. The routine lets him go where he is. What he drew is not recorded.
 
 ### After two outside reviews
 
