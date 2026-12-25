@@ -276,6 +276,7 @@ bcombat_fnc_task_set = {
 	if (_task == "bcombat_fnc_task_fire") then {
 		_args params [["_enemy", objNull], ["_mode", 1], ["_opening", [], [[]]]];
 		if (!isNull _enemy && { _unit != _enemy }) then {
+			[_unit] call bcombat_fnc_order_note;
 			private _wasInFormation = [_unit] call bcombat_fnc_in_formation;
 			_unit setVariable ["bcombat_fire_state", createHashMapFromArray [
 				["enemy", _enemy],
@@ -594,6 +595,35 @@ bcombat_fnc_task_fire_raise = {
 	true
 };
 
+// The fire task's pause is a speed limit of its own, too low to walk at. A mission's forceSpeed 0 given meanwhile then
+// reads differently and stays (bcombat_fnc_restore_ai_state). Measured to hold a soldier as firmly as 0.
+bcombat_fire_pause_speed = 0.01;
+
+// Gives back the speed and TARGET the pause took and leaves his orders and the fire task alone.
+bcombat_fnc_task_fire_unpause = {
+	params ["_unit", "_state"];
+	if !(_state get "paused") exitWith {};
+	_unit setVariable ["bcombat_fire_stopped", nil];
+	_unit setVariable ["bcombat_stop_overwatch", nil];
+	[_unit, "bcombat_stop_ai_state"] call bcombat_fnc_restore_ai_state;
+	_state set ["paused", false];
+	_state set ["overwatch", false];
+};
+
+// Every look of a running fire task at his orders. A new one ends the pause; the engagement runs on with its clock and
+// without a hold on him. Returns whether an order given in this fight stands, under which no pause is taken.
+bcombat_fnc_task_fire_obey = {
+	if (canSuspend) exitWith { [bcombat_fnc_task_fire_obey, _this] call CBA_fnc_directCall };
+	params ["_unit", "_state"];
+	([_unit] call bcombat_fnc_order_check) params ["_new", "_stands"];
+	if (_new != "" && { _state get "paused" }) then {
+		[_unit, _state] call bcombat_fnc_task_fire_unpause;
+		_state set ["coverTiming", true];
+		[{ format ["fire pause ended by an order unit=%1 order=%2", _unit, _new] }, 6] call bcombat_fnc_debug;
+	};
+	_stands
+};
+
 bcombat_fnc_task_fire_sidestep_release_move = {
 	params ["_unit", "_state", ["_destAGL", []]];
 
@@ -608,12 +638,14 @@ bcombat_fnc_task_fire_sidestep_release_move = {
 	if (_state getOrDefault ["wasInFormation", false]) then {
 		private _target = [_unit, _state getOrDefault ["sidestepAnchor", objNull]] call bcombat_fnc_cover_handback_target;
 		if (!isNull _target && { _target != _unit }) exitWith {
+			[_unit] call bcombat_fnc_order_own;
 			_unit doFollow _target;
 			_state set ["sidestepUsedMove", false];
 		};
 	};
 
 	if (currentCommand _unit == "MOVE" && { _unit == leader _unit || { _unit == formLeader _unit } }) then {
+		[_unit] call bcombat_fnc_order_own;
 		_unit doFollow _unit;
 		_state set ["sidestepUsedMove", false];
 	};
@@ -648,14 +680,8 @@ bcombat_fnc_task_fire_try_sidestep = {
 	[_unit] call bcombat_fnc_lof_inhibit_set;
 	[_unit] call bcombat_fnc_peek_clear;
 
-	// Release only task_fire's own forceSpeed 0 firing pause so the soldier can step sideways.
-	if (_state get "paused") then {
-		_unit setVariable ["bcombat_fire_stopped", nil];
-		_unit setVariable ["bcombat_stop_overwatch", nil];
-		[_unit, "bcombat_stop_ai_state"] call bcombat_fnc_restore_ai_state;
-		_state set ["paused", false];
-		_state set ["overwatch", false];
-	};
+	// Release only task_fire's own firing pause so the soldier can step sideways.
+	[_unit, _state] call bcombat_fnc_task_fire_unpause;
 
 	private _anchor = objNull;
 	if ((_state getOrDefault ["wasInFormation", false]) || { [_unit] call bcombat_fnc_in_formation }) then {
@@ -676,6 +702,8 @@ bcombat_fnc_task_fire_try_sidestep = {
 	_state set ["engageUntil", (_state get "engageUntil") max (time + 4.0)];
 	_unit setVariable ["bcombat_lof_sidestep_active", true];
 	_unit setVariable ["bcombat_debug_last_move", ["lof sidestep", time]];
+	_state set ["sidestepOrders", _unit getVariable "bcombat_order_seen"];
+	[_unit] call bcombat_fnc_order_own;
 	_unit doMove _destAGL;
 
 	[{ format ["lof sidestep-start unit=%1 enemy=%2 dest=%3", _unit, _enemy, _destAGL] }, 8] call bcombat_fnc_debug;
@@ -710,6 +738,10 @@ bcombat_fnc_task_fire_step_sidestep = {
 	) exitWith {
 		if (_orderBroken) then {
 			_state set ["sidestepUsedMove", false];
+			// Compare with what stood before the step, or its own point would hide the order.
+			_unit setVariable ["bcombat_order_seen", _state getOrDefault ["sidestepOrders", []]];
+			_unit setVariable ["bcombat_order_settled", nil];
+			[_unit] call bcombat_fnc_order_note;
 		} else {
 			[_unit, _state, _destAGL] call bcombat_fnc_task_fire_sidestep_release_move;
 		};
@@ -898,10 +930,12 @@ bcombat_fnc_task_fire_engage = {
 			}
 		) then {
 			// A refresh keeps the original timing even if a new order has released the cover STOP.
+			private _ordered = [_unit, _state] call bcombat_fnc_task_fire_obey;
 			private _timed = _state get "paused" || { _state getOrDefault ["coverTiming", false] };
 			private _kind = if (_timed) then {
 				_state getOrDefault ["pauseKind", "full"]
 			} else {
+				if (_ordered) exitWith { "" };
 				[_unit, _enemy, _dist, _mgun] call bcombat_fnc_fire_pause_kind
 			};
 			if (_kind == "") exitWith {
@@ -958,8 +992,8 @@ bcombat_fnc_task_fire_engage = {
 				[_unit] call bcombat_fnc_stop_clear;
 				[_unit, "fire pause"] call bcombat_fnc_cover_unpause;
 				// A speed cap pauses the engine's path without detaching from formation.
-				[_unit, "bcombat_stop_ai_state", [[], ["TARGET"]] select _overwatch, true, 0] call bcombat_fnc_save_ai_state;
-				_unit forceSpeed 0;
+				[_unit, "bcombat_stop_ai_state", [[], ["TARGET"]] select _overwatch, true, bcombat_fire_pause_speed] call bcombat_fnc_save_ai_state;
+				_unit forceSpeed bcombat_fire_pause_speed;
 				_unit setVariable ["bcombat_fire_stopped", true];
 				if (_overwatch) then {
 					_unit setVariable ["bcombat_stop_overwatch", true];
@@ -1568,7 +1602,7 @@ bcombat_fnc_task_rejoin = {
 	[_unit, "cover", "released", _issued, _releaseWhy] call bcombat_fnc_owner_log;
 	[_unit, "move"] call bcombat_fnc_owner_release;
 	[_unit] call bcombat_fnc_cover_blacklist_release;
-	if (!isNull _follow) then { _unit doFollow _follow; };
+	if (!isNull _follow) then { [_unit] call bcombat_fnc_order_own; _unit doFollow _follow; };
 	if (_moveTo isNotEqualTo []) then {
 		// A valid replay continues the original search, with its original evidence.
 		if (!isNil "_origin") then { _unit setVariable ["bcombat_search_move", _origin]; };
@@ -1763,6 +1797,7 @@ bcombat_fnc_task_fire = {
 				sleep 0.1;
 				if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { true };
 				if !([_unit] call bcombat_fnc_may_open_fire) exitWith { true };
+				if !(_state getOrDefault ["sidestepActive", false]) then { [_unit, _state] call bcombat_fnc_task_fire_obey; };
 				if (_canReposition && { !([_unit] call bcombat_fnc_can_reposition) }) exitWith { true };
 				if ("holdOrder" in _state && { !([_unit, _state] call bcombat_fnc_held_fire_intact) }) exitWith { true };
 				if (_state getOrDefault ["lofRejected", false]) exitWith { true };
@@ -3069,6 +3104,7 @@ bcombat_fnc_task_peek_stop_walk = {
 	if !([_unit, _handle] call bcombat_fnc_owner_end_peek) exitWith { false };
 	private _self = _unit == leader _unit || { _unit == formLeader _unit };
 	[_unit, "peek", "released", ["doMove here", "doFollow self"] select _self, "walk ended", "initiative"] call bcombat_fnc_owner_log;
+	[_unit] call bcombat_fnc_order_own;
 	if (_self) then {
 		_unit doFollow _unit;
 	} else {

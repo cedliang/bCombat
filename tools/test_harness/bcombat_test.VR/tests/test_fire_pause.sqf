@@ -103,7 +103,7 @@ private _cases = [
 			private _stopped = false;
 			private _until = time + 4;
 			while { time < _until } do {
-				if (_u getVariable ["bcombat_fire_stopped", false] || { getForcedSpeed _u == 0 }) then { _stopped = true; };
+				if (_u getVariable ["bcombat_fire_stopped", false] || { getForcedSpeed _u == bcombat_fire_pause_speed }) then { _stopped = true; };
 				sleep 0.1;
 			};
 			[!_stopped, format ["%1: no fire pause while on the move", _tag]] call BCT_assertTrue;
@@ -113,12 +113,12 @@ private _cases = [
 			diag_log format ["[BCOMBAT_TEST] INFO test_fire_pause %1: moved %2 m in 4 s on the move", _tag, (_u distance2D _p1) toFixed 1];
 		};
 		case "short": {
-			[getForcedSpeed _u, 0, format ["%1: the burst stops the soldier", _tag]] call BCT_assertEqual;
+			[getForcedSpeed _u, bcombat_fire_pause_speed, format ["%1: the burst stops the soldier", _tag]] call BCT_assertEqual;
 			private _released = [{ !(_u getVariable ["bcombat_fire_stopped", false]) }, bcombat_fire_pause_short_end + 1.5, 0.05] call BCT_waitUntil;
 			[_released, format ["%1: the short pause should end by itself within its hard end", _tag]] call BCT_assertTrue;
 			// Its natural end gives the speed back. Whether the soldier then walks on at 30 m is the engine's call: it
 			// sometimes halts a soldier to engage a close enemy by itself.
-			private _freed = [{ getForcedSpeed _u != 0 }, 1, 0.05] call BCT_waitUntil;
+			private _freed = [{ getForcedSpeed _u != bcombat_fire_pause_speed }, 1, 0.05] call BCT_waitUntil;
 			[_freed, format ["%1: the end of the burst should give the speed back (speed=%2)", _tag, getForcedSpeed _u]] call BCT_assertTrue;
 			// A new engagement right after the burst fires on the move: bursts do not chain into a standing halt.
 			[_u] call bcombat_fnc_task_clear;
@@ -139,7 +139,7 @@ private _cases = [
 			_u setVariable ["bcombat_fire_time", time];
 			sleep 1.2;
 			[_u getVariable ["bcombat_fire_stopped", false], format ["%1: the full pause should still hold after 2.4 s", _tag]] call BCT_assertTrue;
-			[getForcedSpeed _u, 0, format ["%1: the full pause holds the speed at 0", _tag]] call BCT_assertEqual;
+			[getForcedSpeed _u, bcombat_fire_pause_speed, format ["%1: the full pause holds the speed", _tag]] call BCT_assertEqual;
 		};
 	};
 

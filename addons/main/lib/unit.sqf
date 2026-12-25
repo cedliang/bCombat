@@ -200,6 +200,9 @@ bcombat_fnc_on_unit_local = {
 		_unit setVariable ["bcombat_peek_stance", nil];
 		_unit setVariable ["bcombat_fire_state", nil];
 		_unit setVariable ["bcombat_fire_stopped", nil];
+		_unit setVariable ["bcombat_order_seen", nil];
+		_unit setVariable ["bcombat_order_given", nil];
+		_unit setVariable ["bcombat_order_settled", nil];
 		_unit setVariable ["bcombat_task_end_time", nil];
 		_unit setVariable ["bcombat_initiative", nil];
 		_unit setVariable ["bcombat_alert", nil];

@@ -314,7 +314,7 @@ bcombat_fnc_debug_unit_sample = {
 		};
 		_cmd = format ["STOP (%1)", _stopLabel];
 	} else {
-		if (getForcedSpeed _unit == 0 && { [_unit] call bcombat_fnc_is_stopped }) then {
+		if ([_unit] call bcombat_fnc_is_stopped) then {
 			// "short" is one close burst, "full" the long-standing pause.
 			private _kind = (_unit getVariable ["bcombat_fire_state", createHashMap]) getOrDefault ["pauseKind", "full"];
 			_pauseLabel = format [" | paused to fire (%1)", _kind];

@@ -69,7 +69,7 @@ private _squad = {
 	_men
 };
 
-// Watches the squads for _time s: for each one [soldiers seen held at forced speed 0, soldiers who signalled, shots,
+// Watches the squads for _time s: for each one [soldiers seen held by a fire pause, soldiers who signalled, shots,
 // soldiers who know of the enemy]. The signal shows only now and then, but whoever may give it has its cooldown written.
 private _watch = {
 	params ["_squads", "_time"];
@@ -78,7 +78,7 @@ private _watch = {
 	while { time < _end } do {
 		{
 			private _seen = _held select _forEachIndex;
-			{ if (getForcedSpeed _x == 0) then { _seen pushBackUnique _x; }; } forEach _x;
+			{ if (getForcedSpeed _x == bcombat_fire_pause_speed) then { _seen pushBackUnique _x; }; } forEach _x;
 		} forEach _squads;
 		sleep 0.1;
 	};

@@ -530,7 +530,7 @@ private _gridPos = {
 				};
 			};
 			if (_name == "player_engage_compat") then {
-				if (getForcedSpeed _actor == 0) then { _st set ["fsZeroS", (_st getOrDefault ["fsZeroS", 0]) + 1]; };
+				if (getForcedSpeed _actor == 0 || { _actor getVariable ["bcombat_fire_stopped", false] }) then { _st set ["fsZeroS", (_st getOrDefault ["fsZeroS", 0]) + 1]; };
 				if (unitCombatMode _actor == "BLUE") then { _st set ["sawBlue", 1]; };
 			};
 

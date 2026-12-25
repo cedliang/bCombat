@@ -97,6 +97,8 @@ private _tests = [
 	["test_halt_player_squad", "tests\test_halt_player_squad.sqf"],
 	["test_fire_pause", "tests\test_fire_pause.sqf"],
 	["test_fire_pause_ownership", "tests\test_fire_pause_ownership.sqf"],
+	["test_order_ends_pause", "tests\test_order_ends_pause.sqf"],
+	["test_hc_order_ends_pause", "tests\test_hc_order_ends_pause.sqf"],
 	["test_ai_locks", "tests\test_ai_locks.sqf"],
 	["test_framework_guards", "tests\test_framework_guards.sqf"],
 	["test_hc_framework_guards", "tests\test_hc_framework_guards.sqf"],
