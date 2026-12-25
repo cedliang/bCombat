@@ -87,10 +87,11 @@ def main():
     parts += [(s, [r for r in data if r["scene"] == s]) for s in sorted({r["scene"] for r in data})]
     if any(r["more"] for r in data):
         # known.sqf: who sent him, enemies who could see him where he comes out, metres, age of the sighting, seconds since the find.
-        parts += [(f"{k}, sent by {s}", [r for r in data if r["kind"] == k and r["more"][0] == s]) for k in ("own", "other") for s in ("comparison", "self")]
+        parts += [("not his own", [r for r in data if r["kind"] != "own"])]
+        parts += [(f"{k}, sent by {s}", [r for r in data if r["kind"] == k and r["more"][0] == s]) for k in ("own", "other", "reported") for s in ("comparison", "self")]
         parts += [(f"{k}, {n} there", [r for r in data if r["kind"] == k and (r["more"][1] > 0) == (n != "nobody else")])
-                  for k in ("own", "other") for n in ("nobody else", "others see him")]
-        parts += [(f"{k}, {s}", [r for r in data if r["kind"] == k and r["scene"] == s]) for k in ("own", "other") for s in sorted({r["scene"] for r in data})]
+                  for k in ("own", "other", "reported") for n in ("nobody else", "others see him")]
+        parts += [(f"{k}, {s}", [r for r in data if r["kind"] == k and r["scene"] == s]) for k in ("own", "other", "reported") for s in sorted({r["scene"] for r in data})]
     for name, sample in parts:
         counts = Counter(r["arm"] for r in sample)
         if min(counts[0], counts[1]) < 10:

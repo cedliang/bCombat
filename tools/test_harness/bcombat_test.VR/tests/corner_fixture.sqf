@@ -43,7 +43,9 @@ private _lanes = [];
 		private _lane = _unit getVariable "BCT_lane";
 		_unit setAmmo [_weapon, 30];
 		_lane set ["rounds", (_lane get "rounds") + 1];
-		if (([_unit] call bcombat_fnc_corner_state) in ["hold", "wait"]) then { _lane set ["hidden", (_lane get "hidden") + 1]; };
+		// Another enemy who has him in view takes the hold off his fire.
+		private _open = (_unit getVariable ["bcombat_corner", createHashMap]) getOrDefault ["open", false];
+		if (!_open && { ([_unit] call bcombat_fnc_corner_state) in ["hold", "wait"] }) then { _lane set ["hidden", (_lane get "hidden") + 1]; };
 	}];
 	// One round strikes several parts. Only his own count.
 	_e addEventHandler ["HitPart", {

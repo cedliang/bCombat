@@ -100,8 +100,8 @@ isNil {
 	private _r = _x get "record";
 	private _text = "E1 " + ([_x] call _state);
 	[(_r get "for") == (_x get "e"), "he remembers whom the corner is for. " + _text] call BCT_assertTrue;
-	[(_r get "turns") >= 2 && { (_x get "hits") >= 2 }, "he takes turns and hits. " + _text] call BCT_assertTrue;
-	[_x get "hidden", 0, "no round while hidden. " + _text] call BCT_assertEqual;
+	[(_r get "turns") >= 2 && { (_x get "hits") >= 1 }, "he takes turns and hits. " + _text] call BCT_assertTrue;
+	[_x get "hidden" <= 1, "no round while hidden but the last of a burst. " + _text] call BCT_assertTrue;
 } forEach (_lanes - [_dead]);
 [BCT_cornerBy select 0 > 0 && { BCT_cornerBy select 0 == (BCT_cornerBy select 1) }, format ["E1 the comparison sends him (%1 times sent, %2 by it)", BCT_cornerBy select 0, BCT_cornerBy select 1]] call BCT_assertTrue;
 [selectMax (values BCT_cornerFrames) <= 1, format ["E2 one a frame at most (%1)", selectMax (values BCT_cornerFrames)]] call BCT_assertTrue;

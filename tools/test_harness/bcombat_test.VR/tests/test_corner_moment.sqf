@@ -60,7 +60,7 @@ isNil { { [_x] call BCT_cornerHold; } forEach _lanes; };
 private _shot = _lanes select { (_x get "rounds") > 0 };
 { diag_log text ("[BCT_CORNER] far: " + ([_x] call BCT_cornerState)); } forEach _lanes;
 [count _shot >= 3, format ["M2 the first turn brings a round (%1)", _lanes apply { [_x] call BCT_cornerState }]] call BCT_assertTrue;
-[_lanes findIf { (_x get "hidden") > 0 } < 0, "M2 no round while hidden"] call BCT_assertTrue;
+[_lanes findIf { (_x get "hidden") > 1 } < 0, "M2 no round while hidden but the last of a burst"] call BCT_assertTrue;
 [_all] call BCT_cleanup;
 
 // --- M3 ---

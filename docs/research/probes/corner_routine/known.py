@@ -19,6 +19,7 @@ def spread(values):
     return f"{sum(values) / max(1, len(values)):.2f} ms by the mean, {at(values, .5):.2f} median, {at(values, .95):.2f} one in twenty, {at(values, .99):.2f} one in a hundred, {max(values):.2f} most"
 
 
+KINDS = ("own", "other", "reported")
 got = defaultdict(list)
 servers = 0
 for folder in sys.argv[1:]:
@@ -27,31 +28,29 @@ for folder in sys.argv[1:]:
         for line in path.read_text(errors="replace").splitlines():
             found = LINE.search(line)
             if found and "diag_log" not in line:
-                got[found[1]].append(json.loads(found[2].replace('""', '"')))
+                got[found[1]].append(json.loads(found[2]))
 print(servers, "server logs")
 
 looks = got["CRL"]
 print("\nlooks", len(looks), "| found", sum(r[3] == "" for r in looks))
-for place in sorted({r[1] for r in looks}):
-    rows = [r for r in looks if r[1] == place]
-    print(f"  enemy {place + 1} of the sweep: {len(rows)} looks, {sum(r[3] == '' for r in rows)} found a corner")
+for kind in KINDS:
+    rows = [r for r in looks if r[4] == kind]
+    print(f"  {kind}: {len(rows)} looks, {sum(r[3] == '' for r in rows)} found a corner")
 print("  why none:", Counter(r[3] for r in looks if r[3]).most_common(12))
 print("  a look:", spread([r[2] for r in looks]))
-print("  that found one:", spread([r[2] for r in looks if r[3] == ""]))
-print("placing the enemies:", spread([r[0] for r in got["CRP"]]), "| enemies", sorted(Counter(r[1] for r in got["CRP"]).items()))
-print("the forecast:", spread([r[4] for r in looks]))
-table = Counter((r[3] == "", r[5] > 0) for r in looks)
-print("  look found / forecast says a step:", {("found" if a else "none") + "/" + ("step" if b else "no step"): n for (a, b), n in sorted(table.items())})
-print("  ms spent on looks where the forecast says no step: %.0f of %.0f" % (sum(r[2] for r in looks if r[5] == 0), sum(r[2] for r in looks)))
+print("sweeps", len(got["CRP"]), "| with a look", sum(r[2] > 0 for r in got["CRP"]), "| enemies placed", sorted(Counter(r[1] for r in got["CRP"]).items()))
+print("  the frame that places them:", spread([r[0] for r in got["CRP"]]))
 
 tosses = got["CRA"]
 print("\ntosses", Counter((r[0], r[4], r[3]) for r in tosses))
-for kind in ("own", "other"):
+for kind in KINDS:
     rows = [r for r in tosses if r[0] == kind]
+    if not rows:
+        continue
     print(f"  {kind}: {len(rows)}, another enemy sees him where he comes out in {sum(r[5] > 0 for r in rows)}, metres {at([r[6] for r in rows], .5)}, "
           f"sighting {at([r[7] for r in rows], .5)} s old, sent {at([r[8] for r in rows], .5)} s after the find (nine in ten within {at([r[8] for r in rows], .9)})")
 turns = got["CRT"]
-for kind in ("own", "other"):
+for kind in KINDS:
     for first in (True, False):
         rows = [r for r in turns if r[0] == kind and (r[3] == 1) == first]
         out = [r for r in rows if r[4] >= 0]

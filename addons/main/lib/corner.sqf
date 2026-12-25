@@ -84,9 +84,16 @@ bcombat_corner_rest = [1.5, 5];
 bcombat_corner_time_left = 3;
 bcombat_corner_asks = 4;
 bcombat_corner_ask_every = 5;
-// The enemies one look goes through, and how far apart they must lie from him, degrees: two in one direction have the same corner.
+bcombat_corner_ask_again = 2;
+// The enemies one sweep places and the looks it takes at most. Where the ground beside him is what is missing against one enemy,
+// it is missing against those within so many degrees of him as well.
+bcombat_corner_ask_known = 8;
 bcombat_corner_ask_most = 5;
 bcombat_corner_ask_apart = 8;
+// Metres to either side at which a line to an enemy is tried before the look, which costs sixty times as much.
+bcombat_corner_hope_at = [0.1, 0.5, 0.9, 1.3, 1.7, 2.1, 2.5, 2.9];
+// Also enemies of whom his squad has a place and a sight time, but no member had them in view: heard shots, for the most part.
+bcombat_corner_ask_reported = false;
 
 bcombat_corners = [];
 bcombat_corner_pfh = -1;
@@ -287,6 +294,20 @@ bcombat_fnc_corner_free = {
 	}) < 0
 };
 
+// Could a kneeling man see _point from anywhere a corner beside _foot (ASL) lets him out? If not there is no use in looking for one.
+// Of 202 corners found in fights one had none of these lines.
+bcombat_fnc_corner_hope = {
+	params ["_unit", "_foot", "_point"];
+	private _to = _point vectorDiff _foot;
+	private _right = vectorNormalized [_to select 1, -(_to select 0), 0];
+	private _eye = _foot vectorAdd [0, 0, (bcombat_stance_heights get "Middle") select 1];
+	private _end = _point vectorAdd (vectorNormalized (_eye vectorDiff _point));
+	(bcombat_corner_hope_at findIf {
+		private _aside = _right vectorMultiply _x;
+		([_eye vectorAdd _aside, _eye vectorDiff _aside] findIf { !(terrainIntersectASL [_x, _end]) && { !(lineIntersects [_x, _end, _unit]) } }) >= 0
+	}) >= 0
+};
+
 // The corner to use near _place, or why there is none: [HashMap, why]. _run: for a run that is only now to begin. Both places must be
 // free of other men and their claims, and for a holder within what counts as his place.
 bcombat_fnc_corner_offer = {
@@ -356,7 +377,7 @@ bcombat_fnc_corner_dated = {
 };
 
 // Against whom he looks for a corner: the enemy he fights, and with the dev feature Cover on those his squad has had in view, the
-// latest first. An enemy in the same direction as one before him is left out. The corner he finds is that enemy's from then on.
+// latest first. The corner he finds is that enemy's from then on.
 bcombat_fnc_corner_asks = {
 	params ["_unit", "_hold"];
 	private _asks = [_unit, [_unit, _hold] call bcombat_fnc_corner_enemies, 1] call bcombat_fnc_corner_threats;
@@ -368,19 +389,28 @@ bcombat_fnc_corner_asks = {
 		if (!isNull _who && { _who != _first } && { _age < bcombat_initiative_memory_seconds }) then { _known pushBack [_age, _forEachIndex, _who]; };
 	} forEach (_unit targetsQuery [objNull, sideUnknown, "", [], 0]);
 	_known sort true;
-	private _others = [_unit, (_known select [0, 8]) apply { _x select 2 }, bcombat_corner_ask_most] call bcombat_fnc_corner_threats;
-	_others = _others apply { [[_unit, _x select 0] call bcombat_fnc_squad_view_age, _forEachIndex, _x] };
-	_others = _others select { (_x select 0) >= 0 };
-	_others sort true;
+	private _others = [_unit, (_known select [0, bcombat_corner_ask_known]) apply { _x select 2 }, bcombat_corner_ask_known] call bcombat_fnc_corner_threats;
+	private _dated = [];
 	{
-		_x params ["_age", "", "_threat"];
-		private _bearing = _unit getDir (_threat select 1);
-		if (count _asks < bcombat_corner_ask_most && { _asks findIf { abs ([_unit getDir (_x select 1), _bearing] call bcombat_fnc_step_angle) < bcombat_corner_ask_apart } < 0 }) then {
-			_threat set [2, _age];
-			_asks pushBack _threat;
-		};
+		([_unit, _x select 0] call bcombat_fnc_corner_age) params ["_age", "_viewed"];
+		if (_age < 0) then { continue };
+		if (_viewed) then { _x set [2, _age]; };
+		_dated pushBack [parseNumber !_viewed, _age, _forEachIndex, _x];
 	} forEach _others;
+	_dated sort true;
+	_asks append (_dated apply { _x select 3 });
 	_asks
+};
+
+// Seconds since his squad had _enemy in view, and true. With bcombat_corner_ask_reported else those since the youngest sight time of a
+// living member, and false. [-1, false] for neither.
+bcombat_fnc_corner_age = {
+	params ["_unit", "_enemy"];
+	private _age = [_unit, _enemy] call bcombat_fnc_squad_view_age;
+	if (_age >= 0) exitWith { [_age, true] };
+	if (!bcombat_corner_ask_reported) exitWith { [-1, false] };
+	_age = (((units _unit) select { alive _x && { local _x } }) apply { [_x, _enemy] call bcombat_fnc_blind_sight_age }) call bcombat_fnc_blind_youngest;
+	[[_age, -1] select (_age >= bcombat_initiative_memory_seconds), false]
 };
 
 // The enemies his corner is about, the first first: the one it was found against as long as his squad has seen him lately, else those he fights.
@@ -388,7 +418,7 @@ bcombat_fnc_corner_about = {
 	params ["_r", "_unit", ["_most", 1]];
 	private _for = _r get "for";
 	private _list = [_unit, _r get "hold"] call bcombat_fnc_corner_enemies;
-	if (!isNull _for && { bcombat_dev_cover } && { ([_unit, _for] call bcombat_fnc_squad_view_age) >= 0 }) then { _list = [_for] + _list; };
+	if (!isNull _for && { bcombat_dev_cover } && { ([_unit, _for] call bcombat_fnc_corner_age) select 0 >= 0 }) then { _list = [_for] + _list; };
 	[_unit, [_unit, _list, _most] call bcombat_fnc_corner_threats] call bcombat_fnc_corner_dated
 };
 
@@ -898,6 +928,14 @@ bcombat_fnc_corner_tick = {
 	};
 };
 
+// A sweep has found none.
+bcombat_fnc_corner_none = {
+	params ["_r", "_unit", "_why"];
+	_r set ["why", _why];
+	_r set ["next", (_r get "askAt") + bcombat_corner_ask_every];
+	if (bcombat_action_record > 0) then { [_unit, "corner offer", "nothing eligible", _why] call bcombat_fnc_action_count; };
+};
+
 bcombat_fnc_corner_tick_ask = {
 	params ["_r", "_unit"];
 	_r set ["next", time + 1];
@@ -906,13 +944,20 @@ bcombat_fnc_corner_tick_ask = {
 	if ([_unit] call bcombat_fnc_has_task || { !([_unit] call bcombat_fnc_cover_at_hold) }) exitWith { _r set ["next", time + 0.3]; };
 	// After the first time only while he has nothing to shoot at.
 	if ((_r get "asks") > 0 && { _queue isEqualTo [] } && { time - (_unit getVariable ["bcombat_fire_time", -1e6]) < 3 }) exitWith {};
-	// One frame places the enemies, each of the next ones looks for a corner against one of them, up to two hundred rays: one soldier
-	// a frame on a machine for either.
+	// One frame places the enemies and drops those no corner could show him, each of the next ones looks for a corner against one of
+	// them, up to two hundred rays: one soldier a frame on a machine for either.
 	if (bcombat_corner_frame == diag_frameNo) exitWith { _r set ["next", time]; };
 	if (_queue isEqualTo []) exitWith {
 		_queue = [_unit, _r get "hold"] call bcombat_fnc_corner_asks;
 		if (_queue isEqualTo []) exitWith {};
 		bcombat_corner_frame = diag_frameNo;
+		private _foot = getPosASL _unit;
+		_queue = (_queue select { [_unit, _foot, _x select 1] call bcombat_fnc_corner_hope }) select [0, bcombat_corner_ask_most];
+		// A sweep without a look costs little: it does not count, and the next one comes sooner.
+		if (_queue isEqualTo []) exitWith {
+			[_r, _unit, "no line past the edge"] call bcombat_fnc_corner_none;
+			_r set ["next", time + bcombat_corner_ask_again];
+		};
 		{ _r set _x; } forEach [["queue", _queue], ["asks", (_r get "asks") + 1], ["askAt", time], ["next", time]];
 	};
 	bcombat_corner_frame = diag_frameNo;
@@ -920,10 +965,13 @@ bcombat_fnc_corner_tick_ask = {
 	([_unit, getPosASL _unit, _threat select 1] call bcombat_fnc_corner_offer) params ["_offer", "_why"];
 	[{ format ["corner unit=%1 enemy=%2 offer=%3", _unit, _threat select 0, [_why, _offer] select (_why == "")] }, 30] call bcombat_fnc_debug;
 	if (_why != "") exitWith {
-		_r set ["why", _why];
+		if (_why != "no line past the edge") then {
+			private _bearing = _unit getDir (_threat select 1);
+			_queue = _queue select { abs ([_unit getDir (_x select 1), _bearing] call bcombat_fnc_step_angle) >= bcombat_corner_ask_apart };
+			_r set ["queue", _queue];
+		};
 		if (_queue isNotEqualTo []) exitWith { _r set ["next", time]; };
-		_r set ["next", (_r get "askAt") + bcombat_corner_ask_every];
-		if (bcombat_action_record > 0) then { [_unit, "corner offer", "nothing eligible", _why] call bcombat_fnc_action_count; };
+		[_r, _unit, _why] call bcombat_fnc_corner_none;
 	};
 	_r set ["queue", []];
 	_r set ["for", _threat select 0];

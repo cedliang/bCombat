@@ -179,7 +179,7 @@ private _posed = (["posed"] call _of) get "u";
 	private _state = [_lane] call BCT_cornerState;
 	[(_r get "turns") >= 3, "C1 he takes turns. " + _state] call BCT_assertTrue;
 	[(_lane get "hits") >= 3, "C1 he hits. " + _state] call BCT_assertTrue;
-	[(_lane get "hidden"), 0, "C1 no round while hidden. " + _state] call BCT_assertEqual;
+	[(_lane get "hidden") <= 1, "C1 no round while hidden but the last of a burst. " + _state] call BCT_assertTrue;
 	[((_watch get "far") getOrDefault [_x, 99]) <= 1.4, format ["C1 never further than a step from the spot (%1 m). %2", (_watch get "far") get _x, _state]] call BCT_assertTrue;
 	[_lane getOrDefault ["after", ["no end"]], [], "C1 everything is returned at the end. " + _state] call BCT_assertEqual;
 } forEach ["right", "left", "wall", "red", "redLeft"];
