@@ -197,4 +197,4 @@ The code under `addons/` is the same from `a86cdf2b` on. Later commits change te
 | The same, twice | `8c73fabb` | 117 of 118 each time: `test_leaderless_motion`, see above |
 | `test_cover_behind_leader`, `test_cover_followers`, `test_c3_hop_guards`, ten times each | `a86cdf2b` | 10 of 10 each |
 
-**One failure is not explained:** `test_initiative_guards` failed once in 40 repeats beside the mended leaderless test: under a `HOLD` waypoint the soldier fired suppressively on his own initiative. It is the only failure among 233 recorded runs of that test, 40 of them on master in the same evening. The prototype was off, and the test does not touch what the branch changes.
+**One failure is not explained:** `test_initiative_guards` failed once in 40 repeats beside the mended leaderless test: under a `HOLD` waypoint the soldier fired suppressively on his own initiative. It is the only failure among 233 recorded runs of that test. Another 40 on master `982c8bca` in the same evening all passed. The prototype was off, and the test does not touch what the branch changes.
