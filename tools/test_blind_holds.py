@@ -18,6 +18,7 @@ if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
 import blind_holds as bh  # noqa: E402
+import voluntary_looks as vl  # noqa: E402
 
 SOURCE = (TOOLS_DIR.parent / "addons/main/lib/action.sqf").read_text(encoding="utf-8")
 
@@ -45,7 +46,7 @@ def tried(at, soldier, winner, actual, release=""):
 
 def log(lines, level=2, label="fight_w"):
     body = [["DEF", 1, 2, level, label, 0, [5, 20, 50], 10],
-            *(["FLD", 2, *fields(kind)] for kind in ("HOLD", "HTRY")),
+            *(["FLD", 2, *fields(kind)] for kind in ("HOLD", "HTRY", "PEEK")),
             ["FLD", 2, "END", ["machine", "time", "opened", "closed"]], *lines, ["END", 2, 150, 0, 0]]
     return [f"12:00:00 [BC_ACT] {json.dumps(line, separators=(',', ':'))}\n" for line in body]
 
@@ -90,6 +91,21 @@ class BlindHoldTests(unittest.TestCase):
         self.assertIn("shown an enemy's place: 2 (100%), 2.0 a mission. With no rule but his own knowledge against it: 1 (50%), 1.0 a mission", text)
         self.assertIn('Blind looks that end the hold as "threat lost": 1', text)
         self.assertIn("in 6 (100%) of looks", text)
+
+    def test_voluntary_looks(self):
+        def peek(report, distance, order, first, rounds):
+            return ["PEEK", 2, 30, "2:5", "blind", report, "Up", distance, 9, [0.5, 1.5, 2, "na", order, first], rounds, "na", "time", [1, 1, 0.5, 0, 0, 0]]
+        lines = [look(20, "2:5"), peek(3, 70, 2.5, 4.5, 6), peek(3, 70, "na", "na", 0), peek(-1, 30, 2, "na", 0)]
+        self.assertEqual(1, len(self.read(lines)))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "x.rpt"
+            path.write_text("".join(log(lines, level=1)), encoding="utf-8")
+            looks, logs = vl.load([path])
+        self.assertEqual(({"all": 1}, 3), (dict(logs), len(looks["all"])))
+        rows = dict(vl.rows([entry for entry in looks["all"] if entry["report"] >= 0], 1))
+        self.assertEqual(["2, 2.0 a mission", "1 (50%)", "1 (50%)", "3.00", "1.0 (1)", "3.0 (1)"],
+                         [rows[name] for name in ("looks", "target order", "up and no target order", "rounds a look", "up to target order, s", "up to first round, s")])
+        self.assertIn("## On a report, enemy beyond 50 m", vl.report(looks, logs))
 
     def test_level_one_has_no_looks(self):
         self.assertEqual(self.read([], level=1), [])

@@ -323,6 +323,7 @@ bcombat_fnc_task_set = {
 					// Time of the choice, then of the raise, the pose and the sight of him: bcombat_fnc_opening_log.
 					// The decision log is short, so nobody but its readers has it written.
 					if (bcombat_dev_cover || { bcombat_action_record > 0 }) then { _state set ["look", [_opening select 0, _opening param [3, ""], time, -1, -1, -1]]; };
+					if (bcombat_action_record > 0) then { [_unit, _state] call bcombat_fnc_action_look; };
 					_state set ["lastIncoming", _unit getVariable ["bcombat_suppression_time", -1e6]];
 				};
 			};
@@ -450,6 +451,7 @@ bcombat_fnc_opening_view = {
 	params ["_unit", "_enemy", "_state"];
 	if !([_unit] call bcombat_fnc_peek_reached) exitWith { 0 };
 	private _look = _state getOrDefault ["look", [0, 0, 0, 0, 0, 0]];
+	if ("lookRecord" in _state) then { [_unit, _state] call bcombat_fnc_action_look_watch; };
 	if (_look select 4 < 0) then { _look set [4, time]; };
 	(_state getOrDefault ["opening", []]) params ["", "", ["_point", []], "", ["_sighting", -1]];
 	if (_point isEqualTo []) exitWith { 0 };
@@ -457,6 +459,7 @@ bcombat_fnc_opening_view = {
 	if (([_unit, "VIEW", _enemy] checkVisibility [eyePos _unit, _point]) <= bcombat_visibility_threshold) exitWith { 0 };
 	private _view = [_unit, _enemy] call bcombat_fnc_visibility;
 	if (_view <= bcombat_visibility_threshold || { aimPos _enemy distance2D _point > ([2, bcombat_blind_look_drift] select (_sighting >= 0)) }) exitWith { 0 };
+	if ("lookRecord" in _state) then { [_state, "line"] call bcombat_fnc_action_look_note; };
 	if (_look select 5 < 0) then {
 		_look set [5, time];
 		// He rose for this: time to bring the weapon to bear and fire.
@@ -484,6 +487,7 @@ bcombat_fnc_opening_log = {
 	};
 	private _after = (_look select [3, 3]) apply { if (_x < 0) then { "na" } else { (_x - _chosen) toFixed 1 } };
 	private _fired = (_unit getVariable ["bcombat_fire_time", -1e6]) >= _chosen;
+	if ("lookRecord" in _state) then { [_unit, _state, _why] call bcombat_fnc_action_look_end; };
 	[_unit, "look", "ended", _pose, format ["%1 raised %2 reached %3 saw %4 fired %5 %6", (time - _chosen) toFixed 1, _after select 0, _after select 1, _after select 2, parseNumber _fired, _why], _trigger] call bcombat_fnc_owner_log;
 };
 
@@ -1055,6 +1059,7 @@ bcombat_fnc_task_fire_engage = {
 		// Never doFire: the engine lets that order outrank hold fire until the target dies, and doTarget objNull does
 		// not take it back. Under YELLOW and RED he opens fire on an assigned target just as soon and as often.
 		_unit doTarget _enemy;
+		if ("lookRecord" in _state) then { [_state, "order"] call bcombat_fnc_action_look_note; };
 		if (bcombat_allow_lof_safety) then {
 			[_unit, _enemy, false, -1, true, true] call bcombat_fnc_lof_watch_set;
 		};

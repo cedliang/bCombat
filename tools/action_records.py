@@ -51,8 +51,9 @@ OBSERVED_SINCE = 4
 # Results in the order a table prints them.
 RESULTS = ("arrived", "called off", "refused", "replaced", "dead", "changed machine", "open at end")
 NOT_ADMITTING = {"taken over"}
-# Lines of level 2 that are no part of an action: a look at a holder and a comparison made for him (tools/blind_holds.py).
-LOOKS = ("HOLD", "HTRY")
+# Lines that are no part of an action: of level 2 a look at a holder and a comparison made for him (tools/blind_holds.py), of
+# level 1 a voluntary look once it is over (tools/voluntary_looks.py).
+LOOKS = ("HOLD", "HTRY", "PEEK")
 # The kinds of line this reader counts from or passes over, each with the place of its machine: a field of its own, or
 # the first half of the action's id.
 MACHINE_LINES = {"DEF", "ACT", "FLD", "WIN", "END", *LOOKS}

@@ -187,7 +187,7 @@ Median time left of the hold's longest time: 15 s on broken ground, 11 s in the 
 
 ### Engine facts found on the way
 
-Engine 2.22.154089, plain Arma ([probe](../research/probes/blind_hold/README.md), one field a case):
+Engine 2.22.154089, plain Arma ([probe](../research/probes/blind_hold/README.md), one field a case; [what a target order adds](../research/probes/report_target/README.md) for a soldier who has not seen the man himself):
 
 - After a wall cuts the view, the spotter's sight time is renewed for some seconds more: 3.5 s in the probe, 12 to 14 s in the test's fixture. A sight time under 10 s old is not proof of a view within 10 s.
 - `targetsQuery` gives the squad's youngest sight time less 1 s. In the fights this matched the living members' youngest within 0.1 s in 89% of looks; in the rest the list was younger. **It keeps the date of a dead squadmate**, so it can sort enemies but cannot answer "has a living member seen him".

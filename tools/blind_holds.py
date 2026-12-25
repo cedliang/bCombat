@@ -79,6 +79,8 @@ def holds_of(looks: Iterable[tuple[str, dict[str, Any]]], scene: str, mission: s
     done: list[Hold] = []
     open_: dict[str, Hold] = {}
     for kind, line in looks:
+        if kind == "PEEK":
+            continue
         soldier = line["soldier"]
         if kind == "HTRY":
             # The comparison belongs to the look just before it, also when that look ended the hold. It is made in the same

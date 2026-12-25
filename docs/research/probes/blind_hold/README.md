@@ -1,6 +1,6 @@
 # Whose sight dates the squad's knowledge
 
-[Back from a blind hold](../../../plans/blind_hold_return.md) · [what a squad knows](../../holds_and_places.md)
+[Back from a blind hold](../../../plans/blind_hold_return.md) · [what a squad knows](../../holds_and_places.md) · [a target he has not seen himself](../report_target/README.md)
 
 `squad_clock.sqf` asks whether the engine's own list of targets can stand in for the sight times of a soldier's living squadmates. A spotter in the open sees an enemy, a squadmate stands behind a wall. After 12 s the spotter is walled in too, and he stays, dies or leaves the squad. The columns are named at the top of the script.
 
