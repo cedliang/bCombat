@@ -78,6 +78,8 @@ sleep 1;
 	{
 		private _u = _x get "unit";
 		private _label = _x get "label";
+		// He stops 3.5 to 5 s after he was asked. The batch may be over sooner: it ends with its last runner.
+		if (_label == "L1 from rest") then { [{ (([_u] call BCT_ownerEntries) findIf { (_x select 4) == "doStop" }) >= 0 }, 4] call BCT_waitUntil; };
 		private _log = ([_u] call BCT_ownerEntries) apply { [_x select 2, _x select 4, _x select 5] };
 		diag_log text format ["[BCOMBAT_TEST] INFO test_leaderless_motion %1: log=%2", _label, _log];
 		[[_u, "locked"] call _phases, [], format ["%1: no cap (%2)", _label, _log]] call BCT_assertEqual;
