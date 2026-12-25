@@ -28,6 +28,9 @@ private _of = { private _name = _this; _lanes select (_lanes findIf { (_x get "l
 	[[_x get "u", 8] call BCT_waitUnitInit, "unit init"] call BCT_assertTrue;
 } forEach _lanes;
 
+private _ready = [{ _lanes findIf { currentCommand (_x get "u") != "STOP" || { ([_x get "u"] call bcombat_fnc_step_pose) != "Middle" } } < 0 }, 14] call BCT_waitUntil;
+[_ready, "every soldier kneels under his STOP"] call BCT_assertTrue;
+
 // H9: nine who lie beside the house where it hides them, and one farther off in the open on his flank. The holder may have
 // moved half a metre back from the edge when he is asked, so the angle to the one on the flank is wide.
 private _many = "many" call _of;
@@ -43,9 +46,6 @@ for "_i" from 0 to 9 do {
 	_crowd pushBack _man;
 };
 _all append _crowd;
-
-private _ready = [{ _lanes findIf { currentCommand (_x get "u") != "STOP" || { ([_x get "u"] call bcombat_fnc_step_pose) != "Middle" } } < 0 }, 14] call BCT_waitUntil;
-[_ready, "every soldier kneels under his STOP"] call BCT_assertTrue;
 
 BCT_handoverReal = [bcombat_fnc_corner_weigh, bcombat_fnc_corner_lean_free_now];
 bcombat_fnc_corner_weigh = {

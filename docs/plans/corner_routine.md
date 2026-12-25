@@ -674,6 +674,8 @@ A third review, of `07332b27`, 26 December 2026: 18 findings, by reading. Each w
 
 **The two verdicts marked wrong, of the second review.** *A step after a change of machine:* the third review accepts the measurement for the walk and points out that the 2.2 to 2.6 s until the lean is cleared are what had been predicted. That is so: wrong for the walk, right for the lean. *`Land_CncWall4_F`:* it asks for other offsets and angles. Its probe gave 0 clear lanes of 735 through the wall, so the verdict stands for this wall.
 
+**A lost frame handler.** Master now lets the run to cover notice that its frame handler has gone ([hop_wait_deadline](hop_wait_deadline.md)). The step and the routine have the same exposure, in a form of their own. Each has one handler for all its soldiers on a machine, and the step's five seconds and the hold's cap are asked in those handlers. If the routine's handler were lost while a soldier walks or is out, his task would wait for a state that nobody changes, and maintenance does not judge a hold while a task runs. What ends it then is an order, a task of higher priority, his death or another machine. What he would be left with is milder than in the run: no feature is switched off and no speed is set, and his fire is free, since holding it takes a write in every frame. Until the last record of that machine is gone no new handler is set up either, so other soldiers' corners would stand still with his. Not seen in any run, by reading only, and nothing was changed.
+
 **Three remarks besides the findings.** The outer place may be 2.9 m from the hold and 3 m count as having left it: "left position" ended 1 of 507 and 0 of 488 routines in fights, so nothing was changed. A soldier let go with nobody to follow and no earlier order gets no order to return; master has the same. The judge costs 65 to 75 µs a call, once a frame for a seated man, so about 0.4% of a 60th of a second each.
 
 ### A look on a squad mate's report
@@ -694,13 +696,59 @@ A third review, of `07332b27`, 26 December 2026: 18 findings, by reading. Each w
 
 *The shipped mod:* master `509d3c17` against the branch with its repairs, shipped settings, **no action records on either side**. The third review found that both earlier comparisons had them on and so never ran the mod as it ships. 20 pairs on broken ground, 10 each in `close_free` and `close_attack`. Harm is a script error, or a difference beyond the floor of one build against itself: broken ground sustained stops 0.020, ground gained 14 m, attackers alive 0.087, defenders alive 0.045; the close scenes stops 0.049 and 0.041, ground 7.5 and 9.5 m, focal side alive 0.16 and 0.15. Runs to cover are not counted here, since the records count them.
 
+**The rule's cost, measured.** *With no fight around him* ([probe](../research/probes/report_target/README.md)): nothing at 35 and 75 m, up to 2 s to the first round at 100 and 150 m. Against a man who stands still at 75 m it is a gain, 11.5 s to the first round where it was 15.6 s, since the six seconds to fire now begin when he sees him. The same probe answers whether the order is what makes him fire. It is not: 209 of 216 soldiers fired, with the order or without it, and none before he had a sight time of his own. What the order can do is bring that sight sooner, at 150 m against a man who moves.
 
+*In fights,* runs `ab1-dfb667e867da` and `ab1-98531676ebbe` (broken ground, 20 pairs) and `ab1-1da7d20ecd3d` (village, 8). Both sides are the branch with a repaired reader of the looks, one of them without the rule's one line. The first set crossed three lines of the list above, on a handful of looks. So another 20 pairs on broken ground were run (`ab1-3d0e7f48a5be`, `ab1-d1b49520d6cf`), which the list did not foresee. All 48 pairs are healthy.
+
+| Looks on a report, without the rule → with it, [95% by whole fights] | The 28 pairs asked for | 20 more | All 48 |
+| --- | --- | --- | --- |
+| Looks | 54 → 52 | 40 → 31 | 94 → 83, about two a fight |
+| Ended in a target order | 33% → 23% | 47% → 19% | 39% → 22%, −18 points [−29, −6] |
+| He fired | 20% → 13%, −7 points [−24, +7], **a third less** | 17% → 13% [−21, +11] | 19% → 13%, −6 points [−17, +5] |
+| Rounds a look | 0.50 → 0.29 [−0.71, +0.24] | 1.05 → 0.42 [−2.43, +0.48] | 0.73 → 0.34, −0.40 [−1.21, +0.16] |
+| From being up to the first round, median | | | 1.5 s (16) → 2.5 s (11) |
+| Up, no order: hits taken in the 10 s after | 0 → 0.12, **+0.12 [+0.03, +0.25]** | 0.19 → 0.16 [−0.38, +0.28] | 0.07 → 0.14, +0.07 [−0.07, +0.21] |
+
+- **Every look on a report was at an enemy beyond 50 m,** the median 197 m, the nearest 89. So the split at 50 m has one side only, and the rule bears on the distance at which Arma tests sight now and then.
+- **What he does when a look ends without a sight of his own:** he comes down where he was. All of them lived through the 10 s after, half still held the place, the median had moved 0.1 m, and they fired 3.4 rounds on average, against 2.6 before. Of the 46, 29 ended because the reported place could not be seen or shot at from where he stood, most within a second or two. That is as frequent without the rule (22 of 35) and is a matter of the look, not of the order.
+- **14 of the 83 had a clear line and never saw the man.** These are the looks the rule is about.
+- **The fallback would not be a middle way.** Of the 37 orders given without the rule, 36 were for a man within 2 m of the place reported, 33 of them within 1 m. An allowance of 2 m is the old rule in all but one.
+- **Whole fights,** 40 pairs on broken ground: attackers alive +0.01 [−0.06, +0.08], defenders −0.02 [−0.08, +0.03], sustained stops 0.00. In the 20 pairs asked for, defenders alive −0.06 [−0.12, +0.02] is beyond its floor of 0.045 as well, in the other 20 it is +0.01. Runs to cover asked for are fewer by 8.3 a fight [−15.3, −1.1]. Two looks a fight cannot account for that, and the shipped comparison below shows as much the other way with no decision changed, so it is read as chance.
+
+**Read against the list:** the first set crosses three lines, the second none, both together none. The rule costs about one look in fifteen that would have brought a round, one in seven fights. It was not changed. If the maintainer finds that too much, the choice is the old order with either allowance, or none.
+
+**The shipped mod, records at 0: no harm.** Two sets of 20 pairs on broken ground, one of 10 pairs in each close scene, every pair healthy, no script error.
+
+| Branch minus master, [95%] | `509d3c17` against the repairs | `1f41653c` against the merged branch | Both, 40 pairs | Floor at 20 pairs |
+| --- | --- | --- | --- | --- |
+| Runs | `ab1-3b475fc0d419`, `ab1-2c8177b54c50` | `ab1-6c506f177cb3`, `ab1-21e957c18206` | | |
+| Sustained stops | −0.006 [−0.03, +0.02] | +0.007 [−0.01, +0.03] | 0.000 | 0.020 |
+| Ground gained | −3.3 m [−14.0, +7.3] | +1.9 m [−8.5, +12.8] | −0.7 m | 14 m |
+| Attackers alive | +0.020 [−0.04, +0.08] | −0.023 [−0.09, +0.04] | −0.002 | 0.087 |
+| Defenders alive | **+0.046** [−0.01, +0.10] | −0.001 [−0.06, +0.06] | +0.023 [−0.02, +0.07] | 0.045 |
+
+The first set is over the floor by a thousandth in one measure, which the list calls harm. The second set was run for that, and at the same time measures the tree that would merge. It is gone there, and the two together lie inside. In the first set runs to cover asked for are +10.5 a fight [+2.1, +19.2], in the second −3.4 [−13.1, +6.2]: that measure wanders by ten a fight with nothing changed.
+
+The close scenes, `ab1-22d1c444cc1e`: in `close_attack` stops +0.001, ground +2.1 m, attackers +0.05; in `close_free` stops −0.013, ground +4.7 m, attackers −0.03, defenders −0.08 [−0.15, +0.01]. All inside their floors.
 
 ### A target order during a blind look
 
 **Decided by the maintainer, 26 December 2026: it stays as it is.** A target given to him while he looks over his cover on a report does not end the look, as long as he cannot see that target. He turns to it when he has it in view by his own knowledge. The reason: a target handed out by the squad's leader, which happens all the time, and one given by a mission look the same to a script, and the look lasts 12 s at most.
 
 The third review argues for a narrower exception: keep the assignments that stood when he chose the look, and end the look on any later one. If this is ever looked at again, that is the thing to try. It would also end looks on every new target of the leader's.
+
+### Checked after the repairs
+
+On the branch with master `1f41653c` merged in: `hemtt check` and build clean, the self-test passes, the full suite with a headless client passes 134 of 134 with no script error. The touched tests, repeated: 9 of 10 without a client, 10 of 10 with one. The one failure was in the crowd case of `test_corner_handover`, where the crowd was in place before every soldier had knelt. It now comes after. With that change the touched tests pass 20 of 20 without a client, and the corner and stride tests 10 of 10 with one. The full suite was not run again for that change to one test.
+
+Still open after this pass:
+
+- What the maintainer makes of the cost of the own-sight rule.
+- A `moveTo` seen under ATTACK, and a command given while the pulse is uncovered: built by reading, no test.
+- A `moveTo` detected during the routine ends it, but the soldier's claim on his cover stays, as on master. Dropping it would leave a STOP that nobody lifts.
+- Things lower than 0.3 m, and the sideways sweep of the body in a lean, are not tested before a stride.
+- Looks that end within a second or two because the reported place cannot be seen from where he stands.
+- Nobody has watched the repairs on a screen.
 
 ## Next action
 
