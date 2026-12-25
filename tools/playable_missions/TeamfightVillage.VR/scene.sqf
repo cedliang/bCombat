@@ -37,6 +37,8 @@ private _origin = [3000, 3000, 0];
 BTFP_camOrigin = _origin vectorAdd [0, 110, 0];
 {
 	_x params ["_c", "_o", "_d"];
+	// These two houses can hardly be entered when they stand exactly on level ground. See BTF_raisedHouses in the benchmark's layouts.
+	if (_c in ["Land_i_House_Small_01_V1_F", "Land_i_House_Big_01_V1_F"]) then { _o = _o vectorAdd [0, 0, 0.1] };
 	private _ob = createVehicle [_c, _origin vectorAdd _o, [], 0, "CAN_COLLIDE"];
 	_ob setDir _d;
 	_ob setPosATL (_origin vectorAdd _o);

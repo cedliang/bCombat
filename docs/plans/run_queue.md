@@ -212,6 +212,12 @@ Measured on the same host from the queue's log of seven hours (24 December 18:57
 | What it holds does not count against its session's ordinary turn | A session is not set back for having used idle hours |
 | It takes no placeholder, and its request has a file of its own (`later-*`) | Checkouts from before the class read `wait-*` as an ordinary request and would wait behind it while it waits for them |
 | `--quiet`, `--alone` and twice the speed are refused with it | They hold others back |
+| `run --background` is refused in a checkout whose harness does not know the class | Its servers would start as an ordinary run's and take the room of those it was meant to let pass. A warning is not enough: such a run is started when nobody watches. Refusing costs nothing, since nothing has started, and the message names the ways on: merge master, or `--servers N`, whose place is waited for in the background |
+
+Two limits of the class:
+
+- **A background run can wait without bound.** Nothing ages it forward: as long as an ordinary run waits for room, or too little is left over for the next one, it stands still. On a machine that is full for a day it does not start that day. Whoever needs the result by a certain time starts it as an ordinary run.
+- **An ordinary run can wait for one background mission to end.** The spare room is one process for every 16 CPUs. A run that needs more at once, a server with its client on a small machine or a second newcomer, waits until a background server ends, since none is stopped. That is one mission, minutes as a rule and as long as the longest one that runs in the background.
 
 **Room by kind.** The limit of two and a half processes for each CPU is gone from admission. A number set by hand still holds. Memory and CPUs decide:
 
@@ -222,6 +228,8 @@ Measured on the same host from the queue's log of seven hours (24 December 18:57
 - The store keeps the last 20 of every kind, 300 in all, so that a day of suites does not forget the fights.
 
 **Swap.** Pages of running Arma servers in swap, less the share that compressed swap already keeps in memory, are taken off the available memory. The share comes from the kernel's figures for zram and zswap, and is zero for swap on a disk. A server's own cost counts its swapped pages too. The reading looks at every process and is shared for five seconds.
+
+A server is known by the program it was started as, not by its `comm`. The 2.22 server renames itself: `comm` was `rvMain` on all 21 processes looked at, clients included. The first version matched `comm` against `arma3server_x64`, so it always found nothing, and its test passed because it wrote the expected name itself. The review found it. The test now shows the processes as a real host does, with the docker and bash above a server among them.
 
 The status has a line with the room by kind: how many would start at once, how many the machine would hold side by side, and whether memory or CPUs end it.
 
@@ -267,6 +275,8 @@ Fights on 32 / 62 took 1,257 and 1,200 s. Time above 20% pressure hardly moves (
 
 The full suite was not run: nothing under `addons/` or in the test mission changed.
 
+These runs were admitted without the figure for swap, which read 0 until the match was repaired (see [the design](#design)). The simulated hosts were given theirs and are not affected. After the repair, on the same host with zram and 20 servers up, the queue counted 0.57 GiB of their pages in swap, as did a separate sum over `/proc` by `comm`. It booked 0.43 GiB as owed, a quarter being in memory already, and the status showed it. With 17 servers a moment earlier it was 1.08 and 0.78 GiB.
+
 ### Mixed versions
 
 Tickets keep their format. An older checkout with a queue does not see waiting background runs and passes them, which is what should happen. It keeps its own rules: the count of processes, the largest memory of the world and the full booking of a boot. A new checkout can therefore start beside servers an older one waits behind. Costs are stored in the same file with two more fields, which older checkouts ignore, but they cut the store to their own length when they write.
@@ -275,6 +285,8 @@ Tickets keep their format. An older checkout with a queue does not see waiting b
 
 - **How much more the host carries** shows in `usage` once most sessions have this commit.
 - **Zswap and disk swap** were tried on made-up kernel files only.
+- **What the swap figure costs in width** on a busy night has not been measured. It holds servers back only when memory is what ends the room.
+- **`BCOMBAT_ARMA_BACKGROUND=1` set for a harness from before the class** is still ignored without a word when the harness is called directly. Only `arma_queue.py run` can refuse.
 - **An Altis fight at 60 frames** is a matter for whoever plans that comparison: fewer soldiers, or 30 frames.
 
 ## What remains

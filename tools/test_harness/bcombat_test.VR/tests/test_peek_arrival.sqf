@@ -70,7 +70,11 @@ private _observer = addMissionEventHandler ["EachFrame",{
 		if (!isNil { _u getVariable "BCT_coast" } && { isNil { _u getVariable "BCT_tested" } }) then {
 			_u setVariable ["BCT_tested",true];
 			[!(_u getVariable ["BCT_look",false]) && { !(_u getVariable ["BCT_fire",false]) },_lane + " no response outside range"] call BCT_assertTrue;
+			// Set him down standing. In his stride he would coast on for up to 1.5 m: past the end of the container,
+			// where he sees the enemy, or out of the 0.8 m round the step in which the look goes on.
 			_u setPosATL (_spot vectorAdd [-0.5,0,0]);
+			_u setVelocity [0,0,0];
+			_u switchMove "AmovPknlMstpSrasWrflDnon";
 			switch (_lane) do {
 				case "visible": { (_u getVariable "BCT_enemy") setPosATL (_spot vectorAdd [6,7,0]); };
 				case "same": { _u doMove _spot; };

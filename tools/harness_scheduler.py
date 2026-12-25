@@ -198,6 +198,20 @@ def short(text, length=70):
 # What the machine says
 
 
+def arma_processes(proc=Path("/proc")):
+    """The /proc folders of the Arma servers and clients this user can see, whoever started them.
+
+    By the program they were started as. The server renames itself: on 2.22 `comm` says rvMain, and docker and bash
+    carry arma3server_x64 further along their own command lines."""
+    for folder in Path(proc).glob("[0-9]*"):
+        try:
+            program = (folder / "cmdline").read_bytes().partition(b"\0")[0]
+        except OSError:
+            continue
+        if program.rpartition(b"/")[2] == b"arma3server_x64":
+            yield folder
+
+
 class Machine:
     """What admission reads from the host. Tests pass one of their own."""
 
@@ -239,11 +253,10 @@ class Machine:
                     kept += int((self.block / name / "mm_stat").read_text().split()[2])
         except (OSError, ValueError, IndexError):
             return 0, 0.0
-        for folder in self.proc.glob("[0-9]*"):
+        for folder in arma_processes(self.proc):
             try:
-                if (folder / "comm").read_text().strip() == "arma3server_x64":
-                    servers += next(int(line.split()[1]) * 1024 for line in (folder / "status").read_text().splitlines()
-                                    if line.startswith("VmSwap:"))
+                servers += next(int(line.split()[1]) * 1024 for line in (folder / "status").read_text().splitlines()
+                                if line.startswith("VmSwap:"))
             except (OSError, ValueError, IndexError, StopIteration):
                 continue
         return servers, min(1.0, kept / used)

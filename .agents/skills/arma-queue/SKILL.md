@@ -27,7 +27,7 @@ Add `--label "what this is"` so that others can tell your run from the status. F
 
 **Leave `-j` alone.** The full suite and `ab` then widen and narrow with the room there is. `-j N` is a ceiling and never makes a run start sooner.
 
-**`--background` costs others little.** Such a run starts servers only while no other run waits, leaves a little room for the next one that comes, and lets others pass at each new server. The servers it has up run to their end. Alone on the machine it uses nearly all of it. It takes a whole command (`-- python3 tools/panel.py run ...`), or set `BCOMBAT_ARMA_BACKGROUND=1`. It may wait for hours on a full day, so do not use it for a result that someone needs. It cannot be combined with `--quiet`, `--alone` or `--time-scale 2`.
+**`--background` costs others little.** Such a run starts servers only while no other run waits, leaves a little room for the next one that comes, and lets others pass at each new server. The servers it has up run to their end. Alone on the machine it uses nearly all of it. It takes a whole command (`-- python3 tools/panel.py run ...`), or set `BCOMBAT_ARMA_BACKGROUND=1`. It may wait without bound on a full day, so do not use it for a result that someone needs. In a checkout whose harness is older than the class it is refused: merge master, or hold a place with `--servers N`. It cannot be combined with `--quiet`, `--alone` or `--time-scale 2`.
 
 **`--quiet` and `--alone` cost everyone else.** While a quiet run is up, new servers start only below 5% CPU pressure and 40% of the CPUs. An alone run waits until every other server has ended and lets nobody start until it is done. Servers hold their frame rate on a busy machine, so an ordinary comparison needs neither.
 

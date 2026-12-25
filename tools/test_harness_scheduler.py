@@ -305,10 +305,17 @@ class Queue(Simulated):
             machine = sched.Machine()
             machine.proc, machine.block = Path(temp, "proc"), Path(temp, "block")
             self.assertEqual(machine.swapped(), (0, 0.0), "a host that shows none of this owes nothing")
-            for pid, command, kib in ((10, "arma3server_x64", 3 * 1024**2), (11, "arma3server_x64", 1024**2), (12, "firefox", 9 * 1024**2)):
+            # As a 2.22 server, its Headless Client, and the docker and bash above them show themselves (read on 25 December 2026).
+            for pid, comm, words, kib in (
+                    (10, "rvMain", ["./arma3server_x64", "-limitFPS=60", "-world=empty"], 3 * 1024**2),
+                    (11, "rvMain", ["./arma3server_x64", "-client", "-connect=127.0.0.1"], 1024**2),
+                    (12, "docker", ["docker", "run", "--rm", "image", "bash", "-c", "exec ./arma3server_x64"], 9 * 1024**2),
+                    (13, "bash", ["bash", "-c", "./arma3server_x64 -client"], 9 * 1024**2),
+                    (14, "kthreadd", [], 0)):
                 (machine.proc / str(pid)).mkdir(parents=True)
-                (machine.proc / str(pid) / "comm").write_text(command + "\n")
-                (machine.proc / str(pid) / "status").write_text(f"Name:\t{command}\nVmSwap:\t {kib} kB\n")
+                (machine.proc / str(pid) / "comm").write_text(comm + "\n")
+                (machine.proc / str(pid) / "cmdline").write_bytes("".join(f"{w}\0" for w in words).encode())
+                (machine.proc / str(pid) / "status").write_text(f"Name:\t{comm}\nVmSwap:\t {kib} kB\n")
             (machine.block / "zram0").mkdir(parents=True)
             (machine.block / "zram0" / "mm_stat").write_text(f"0 0 {4 * GIB} 0 0 0 0 0 0\n")
             meminfo = lambda free, zswap=0: (machine.proc / "meminfo").write_text(
@@ -826,6 +833,25 @@ class Command(Simulated):
         for other in ("--quiet", "--alone"):
             with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
                 arma_queue.main(["run", "--background", other, "--", "true"])
+
+    def test_background_is_refused_where_the_harness_does_not_know_it(self):
+        """It would run as an ordinary one and nobody would notice."""
+        for name, text in (("early", "QUEUES_ITSELF = True"), ("older", "# before the queue")):
+            os.chdir(self.checkout(name, text))
+            for words, given in ((["--background"], {}), ([], {"BCOMBAT_ARMA_BACKGROUND": "1"})):
+                with patch.dict(os.environ, given), patch.object(os, "execvpe", side_effect=AssertionError("it ran")):
+                    code, _, err = self.call("run", *words, "--", "false")
+                self.assertEqual((code, "older than background runs" in err), (2, True), (name, words, err))
+            self.assertFalse((self.root / "records/log.jsonl").exists(), "nothing was asked for")
+        # A place of a given size waits in the background whatever the checkout's own harness knows.
+        self.assertEqual(self.call("run", "--servers", "2", "--background", "--", "true")[0], 0)
+        self.assertTrue(self.log()[-2]["background"])
+
+    def test_a_current_checkout_runs_in_the_background(self):
+        os.chdir(self.checkout("now", (Path(sched.__file__)).read_text()))
+        with patch.object(os, "execvpe", side_effect=SystemExit) as run, self.assertRaises(SystemExit):
+            self.call("run", "--background", "--", "python3", "tools/run_tests.py")
+        self.assertEqual(run.call_args.args[2]["BCOMBAT_ARMA_BACKGROUND"], "1")
 
     def test_run_asks_what_it_cannot_know(self):
         self.assertEqual(self.call("run", "--", "true")[0], 2)

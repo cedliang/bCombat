@@ -17,7 +17,9 @@ A percentage is a share of the step before it. A median covers only the runs tha
 stands beside it, so that a build cannot look faster by losing its slow runs. "not recorded" is never printed as 0.
 
 A log is refused when an action was opened and never closed, closed twice, or when the stretch has no END: the
-records promise that opened equals closed, and a count from a log that breaks the promise means nothing.
+records promise that opened equals closed, and a count from a log that breaks the promise means nothing. One gap in the
+promise is known and mended here: the mod's flush takes a few frames, and an action a soldier opens during them is
+neither closed nor lost. It is counted as "open at end", like every other action the flush cut short.
 
 Standard library only.
 """
@@ -44,6 +46,9 @@ RE_META = re.compile(r'\[BTF_META\]\s+(\[.*\])(?:"\s*$|\s*$)')
 # Results in the order a table prints them.
 RESULTS = ("arrived", "called off", "refused", "replaced", "dead", "changed machine", "open at end")
 NOT_ADMITTING = {"taken over"}
+# Seconds of mission time round an END in which the flush was still running. It is scheduled code: 0.08 s was seen, and
+# a frame gains at most 0.1 s.
+FLUSH_SPAN = 0.5
 
 
 class RecordError(ValueError):
@@ -66,6 +71,7 @@ class Stretch:
         self.actions: dict[str, dict[str, Any]] = {}
         self.wins: dict[tuple[str, str, str, str], list] = {}
         self.table: dict[str, list] = {}
+        self.late: list[str] = []
         if self.version not in VERSIONS:
             raise RecordError(f"{where}: record format {self.version}, this reader knows {sorted(VERSIONS)}")
 
@@ -113,6 +119,17 @@ class Stretch:
         end = self.named(line)
         self.end, self.counted = end["time"], (end["opened"], end["closed"])
         left = [ident for ident, action in self.actions.items() if action["close"] is None]
+        # Opened while the flush ran: the machine's own totals must say so too, or a CLOSE line is missing.
+        if left and self.counted == (len(self.actions), len(self.actions) - len(left)) and all(
+                self.end - self.actions[ident]["open"]["time"] <= FLUSH_SPAN for ident in left):
+            for ident in left:
+                opened = self.actions[ident]["open"]
+                self.actions[ident]["close"] = {
+                    "id": ident, "time": self.end, "result": "open at end", "reason": "",
+                    "body": dict.fromkeys(self.fields["CLOSE"][1], "na"), "left": opened["state"]["distance"],
+                    "replacedBy": "", "hits": 0}
+            self.late = left
+            return
         if left:
             raise RecordError(f"{self.where}: opened and closed differ, {len(left)} action(s) have no ending: {', '.join(left[:5])}")
         if self.counted != (len(self.actions), len(self.actions)):
@@ -126,6 +143,9 @@ def parse_lines(lines: Iterable[str], where: str = "log") -> dict[str, Any]:
     done: list[Stretch] = []
     observed: dict[str, list] = {}
     fights: dict[str, int | None] = {}
+    # Actions the flush ran past, which go on after the END, and when each machine wrote its last END.
+    late: set[str] = set()
+    ended: dict[int, float] = {}
     for number, raw in enumerate(lines, 1):
         if "[BTF_" in raw:
             match = RE_OBSERVED.search(raw.rstrip("\r\n")) or RE_META.search(raw.rstrip("\r\n"))
@@ -158,6 +178,12 @@ def parse_lines(lines: Iterable[str], where: str = "log") -> dict[str, Any]:
         if kind == "OPT":
             continue
         machine = line[1] if kind in ("ACT", "FLD", "WIN", "END") else int(str(line[1]).split(":")[0])
+        if kind not in ("ACT", "FLD", "WIN", "END"):
+            # Chosen between the END and the moment the level went to 0: it belongs to no stretch.
+            if kind == "OPEN" and machine not in live and machine in ended and 0 <= line[2] - ended[machine] <= FLUSH_SPAN:
+                late.add(line[1])
+            if line[1] in late:
+                continue
         stretch = live.get(machine)
         if stretch is None:
             raise RecordError(f"{here}: a {kind} line of machine {machine} outside any stretch")
@@ -168,6 +194,8 @@ def parse_lines(lines: Iterable[str], where: str = "log") -> dict[str, Any]:
             stretch.fields[line[2]] = line[3:]
         elif kind == "END":
             stretch.finish(line)
+            late.update(stretch.late)
+            ended[machine] = stretch.end
             done.append(live.pop(machine))
         else:
             stretch.take(line)

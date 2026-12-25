@@ -47,13 +47,18 @@ OLD_WORDS = {"small": 2, "big": 8, "heavy": 8, "solo": 0}
 # run
 
 
+def harness_text(folder) -> str | None:
+    """The scheduler of the checkout around `folder`, or None without a harness."""
+    try:
+        return (Path(sched.checkout_of(folder)) / "tools/harness_scheduler.py").read_text(errors="replace")
+    except OSError:
+        return None
+
+
 def harness_age(folder) -> str:
     """'current' if commands of the checkout around `folder` queue themselves, 'older' if not, 'none' without a harness."""
-    try:
-        text = (Path(sched.checkout_of(folder)) / "tools/harness_scheduler.py").read_text(errors="replace")
-    except OSError:
-        return "none"
-    return "current" if "QUEUES_ITSELF" in text else "older"
+    text = harness_text(folder)
+    return "none" if text is None else "current" if "QUEUES_ITSELF" in text else "older"
 
 
 def cmd_run(args) -> int:
@@ -66,6 +71,12 @@ def cmd_run(args) -> int:
         if value:
             env[f"BCOMBAT_ARMA_{key}"] = value
     turn = not args.servers and not args.alone
+    if turn and age != "none" and env.get("BCOMBAT_ARMA_BACKGROUND") == "1" and "BCOMBAT_ARMA_BACKGROUND" not in harness_text(Path.cwd()):
+        # Refused, not only said: an ordinary run in its place takes the room of those it was meant to let pass, and nobody
+        # may be there to read a warning. Nothing has started yet, so stopping costs nothing.
+        raise RuntimeError("The harness of this checkout is older than background runs and would start its servers as an ordinary "
+                           "run. Merge a current master into it, or say how many server processes to hold, --servers N: that place "
+                           "is waited for in the background. Without --background it runs as an ordinary run")
     if turn and age == "current":
         sys.stdout.flush()
         os.execvpe(command[0], command, env)  # It queues itself.
@@ -109,10 +120,9 @@ def cmd_run(args) -> int:
 def arma_processes():
     """(how many, memory in GiB) of the Arma server processes this user can see, whoever started them."""
     count = pages = 0
-    for folder in Path("/proc").glob("[0-9]*"):
+    for folder in sched.arma_processes():
         try:
-            if Path((folder / "cmdline").read_bytes().partition(b"\0")[0].decode()).name == "arma3server_x64":
-                count, pages = count + 1, pages + int((folder / "statm").read_text().split()[1])
+            count, pages = count + 1, pages + int((folder / "statm").read_text().split()[1])
         except (OSError, ValueError, IndexError):
             continue
     return count, pages * os.sysconf("SC_PAGE_SIZE") / sched.GIB

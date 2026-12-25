@@ -27,21 +27,35 @@ _opponent setUnitPos "UP";
 { [[_x, 8] call BCT_waitUnitInit, "opening fixture should initialise"] call BCT_assertTrue } forEach [_actor, _opponent];
 (group _actor) setCombatMode "YELLOW";
 _actor setUnitCombatMode "YELLOW";
-private _aimed = [{
-	([group _actor] call bcombat_fnc_group_halt_state) select 0
-		&& { ([_actor, _actor targetKnowledge _opponent, time] call bcombat_fnc_sight_fix) isNotEqualTo [] }
-}, 8, 0.05] call BCT_waitUntil;
-[_aimed, "opening fixture should acquire personally"] call BCT_assertTrue;
-private _wall = createVehicle ["Land_CncWall4_F", _base, [], 0, "CAN_COLLIDE"];
-_wall setDir 0;
-_wall setPosATL _base;
-private _ready = [{
-	([group _actor] call bcombat_fnc_group_halt_state) select 0
-		&& { stance _actor == "CROUCH" }
-		&& { ([_actor, _actor targetKnowledge _opponent, time] call bcombat_fnc_sight_fix) isNotEqualTo [] }
-		&& { ([_actor, "VIEW", _opponent] checkVisibility [eyePos _actor, (_actor targetKnowledge _opponent) select 6]) > 0.5 }
-		&& { !([_actor] call bcombat_fnc_has_task) }
-}, 15, 0.05] call BCT_waitUntil;
+// The lane is as narrow as the case it tries: his eye passes the wall's end by a few millimetres while his torso is behind it, and a
+// man who aims at what he sees holds his eye 8 mm further out than one who does not. So a man who happens to lose sight as the wall
+// appears never finds it again (1 fixture in 80). Then the wall is taken away, he sees the enemy and it is set up again.
+private _seen = { ([_actor, _actor targetKnowledge _opponent, time] call bcombat_fnc_sight_fix) isNotEqualTo [] };
+private _wall = objNull;
+private _screened = {
+	{
+		private _body = _actor modelToWorldWorld (_actor selectionPosition [_x, "HitPoints"]);
+		_wall in ((lineIntersectsSurfaces [eyePos _opponent, _body, _actor, _opponent, true, 1, "FIRE", "GEOM"]) param [0, []])
+	} count ["pelvis", "spine2", "spine3"]
+};
+private _ready = false;
+for "_try" from 1 to 4 do {
+	if (_ready) exitWith {};
+	if (!isNull _wall) then { deleteVehicle _wall; [{ isNull _wall }, 2, 0.05] call BCT_waitUntil };
+	private _aimed = [{ ([group _actor] call bcombat_fnc_group_halt_state) select 0 && _seen }, 8, 0.05] call BCT_waitUntil;
+	[_aimed, "opening fixture should acquire personally"] call BCT_assertTrue;
+	_wall = createVehicle ["Land_CncWall4_F", _base, [], 0, "CAN_COLLIDE"];
+	_wall setDir 0;
+	_wall setPosATL _base;
+	_ready = [{
+		([group _actor] call bcombat_fnc_group_halt_state) select 0
+			&& { stance _actor == "CROUCH" }
+			&& _seen
+			&& { ([_actor, "VIEW", _opponent] checkVisibility [eyePos _actor, (_actor targetKnowledge _opponent) select 6]) > 0.5 }
+			&& { call _screened == 3 }
+			&& { !([_actor] call bcombat_fnc_has_task) }
+	}, 5, 0.05] call BCT_waitUntil;
+};
 [_ready, format ["opening fixture needs a fresh personal view (%1, %2)", stance _actor, _actor targetKnowledge _opponent]] call BCT_assertTrue;
 
 if (_ready) then { isNil {
@@ -53,11 +67,7 @@ if (_ready) then { isNil {
 	[!(_near select 0) && { (_near select 3) > 3 } && { (_near select 3) < 8 }, format ["wall should be local but beyond close cover (%1)", _near]] call BCT_assertTrue;
 	private _view = [_actor, "VIEW", _opponent] checkVisibility [eyePos _actor, _point];
 	[_view > 0.5, format ["personal view should reach the perceived point (%1)", _view]] call BCT_assertTrue;
-	private _shelter = ["pelvis", "spine2", "spine3"] apply {
-		private _body = _actor modelToWorldWorld (_actor selectionPosition [_x, "HitPoints"]);
-		(lineIntersectsSurfaces [eyePos _opponent, _body, _actor, _opponent, true, 1, "FIRE", "GEOM"]) param [0, []]
-	};
-	[{ _wall in _x } count _shelter, 3, "the wall should screen the actual torso"] call BCT_assertEqual;
+	[call _screened, 3, "the wall should screen the actual torso"] call BCT_assertEqual;
 
 	private _area = [_actor, "hold"] call bcombat_fnc_leash_area;
 	private _query = [_actor, _opponent, [11, 11], _area, [], "hold"];

@@ -179,6 +179,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_smoke_decision": 6.0,
     "test_smoke_release": 9.0,
     "test_throwables": 14.0,
+    "test_throw_over_wall": 14.0,
     "test_c3_direct_hop": 40.0,
     "test_c3_hop_guards": 30.0,
     "test_framework_guards": 45.0,
@@ -1853,21 +1854,35 @@ def _run_single_shard(
 
 
 def build_ab_dispatch_order(
-    pair_count: int, *, randomize_order: bool, order_seed: int | None
+    pair_count: int, *, randomize_order: bool, order_seed: int | None, scenes: Sequence | None = None
 ) -> tuple[int | None, list[tuple[int, tuple[int, int]]]]:
-    """Return (resolved_seed, [(pair_idx, (first_side_offset, second_side_offset)), ...])."""
+    """Return (resolved_seed, [(pair_idx, (first_side_offset, second_side_offset)), ...]).
+
+    Each side is launched first in half of the pairs, and in half of each scene's where `scenes` names every pair's scene.
+    Balanced over the run alone, one scene of forty pairs drew 8 to 2 (docs/research/pair_symmetry.md).
+    """
     if not randomize_order:
         return None, [(p, (0, 1)) for p in range(pair_count)]
     seed = int(order_seed) if order_seed is not None else random.SystemRandom().randrange(1, 2**31)
     rng = random.Random(seed)
     pair_order = list(range(pair_count))
     rng.shuffle(pair_order)
-    half = pair_count // 2
-    flips = [False] * half + [True] * half
-    if pair_count % 2:
-        flips.append(bool(rng.randrange(2)))
-    rng.shuffle(flips)
-    return seed, [(p, (1, 0) if flip else (0, 1)) for p, flip in zip(pair_order, flips)]
+    by_scene: dict = {}
+    for p in pair_order:
+        by_scene.setdefault(scenes[p] if scenes else None, []).append(p)
+    flips: dict[int, bool] = {}
+    odd = []
+    for members in by_scene.values():
+        half = len(members) // 2
+        draw = [False] * half + [True] * half
+        rng.shuffle(draw)
+        flips.update(zip(members, draw))
+        odd += members[2 * half:]
+    # The one left over in each scene of an odd number: these are balanced among themselves.
+    spare = [False] * (len(odd) // 2) + [True] * (len(odd) // 2) + [bool(rng.randrange(2))] * (len(odd) % 2)
+    rng.shuffle(spare)
+    flips.update(zip(odd, spare))
+    return seed, [(p, (1, 0) if flips[p] else (0, 1)) for p in pair_order]
 
 
 def dispatch(
@@ -2640,7 +2655,8 @@ def cmd_ab(args: argparse.Namespace) -> int:
             load_test_weights().get("server_boot", 0), fresh_missions=fresh_missions,
         )
         resolved_seed, pair_order = build_ab_dispatch_order(
-            len(plan), randomize_order=randomize_order, order_seed=order_seed_arg
+            len(plan), randomize_order=randomize_order, order_seed=order_seed_arg,
+            scenes=[tuple(sorted(s.key for s in copies)) for copies in plan],
         )
         check_docker_available()
         if not docker_volume_exists(args.volume):
@@ -3150,6 +3166,14 @@ def _run_parser_unit_tests() -> None:
     assert sorted(p for p, _ in order_a) == list(range(10))
     assert sum(1 for _, (first, _) in order_a if first == 0) == 5
     assert sum(1 for _, (first, _) in order_a if first == 1) == 5
+    # Each scene has each side first equally often, and the odd ones out balance each other.
+    for seed in range(30):
+        scenes = [i % 4 for i in range(20)]
+        _, order_c = build_ab_dispatch_order(20, randomize_order=True, order_seed=seed, scenes=scenes)
+        assert sorted(p for p, _ in order_c) == list(range(20)) and sum(first for _, (first, _) in order_c) == 10
+        assert all(sum(first for p, (first, _) in order_c if scenes[p] == k) in (2, 3) for k in range(4)), order_c
+        _, order_d = build_ab_dispatch_order(7, randomize_order=True, order_seed=seed, scenes=[0, 0, 0, 1, 1, 1, 2])
+        assert sum(first for _, (first, _) in order_d) in (3, 4)
     assert build_ab_dispatch_order(4, randomize_order=False, order_seed=None) == (
         None, [(0, (0, 1)), (1, (0, 1)), (2, (0, 1)), (3, (0, 1))]
     )

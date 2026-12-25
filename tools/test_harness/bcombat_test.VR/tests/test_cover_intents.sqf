@@ -232,7 +232,11 @@ private _livePass = {
 	[_sub, _enemy, getPosATL _enemy, _prox] call bcombat_fnc_bullet_incoming;
 	private _started = [{ ([_sub] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover" }, 3, 0.05] call BCT_waitUntil;
 	[_started, format ["%1: the pass should start a cover move (log=%2)", _label, [_sub] call BCT_ownerEntries]] call BCT_assertTrue;
+	private _spot = (((_sub getVariable ["bcombat_task", []]) param [3, []]) param [0, []]) param [0, []];
 	private _done = [{ ([_sub] call bcombat_fnc_task_get_name) != "bcombat_fnc_task_move_to_cover" }, 15, 0.1] call BCT_waitUntil;
+	if (_spot isNotEqualTo []) then {
+		diag_log format ["[BCOMBAT_TEST] INFO %1 stopped at %2 from the base, his spot was %3 (%4 m off)", _label, (getPosATL _sub) vectorDiff _base, _spot vectorDiff _base, (_sub distance2D _spot) toFixed 2];
+	};
 	[_done, format ["%1: the cover move should end (log=%2)", _label, [_sub] call BCT_ownerEntries]] call BCT_assertTrue;
 	private _arrived = ([_sub, "arrived"] call BCT_ownerEntries) findIf { (_x select 0) >= _passTime } >= 0;
 	[_arrived, format ["%1: the soldier should arrive (log=%2)", _label, [_sub] call BCT_ownerEntries]] call BCT_assertTrue;
@@ -241,6 +245,11 @@ private _livePass = {
 
 // I7. Loose fire: the soldier runs to the low wall, and from there it is protected at 0.6 m while a standing
 // soldier's muzzle and eye have a clear line to the enemy (the test's own rays, not the solver's).
+// The spot he chooses there lies half a metre from the fence's end, and a run stops up to 0.7 m past its spot. A second piece
+// carries the wall on, so that this test is about which wall he takes and not about where in it he stops.
+private _lowEnd = createVehicle ["Land_BagFence_Long_F", _base vectorAdd [11.9, 3, 0], [], 0, "CAN_COLLIDE"];
+_lowEnd setDir 0;
+_cleanup pushBack _lowEnd;
 ([6, "I7"] call _livePass) params ["_loosePos", "_looseReason"];
 [[_loosePos] call _wallOf, "low", format ["I7: under loose fire the soldier should end at the low wall (pos=%1 reason=%2)", _loosePos, _looseReason]] call BCT_assertEqual;
 [(_looseReason find "fight Up") >= 0, format ["I7: the decision log should name the fight intent and its stance (reason=%1)", _looseReason]] call BCT_assertTrue;
