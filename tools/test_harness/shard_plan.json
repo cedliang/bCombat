@@ -26,10 +26,10 @@
     "test_hearing_evidence",
     "test_ownership_fight",
     "test_voluntary_positioning",
+    "test_fire_pause_ownership",
     "test_moving_start",
     "test_cover_decide",
-    "test_steady_travel",
-    "test_long_frame_retry"
+    "test_steady_travel"
    ]
   },
   {
@@ -43,7 +43,7 @@
     "test_throwables",
     "test_contact_cover_hold",
     "test_halt_cover_rules",
-    "test_evade_posture",
+    "test_long_frame_retry",
     "test_hc_long_strides"
    ]
   },
@@ -61,7 +61,7 @@
     "test_contact_loss",
     "test_combat_stress",
     "test_halt_cover_leader",
-    "test_cover_lock",
+    "test_evade_posture",
     "test_mp_hearing"
    ]
   },
@@ -75,7 +75,7 @@
     "test_cover_launch",
     "test_cover_cooldown",
     "test_halt_position",
-    "test_fire_pause_ownership",
+    "test_cover_lock",
     "test_grenade_evade",
     "test_hc_locality"
    ]
