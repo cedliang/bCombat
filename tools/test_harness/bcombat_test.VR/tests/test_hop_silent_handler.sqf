@@ -107,7 +107,8 @@ private _eh = addMissionEventHandler ["EachFrame", {
 				switch (_when) do {
 					case "never": { true };
 					case "brake": { (_hop get "braking") != "" };
-					case "late": { _running && { _left < (_hop get "slide") + 1 } };
+					// He brakes from about 0.5 m more than his slide, and one step of the simulation takes him up to 0.8 m on.
+					case "late": { _running && { _left < (_hop get "slide") + 1.4 } };
 					case "run"; case "order": { _running };
 					default { false };
 				}
@@ -124,6 +125,8 @@ private _eh = addMissionEventHandler ["EachFrame", {
 			if (_free < 0 && { !(_u getVariable ["bcombat_hop", createHashMap] isEqualRef _hop) }) then {
 				_free = time;
 				_rec set ["free", time];
+				// A further run of the same cover move has a handler that works.
+				_u setVariable ["BCT_hsDead", nil];
 				_rec set ["state", [_u checkAIFeature "MOVE", isNil { _u getVariable "bcombat_hop_ai_state" }]];
 			};
 			// Until he has come to rest or has turned back.
