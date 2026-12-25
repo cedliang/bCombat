@@ -114,15 +114,15 @@ for "_i" from 0 to 5 do {
 		_u setDir 0;
 		_u setUnitPosWeak "AUTO";
 		_u setVariable ["bcombat_stance", nil];
-		createHashMapFromArray [["label", format ["%3 %1 m, %2", _dist toFixed 2, ["off", "on"] select _on, _case]], ["unit", _u], ["bearing", 0], ["dist", _dist], ["meta", createHashMapFromArray [["threatASL", _point]]]]
+		createHashMapFromArray [["label", format ["%3 %1 m, %2", _dist toFixed 2, ["off", "on"] select _on, _case]], ["unit", _u], ["bearing", 0], ["dist", _dist], ["point", _point], ["meta", createHashMapFromArray [["threatASL", _point]]]]
 	};
 	sleep 1;
-	[_recs, 7] call BCT_msRunBatch;
+	private _given = [_recs, 7] call BCT_msRunBatch;
 	private _bare = 0;
 	{
 		private _rec = _x;
 		private _u = _rec get "unit";
-		private _point = (_runs select _forEachIndex) select 3;
+		private _point = _rec get "point";
 		private _hop = _rec getOrDefault ["hop", createHashMap];
 		private _past = ((getPosATL _u) select 1) - ((_rec get "goal") select 1);
 		private _isOpen = [_u, _point] call _open;
@@ -133,12 +133,12 @@ for "_i" from 0 to 5 do {
 		if (_on) then { [abs _past <= 1.5, format ["%1: near the spot (%2 m)", _rec get "label", _past toFixed 2]] call BCT_assertTrue; };
 		[_u] call bcombat_fnc_task_clear;
 		[_u, "move"] call bcombat_fnc_owner_release;
-	} forEach _recs;
+	} forEach _given;
 	if (_on) then {
 		[_bare, 0, format ["%1: nobody ends beside his barrier", _case]] call BCT_assertEqual;
 	} else {
 		// The crouched strides are shorter: only one run in six ended in the open there, and by chance none does.
-		if (_upright) then { [_bare > 0, format ["%1 fixture: without the part some of these runs end beside the barrier", _case]] call BCT_assertTrue; };
+		if (_upright && { count _given == count _recs }) then { [_bare > 0, format ["%1 fixture: without the part some of these runs end beside the barrier", _case]] call BCT_assertTrue; };
 	};
 	[{ (_runs findIf { [_x select 0] call bcombat_fnc_has_task }) < 0 }, 4, 0.05] call BCT_waitUntil;
 	sleep 0.5;

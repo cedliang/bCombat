@@ -96,7 +96,7 @@ sleep 1;
 	bcombat_allow_driven_movement = _hops;
 	bcombat_leaderless_cover = _leaderless;
 	// A hop of 8 m from a standstill, its stop and the note of the hold can take over three seconds.
-	[_recs, 6] call BCT_msRunBatch;
+	private _given = [_recs, 6] call BCT_msRunBatch;
 	{
 		private _u = _x get "unit";
 		private _label = _x get "label";
@@ -119,7 +119,7 @@ sleep 1;
 			[[getForcedSpeed _u, [_u] call bcombat_fnc_cover_locked, isNil { _u getVariable "bcombat_hop" }, _u checkAIFeature "MOVE"], [-1, false, true, true], format ["%1: nothing is left on him", _label]] call BCT_assertEqual;
 		};
 		[_u] call bcombat_fnc_task_clear;
-	} forEach _recs;
+	} forEach _given;
 } forEach [[_off, false, 1], [_part, true, 0]];
 bcombat_allow_driven_movement = true;
 bcombat_leaderless_cover = 1;
@@ -136,7 +136,7 @@ bcombat_fnc_hop_run_on = {
 	_more
 };
 // The long way takes five to six seconds.
-[_on + _runs, 8] call BCT_msRunBatch;
+private _given = [_on + _runs, 8] call BCT_msRunBatch;
 bcombat_fnc_hop_run_on = _runOn;
 {
 	private _u = _x get "unit";
@@ -154,8 +154,8 @@ bcombat_fnc_hop_run_on = _runOn;
 	[_left <= 1.6, format ["%1: he stays at the spot (%2 m off)", _label, _left toFixed 2]] call BCT_assertTrue;
 	[(_x getOrDefault ["jump", 0]) <= 0.5, format ["%1: no jump (%2 m)", _label, (_x getOrDefault ["jump", 0]) toFixed 2]] call BCT_assertTrue;
 	if (_leaderless) then { [getForcedSpeed _u > 0 && { [_u] call bcombat_fnc_cover_locked }, format ["%1: still held while nobody leads", _label]] call BCT_assertTrue; };
-} forEach (_on + _runs);
-[LLM_extra isNotEqualTo [], "L5 fixture: some of these runs take the extra stride"] call BCT_assertTrue;
+} forEach _given;
+if (_runs findIf { !(_x getOrDefault ["accepted", false]) } < 0) then { [LLM_extra isNotEqualTo [], "L5 fixture: some of these runs take the extra stride"] call BCT_assertTrue; };
 
 // ============================================================================
 // L7: no brake where a stand helps nothing
@@ -164,7 +164,7 @@ private _savedSteady = bcombat_allow_steady_travel;
 {
 	_x params ["_recs", "_steady"];
 	bcombat_allow_steady_travel = _steady;
-	[_recs, 1] call BCT_msRunBatch;
+	private _told = [_recs, 1] call BCT_msRunBatch;
 	{
 		private _u = _x get "unit";
 		private _label = _x get "label";
@@ -177,7 +177,7 @@ private _savedSteady = bcombat_allow_steady_travel;
 			format ["%1: his cover is given up at once, for that reason (asked at %2, %3)", _label, _x get "asked", _entries]] call BCT_assertTrue;
 		[[_u] call bcombat_fnc_cover_locked, format ["%1: nothing holds him", _label]] call BCT_assertFalse;
 		[_u] call bcombat_fnc_task_clear;
-	} forEach _recs;
+	} forEach _told;
 } forEach [[_wont, true], [_far, false]];
 bcombat_allow_steady_travel = _savedSteady;
 
@@ -187,7 +187,7 @@ sleep 1;
 {
 	private _u = _x get "unit";
 	[[getForcedSpeed _u, [_u] call bcombat_fnc_cover_locked], [-1, false], format ["%1: free once direct hops are off", _x get "label"]] call BCT_assertEqual;
-} forEach (_on + _runs);
+} forEach _given;
 bcombat_allow_driven_movement = true;
 
 // ============================================================================
@@ -197,7 +197,8 @@ private _asked = ["L6", "run", 135, 6] call _new;
 private _u = _asked get "unit";
 { [[_x, 8] call BCT_waitUnitInit, "unit init"] call BCT_assertTrue; } forEach [_u, _asked get "chief"];
 [_u] call BCT_msRun;
-[[{ [_u, true] call BCT_msSteady && { (toLowerANSI animationState _u) find "percmtac" < 0 } }, 20, 0.02] call BCT_waitUntil, "L6 a steady run"] call BCT_assertTrue;
+private _runs6 = [{ [_u, true] call BCT_msSteady && { (toLowerANSI animationState _u) find "percmtac" < 0 } }, 20, 0.02] call BCT_waitUntil;
+[_runs6, "L6 a steady run"] call BCT_assertTrue;
 private _playerLed = bcombat_fnc_is_player_led;
 private _answers = [];
 isNil {
@@ -215,7 +216,7 @@ isNil {
 	bcombat_allow_driven_movement = false;
 	call _ask;
 };
-[_answers, [true, true, false, false, false], "L6 led, nobody leads, the part off, a dead player leads, direct hops off"] call BCT_assertEqual;
+if (_runs6) then { [_answers, [true, true, false, false, false], "L6 led, nobody leads, the part off, a dead player leads, direct hops off"] call BCT_assertEqual; };
 
 { missionNamespace setVariable _x; } forEach _saved;
 [_cleanup] call BCT_cleanup;

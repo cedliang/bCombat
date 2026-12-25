@@ -55,6 +55,8 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
   - Many requests in one frame share the engine's 3 ms of script time. Dispatch the ones that must happen soon first (`test_cover_launch_waypoints`).
   - An engine `ATTACK` can replace a personal order. Switch `enableAttack` off for a group whose soldier must carry one out (`expiry_fixture`).
   - Arma can switch a unit's combat mode back on its own; re-apply it while a hold-fire case waits (`test_tasks`).
+  - An AWARE soldier who is put out of the idle pose with `switchMove` is back in it within 0.2 s, on a beat of Arma's own. Do it in the frame he goes idle, not at a fixed interval, which at 900 frames a second meets the same moment of the beat every time. A runner can weave 15° to either side for over 20 s: slow him to a walk for a second and a half (`moving_start_helpers`).
+  - In the frame of a `doMove` and for a few after it, Arma reports `MOVE` with the planning mode `DoNotPlan`. Wait for `expectedDestination` before you ask what bCombat makes of the order (`test_fire_pause_ownership`).
   - A cover move must finish inside `task_move_to_cover`'s 10 s outdoor deadline, so keep detours short (`test_phase2_cover_stance`).
   - A task can end and a new task of the same kind start within one frame, so a poll for "no task of that kind" can miss the release. Wait on what the task is doing instead, such as its target (`test_t9_suppression` V08).
   - An engagement can hold a walking soldier for a few seconds while it turns to the target and switches to COMBAT, so "it kept walking" flakes under load. Check what bCombat did (no pause, no `forceSpeed 0`) and leave the distance walked to a benchmark (`test_fire_pause`).
