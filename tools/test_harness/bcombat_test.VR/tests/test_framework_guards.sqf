@@ -15,6 +15,8 @@
 //     had posed before with his features left on
 // F10 the pose comes a little after the claim, or once the dash has been wound up: it stands, and no handler is left.
 //     Between 0.3 and 0.5 s it can be lost, which bcombat_fnc_hop_let_go explains
+// F11 claimed without a pose, and attached or taken by a remote-control module while bCombat waits to end his stride: it is
+//     ended all the same, and he does not run on once he is let go
 private _saved = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_allow_smoke_grenades", "bcombat_stance_prone_min_distance",
 	"bcombat_allow_prone_rolls", "bcombat_allow_driven_movement", "bcombat_allow_cover", "bcombat_allow_lean"] apply { [_x, missionNamespace getVariable _x] };
 bcombat_degradation_distance = -1;
@@ -232,6 +234,31 @@ BCT_fg_surrendered = _surrendered;
 		[isNil { _u getVariable "bcombat_hop_left" }, format ["%1: nothing left behind", _label]] call BCT_assertTrue;
 	}] call _run;
 } forEach [0.1, 0.2, 0.7];
+{
+	_x params ["_claim", "_who"];
+	[format ["F11 %1, %2", _claim, _who], 10 + _forEachIndex, {
+		params ["_label", "_u", "_dest"];
+		private _hop = [_u, _dest, false] call BCT_fg_dash;
+		if ((_hop getOrDefault ["result", "none"]) != "") exitWith {};
+		private _tie = createVehicle ["Land_HelipadEmpty_F", getPosATL _u, [], 0, "CAN_COLLIDE"];
+		private _claimed = time;
+		isNil { if ("captive" in _label) then { _u setCaptive true; } else { _u disableAI "ANIM"; }; };
+		sleep 0.2;
+		isNil {
+			if ("attached" in _label) then { _tie setPosASL getPosASL _u; _u attachTo [_tie]; } else { _u setVariable ["BIS_fnc_moduleRemoteControl_owner", _tie]; };
+		};
+		private _taken = time - _claimed;
+		waitUntil { sleep 0.02; time > _claimed + 1.25 };
+		isNil { detach _u; _u setVariable ["BIS_fnc_moduleRemoteControl_owner", nil]; };
+		private _at = getPosASL _u;
+		sleep 3;
+		private _text = format ["%1: he runs on %2 m in 3 s, anim=%3", _label, (_u distance2D _at) toFixed 1, animationState _u];
+		diag_log ("[BCOMBAT_TEST] INFO test_framework_guards: " + _text);
+		[_taken < 0.45, format ["%1: fixture, taken %2 s after the claim", _label, _taken toFixed 2]] call BCT_assertTrue;
+		[_u distance2D _at < 1 && { vectorMagnitude velocity _u < 0.2 }, _text] call BCT_assertTrue;
+		deleteVehicle _tie;
+	}] call _run;
+} forEach [["locked", "attached"], ["captive", "attached"], ["locked", "module"]];
 
 // F7: 60 m from the shooter, in the open. The free soldier shows that the drop would come.
 private _shooter = [[9570, 440, 0], east] call _soldier;
