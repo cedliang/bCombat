@@ -40,6 +40,8 @@ bcombat_fnc_hop_start = {
 		if (_change == "leader dead") then { (leader _u) setDamage 1; } else { BCT_blAttack = _u; };
 		_hop = _args call BCT_blStart;
 		BCT_blAttack = nil;
+		// Noted in this frame: without a move of his own the leader's leaving can end the run in the next.
+		_u setVariable ["BCT_blSeen", [_hop, [_u, "hopStance", ""] call bcombat_fnc_cover_field]];
 	};
 	_hop
 };
@@ -101,13 +103,13 @@ private _began = {
 	[[{ (([_p, _t0] call _began) findIf { (_x select 2) == "moving" }) >= 0 }, 2, 0.02] call BCT_waitUntil, _case + " follower started"] call BCT_assertTrue;
 	private _first = (([_p, _t0] call _began) select { (_x select 2) == "moving" }) param [0, [0, "", "", "", "", ""]];
 	[_first select 4, ["direct hop", "doMove"] select (_case == "off"), format ["%1 first leg (%2)", _case, _first select 5]] call BCT_assertEqual;
-	private _hop = _p getVariable ["bcombat_hop", createHashMap];
+	(_p getVariable ["BCT_blSeen", [_p getVariable ["bcombat_hop", createHashMap], [_p, "hopStance", ""] call bcombat_fnc_cover_field]]) params ["_hop", "_hopStance"];
 	private _orders = (_p getVariable ["BCT_blOrders", []]) select { (_x select 0) >= _t0 };
 	private _own = !(_case in ["off", "leader dead", "attack"]);
 	if (_case != "off") then {
 		[("ordered" in _hop) isEqualTo _own, format ["%1 the run has a move of its own: %2", _case, _own]] call BCT_assertTrue;
 		[count _orders, parseNumber _own, format ["%1 orders at the start (%2)", _case, _orders]] call BCT_assertEqual;
-		[_hop getOrDefault ["stance", "?"], [_p, "hopStance", ""] call bcombat_fnc_cover_field, _case + " the cover's record has the stance he runs in"] call BCT_assertEqual;
+		[_hop getOrDefault ["stance", "?"], _hopStance, _case + " the cover's record has the stance he runs in"] call BCT_assertEqual;
 	};
 	if (_own && { _orders isNotEqualTo [] }) then {
 		[(_orders select 0 select 1) distance2D _spot < 0.1 && { (_orders select 0 select 2) == "MOVE" }, _case + " the move is to his cover"] call BCT_assertTrue;
