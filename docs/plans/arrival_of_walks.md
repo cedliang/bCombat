@@ -128,7 +128,7 @@ Addon `eded3dee`, 120 of 120 missions healthy. 174 walks came within a metre whi
 - **It does its job:** met. He stops *because* the cover hides him, so the open share falls to nothing almost by construction. The enemies who see him are counted by Arma's own line of sight and say the same.
 - **It stays behind the switch if:** the hold 0.27 s later, met. Hits not higher, met in both counts. Dead after 20 s, met. **Dead after 2 s, 5.4 points for at most 5, missed. Alive without a hold, 6.0 points for at most 5, missed.**
 - **A gain in fights:** not shown.
-- **So by the rule it goes out.** It is switched off inside the dev feature and nothing else was changed after the panel.
+- **So by the rule it goes out.** It is switched off inside the dev feature.
 
 Looked at afterwards:
 
@@ -145,9 +145,10 @@ As bCombat gives the `doMove` of a reaction to fire (`bcombat_fnc_cover_travel`)
 
 - **The stop.** Farther than a metre from the spot nothing changes. Within it he has arrived once both shoulders are hidden. Otherwise he walks on until they are, by the same STOP and into the same hold.
 - **The bound, so that he cannot hang short of a spot.** He also stops and holds where he is when he has come no 0.2 m nearer to the goal for 1 s, 2 s after he came within the metre, or when Arma has ended the move.
-- **Orders.** All checks of the walk go on on every pass. A MOVE elsewhere, a STOP, a lock or a changed waypoint ends it as before. A command that is gone while he is more than 1.3 m from the goal counts as an order: the walk is given up and bCombat gives no command.
+- **Orders.** All checks of the walk go on on every pass. A MOVE elsewhere, a STOP, a lock or a changed waypoint ends it as before. A command that is gone while he is more than 1.05 m from the goal counts as an order: the walk is given up and bCombat gives no command. Nearer than that a `doFollow` cannot be told from the end of the move, and he holds, as he does today within a metre of the spot.
 - **Not:** voluntary walks, contact, a `moveTo` under an engine ATTACK, hops.
-- **Cost:** once a `doMove` at most six rays along the cover, and if they pass, the obstacles within 3 m and the ground past the spot. In the last metre two rays every 0.1 s for half a second.
+- **Cost:** once a `doMove` at most six rays along the cover, and if they pass, the obstacles within 3 m and the ground past the spot. In the last metre two rays on every frame for half a second.
+- **Changed after the panel:** it had looked every 0.1 s and drawn that line at 1.3 m. The test then took a `doFollow` for the end of the move in 2 of 10 runs, because a running man had come nearer in between. Now it looks on every frame. 12 more missions with it, 35 walks: a shoulder open at the hold in none of 14 sent past and in all of 17 others, the hold 0.46 s later.
 - `bcombat_cover_walk_past` takes the part in and out. With the dev feature off the question is answered with no before any ray.
 
 ## For the maintainer
@@ -160,8 +161,10 @@ Whether the walk past the spot is **on inside the dev feature** for the playtest
 
 ## Tests and handoff
 
-TESTS
+- `test_walk_arrival` (with the part on): who is sent past the spot and where to; walks of six lengths along a barrier with the part off and on; `doMove`, `doStop` and `doFollow` in the last metre win within 0.6 s; a soldier whom nothing hides and one who gets no nearer hold all the same.
+- `test_screened_stop` no longer demands that one of the six crouched runs without the part ends in the open. By chance none does, and that failed 1 run in 10.
+- **Checks** on `6d4d1566`, the last commit with code: `hemtt check` and build clean, self-test passed, `test_walk_arrival`, `test_screened_stop`, the ownership tests and `test_ai_locks` 10 of 10. All 110 tests with a headless client: 109 in the first run, 110 in the second, no script errors, `test_hc_locality` passed in both. The one failure was `test_attack_cover` K2, a walk by `moveTo` under an engine ATTACK with the dev feature off, known to be [unsteady](cover_leg_end.md); alone it passed 20 of 20.
 - **Watch for in play:** an unhurt soldier who comes in at a run slides on. In the lanes of the test he ends up to 1.7 m past the spot, in fights at most 1.23 m. The cover is only asked 0.6 m past it.
 - **Not measured:** a soldier near a player, who moves in finer steps; 24 against 24 with the part on and off in whole sides; covers narrower than the barrier of 3 m.
 - **For the coordinator:** 16% of the requests of this ambush end as *order replaced* with the part on or off, and nobody gives orders there. Who does is not known. A watch of these would come before any more work on the walk.
-- **Cost:** 24 ambush missions to watch, 20 for first looks and causes, 48 for the two trials, 4 to try the script, 240 for the two panels, twice 48 missions of 24 against 24, and 11 short lane missions.
+- **Cost:** 24 ambush missions to watch, 20 for first looks and causes, 48 for the two trials, 16 to try the script and the last change, 240 for the two panels, twice 48 missions of 24 against 24, and 11 short lane missions.

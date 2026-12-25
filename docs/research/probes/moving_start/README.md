@@ -93,7 +93,7 @@ python3 -I $P/stop_arms.py ARMS
 [walk_watch.sqf](fights/walk_watch.sqf) follows the last 3 m of every walk to cover and the 10 s after its STOP, and changes nothing. [walk_arms.sqf](fights/walk_arms.sqf) holds the two arms: both ask whether Arma shall walk him past the spot, every second squad obeys. [walk_arms.py](fights/walk_arms.py) counts from the last metre and from the order. The panel of the [last metre](../../../plans/arrival_of_walks.md) is `--first 9500` to `9620` in steps of 30, eight missions each of the halted squad at 80 m, the same at 40 m and the walking squad at 80 m, at offsets 0, 8 and 16. The first panel (`--first 9100` to `9220`) belongs to the arms and the build of commit `b7b5f50e`.
 
 ```bash
-python3 $P/run.py 8 --kind cover --range 80 --fps 60 --first 9060 --jobs 8 --ref 3309c45f --extra $P/walk_watch.sqf --out WATCH
+python3 $P/run.py 8 --kind cover --range 80 --fps 60 --first 9970 --jobs 8 --ref 3309c45f --extra $P/walk_watch.sqf --out WATCH
 python3 -I $P/walk_watch.py WATCH
 python3 $P/run.py 8 --kind cover --range 80 --fps 60 --first 9516 --jobs 8 --ref HEAD --extra $P/landing.sqf $P/walk_arms.sqf --out ARMS
 python3 -I $P/walk_arms.py ARMS
