@@ -11,7 +11,7 @@
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowCover = bcombat_allow_cover;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
-private _savedAllowHop = bcombat_allow_direct_hop;
+private _savedAllowHop = bcombat_allow_driven_movement;
 private _savedSides = +bcombat_allowed_sides;
 private _savedStartTime = bcombat_hop_start_time;
 
@@ -19,7 +19,7 @@ bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_cover = true;
 bcombat_allow_smoke_grenades = false;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 bcombat_allowed_sides = [west];
 
 private _cleanup = [];
@@ -120,7 +120,8 @@ private _c1Cover = [_c1Dest, _w1, 2, createHashMapFromArray [["class", "hard"], 
 // next pass, landing while he still slides from the brake, searches again and queues a second move.
 _u1 setVariable ["bcombat_move_to_cover_checktime", time + 10];
 
-// While it runs: MOVE off, PATH left to the mission, speed 20, the crouched stance.
+// While it runs: MOVE off, PATH left to the mission, speed 20, the stance of his run. He stands when he is asked, so that is
+// the upright run unless the fire has him going down already.
 private _c1During = [];
 private _c1Hop = createHashMap;
 private _c1Running = [{
@@ -131,7 +132,7 @@ private _c1Running = [{
 	_c1During isNotEqualTo []
 }, 3, 0.03] call BCT_waitUntil;
 [_c1Running, format ["hop-1 the move should run as a hop (log=%1)", _u1 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
-[_c1During, [false, true, 20, "Middle"], "hop-1 a running hop holds MOVE off at speed 20, crouched, and leaves PATH to the mission"] call BCT_assertEqual;
+[_c1During, [false, true, 20, ["Middle", "Up"] select ("Perc" in (_c1Hop getOrDefault ["move", ""]))], "hop-1 a running hop holds MOVE off at speed 20 in the stance of its run, and leaves PATH to the mission"] call BCT_assertEqual;
 
 private _c1Done = [{ !([_u1] call bcombat_fnc_has_task) && { _u1 distance2D _c1Dest <= 2.2 } }, 7.0, 0.05] call BCT_waitUntil;
 [_firePfh] call CBA_fnc_removePerFrameHandler;
@@ -331,6 +332,6 @@ bcombat_degradation_distance = _savedDetail;
 bcombat_player_positions_until = -1;
 bcombat_allow_cover = _savedAllowCover;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;
-bcombat_allow_direct_hop = _savedAllowHop;
+bcombat_allow_driven_movement = _savedAllowHop;
 bcombat_allowed_sides = _savedSides;
 bcombat_hop_start_time = _savedStartTime;

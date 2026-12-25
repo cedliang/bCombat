@@ -1,4 +1,4 @@
-// Where the dev feature Body meets the rule that an order ends the pause a soldier makes to fire.
+// Where a run to cover meets the rule that an order ends the pause a soldier makes to fire.
 //   O1: A running soldier pauses to fire and is given a cover behind him in the same frame. The hop takes him over in his run,
 //       the pause's speed limit does not refuse it, and none is left on him.
 //   Held in cover by a speed cap while nobody leads his squad, he fires at an enemy he sees:
@@ -9,16 +9,15 @@
 //   O4: A mission's forceSpeed 0 during the hold ends it and stays.
 
 call compile preprocessFileLineNumbers "tests\moving_start_helpers.sqf";
-private _names = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_allow_smoke_grenades", "bcombat_allow_direct_hop",
-	"bcombat_allow_initiative", "bcombat_allow_halt_cover", "bcombat_dev_body"];
+private _names = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_allow_smoke_grenades", "bcombat_allow_driven_movement",
+	"bcombat_allow_initiative", "bcombat_allow_halt_cover"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 bcombat_allow_initiative = false;
 bcombat_allow_halt_cover = false;
-bcombat_dev_body = true;
 
 private _base = [9000, 3300, 0];
 private _cleanup = [];
@@ -143,12 +142,14 @@ private _u = [_from, "run"] call BCT_msRunner;
 _cleanup pushBack _u;
 _u allowDamage false;
 _u disableAI "FSM";
-private _e = (_from vectorAdd [0, 130, 0]) call _enemyAt;
+// Out of his sight until he runs. In 3 of 100 runs he saw the enemy ahead by himself, lay down and never ran.
+private _e = (_from vectorAdd [0, -700, 0]) call _enemyAt;
 [[_u, 8] call BCT_waitUnitInit, "O1: unit init"] call BCT_assertTrue;
 (group _u) setCombatMode "BLUE";
 private _rec = createHashMapFromArray [["label", "O1"], ["unit", _u], ["bearing", 135], ["dist", 6]];
 [_u] call BCT_msRun;
 [[{ [_u, true] call BCT_msSteady && { (toLowerANSI animationState _u) find "percmtac" < 0 } }, 20, 0.02] call BCT_waitUntil, "O1: a steady run"] call BCT_assertTrue;
+_e setPosATL (_from vectorAdd [0, 130, 0]);
 (group _u) setCombatMode "YELLOW";
 (group _u) setSpeedMode "LIMITED"; // every pause is a full one, on the move as well
 _u reveal [_e, 4];

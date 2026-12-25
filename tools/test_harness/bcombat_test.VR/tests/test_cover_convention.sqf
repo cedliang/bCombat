@@ -3,11 +3,11 @@
 call compile preprocessFileLineNumbers "tests\cover_launch_helpers.sqf";
 call compile preprocessFileLineNumbers "tests\cover_waypoint_helpers.sqf";
 call compile preprocessFileLineNumbers "bench\launch_observe.sqf";
-private _saved = [bcombat_degradation_distance,bcombat_debug_enable,bcombat_allow_direct_hop,
+private _saved = [bcombat_degradation_distance,bcombat_debug_enable,bcombat_allow_driven_movement,
 	bcombat_allow_initiative,bcombat_allow_halt_cover];
 bcombat_degradation_distance = -1;
 bcombat_debug_enable = true;
-bcombat_allow_direct_hop = false;
+bcombat_allow_driven_movement = false;
 bcombat_allow_initiative = false;
 bcombat_allow_halt_cover = false;
 private _actors = [];
@@ -121,6 +121,6 @@ sleep 17;
 [_actors] call BCT_cleanup;
 bcombat_degradation_distance = _saved select 0;
 bcombat_debug_enable = _saved select 1;
-bcombat_allow_direct_hop = _saved select 2;
+bcombat_allow_driven_movement = _saved select 2;
 bcombat_allow_initiative = _saved select 3;
 bcombat_allow_halt_cover = _saved select 4;

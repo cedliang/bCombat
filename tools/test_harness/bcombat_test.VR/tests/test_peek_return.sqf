@@ -1,8 +1,8 @@
 // Real task issue and cleanup. Long screened steps leave time to change
 // one order. The benchmark repeats normal three-metre initiative shifts.
 call compile preprocessFileLineNumbers "tests\evidence_helpers.sqf";
-private _hops = bcombat_allow_direct_hop;
-bcombat_allow_direct_hop = false;
+private _hops = bcombat_allow_driven_movement;
+bcombat_allow_driven_movement = false;
 private _pending = ["before","cancel","stop"];
 private _returning = ["spent","mid","sameMid","veto","once","sibling","parallel"];
 private _private = ["same","near","edge"];
@@ -242,5 +242,5 @@ diag_log format ["[BCOMBAT_TEST] INFO peek late replacement at launch %1",_outco
 [([_spent] call bcombat_fnc_cover_hold) param [2,[]],[],"second detour cannot inherit a spent step"] call BCT_assertEqual;
 [_spent] call bcombat_fnc_task_clear;
 [_all] call BCT_cleanup;
-bcombat_allow_direct_hop = _hops;
+bcombat_allow_driven_movement = _hops;
 call BCT_endEvidence;

@@ -10,14 +10,14 @@
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowCover = bcombat_allow_cover;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
-private _savedAllowHop = bcombat_allow_direct_hop;
+private _savedAllowHop = bcombat_allow_driven_movement;
 private _savedSides = +bcombat_allowed_sides;
 
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_cover = true;
 bcombat_allow_smoke_grenades = false;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 bcombat_allowed_sides = [west];
 
 private _cleanup = [];
@@ -243,5 +243,5 @@ bcombat_degradation_distance = _savedDetail;
 bcombat_player_positions_until = -1;
 bcombat_allow_cover = _savedAllowCover;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;
-bcombat_allow_direct_hop = _savedAllowHop;
+bcombat_allow_driven_movement = _savedAllowHop;
 bcombat_allowed_sides = _savedSides;

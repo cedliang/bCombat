@@ -1,6 +1,6 @@
 # The arrival at the cover
 
-**Status:** built behind `bcombat_dev_body`, not played. Follows the [upright first hop](upright_start_build.md), whose soldiers were at the cover a second sooner and were then hit nearly twice as often in their first 10 s there.
+**Status:** [adopted](body_adoption.md) after the maintainer watched it: the mod does this by default and the dev switch is gone. Follows the [upright first hop](upright_start_build.md), whose soldiers were at the cover a second sooner and were then hit nearly twice as often in their first 10 s there.
 
 ## In short
 

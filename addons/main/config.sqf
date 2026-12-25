@@ -14,7 +14,7 @@
 // same subcategory names, so a feature's tuning sits under the same heading.
 // Saved values follow the variable name, not the category.
 //
-// A third category, "bCombat Dev", exists only between releases: the dev features
+// A third category, "bCombat Dev", can exist between releases: the dev features
 // at the end of this file, work in progress behind one switch a line of work.
 
 // -----------------------
@@ -480,9 +480,9 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 ] call CBA_fnc_addSetting;
 
 [
-	"bcombat_allow_direct_hop",
+	"bcombat_allow_driven_movement",
 	"CHECKBOX",
-	["Direct Cover Hops", "Soldiers can dash up to 12 m to cover under fire. A clear voluntary route to a firing position can use one guarded stride up to 40 m. They can also dash at the start or end of a longer move. If the route becomes blocked, they brake and return to normal movement. Turn this off to use normal movement throughout."],
+	["Driven Movement", "bCombat moves a soldier's body itself where an order through Arma would be too slow. Under fire he dashes up to 12 m to cover, from rest or out of a run, upright or crouched, and takes one more stride where he would stop just short of it. He can also dash at the start or end of a longer move, and a clear voluntary route to a firing position can use one guarded stride up to 40 m. He is never faster than his animations. If the way becomes blocked, he brakes and returns to normal movement. Turn this off to leave all movement to Arma's own orders."],
 	_catCover,
 	true,
 	1
@@ -491,7 +491,7 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_allow_steady_travel",
 	"CHECKBOX",
-	["Keep Moving Under Fire", "Soldiers under fire run the whole way to cover instead of stopping in the open when a new enemy appears. They follow a planned route round walls and past squadmates, outdoors and up to 60 m, and yield to new orders. On a long, winding route they may run a few metres further than they need to. Needs Direct Cover Hops. Turn this off to leave longer walks to the engine."],
+	["Keep Moving Under Fire", "Soldiers under fire run the whole way to cover instead of stopping in the open when a new enemy appears. They follow a planned route round walls and past squadmates, outdoors and up to 60 m, and yield to new orders. On a long, winding route they may run a few metres further than they need to. Needs Driven Movement. Turn this off to leave longer walks to the engine."],
 	_catCover,
 	true,
 	1
@@ -963,17 +963,8 @@ private _catDiagAdv = ["bCombat Advanced", "Diagnostics"];
 // -----------------------
 // DEV FEATURES (between releases only)
 // -----------------------
-// Work in progress on master: one switch for a whole line of work, named bcombat_dev_<line>, labelled "Dev:" and off
-// by default. With every switch here off the mod behaves as the last release with its fixes. A line adds to its own
+// None at present. A dev feature is work in progress on master: one switch for a whole line of work, named
+// bcombat_dev_<line>, labelled "Dev:", off by default and in a section of its own, ["bCombat Dev", "Dev Features"], which
+// is a local _catDev here. With every switch off the mod behaves as the last release with its fixes. A line adds to its own
 // switch and never registers a second one. Before a release each switch is dissolved: its behaviour becomes the mod's,
 // a normal setting or an "Experimental:" one, or it is removed. No release ships a setting from this section.
-private _catDev = ["bCombat Dev", "Dev Features"];
-
-[
-	"bcombat_dev_body",
-	"CHECKBOX",
-	["Dev: Body", "Work in progress on what a soldier's body carries out on a run to cover. Off by default, and nothing changes while it is off. On, a wounded soldier whose legs are sound may dash to cover as an unhurt one does. Not for missions: its behaviour changes from one build to the next, and the switch is gone before the next release."],
-	_catDev,
-	false,
-	1
-] call CBA_fnc_addSetting;

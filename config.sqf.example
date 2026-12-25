@@ -25,7 +25,7 @@
 // force bcombat_allow_player_group_cover = false;
 
 // Keep cover decisions but use ordinary Arma movement for every approach.
-// force bcombat_allow_direct_hop = false;
+// force bcombat_allow_driven_movement = false;
 
 // Try taking cover on first sight in moving AI-led squads. The first two
 // lines are the required defaults. The third enables the experiment.

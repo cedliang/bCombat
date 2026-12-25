@@ -1,11 +1,11 @@
 // Real subordinate ATTACK, with and without earlier movement orders.
 // The bounded pause checks isolate restoration from stochastic geometry.
 [[{ missionNamespace getVariable ["cba_settings_ready",false] },8] call BCT_waitUntil,"settings ready"] call BCT_assertTrue;
-private _saved = [bcombat_degradation_distance,bcombat_allow_halt_cover,bcombat_allow_direct_hop,bcombat_allow_initiative,bcombat_allowed_sides];
+private _saved = [bcombat_degradation_distance,bcombat_allow_halt_cover,bcombat_allow_driven_movement,bcombat_allow_initiative,bcombat_allowed_sides];
 bcombat_degradation_distance = -1;
 bcombat_allowed_sides = [west];
 bcombat_allow_halt_cover = false;
-bcombat_allow_direct_hop = false;
+bcombat_allow_driven_movement = false;
 bcombat_allow_initiative = false;
 // Use the ordinary expiry scale. A blind pause decays after incoming
 // rounds stop. An actual opening can still win without suppression.
@@ -162,6 +162,6 @@ isNil {
 [_cleanup] call BCT_cleanup;
 bcombat_degradation_distance = _saved select 0;
 bcombat_allow_halt_cover = _saved select 1;
-bcombat_allow_direct_hop = _saved select 2;
+bcombat_allow_driven_movement = _saved select 2;
 bcombat_allow_initiative = _saved select 3;
 bcombat_allowed_sides = _saved select 4;

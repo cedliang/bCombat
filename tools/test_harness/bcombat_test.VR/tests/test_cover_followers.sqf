@@ -4,12 +4,11 @@ call compile preprocessFileLineNumbers "tests\cover_launch_helpers.sqf";
 call compile preprocessFileLineNumbers "tests\cover_waypoint_helpers.sqf";
 call compile preprocessFileLineNumbers "bench\launch_observe.sqf";
 private _saved = [bcombat_degradation_distance, bcombat_debug_enable, bcombat_allow_halt_cover];
-// Once with the rule that a follower walks first when his leader goes too, and once with the prototype that lets him run
-// (dev feature Body, bcombat_cover_behind_leader). Everything else has to hold for both.
-private _devSaved = [bcombat_dev_body, bcombat_cover_behind_leader];
+// Once with bcombat_cover_behind_leader off, when a follower walks first if his leader goes too, and once with it on, when he
+// runs at once. Everything else has to hold for both.
+private _behindSaved = bcombat_cover_behind_leader;
 {
 private _runs = _x;
-bcombat_dev_body = _runs;
 bcombat_cover_behind_leader = _runs;
 bcombat_degradation_distance = -1;
 bcombat_debug_enable = true;
@@ -142,8 +141,7 @@ if (_west isNotEqualTo []) then {
 { [_x] call bcombat_fnc_task_clear; } forEach _people;
 [_people] call BCT_cleanup;
 } forEach [false, true];
-bcombat_dev_body = _devSaved select 0;
-bcombat_cover_behind_leader = _devSaved select 1;
+bcombat_cover_behind_leader = _behindSaved;
 bcombat_degradation_distance = _saved select 0;
 bcombat_debug_enable = _saved select 1;
 bcombat_allow_halt_cover = _saved select 2;

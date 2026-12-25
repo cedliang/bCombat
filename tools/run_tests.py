@@ -191,6 +191,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_leaderless_cover": 40.0,
     "test_leaderless_motion": 45.0,
     "test_body_orders": 35.0,
+    "test_cover_lock": 6.0,
     "test_c3_hop_extensions": 60.0,
     "test_hop_motion": 14.0,
     "test_wounded_hop": 25.0,
@@ -198,6 +199,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_upright_start": 55.0,
     "test_screened_stop": 45.0,
     "test_walk_arrival": 60.0,
+    "test_cover_slope": 25.0,
     "test_attack_cover": 55.0,
     "test_attack_codex": 16.0,
     "test_cover_decide": 12.0,
@@ -553,6 +555,9 @@ PLAN_HC_SHARDS = 3
 # Run at the end of their shard. test_hc_long_strides switches a setting on the client, and in the first seconds of a
 # mission the client can lose that change again.
 HC_LAST = ("test_hc_long_strides", "test_hc_locality", "test_mp_hearing")
+# Kept off the shards with a client. Behind one a soldier can stay in an idle pose for seconds after an order, more often
+# after certain other tests, and each of these needs him to set off at once. Without a client they pass.
+HC_NEVER = ("test_fire_pause_ownership", "test_leaderless_motion", "test_screened_stop", "test_upright_start")
 
 
 def generate_shard_plan(tests: Sequence[str], weights: dict[str, float], *, shards: int = PLAN_SHARDS,
@@ -575,7 +580,8 @@ def generate_shard_plan(tests: Sequence[str], weights: dict[str, float], *, shar
     for bucket in buckets[:hc_shards]:
         bucket["estimate"] += HC_BOOT_OVERHEAD_WEIGHT
     for name in sorted((t for t in tests if t not in hc), key=lambda t: (-weight(t), tests.index(t))):
-        target = buckets[min(range(shards), key=lambda i: (buckets[i]["estimate"], i))]
+        first = hc_shards if name in HC_NEVER else 0
+        target = buckets[min(range(first, shards), key=lambda i: (buckets[i]["estimate"], i))]
         target["tests"].append(name)
         target["estimate"] += weight(name)
     plan = []
@@ -3903,7 +3909,7 @@ def build_parser() -> argparse.ArgumentParser:
         p_ab.add_argument(
             f"--{side}-setting", action="append", metavar="NAME=VALUE",
             help=f"Force a bCombat setting on the {side} side alone, which leaves it at its default on {other}. Repeatable. "
-                 "`--base . --head . --head-setting bcombat_dev_body=true` compares one build with a switch on and off.",
+                 "`--base . --head . --head-setting bcombat_dev_<line>=true` compares one build with a switch on and off.",
         )
     p_ab.add_argument(
         "--action-records", choices=["both", "base", "head", "none"], default=None,

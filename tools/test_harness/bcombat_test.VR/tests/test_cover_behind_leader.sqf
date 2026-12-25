@@ -1,15 +1,14 @@
-// The prototype of the dev feature Body that lets a follower run to cover at once although his leader goes too
-// (bcombat_cover_behind_leader). Pairs on a MOVE waypoint. The leader walks to his cover, which is what changes the plan of a
-// man in his formation. The follower's way is clear for a direct run.
+// A follower runs to cover at once although his leader goes too (bcombat_cover_behind_leader).
+// Pairs on a MOVE waypoint. The leader walks to his cover, which is what changes the plan of a man in his formation. The
+// follower's way is clear for a direct run.
 //   off      the switch is off: he walks first
 //   none     no order: he runs, arrives and holds, and is back in his formation once let go
 //   the rest a mission's order 0.6 s after his start: the run ends at once, bCombat lets go and the order stands
 call compile preprocessFileLineNumbers "tests\cover_waypoint_helpers.sqf";
-private _saved = [bcombat_degradation_distance, bcombat_allow_halt_cover, bcombat_dev_body, bcombat_cover_behind_leader, bcombat_allow_initiative];
+private _saved = [bcombat_degradation_distance, bcombat_allow_halt_cover, bcombat_cover_behind_leader, bcombat_allow_initiative];
 bcombat_degradation_distance = -1;
 bcombat_allow_halt_cover = false;
 bcombat_allow_initiative = false;
-bcombat_dev_body = true;
 private _pairs = [];
 {
 	private _base = [900 + 300 * _forEachIndex, 6400, 0];
@@ -100,6 +99,5 @@ private _p = _none get "p";
 [_pairs apply { [_x get "u", _x get "p"] }] call BCT_cleanup;
 bcombat_degradation_distance = _saved select 0;
 bcombat_allow_halt_cover = _saved select 1;
-bcombat_dev_body = _saved select 2;
-bcombat_cover_behind_leader = _saved select 3;
-bcombat_allow_initiative = _saved select 4;
+bcombat_cover_behind_leader = _saved select 2;
+bcombat_allow_initiative = _saved select 3;

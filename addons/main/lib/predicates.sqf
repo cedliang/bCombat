@@ -91,11 +91,12 @@ bcombat_fnc_is_leaderless = {
 	!isNull _leader && { !alive _leader }
 };
 
-// Dev feature Body: true when cover must do without orders, so that hops carry the soldier there and a speed cap holds him
-// (bcombat_fnc_cover_lock). A squad under a player keeps its own rules, also while that player is dead.
+// True when cover must do without orders, so that hops carry the soldier there and a speed cap holds him
+// (bcombat_fnc_cover_lock). A squad under a player keeps its own rules, also while that player is dead. With driven movement
+// off nothing can carry him, and his cover is given up as Arma loses its orders.
 bcombat_fnc_cover_unled = {
 	params ["_unit"];
-	bcombat_dev_body && { bcombat_leaderless_cover > 0 } && { [_unit] call bcombat_fnc_is_leaderless } && { !([_unit] call bcombat_fnc_is_player_led) }
+	bcombat_allow_driven_movement && { bcombat_leaderless_cover > 0 } && { [_unit] call bcombat_fnc_is_leaderless } && { !([_unit] call bcombat_fnc_is_player_led) }
 };
 
 // True when bCombat may assign an enemy target (doTarget) to _unit.
@@ -550,15 +551,13 @@ bcombat_fnc_edge_permitted = {
 
 // True when a wound keeps _unit from a direct hop, before its start and while it runs. A hop plays the run of a man
 // with sound legs, so it may not carry a soldier whom Arma lets limp: that begins at leg damage 0.5.
-// Dev feature Body: nothing else refuses him. Overall damage slows the run a hop plays as it slows Arma's own, a fifth
+// Nothing else refuses him. Overall damage slows the run a hop plays as it slows Arma's own, a fifth
 // at 0.97, and up to there he reached his cover in every lane and sooner than on foot (bench_wounded_hop).
-// Off, a soldier at overall damage 0.5 is refused as well, whatever his legs.
 bcombat_fnc_hop_wounded = {
 	params ["_unit"];
 
 	!canMove _unit
 		|| { (_unit getHitPointDamage "hitLegs") >= 0.5 }
-		|| { !bcombat_dev_body && { damage _unit >= 0.5 } }
 };
 
 // A dry run can yield before the first animation request. Recheck these permissions at the
@@ -566,7 +565,7 @@ bcombat_fnc_hop_wounded = {
 bcombat_fnc_hop_eligibility = {
 	params ["_unit"];
 
-	if (!bcombat_allow_direct_hop) exitWith { ["disabled"] };
+	if (!bcombat_allow_driven_movement) exitWith { ["disabled"] };
 	if (isNull _unit || { !local _unit }) exitWith { ["remote"] };
 	if (!alive _unit) exitWith { ["dead"] };
 	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { ["not eligible"] };
@@ -604,7 +603,7 @@ bcombat_fnc_hop_can_join = {
 	_alignment >= 0.5 && { _radius * (1 - _alignment) <= 0.35 }
 };
 
-// Dev feature Body: may a hop to _toASL take a moving soldier over, that is stop him itself, turn him meanwhile and run?
+// May a hop to _toASL take a moving soldier over, that is stop him itself, turn him meanwhile and run?
 // Only for a spot well beside or behind his motion. With the spot ahead Arma's own walk is there first, and
 // bcombat_fnc_hop_can_join never admits a man this one admits. The stop was measured with the rifle raised, out of a run,
 // and he has to be on his feet and in one posture. A man who lowers his rifle or walks stops too differently to say where.
@@ -613,7 +612,7 @@ bcombat_fnc_hop_can_join = {
 bcombat_fnc_hop_takeover_wanted = {
 	params ["_unit", "_toASL"];
 
-	if (!bcombat_dev_body || { !bcombat_hop_takeover }) exitWith { false };
+	if (!bcombat_hop_takeover) exitWith { false };
 	private _velocity = velocity _unit;
 	if (vectorMagnitude _velocity < bcombat_hop_moving_speed) exitWith { false };
 	private _heading = [0, 0, 0] getDir _velocity;
@@ -636,13 +635,13 @@ bcombat_fnc_hop_takeover_wanted = {
 	!([_unit] call bcombat_fnc_is_leaderless) || { [_unit] call bcombat_fnc_cover_unled }
 };
 
-// Dev feature Body: may _unit's first hop to cover start in the upright run? Only from standing upright with his rifle in
+// May _unit's first hop to cover start in the upright run? Only from standing upright with his rifle in
 // hand, idle or not. The crouched run costs him half a second on the way down, and it is slower. One who is already on his
 // way into another posture has paid for it.
 bcombat_fnc_hop_upright_wanted = {
 	params ["_unit"];
 
-	if (!bcombat_dev_body || { !bcombat_hop_upright_start }) exitWith { false };
+	if (!bcombat_hop_upright_start) exitWith { false };
 	if (vectorMagnitude velocity _unit >= bcombat_hop_moving_speed || { currentWeapon _unit != primaryWeapon _unit }) exitWith { false };
 	private _anim = toLowerANSI (animationState _unit);
 	if !(_anim select [0, 8] in ["amovperc", "aidlperc"] && { _anim find "wrfl" >= 0 }) exitWith { false };
@@ -657,8 +656,8 @@ bcombat_fnc_hop_order_replaced = {
 
 	if ([_unit] call bcombat_fnc_is_command_busy) exitWith { true };
 	private _cmd = currentCommand _unit;
-	// Dev feature Body: a run that began with a doMove to the spot. The plan of that move stands until somebody gives him
-	// another order. It takes a few frames to show, half a second at most.
+	// A run that began with a doMove to the spot. The plan of that move stands until somebody gives him another order.
+	// It takes a few frames to show, half a second at most.
 	if ("ordered" in _hop) exitWith {
 		private _ordered = _hop get "ordered";
 		_ordered params ["_spot", "_seen"];
