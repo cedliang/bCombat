@@ -149,7 +149,7 @@ After the delayed-contact correction, `ab1-60d74f1fb80c` compared `1a91508` agai
 
 `bcombat_order_ends_pause = false` brings the old pause back, for a comparison only.
 
-**What it does not see.** The same place ordered twice. An order that Arma covers with its own `ATTACK` before the next look: such an order is not carried out in plain Arma either, and it ends the pause when it comes to light. A personal order to the leader of a squad on a SAD, GUARD or DESTROY waypoint, where Arma sends him about by itself. A throw's stop of a few seconds is as it was.
+**What it does not see.** The same place ordered twice. An order that Arma covers with its own `ATTACK` before the next look: such an order is not carried out in plain Arma either, and it ends the pause when it comes to light. A personal order to the leader of a squad on a SAD, GUARD or DESTROY waypoint, where Arma sends him about by itself. A throw's stop of a few seconds is as it was. A `moveTo` to a point within 3 m, under bCombat's own STOP: see [the edge walk](#the-edge-walk-read-as-an-order).
 
 ### Rule for the result, written before the runs
 
@@ -250,3 +250,15 @@ On the final code, with master at `6a31bccf` merged in:
 They cover an order given as `doMove`, `commandMove`, `moveTo`, a stop and a waypoint becoming current, bCombat's own order, a mission's `forceSpeed` set during a pause, the soldier on a Headless Client and the look from cover taken over by a reaction.
 
 **Open.** A player's radio order and a Zeus order in a real client, and how the lost fire feels in play. A throw's stop, an `ATTACK` that comes over an order, and the crawl under fire after the first metre are as they were.
+
+### The edge walk, read as an order
+
+Follow-up on `claude/order_edge_walk`, 26 December 2026. Found in review by reading, then measured.
+
+**The fault.** bCombat's walk to the end of a cover (`bcombat_fnc_owner_edge_move`) is one `moveTo` under its own STOP. When the walk completes, Arma keeps the point as the soldier's plan. The next look of a fire task within the 10 s memory took it for somebody's `moveTo`. A walk that is cut short leaves nothing: bCombat withdraws its point. The false order ended no pause, since the first look of a fire task comes before its pause, and it stood for nothing, since he is at the point. But it took the place of the order on record, and that one was gone.
+
+**The repair.** `bcombat_fnc_order_new` counts a new point under bCombat's own STOP only if it is more than 3 m from him. That is the distance up to which a `moveTo` never stands in `bcombat_fnc_order_check`, so nothing that could have held him is lost. It is measured from him and not from the earlier point, because there is none as a rule. The walk is not marked with `bcombat_fnc_order_own`: that wipes the reading, and an order that comes during the walk would pass for an old one.
+
+**The test.** Lane "ordered" of `test_edge_response`: an order on record, the mod's own cover stop, a real edge walk to its end, then a voluntary look within the memory. Without the change he pauses and the record is empty, in 6 of 6 runs. With it he does not pause and the record stands, and the same look with the record taken away pauses.
+
+**What the test showed about the rule itself.** An edge walk is only for a squad without a waypoint and a hold with no move to go back to. So the order on record at that moment is always one already carried out. It still counts as standing, because under bCombat's own STOP every order but a `moveTo` does (`_kind == "own"` in `bcombat_fnc_order_check`). That is right for a man who took cover on his way and will go on. For one whose waypoint is behind him it means that he takes no fire pause until a look finds him out of that cover. The false reading happened to clear such a record. With it gone the finished order lasts through the edge walk, as it already did through every hold without one. **Open:** whether a waypoint should stand under bCombat's own STOP only while it is still the squad's current one. Not changed here, since it alters when soldiers in cover pause to fire. How often it occurs is not measured.
