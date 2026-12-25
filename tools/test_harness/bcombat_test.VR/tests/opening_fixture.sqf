@@ -45,7 +45,14 @@ private _ready = [{
 	currentCommand _u == "STOP" && { stance _u == "CROUCH" }
 		&& { ([_u,_u targetKnowledge _e,time] call bcombat_fnc_sight_fix) isNotEqualTo [] }
 },10] call BCT_waitUntil;
-[_ready,"standing contact seen before the wall appears"] call BCT_assertTrue;
+[_ready,format ["standing contact seen before the wall appears (cmd=%1 stance=%2 fix=%3 knowledge=%4 visibility=%5 in the way=%6 at %7, enemy %8 %9)",
+	currentCommand _u,stance _u,[_u,_u targetKnowledge _e,time] call bcombat_fnc_sight_fix,_u targetKnowledge _e,
+	[objNull,"VIEW"] checkVisibility [eyePos _u,eyePos _e],
+	(lineIntersectsSurfaces [eyePos _u,eyePos _e,_u,_e,true,3]) apply { typeOf (_x select 2) },
+	getPosATL _u,getPosATL _e,stance _e]] call BCT_assertTrue;
+// A danger event answers with ordinary fire at any moment, and that takes a voluntary look over. The cases below ask what the look
+// itself does, so what he does here is only what the test asks for.
+_u disableAI "FSM";
 private _wall = createVehicle ["Land_HBarrier_3_F",_base,[],0,"CAN_COLLIDE"];
 _wall setDir 0;
 _wall setPosATL (_base vectorAdd [0,0,-0.23]);
@@ -268,6 +275,10 @@ if (_transferTo > 0) then {
 	[isNil { _u getVariable "bcombat_stance" } || { [_u] call bcombat_fnc_suppression_is_active
 		&& { (_u getVariable ["bcombat_stance",""]) in ["Middle","Down"] } },"only suppression may keep a protective posture"] call BCT_assertTrue;
 	[getForcedSpeed _u,-1,"no speed cap left after interruption"] call BCT_assertEqual;
+	// Everything of the look is gone. Now the walk: Arma by itself halts a soldier under a Move to shoot at an enemy he sees,
+	// here for up to 8 s. Without the enemy only something the look left behind could hold him.
+	_e allowDamage true;
+	_e setDamage 1;
 	private _check = diag_tickTime;
 	private _moved = [{ _u distance2D _order < 17 },12] call BCT_waitUntil;
 	[_context, "score"] call _sample;
