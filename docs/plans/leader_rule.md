@@ -2,7 +2,7 @@
 
 [Decision roadmap](../decision_roadmap.md) · [Where the rule comes from](moving_start_build.md#why-a-man-whose-leader-runs-to-cover-gets-no-first-hop) · [Probes](../research/probes/leader_rule/README.md)
 
-**Status:** investigation, December 2026, on `claude/leader_rule` from `982c8bca`. The rule stands. A prototype is in the code, off by default, behind `bcombat_dev_body` and the script variable `bcombat_cover_behind_leader`. Whether to use it is the maintainer's choice.
+**Status:** the rule is loosened on `claude/leader_rule`, [on the maintainer's word](#adopted-26-december), and on by default (script variable `bcombat_cover_behind_leader`). Not merged into `master`. **The work was [paused on 26 December](#where-the-work-stopped-26-december):** the panel on the merged build is still to run and this record is not finished. The sections before *Adopted* are the investigation as it was delivered from `982c8bca`.
 
 **The rule:** bCombat can steer a soldier's first metres to cover itself (a *direct run*, in the code a *hop*). A follower whose leader is running to cover at that moment does not get one. He gets an ordinary `doMove` and walks first.
 
@@ -146,10 +146,21 @@ With the variable off none of these is reached.
 
 ## Adopted, 26 December
 
-**The maintainer's decision:** the rule goes, by the prototype of this record, and is off the table as a choice in the settings. A follower may finish his run to cover before he takes the squad's edited route.
+**The maintainer's decision:** the rule is loosened by the prototype of this record. A follower may finish his run to cover before he takes the squad's edited route.
 
 - **On by default.** `bcombat_cover_behind_leader` is a script variable set to true, with no setting and no dev switch. Set to false it brings the rule back, for benchmarks. With **Driven Movement** off he walks, as everybody does.
 - **On the adopted body line.** The branch is merged with master `4f407737` ([adoption](body_adoption.md)). The probes above ran with the parts of that line switched on, before the merge.
+
+### Where the work stopped, 26 December
+
+Paused for a restart of the session, not for a finding.
+
+- **Merged and changed.** `e8548c97` merges master `4f407737`. `2bb1d0df` turns `bcombat_cover_behind_leader` on by default, with no dev switch. `365b3caf` holds the question for the panel, `b9ae6aea` the changelog, the features text, command ownership and the older records.
+- **Finished on `b9ae6aea`:** `hemtt` build, self-test, the eight `tools/test_*.py`, and the full suite with a client: 120 of 120, no script error, `test_hc_locality` passed.
+- **Finished on `2bb1d0df`,** same code: ten times each `test_cover_followers`, `test_cover_behind_leader`, `test_c3_hop_guards`, `test_fire_pause_ownership`, `test_cover_launch`, `test_cover_launch_waypoints`, `test_moving_start`, and `test_hc_cover_convention` with a client. 10 of 10 each.
+- **Cut off:** the panel described below, `1f37d2fa` (run `ab1-74e9f67a9ba3`), part way through its only block. No figure of it was read. *It does not count as the one panel. Run it again whole and keep nothing of this one.*
+- **Not begun:** the trials with a mission's order 0.3 s after the shots (`pairs.sqf`, `move`, `stop`, `squad`, `follow`, rule and own, 60 and 30 frames a second) again on the merged build. The figures for late obedience in this record are from before the merge.
+- **Still to write:** what the default costs, in one place. The size of the [gap](#a-gap-in-every-first-direct-run) with the rule loosened: by the figures above it does not get wider, since a run behind the leader has its own `doMove` and missed `doFollow` in 0 of 48. The parts of this record and of the [probes' README](../research/probes/leader_rule/README.md) that still speak of the dev switch or an adoption to come. `test_leaderless_motion` is now master's version, not the wait described under `tools/`.
 
 ### Before the panel on the merged build
 
