@@ -156,6 +156,8 @@ With the shipped clocks, the order given, then four near misses from 390 m. Nine
 | The same without long strides, s | 48.1 → 48.5 | 46.2 → 47.3 |
 | Dead of 6 in the second ambush | 3.7 → 3.2 | 4.0 → 3.3 |
 
+*The distances read 3 to 4 m short on both sides: [correction](#ab-results).*
+
 The one distance outside the same-build differences, 5.6 m without long strides, is 1% and less than its own standard error (6.1 m). In `lull_hidden` no order went back in any trial. The benchmark's contact ends for good, so what the repair does while fire goes on is in the probe table above, not here.
 
 ## Implementation and verification
@@ -182,6 +184,19 @@ The one distance outside the same-build differences, 5.6 m without long strides,
 | `ab1-16fd6ef97896` | `… ab --base c95a855 --head . --no-build -k bench_combat_order --scenario lull --repeat 4 -j 4` | The same mod, `5a6ac5214941` | Replication of the lull scenes |
 
 Review with `python3 tools/analyze_benchmarks.py .hemttout/test/ab/ab1-d49a5ca0d0b3 --noise .hemttout/test/ab/ab1-e3595b32cf75`. The scene is described in [the benchmark header](../../tools/test_harness/bcombat_test.VR/bench/bench_combat_order.sqf). In short: six riflemen walk north on a MOVE waypoint and take fire for 25 s from two riflemen 170 m away who know them. Nobody is hurt in that first contact. "Plain Arma" is the same squad left out of bCombat. It is pooled over both builds: 32 trials after the fight, and 96 trials in the ambush across the three runs that have it.
+
+**Correction to every distance from `bench_combat_order`, 25 December 2026.** The benchmark took one soldier's start for the whole squad's: in lane 1 the leader's, in lane 2 the second man's, and so on. All distances gained in this plan read a little short, on both builds alike, so the differences between builds and the conclusions stand. The figures here are left as they were printed. The error was measured by letting the benchmark print the old and the right figure of the same trials, for this run only (`ab1-480b3c9a36d6`, one build on both sides, 16 trials a scene, printed − right):
+
+| Scene | Mean gain, right | Printed too short by | Slowest soldier's gain, right | Printed too short by |
+| --- | ---: | ---: | ---: | ---: |
+| `after_contact` | 483 m | 4 m | 476 m | 12 m |
+| `after_contact_nostride` | 487 m | 3 m | 479 m | 10 m |
+| `after_contact_vanilla` | 527 m | 4 m | 520 m | 15 m |
+| `lull_ambush` | 206 m | 4 m | 198 m | 12 m |
+| `lull_ambush_vanilla` | 259 m | 7 m | 253 m | 17 m |
+| `lull_hidden` | 66 m | 3 m | 49 m | 10 m |
+
+A single trial was off by 25 m too short to 11 m too long in the mean, depending on its lane, and by up to 36 m in the slowest soldier's gain. So the ranges per trial below hold some spread that no squad showed, and the slowest soldier was nearer the squad's mean than they say. For squads that stay in COMBAT, such as master's here, the size was not measured. Mended in `bench_combat_order.sqf`.
 
 **The gain.** In the 150 s after the first contact ends:
 

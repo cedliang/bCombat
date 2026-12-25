@@ -230,7 +230,8 @@ private _lull = 80;
 		private _lead = leader _g;
 		private _n0 = _case get "n0";
 		private _nEnd = _case getOrDefault ["nAmbush", _team apply { getPosATL _x select 1 }];
-		private _gain = _nEnd apply { _x - (_n0 select _forEachIndex) };
+		private _gain = [];
+		{ _gain pushBack (_x - (_n0 select _forEachIndex)) } forEach _nEnd;
 		private _f = { if (isNil "_this") then { "na" } else { _this toFixed 1 } };
 		private _pairs = [
 			["ordered", _case getOrDefault ["ordered", 0]], ["alarmS", (_case get "alarmS") call _f], ["orderS", (_case get "orderS") call _f], ["leftS", (_case get "leftS") call _f],

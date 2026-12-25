@@ -8,6 +8,8 @@ Up to v1.29 a soldier outside bCombat's scope still got a stop of 4 to 8 s to fi
 
 ## Answer
 
+*Correction, 25 December 2026: every distance from `bench_combat_order` in this study reads short, by 4 m in the walk after contact and by 4 to 7 m before the ambush, in all arms. The −47 m and the 91% stand. [Cause and size](../plans/combat_handback.md#ab-results).*
+
 **The hand-back walks nearly like Arma and is caught like Arma, a little better off. Its return fire is 62% of Arma's, not half.** The other two comparisons stand. The benchmark's second ambush had a fault of its own that mattered more than the stop.
 
 A squad caught walking by a second ambush, 30 fps, shipped bursts, one fresh mission a scene, 12 missions an arm copy. Means ± one standard error over missions, both copies of an arm averaged:
