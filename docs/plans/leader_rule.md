@@ -286,7 +286,7 @@ No scene above gives an order, yet ordinary first direct runs were given up as "
 
 - **The clean-up of `test_cover_behind_leader` deleted nobody.** 18 soldiers and 9 groups stayed for the tests after it. Mended. The other new and changed tests do not do this.
 - **Tightened as the review asked:** the run's own `doMove` and its mark are asserted, the order comes 0.6 s after the run's own start, a follower called back must be with his squad, a squad order must be carried out, the hold and its `STOP` are looked at while they stand and again after release, and the `ATTACK` is asserted by itself.
-- **Not taken up:** the logger of `test_cover_followers` still notes only one first command for each task. And the early engagement in `test_fire_pause_ownership` stays [as described below](#what-the-branch-changes-under-tools): known, 0.1 s, not covered by a test.
+- **Not taken up:** the logger of `test_cover_followers` still notes only one first command for each task. The early engagement in `test_fire_pause_ownership`, a pause of 0.1 s, has a case of its own [on master](../research/suite_reliability.md#four-tests-back-on-the-client-shards) now.
 
 ## A second outside review, 26 December
 
@@ -396,12 +396,7 @@ The same kind of reading, of the repairs of the second review only. It confirms 
 
 - **`run_tests.py`:** three weights, for the two new tests (one raised again after the second review) and for `test_cover_followers`, which now runs twice as long.
 - **`shard_plan.json`:** written anew by `shard-plan --write` after the merge, because the self-test refuses a plan without the new tests.
-- **`test_fire_pause_ownership`: one wait added,** before the merge. Master has since kept the test off missions with a client (`HC_NEVER`), and the wait stays. The new plan had moved this test from a server at 30 frames a second to one with a client, which runs at about 930. There it failed in the first full suite and then in 30 of 40 repeats together with its neighbours. **It is neither the prototype nor the branch:** master `982c8bca` with the same missions failed 35 of 40. Alone it passed 20 of 20.
-  - *The cause:* Arma plans a `doMove` some 10 to 20 ms after it was given. At 930 frames a second the test begins its next engagement 1 to 2 ms after the order. `bcombat_fnc_order_reading` cannot yet say where the order leads, so the fire task takes its pause and gives it up at its next look, 0.1 s later. The test calls any pause a failure.
-  - *The mend:* it waits until the order is planned, which is what "the Move still stands" meant. 40 of 40 passed.
-  - *In play* it is a pause of 0.1 s for a man who is ordered away and engages within the same 20 ms. Left as it is.
-
-- **`test_leaderless_motion` is master's.** The branch had mended the same unsteadiness with a wait of its own, which was dropped in the merge.
+- **`test_fire_pause_ownership` and `test_leaderless_motion` are master's.** Both failed at the 900 frames a second of a server with a client, on master as well (35 of 40 for the first). The branch had mended each with a wait of its own. Master has since [mended them itself](../research/suite_reliability.md#four-tests-back-on-the-client-shards), and the branch's waits were dropped in the merges.
 
 ## Not confirmed
 

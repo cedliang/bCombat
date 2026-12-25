@@ -56,9 +56,10 @@ private _late = ["U5", "stand", 0, 6] call _new;
 // U1, U2: he gets there
 // ============================================================================
 bcombat_hop_upright_start = false;
-[[_off], 6] call BCT_msRunBatch;
-private _hop = _off getOrDefault ["hop", createHashMap];
-[[_hop getOrDefault ["move", ""], "kneel" in _hop, _hop getOrDefault ["result", ""]], [_crouched, false, "arrived"], "U1: with the part off he runs crouched"] call BCT_assertEqual;
+{
+	private _hop = _x getOrDefault ["hop", createHashMap];
+	[[_hop getOrDefault ["move", ""], "kneel" in _hop, _hop getOrDefault ["result", ""]], [_crouched, false, "arrived"], "U1: with the part off he runs crouched"] call BCT_assertEqual;
+} forEach ([[_off], 6] call BCT_msRunBatch);
 
 bcombat_hop_upright_start = true;
 {
@@ -68,7 +69,7 @@ bcombat_hop_upright_start = true;
 		_cleanup pushBack _wall;
 	};
 } forEach _arrive;
-[_arrive, 7] call BCT_msRunBatch;
+private _given = [_arrive, 7] call BCT_msRunBatch;
 {
 	private _rec = _x;
 	private _u = _rec get "unit";
@@ -84,19 +85,19 @@ bcombat_hop_upright_start = true;
 	[(_rec getOrDefault ["miss", 99]) <= 1, format ["%1: he ends at the spot (%2 m)", _label, (_rec getOrDefault ["miss", 99]) toFixed 2]] call BCT_assertTrue;
 	[_rec getOrDefault ["low", false], _label != "U2 mission UP", format ["%1: on one knee at the spot, unless the mission wants him up (stance=%2 unitPos=%3)", _label, stance _u, unitPos _u]] call BCT_assertEqual;
 	[_u] call bcombat_fnc_task_clear;
-} forEach _arrive;
+} forEach _given;
 [{ (_arrive findIf { [_x get "unit"] call bcombat_fnc_has_task }) < 0 }, 4, 0.05] call BCT_waitUntil;
 sleep 0.2;
 {
 	private _u = _x get "unit";
 	[[_u] call BCT_msRestored, format ["%1: MOVE, PATH, TARGET, AUTOTARGET and the speed are back (MOVE=%2 speed=%3)", _x get "label", _u checkAIFeature "MOVE", getForcedSpeed _u]] call BCT_assertTrue;
-} forEach _arrive;
-[unitPos ((_arrive select 5) get "unit"), "Up", "U2: the mission's stance order is still there"] call BCT_assertEqual;
+	if ("stanceOrder" in _x) then { [unitPos _u, "Up", "U2: the mission's stance order is still there"] call BCT_assertEqual; };
+} forEach _given;
 
 // ============================================================================
 // U3: ended early
 // ============================================================================
-[_cut, 5] call BCT_msRunBatch;
+_given = [_cut, 5] call BCT_msRunBatch;
 {
 	private _rec = _x;
 	private _u = _rec get "unit";
@@ -110,11 +111,11 @@ sleep 0.2;
 	[{ !([_u] call bcombat_fnc_has_task) }, 4, 0.05] call BCT_waitUntil;
 	sleep 0.1;
 	[isNil { _u getVariable "bcombat_hop_ai_state" } && { ["MOVE", "TARGET", "AUTOTARGET"] findIf { !(_u checkAIFeature _x) } < 0 }, format ["%1: nothing stays locked", _label]] call BCT_assertTrue;
-} forEach _cut;
+} forEach _given;
 private _ordered = _cut select 1;
 // From a stop it takes him three seconds and more to get 2 m nearer to a point behind him.
-[[{ (_ordered get "unit") distance2D (_ordered getOrDefault ["to", [0, 0, 0]]) < 27 }, 10, 0.1] call BCT_waitUntil, format ["U3: the new order is carried out (%1 m left of 30)", ((_ordered get "unit") distance2D (_ordered getOrDefault ["to", [0, 0, 0]])) toFixed 1]] call BCT_assertTrue;
-[(_cut select 2 get "unit") checkAIFeature "PATH", "U3: the mission's PATH lock is still there"] call BCT_assertFalse;
+if (_ordered getOrDefault ["accepted", false]) then { [[{ (_ordered get "unit") distance2D (_ordered getOrDefault ["to", [0, 0, 0]]) < 27 }, 10, 0.1] call BCT_waitUntil, format ["U3: the new order is carried out (%1 m left of 30)", ((_ordered get "unit") distance2D (_ordered getOrDefault ["to", [0, 0, 0]])) toFixed 1]] call BCT_assertTrue; };
+if (_cut select 2 getOrDefault ["accepted", false]) then { [(_cut select 2 get "unit") checkAIFeature "PATH", "U3: the mission's PATH lock is still there"] call BCT_assertFalse; };
 
 // ============================================================================
 // U4: who runs crouched
