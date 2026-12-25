@@ -537,6 +537,10 @@ The logger of the [first count](#does-the-wider-check-take-runs-for-orders-that-
 
 **The tree that would merge.** Master `1f41653c` is merged in, with the [task's own end for a silent run](hop_wait_deadline.md). Such an end goes through the same check for an order as every other end of a run, and an order releases the claim there too. That record leaves open that a `doFollow` in the last 3 m of a run that ends a walk is not seen. Nothing here changes that.
 
+**With the steadied test,** on `d91799b0` (master `ea88280b` merged in, the mod's code unchanged since `995ac348`): `hemtt check`, `hemtt build --no-bin`, the self-test and the eight `tools/test_*.py` passed. The full suite with a client ran twice, 122 of 123 and then **123 of 123**, no script error, `test_hc_locality` passed both times. The five tests that share the changed fixture passed 10 of 10 each. The one failure was `test_moving_start`, a man 0.33 m beside the checked ground where 0.3 m is allowed. Repeated alone it passed 78 of 80 here and 77 of 80 on master.
+
+**Before that:**
+
 | Check, on `995ac348` | Result |
 | --- | --- |
 | `hemtt check`, `hemtt build --no-bin`, the eight `tools/test_*.py` | Clean, all passed. One of the eight fails while the machine is swapping, see below |
