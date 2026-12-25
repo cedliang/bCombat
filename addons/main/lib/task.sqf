@@ -1642,6 +1642,9 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 			[_unit] call bcombat_fnc_cover_blacklist_release;
 		};
 	};
+	// He brakes for an order already. That end lets go of him, and nothing below puts a STOP over the order.
+	private _run = _unit getVariable "bcombat_hop";
+	if (!isNil "_run" && { (_run get "braking") == "order" }) then { [_unit, "cover ended"] call bcombat_fnc_hop_stop; };
 	// Stop an active cover doMove BEFORE hop_stop restores MOVE, so preempting a snap mid-run never
 	// exposes the stale doMove spline to Arma's path-follower (VR probe, December 2026).
 	private _stopped = false;
@@ -2407,7 +2410,9 @@ bcombat_fnc_task_move_to_cover = {
 		_knownThreat = _hasA && { _aErr <= (2 max (0.2 * ((getPosASL _unit) distance2D _aASL))) };
 	};
 	private _hopArrival = {
-		params ["_u", "_dest", "_tASL", "_t", "_height"];
+		params ["_u", "_dest", "_tASL", "_t"];
+		// The height he runs at now. His plan may have been made anew since the task chose it.
+		private _height = [1.45, 1.0] select (((_u getVariable ["bcombat_hop", createHashMap]) getOrDefault ["stance", ""]) == "Middle");
 		(_u distance _dest) <= 2.2 && { ([getPosASL _u, _height, _tASL, _u, _t] call bcombat_fnc_close_cover_probe) select 0 }
 	};
 
@@ -2426,9 +2431,8 @@ bcombat_fnc_task_move_to_cover = {
 	// A hop into the cover ends where the doMove would, once in cover, not deeper at the spot: running on to the spot
 	// itself left soldiers behind full cover seeing nothing to shoot (A/B 8928ca94).
 	private _hopArriveArgs = {
-		params ["_plan"];
 		if (!_knownThreat || { _position }) exitWith { [] };
-		[_hopArrival, [_pos, _threatASL, _threat, [1.45, 1.0] select ((_plan get "stance") == "Middle")]]
+		[_hopArrival, [_pos, _threatASL, _threat]]
 	};
 	// Synchronous unscheduled handoff invoked inside hop_end right BEFORE MOVE is restored, eliminating
 	// both the 0.05 s gap where an old formation/attack order can tug the unit back and Arma's stale-spline
@@ -2573,7 +2577,7 @@ bcombat_fnc_task_move_to_cover = {
 			_braked = " braked";
 		};
 		if (_hopWhy == "") then {
-			([_plan, [_plan] call _hopArriveArgs, _braked] call _runHop) params ["_ended", "_notStarted"];
+			([_plan, call _hopArriveArgs, _braked] call _runHop) params ["_ended", "_notStarted"];
 			_hopResult = _ended;
 			if (_ended == "") then { _hopWhy = _notStarted; };
 		};
@@ -2587,7 +2591,7 @@ bcombat_fnc_task_move_to_cover = {
 	) then {
 		private _plan = call _routePlan;
 		if ((_plan get "why") == "") then {
-			([_plan, [_plan] call _hopArriveArgs, _braked + " route"] call _runHop) params ["_ended"];
+			([_plan, call _hopArriveArgs, _braked + " route"] call _runHop) params ["_ended"];
 			_hopResult = _ended;
 		};
 	};
@@ -2621,7 +2625,7 @@ bcombat_fnc_task_move_to_cover = {
 		if (bcombat_allow_steady_travel && { (_plan get "why") in ["too far", "obstacle", "low obstacle"] }) then { _plan = call _routePlan; };
 		_hopWhy = _plan get "why";
 		if (_hopWhy != "") exitWith {};
-		([_plan, [_plan] call _hopArriveArgs, " next", [], true] call _runHop) params ["_ended", "_notStarted"];
+		([_plan, call _hopArriveArgs, " next", [], true] call _runHop) params ["_ended", "_notStarted"];
 		if (_ended == "") exitWith { _hopWhy = _notStarted; };
 		_hopResult = _ended;
 	};
@@ -2960,7 +2964,7 @@ bcombat_fnc_task_move_to_cover = {
 				if (!_along) then { _snapUsed = true; };
 				_routeNext = time + bcombat_route_retry;
 				_snapPlan = createHashMap;
-				([_plan, [_plan] call _hopArriveArgs, [" snap", " route"] select _along, _pos] call _runHop) params ["_ended", "_notStarted"];
+				([_plan, call _hopArriveArgs, [" snap", " route"] select _along, _pos] call _runHop) params ["_ended", "_notStarted"];
 				if !(call _isCurrentTask) exitWith {};
 				if (_ended == "order") exitWith { _snapOrder = true; };
 				if (_ended == "") then {

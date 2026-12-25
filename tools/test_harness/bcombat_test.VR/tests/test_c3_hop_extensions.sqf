@@ -5,6 +5,7 @@
 //       a stall near the cover, the doMove is never snapped.
 //   E4: The launch is refused when a wall stands across the rest of the line: the move runs as a doMove only.
 //   E5: A 20 m doMove under fire near the cover hands its last metres to a hop (the snap) and arrives without teleporting.
+//   E7: A mission's STOP ends that snap before the cover task wakes up again. The task goes too, and the STOP stands.
 //   E6: A 15 m move under fire launches 8 m and completes the short remaining doMove (<= 12 m) crouched without teleporting.
 
 private _savedDetail = bcombat_degradation_distance;
@@ -197,6 +198,34 @@ diag_log format ["[BCOMBAT_TEST] INFO test_c3_hop_extensions: E5 snap at %1 m, r
 [[_u5] call _restored, "E5 MOVE, PATH and speed must be back"] call BCT_assertTrue;
 BCT_e5MaxStep = nil;
 BCT_e5Prev = nil;
+
+// ============================================================================
+// E7: the same walk back. He is told to stop during the snap, and the snap has ended before the task wakes up again.
+// ============================================================================
+E7_start = bcombat_fnc_hop_start;
+E7_result = "";
+bcombat_fnc_hop_start = {
+	private _hop = _this call E7_start;
+	if (canSuspend && { (_this param [3, []]) isNotEqualTo [] } && { "start" in _hop }) then {
+		doStop (_this select 0);
+		[{ (_hop get "result") != "" }, 3, 0.02] call BCT_waitUntil;
+		E7_result = _hop get "result";
+	};
+	_hop
+};
+_e5Fire = [{
+	params ["_u"];
+	_u setVariable ["bcombat_suppression_time", time];
+}, 0.5, _u5] call CBA_fnc_addPerFrameHandler;
+[[_u5, _e5Base, "request"] call _startCover, "E7 the cover task should start"] call BCT_assertTrue;
+[[{ E7_result != "" }, 20, 0.05] call BCT_waitUntil && { E7_result == "order" }, format ["E7 the snap should end for the order (%1, log=%2)", E7_result, [_u5] call _log]] call BCT_assertTrue;
+private _e7Done = [{ !([_u5] call bcombat_fnc_has_task) }, 1, 0.02] call BCT_waitUntil;
+[_e5Fire] call CBA_fnc_removePerFrameHandler;
+[_e7Done, format ["E7 and the task with it (log=%1)", [_u5] call _log]] call BCT_assertTrue;
+[currentCommand _u5 == "STOP" && { !([_u5, "move"] call bcombat_fnc_owner_holds) }, format ["E7 the STOP is the mission's (%1)", currentCommand _u5]] call BCT_assertTrue;
+bcombat_fnc_hop_start = E7_start;
+E7_start = nil;
+E7_result = nil;
 
 // ============================================================================
 // E6: 15 m launch stays crouched on short remaining doMove (<= 12 m) without teleporting

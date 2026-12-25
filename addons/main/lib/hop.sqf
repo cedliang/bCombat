@@ -1480,13 +1480,21 @@ bcombat_fnc_hop_end = {
 
 	// An order that came during the run outlasts whatever ends it now: his arrival, a grenade, a wound, a permission taken from
 	// him. Otherwise the hand-back, or the task after it, would put its own doMove or doStop over that order.
-	// A plan that was away for a moment only, and leads to the spot again now, was no order: the walk takes him on.
-	if (
-		!(_result in ["remote", "dead", "not eligible", "cover ended", "vehicle"])
-		&& { !isNull _unit } && { local _unit } && { alive _unit }
-	) then {
-		if ([_unit, _hop] call bcombat_fnc_hop_order_replaced || { (_hop get "braking") == "order" && { !("ordered" in _hop) } }) exitWith { _result = "order"; };
-		if (_result == "order") then { _result = "plan back"; };
+	// One he already brakes for stands even if he is seized or boards meanwhile. Only his plan, seen on the spot again, takes
+	// it back: it was away for a moment and no order, and the walk takes him on. An ATTACK that hides the plan does not.
+	if (!isNull _unit && { local _unit } && { alive _unit }) then {
+		private _known = "order" in [_result, _hop get "braking"];
+		private _back = _known && { "ordered" in _hop } && { [_unit, _hop get "ordered" select 0] call bcombat_fnc_hop_plan_on_spot };
+		if (_back) exitWith { if (_result == "order") then { _result = "plan back"; }; };
+		if (_known || { !(_result in ["not eligible", "cover ended", "vehicle"]) && { [_unit, _hop] call bcombat_fnc_hop_order_replaced } }) then {
+			_result = "order";
+			// Let go of him here, not when the task wakes. Whatever interrupts it first, a grenade for one, would take the order's
+			// STOP or MOVE for the cover's own, and replace it.
+			if ([_unit] call bcombat_fnc_cover_moving) then {
+				[_unit, "move"] call bcombat_fnc_owner_release;
+				[_unit] call bcombat_fnc_cover_blacklist_release;
+			};
+		};
 	};
 
 	private _onEnd = _hop get "onEnd";

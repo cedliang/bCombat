@@ -649,6 +649,13 @@ bcombat_fnc_hop_upright_wanted = {
 	_into < 0 || { _anim select [_into + 5, 4] == "perc" }
 };
 
+// True while his plan is the one of the doMove he got to _spot.
+bcombat_fnc_hop_plan_on_spot = {
+	params ["_unit", "_spot"];
+	(expectedDestination _unit) params [["_pos", []], ["_mode", ""]];
+	currentCommand _unit == "MOVE" && { _mode == "LEADER PLANNED" } && { count _pos >= 2 } && { _pos distance2D _spot <= 2 }
+};
+
 // A hop temporarily has MOVE off. Check the order it inherited both in flight and after braking.
 // A new engine ATTACK can stack over cover and the snapped doMove may finish planning during the hop.
 bcombat_fnc_hop_order_replaced = {
@@ -663,10 +670,8 @@ bcombat_fnc_hop_order_replaced = {
 		_ordered params ["_spot", "_seen"];
 		if (_cmd == "STOP") exitWith { true };
 		if (_cmd in bcombat_engine_attack_commands) exitWith { false };
-		(expectedDestination _unit) params [["_pos", []], ["_mode", ""]];
-		private _planned = _mode == "LEADER PLANNED" && { count _pos >= 2 };
-		if (_planned && { _cmd == "MOVE" } && { _pos distance2D _spot <= 2 }) exitWith { _ordered set [1, true]; false };
-		_seen || { _planned && { _cmd == "MOVE" } } || { time - (_hop get "start") > 0.5 && { diag_frameNo - (_hop get "startFrame") > 20 } }
+		if ([_unit, _spot] call bcombat_fnc_hop_plan_on_spot) exitWith { _ordered set [1, true]; false };
+		_seen || { _cmd == "MOVE" && { ((expectedDestination _unit) param [1, ""]) == "LEADER PLANNED" } } || { time - (_hop get "start") > 0.5 && { diag_frameNo - (_hop get "startFrame") > 20 } }
 	};
 	private _preCmd = _hop get "preCmd";
 	if (_cmd == "STOP" && { _preCmd != "STOP" }) exitWith { true };

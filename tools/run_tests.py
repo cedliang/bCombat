@@ -169,7 +169,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_cover_convention": 31.0,
     "test_cover_followers": 24.0,
     "test_cover_behind_leader": 38.0,
-    "test_cover_run_interrupted": 12.0,
+    "test_cover_run_interrupted": 20.0,
     "test_hc_cover_launch": 35.0,
     "test_hc_long_strides": 60.0,
     "test_hc_combat_order": 50.0,
