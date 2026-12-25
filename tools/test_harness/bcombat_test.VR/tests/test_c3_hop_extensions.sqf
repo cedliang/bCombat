@@ -6,6 +6,8 @@
 //   E4: The launch is refused when a wall stands across the rest of the line: the move runs as a doMove only.
 //   E5: A 20 m doMove under fire near the cover hands its last metres to a hop (the snap) and arrives without teleporting.
 //   E7: A mission's STOP ends that snap before the cover task wakes up again. The task goes too, and the STOP stands.
+//   E8: The same for a follower who is told to go elsewhere, in a snap and in a run along a route that takes over the walk. An
+//       ATTACK covers the new order before the task wakes up. bCombat gives no further command, and he goes where he was told.
 //   E6: A 15 m move under fire launches 8 m and completes the short remaining doMove (<= 12 m) crouched without teleporting.
 
 private _savedDetail = bcombat_degradation_distance;
@@ -221,11 +223,91 @@ _e5Fire = [{
 [[{ E7_result != "" }, 20, 0.05] call BCT_waitUntil && { E7_result == "order" }, format ["E7 the snap should end for the order (%1, log=%2)", E7_result, [_u5] call _log]] call BCT_assertTrue;
 private _e7Done = [{ !([_u5] call bcombat_fnc_has_task) }, 1, 0.02] call BCT_waitUntil;
 [_e5Fire] call CBA_fnc_removePerFrameHandler;
-[_e7Done, format ["E7 and the task with it (log=%1)", [_u5] call _log]] call BCT_assertTrue;
+[_e7Done && { [_u5, "none", "order replaced"] call _logHas }, format ["E7 and the task with it (log=%1)", [_u5] call _log]] call BCT_assertTrue;
 [currentCommand _u5 == "STOP" && { !([_u5, "move"] call bcombat_fnc_owner_holds) }, format ["E7 the STOP is the mission's (%1)", currentCommand _u5]] call BCT_assertTrue;
-bcombat_fnc_hop_start = E7_start;
-E7_start = nil;
 E7_result = nil;
+
+// ============================================================================
+// E8: a follower, another place to go, and an ATTACK over it
+// ============================================================================
+private _attacks = +bcombat_engine_attack_commands;
+private _waits = [bcombat_allow_steady_travel, bcombat_route_first_wait, bcombat_route_wait, bcombat_route_quiet_wait];
+bcombat_fnc_hop_start = {
+	private _u = _this select 0;
+	private _hop = _this call E7_start;
+	if (canSuspend && { _u isEqualTo E8_unit } && { E8_result == "" } && { (_this param [3, []]) isNotEqualTo [] } && { "start" in _hop }) then {
+		E8_route = "route" in _hop;
+		waitUntil { sleep 0.01; (_hop get "runAt") >= 0 || { (_hop get "result") != "" } };
+		_u doMove E8_away;
+		[{ (_hop get "result") != "" }, 3, 0.02] call BCT_waitUntil;
+		isNil {
+			E8_result = _hop get "result";
+			E8_calls = [];
+			// No ATTACK can be had for a chosen moment, so his MOVE passes for one.
+			bcombat_engine_attack_commands = bcombat_engine_attack_commands + ["MOVE"];
+		};
+		sleep 0.1;
+	};
+	_hop
+};
+// Whatever moves, stops or holds a soldier on his way to cover goes through one of these.
+private _movers = ["bcombat_fnc_cover_travel", "bcombat_fnc_owner_move_order", "bcombat_fnc_cover_lock"];
+E8_movers = _movers apply { missionNamespace getVariable _x };
+{
+	missionNamespace setVariable [_x, compile format [
+		"if ((_this select 0) isEqualTo E8_unit) then { E8_calls pushBack [%1, _this select 1] }; _this call (E8_movers select %2)", str _x, _forEachIndex
+	]];
+} forEach _movers;
+{
+	private _case = _x;
+	private _base = _e5Base vectorAdd [0, 60 + 40 * _forEachIndex, 0];
+	private _lead = [_base vectorAdd [-5, 5, 0]] call _spawnSubject;
+	_lead disableAI "PATH";
+	private _man = (group _lead) createUnit ["B_Soldier_F", _base, [], 0, "CAN_COLLIDE"];
+	_cleanup pushBack _man;
+	_man setPosATL _base;
+	_man setDir 90;
+	_man allowDamage false;
+	_man allowFleeing 0;
+	{ [[_x, 8] call BCT_waitUnitInit, format ["E8 %1 init", _case]] call BCT_assertTrue; } forEach [_lead, _man];
+	_man forceSpeed 0;
+	sleep 1;
+	_man forceSpeed -1;
+	bcombat_allow_steady_travel = _case == "route";
+	if (_case == "route") then { bcombat_route_first_wait = 0; bcombat_route_wait = 0; bcombat_route_quiet_wait = 0; };
+	E8_unit = _man;
+	E8_away = _base vectorAdd [-60, -20, 0];
+	E8_result = "";
+	E8_route = false;
+	E8_calls = [];
+	private _fire = [{
+		params ["_u"];
+		_u setVariable ["bcombat_suppression_time", time];
+	}, 0.5, _man] call CBA_fnc_addPerFrameHandler;
+	[[_man, _base vectorAdd [20, 0, 0], "request"] call _startCover, format ["E8 %1: the cover task should start", _case]] call BCT_assertTrue;
+	[[{ E8_result != "" }, 20, 0.05] call BCT_waitUntil && { E8_result == "order" } && { E8_route isEqualTo (_case == "route") },
+		format ["E8 %1: the run should end for the order (%2, route %3, log=%4)", _case, E8_result, E8_route, [_man] call _log]] call BCT_assertTrue;
+	[_fire] call CBA_fnc_removePerFrameHandler;
+	private _left = _man distance2D E8_away;
+	sleep 3;
+	private _calls = +E8_calls;
+	bcombat_engine_attack_commands = +_attacks;
+	[_calls, [], format ["E8 %1: no command after the order (log=%2)", _case, [_man] call _log]] call BCT_assertEqual;
+	[!([_man] call bcombat_fnc_has_task) && { !([_man, "move"] call bcombat_fnc_owner_holds) } && { [_man, "none", "order replaced"] call _logHas },
+		format ["E8 %1: bCombat let go of him (log=%2)", _case, [_man] call _log]] call BCT_assertTrue;
+	private _goes = [{ _man distance2D E8_away < _left - 3 }, 8, 0.1] call BCT_waitUntil;
+	[_goes && { currentCommand _man == "MOVE" } && { ((expectedDestination _man) select 0) distance2D E8_away < 1 },
+		format ["E8 %1: he goes where he was told (%2, %3, %4 m of %5)", _case, currentCommand _man, expectedDestination _man, _man distance2D E8_away, _left]] call BCT_assertTrue;
+	[[_man] call _restored && { isNil { _man getVariable "bcombat_stance" } }, format ["E8 %1: MOVE, PATH, speed and stance must be back", _case]] call BCT_assertTrue;
+} forEach ["snap", "route"];
+{ missionNamespace setVariable [_x, E8_movers select _forEachIndex]; } forEach _movers;
+_waits params ["_wSteady", "_wFirst", "_wNext", "_wQuiet"];
+bcombat_allow_steady_travel = _wSteady;
+bcombat_route_first_wait = _wFirst;
+bcombat_route_wait = _wNext;
+bcombat_route_quiet_wait = _wQuiet;
+bcombat_fnc_hop_start = E7_start;
+{ missionNamespace setVariable [_x, nil]; } forEach ["E7_start", "E8_unit", "E8_away", "E8_result", "E8_route", "E8_calls", "E8_movers"];
 
 // ============================================================================
 // E6: 15 m launch stays crouched on short remaining doMove (<= 12 m) without teleporting

@@ -656,6 +656,12 @@ bcombat_fnc_hop_plan_on_spot = {
 	currentCommand _unit == "MOVE" && { _mode == "LEADER PLANNED" } && { count _pos >= 2 } && { _pos distance2D _spot <= 2 }
 };
 
+// True if a run that brakes for an order has the plan of its own doMove again: it was away for a moment, and nobody gave one.
+bcombat_fnc_hop_plan_back = {
+	params ["_unit", "_hop"];
+	"ordered" in _hop && { [_unit, _hop get "ordered" select 0] call bcombat_fnc_hop_plan_on_spot }
+};
+
 // A hop temporarily has MOVE off. Check the order it inherited both in flight and after braking.
 // A new engine ATTACK can stack over cover and the snapped doMove may finish planning during the hop.
 bcombat_fnc_hop_order_replaced = {
@@ -671,7 +677,8 @@ bcombat_fnc_hop_order_replaced = {
 		if (_cmd == "STOP") exitWith { true };
 		if (_cmd in bcombat_engine_attack_commands) exitWith { false };
 		if ([_unit, _spot] call bcombat_fnc_hop_plan_on_spot) exitWith { _ordered set [1, true]; false };
-		_seen || { _cmd == "MOVE" && { ((expectedDestination _unit) param [1, ""]) == "LEADER PLANNED" } } || { time - (_hop get "start") > 0.5 && { diag_frameNo - (_hop get "startFrame") > 20 } }
+		(expectedDestination _unit) params [["_pos", []], ["_mode", ""]];
+		_seen || { _cmd == "MOVE" && { _mode == "LEADER PLANNED" } && { count _pos >= 2 } } || { time - (_hop get "start") > 0.5 && { diag_frameNo - (_hop get "startFrame") > 20 } }
 	};
 	private _preCmd = _hop get "preCmd";
 	if (_cmd == "STOP" && { _preCmd != "STOP" }) exitWith { true };

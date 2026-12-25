@@ -8,6 +8,8 @@
 //            An ATTACK stands over him: no doMove goes on top of it.
 //            His plan is made anew and he runs crouched, not upright: the cover's record says so too.
 //   plan away: his plan cannot be read as one to the cover for a tenth of a second, and no order came. He goes on to his cover.
+//   plan away, task gone: the same, and his task is taken away in the moment the plan is back. He is stopped before he has his
+//            MOVE again, as after any other run, and is not set back along the old way.
 //   the rest a mission's order 0.6 s after his start: the run ends at once, bCombat lets go and the order stands
 call compile preprocessFileLineNumbers "tests\cover_waypoint_helpers.sqf";
 private _saved = [bcombat_degradation_distance, bcombat_allow_halt_cover, bcombat_cover_behind_leader, bcombat_allow_initiative];
@@ -51,7 +53,7 @@ bcombat_fnc_in_engine_attack = { (!isNil "BCT_blAttack" && { BCT_blAttack isEqua
 BCT_blOrder = bcombat_fnc_owner_move_order;
 bcombat_fnc_owner_move_order = {
 	private _u = _this select 0;
-	_u setVariable ["BCT_blOrders", (_u getVariable ["BCT_blOrders", []]) + [[time, _this select 1, _this param [2, ""]]]];
+	_u setVariable ["BCT_blOrders", (_u getVariable ["BCT_blOrders", []]) + [[time, _this select 1, _this param [2, ""], _u checkAIFeature "MOVE"]]];
 	_this call BCT_blOrder
 };
 private _pairs = [];
@@ -62,7 +64,7 @@ private _pairs = [];
 	(group _u) setBehaviour "AWARE";
 	{ _x setDir 0; _x setUnitPos "UP"; _x allowFleeing 0; } forEach [_u, _p];
 	_pairs pushBack createHashMapFromArray [["case", _x], ["u", _u], ["p", _p], ["base", _base]];
-} forEach (["off", "attack", "move", "move to leader's spot", "move to waypoint", "stop", "follow", "squad move", "speed 0"] + _quiet);
+} forEach (["off", "attack", "move", "move to leader's spot", "move to waypoint", "stop", "follow", "squad move", "speed 0"] + _quiet + ["plan away, task gone"]);
 { { [[_x] call BCT_waitUnitInit, "unit ready"] call BCT_assertTrue; } forEach [_x get "u", _x get "p"]; } forEach _pairs;
 { (group (_x get "u")) addWaypoint [(_x get "base") vectorAdd [0, 300, 0], 0]; } forEach _pairs;
 [[{ _pairs findIf { !([_x get "p"] call bcombat_fnc_in_formation) || { !([_x get "u", waypointPosition [group (_x get "u"), 1]] call BCT_routePlan) } } < 0 }, 8] call BCT_waitUntil, "pairs on their way"] call BCT_assertTrue;
@@ -122,15 +124,41 @@ private _began = {
 	if (_case != "leader dead") then {
 		[[{ ([_u, _t0] call _began) findIf { (_x select 2) == "moving" && { (_x select 4) == "doMove" } } >= 0 }, 2, 0.02] call BCT_waitUntil, _case + " leader walks"] call BCT_assertTrue;
 	};
-	if (_case == "plan away") then {
+	if (_case in ["plan away", "plan away, task gone"]) then {
 		private _ordered = _hop get "ordered";
-		[[{ _ordered select 1 && { (_hop get "runAt") >= 0 } }, 3, 0.01] call BCT_waitUntil, "plan away: he runs and his plan shows the cover"] call BCT_assertTrue;
+		[[{ _ordered select 1 && { (_hop get "runAt") >= 0 } }, 3, 0.01] call BCT_waitUntil, _case + ": he runs and his plan shows the cover"] call BCT_assertTrue;
 		// No command makes a plan unreadable for a moment, so the run is told of another spot instead.
 		private _real = _ordered select 0;
 		_ordered set [0, _real vectorAdd [0, 40, 0]];
 		sleep 0.1;
 		_ordered set [0, _real];
-		[(_hop get "braking") == "order", "plan away: he brakes for it"] call BCT_assertTrue;
+		[(_hop get "braking") == "order", _case + ": he brakes for it"] call BCT_assertTrue;
+	};
+	if (_case == "plan away, task gone") then {
+		private _state = [];
+		isNil {
+			BCT_blPrev = getPosASL _p;
+			BCT_blStep = 0;
+			_state = [vectorMagnitude velocity _p, _p checkAIFeature "MOVE"];
+			[_p] call bcombat_fnc_task_clear;
+		};
+		private _pfh = [{
+			params ["_p"];
+			private _now = getPosASL _p;
+			BCT_blStep = BCT_blStep max (_now distance2D BCT_blPrev);
+			BCT_blPrev = _now;
+		}, 0, _p] call CBA_fnc_addPerFrameHandler;
+		sleep 1.5;
+		[_pfh] call CBA_fnc_removePerFrameHandler;
+		private _stops = (_p getVariable ["BCT_blOrders", []]) select { (_x select 0) >= _t0 && { (_x select 2) == "STOP" } };
+		diag_log text format ["[BCOMBAT_TEST] INFO test_cover_behind_leader: plan away, task gone at %1 m/s (MOVE %2): result %3, stops %4, longest step %5 m",
+			(_state select 0) toFixed 1, _state select 1, _hop get "result", _stops apply { _x select 3 }, BCT_blStep toFixed 2];
+		[_hop get "result", "cover ended", _case + ": no order"] call BCT_assertEqual;
+		[_stops apply { _x select 3 }, [false], _case + ": stopped once, before he has his MOVE again"] call BCT_assertEqual;
+		[BCT_blStep <= 1.15, format ["%1: not set back (%2 m in a frame)", _case, BCT_blStep]] call BCT_assertTrue;
+		BCT_blPrev = nil;
+		BCT_blStep = nil;
+		continue
 	};
 	if (_case in (["off", "attack"] + _quiet)) then { continue };
 	[[{ time >= (_hop getOrDefault ["start", time]) + 0.6 }, 1, 0.01] call BCT_waitUntil, _case + " 0.6 s into the run"] call BCT_assertTrue;

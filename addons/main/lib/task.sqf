@@ -1643,8 +1643,11 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 		};
 	};
 	// He brakes for an order already. That end lets go of him, and nothing below puts a STOP over the order.
+	// If his own plan is back it was no order, and the STOP below comes first, as for any other run.
 	private _run = _unit getVariable "bcombat_hop";
-	if (!isNil "_run" && { (_run get "braking") == "order" }) then { [_unit, "cover ended"] call bcombat_fnc_hop_stop; };
+	if (!isNil "_run" && { (_run get "braking") == "order" }) then {
+		if ([_unit, _run] call bcombat_fnc_hop_plan_back) then { _run set ["braking", "plan back"]; } else { [_unit, "cover ended"] call bcombat_fnc_hop_stop; };
+	};
 	// Stop an active cover doMove BEFORE hop_stop restores MOVE, so preempting a snap mid-run never
 	// exposes the stale doMove spline to Arma's path-follower (VR probe, December 2026).
 	private _stopped = false;
@@ -2523,8 +2526,9 @@ bcombat_fnc_task_move_to_cover = {
 		if (_ownFirst) then { _plan set ["ordered", _given]; };
 		private _hop = [_unit, _plan, _arrive, _ownMoveDest, _onEnd, _onStart] call bcombat_fnc_hop_start;
 		if ((_hop get "result") == "launch veto") exitWith { ["launch veto", ""] };
-		// A first hop can end before its caller resumes. It still owned the first step.
-		if ((_hop get "result") != "" && { _onStart isEqualTo [] || { !("start" in _hop) } }) exitWith { ["", _hop get "result"] };
+		// Only a hop without a start was refused. One that started can have ended before its caller resumes, and if that was for
+		// an order, nobody may go on with the walk.
+		if !("start" in _hop) exitWith { ["", _hop get "result"] };
 		if !(call _isCurrentTask) exitWith { ["cover ended", ""] };
 		private _legs = ["", ", corner"] select (count (_plan get "path") > 1);
 		if ("takeover" in _hop) then { _legs = ", from motion"; };

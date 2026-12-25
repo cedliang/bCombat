@@ -1484,7 +1484,7 @@ bcombat_fnc_hop_end = {
 	// it back: it was away for a moment and no order, and the walk takes him on. An ATTACK that hides the plan does not.
 	if (!isNull _unit && { local _unit } && { alive _unit }) then {
 		private _known = "order" in [_result, _hop get "braking"];
-		private _back = _known && { "ordered" in _hop } && { [_unit, _hop get "ordered" select 0] call bcombat_fnc_hop_plan_on_spot };
+		private _back = _known && { [_unit, _hop] call bcombat_fnc_hop_plan_back };
 		if (_back) exitWith { if (_result == "order") then { _result = "plan back"; }; };
 		if (_known || { !(_result in ["not eligible", "cover ended", "vehicle"]) && { [_unit, _hop] call bcombat_fnc_hop_order_replaced } }) then {
 			_result = "order";
