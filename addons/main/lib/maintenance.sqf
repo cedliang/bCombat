@@ -71,6 +71,7 @@ bcombat_fnc_unstuck_unit = {
 						} forEach units (group _unit);
 					};
 
+					[_unit] call bcombat_fnc_order_own;
 					if (!isNull _follow) then {
 						_unit doFollow _follow;
 					} else {
@@ -78,12 +79,12 @@ bcombat_fnc_unstuck_unit = {
 					};
 				} else {
 					private _fl = [_unit, formationLeader _unit] call bcombat_fnc_cover_handback_target;
-					if (!isNull _fl) then { _unit doFollow _fl; };
+					if (!isNull _fl) then { [_unit] call bcombat_fnc_order_own; _unit doFollow _fl; };
 				};
 			} else {
 				if (unitReady _unit || { _destDist < 5 }) then {
 					private _fl = [_unit, formationLeader _unit] call bcombat_fnc_cover_handback_target;
-					if (!isNull _fl) then { _unit doFollow _fl; };
+					if (!isNull _fl) then { [_unit] call bcombat_fnc_order_own; _unit doFollow _fl; };
 				};
 			};
 		};
@@ -145,6 +146,7 @@ bcombat_fnc_try_refresh_formation = {
 	if (canSuspend) exitWith { [bcombat_fnc_try_refresh_formation, _this] call CBA_fnc_directCall };
 	params ["_unit"];
 	if !([_unit] call bcombat_fnc_can_refresh_formation) exitWith { false };
+	[_unit] call bcombat_fnc_order_own;
 	_unit doFollow (leader _unit);
 	true
 };

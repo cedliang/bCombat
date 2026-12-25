@@ -180,7 +180,7 @@ private _orderAt = 3;
 				if ([_u] call bcombat_fnc_in_engine_attack) then { _s set ["attackSeen",1]; };
 				if (!_same && { !("firstEnded" in _s) }) then { _s set ["firstEnded",_t]; };
 				if (_stopped) then { _s set [["laterPause","originalPause"] select _same,1]; };
-				if (getForcedSpeed _u != 0) then { _s set ["free",1]; };
+				if !(getForcedSpeed _u in [0, 0.01]) then { _s set ["free",1]; };
 				if (_speed < 0.5 && { [_u,_e] call BCB_isExposed }) then { _s set ["exposed",1 + (_s getOrDefault ["exposed",0])]; };
 				_s set ["samples",1 + (_s getOrDefault ["samples",0])];
 				if (_order) then {

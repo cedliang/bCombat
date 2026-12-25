@@ -63,8 +63,12 @@ BTF_spawnSquad = {
 
 // Place a cover obstacle on VR and record its geometry metadata for replay rendering.
 // Returns [object, metaTuple].
+// Two houses are set 10 cm over the ground. Set exactly on level ground, or up to 10 cm into it, Arma finds hardly any way
+// through their doors: a soldier told to go in or out stays where he is. From 3 cm up it does (probes/real_ground, houses).
+BTF_raisedHouses = ["Land_i_House_Small_01_V1_F", "Land_i_House_Big_01_V1_F"];
 BTF_placeProp = {
 	params ["_class", "_pos", "_dir", "_kind"];
+	if (_class in BTF_raisedHouses) then { _pos = _pos vectorAdd [0, 0, 0.1] };
 	private _obj = createVehicle [_class, _pos, [], 0, "CAN_COLLIDE"];
 	_obj setDir _dir;
 	_obj setPosATL _pos;

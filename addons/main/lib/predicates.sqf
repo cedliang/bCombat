@@ -191,7 +191,7 @@ bcombat_fnc_can_reposition = {
 			|| { [_unit, "move"] call bcombat_fnc_owner_holds }
 			|| { [_unit] call bcombat_fnc_is_stopped }
 		}
-		&& { getForcedSpeed _unit != 0 || { [_unit] call bcombat_fnc_is_stopped } }
+		&& { getForcedSpeed _unit != 0 }
 };
 
 // Names the first check of is_ai_unit, then of can_reposition, that _unit fails, or "" when both pass. For the
@@ -226,7 +226,7 @@ bcombat_fnc_describe_ineligibility = {
 			&& { !([_unit, "move"] call bcombat_fnc_owner_holds) }
 			&& { !([_unit] call bcombat_fnc_is_stopped) }
 		): { "foreign STOP" };
-		case (getForcedSpeed _unit == 0 && { !([_unit] call bcombat_fnc_is_stopped) }): { "speed lock" };
+		case (getForcedSpeed _unit == 0): { "speed lock" };
 		case (!([_unit] call bcombat_fnc_can_reposition)): { "cannot reposition" };
 		default { "" };
 	}

@@ -78,8 +78,15 @@ private _fire = "bcombat_fnc_task_fire";
 	};
 	[[{ _state getOrDefault ["directActive", false] && { _state getOrDefault ["engaged", false] } }, 2, 0.02] call BCT_waitUntil,
 		format ["%1 direct engagement (command %2)", _case, currentCommand _u]] call BCT_assertTrue;
-	if (_case in ["promotion", "delayed Move"]) then {
-		[_state getOrDefault ["paused", false] && { getForcedSpeed _u == 0 }, _case + " still needs a physical pause"] call BCT_assertTrue;
+	if (_case == "delayed Move") then {
+		// The Move came while he was engaged, so it goes before the pause his first sight would have brought.
+		[[_u,_state] call _noPause && { getForcedSpeed _u == 2.25 }, _case + " is not held up by the fire that follows it"] call BCT_assertTrue;
+		[_u] call bcombat_fnc_task_clear;
+		[[_u,_e,_other]] call BCT_cleanup;
+		continue
+	};
+	if (_case == "promotion") then {
+		[_state getOrDefault ["paused", false] && { getForcedSpeed _u == bcombat_fire_pause_speed }, _case + " still needs a physical pause"] call BCT_assertTrue;
 		[_u] call bcombat_fnc_task_clear;
 		[getForcedSpeed _u, 2.25, "physical pause restores the old cap"] call BCT_assertEqual;
 	} else {
@@ -113,11 +120,11 @@ private _fire = "bcombat_fnc_task_fire";
 			[_u] call bcombat_fnc_task_clear;
 			bcombat_task_registry deleteAt "BCT_interrupt_fire";
 
-			// A new engagement on the deliberate advance must be able to take its own pause.
+			// The Move still stands, so a new engagement takes no pause either.
 			[[_u, _fire, bcombat_task_prio_return_fire, [_other, 2]] call bcombat_fnc_task_set, "successor admitted"] call BCT_assertTrue;
-			[[{ [_u] call bcombat_fnc_is_stopped && { getForcedSpeed _u == 0 } }, 2, 0.02] call BCT_waitUntil, "successor pauses normally"] call BCT_assertTrue;
+			[[{ [_u] call bcombat_fnc_is_stopped }, 2, 0.02] call BCT_waitUntil, "no pause for a successor under the same Move"] call BCT_assertFalse;
 			[_u] call bcombat_fnc_task_clear;
-			[getForcedSpeed _u, 2.25, "successor restored the original cap"] call BCT_assertEqual;
+			[getForcedSpeed _u, 2.25, "successor leaves the original cap"] call BCT_assertEqual;
 		} else {
 			_u forceSpeed 0;
 			_u doMove (_start vectorAdd [0,-30,0]);

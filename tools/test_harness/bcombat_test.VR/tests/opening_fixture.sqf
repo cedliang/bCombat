@@ -216,7 +216,7 @@ if (_transferTo > 0) then {
 	[_grp setGroupOwner 2,"return group after withdrawal"] call BCT_assertTrue;
 	[[{ local _u && { _u getVariable ["bcombat_init_done",false] } },15] call BCT_waitUntil,"unit returned to server"] call BCT_assertTrue;
 	[isNil { _u getVariable "bcombat_peek_stance" } && { _u checkAIFeature "AUTOTARGET" }
-		&& { getForcedSpeed _u != 0 },"no leftover peek or task locks on return"] call BCT_assertTrue;
+		&& { !(getForcedSpeed _u in [0, bcombat_fire_pause_speed]) },"no leftover peek or task locks on return"] call BCT_assertTrue;
 	diag_log format ["[opening transfer] returned %1",[unitPos _u,currentCommand _u,_u getVariable ["bcombat_stance",""]]];
 	[isNil { _u getVariable "bcombat_stance_restore" },"no outstanding stance restoration after transfer"] call BCT_assertTrue;
 	[[{ toUpper unitPos _u != "UP" },2] call BCT_waitUntil,"release the firing stance on return"] call BCT_assertTrue;

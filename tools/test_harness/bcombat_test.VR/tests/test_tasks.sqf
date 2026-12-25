@@ -385,7 +385,7 @@ private _t3FireStart = [_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_fire
 [_t3FireStart, "fire task: unified task_fire should dispatch"] call BCT_assertTrue;
 private _t3Stopped = [{ [_t3Unit] call bcombat_fnc_is_stopped }, 2, 0.05] call BCT_waitUntil;
 [_t3Stopped, "fire task: unified task_fire should report stopped"] call BCT_assertTrue;
-[getForcedSpeed _t3Unit, 0, "fire task: unified task_fire should enforce forceSpeed 0"] call BCT_assertEqual;
+[getForcedSpeed _t3Unit, bcombat_fire_pause_speed, "fire task: unified task_fire should hold his speed"] call BCT_assertEqual;
 private _pauseText = ([_t3Unit] call bcombat_fnc_debug_unit_sample) select 1;
 [_pauseText find "paused to fire" >= 0 && { _pauseText find "STOP (" == -1 }, "overhead should distinguish a firing pause from a stop order"] call BCT_assertTrue;
 
@@ -403,14 +403,14 @@ private _t3EscSame = [_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_return
 [_t3EscSame, "fire task: same-target escalation should return true"] call BCT_assertTrue;
 [((_t3Unit getVariable ["bcombat_task", [scriptNull]]) select 0) isEqualTo _t3OrigHandle, "same-target escalation must preserve running task handle"] call BCT_assertTrue;
 [((_t3Unit getVariable ["bcombat_task", []]) param [2, -1]), bcombat_task_prio_return_fire, "same-target escalation should upgrade task priority in place"] call BCT_assertEqual;
-[getForcedSpeed _t3Unit, 0, "same-target escalation must keep forceSpeed 0 without reset"] call BCT_assertEqual;
+[getForcedSpeed _t3Unit, bcombat_fire_pause_speed, "same-target escalation must keep the hold without reset"] call BCT_assertEqual;
 
 [[_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_t3Enemy1, 2]] call bcombat_fnc_task_set, "same priority should refresh the current target"] call BCT_assertTrue;
 private _t3EscDiff = [_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_hit_return_fire, [_t3Enemy2, 2]] call bcombat_fnc_task_set;
 [_t3EscDiff, "fire task: new-target escalation should return true"] call BCT_assertTrue;
 [((_t3Unit getVariable ["bcombat_task", [scriptNull]]) select 0) isEqualTo _t3OrigHandle, "new-target escalation must switch target on same task handle"] call BCT_assertTrue;
 [((_t3Unit getVariable "bcombat_fire_state") get "enemy"), _t3Enemy2, "new-target escalation should update target inside bcombat_fire_state"] call BCT_assertEqual;
-[getForcedSpeed _t3Unit, 0, "new-target escalation must preserve forceSpeed 0"] call BCT_assertEqual;
+[getForcedSpeed _t3Unit, bcombat_fire_pause_speed, "new-target escalation must preserve the hold"] call BCT_assertEqual;
 [(_t3Unit getVariable "bcombat_fire_state") get "hardEnd", _t3HardEnd, "priority refresh must preserve the original maximum deadline"] call BCT_assertEqual;
 
 // Live individual hold-fire should exit an active fire task promptly.
@@ -457,7 +457,7 @@ private _t3OffReformed = [{ [_t3Unit] call bcombat_fnc_in_formation }, 3, 0.05] 
 [_t3OffReformed, "12c+: subordinate should rejoin formation before the pause"] call BCT_assertTrue;
 _t3Unit forceSpeed 2;
 [_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_t3Enemy1, 2]] call bcombat_fnc_task_set;
-private _t3OffPaused = [{ getForcedSpeed _t3Unit == 0 && { [_t3Unit] call bcombat_fnc_is_stopped } }, 2, 0.02] call BCT_waitUntil;
+private _t3OffPaused = [{ getForcedSpeed _t3Unit == bcombat_fire_pause_speed && { [_t3Unit] call bcombat_fnc_is_stopped } }, 2, 0.02] call BCT_waitUntil;
 [_t3OffPaused, format ["12c+: fire should pause the follower (speed=%1 task=%2)", getForcedSpeed _t3Unit, [_t3Unit] call bcombat_fnc_task_get_name]] call BCT_assertTrue;
 bcombat_enable = false;
 private _t3OffEnded = [{ !([_t3Unit] call bcombat_fnc_has_task) }, 3, 0.05] call BCT_waitUntil;
@@ -478,7 +478,7 @@ private _t3Reformed = [{ [_t3Unit] call bcombat_fnc_in_formation }, 3, 0.05] cal
 
 private _t3CoverPos = [2420, 2015, 0];
 [_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_t3Enemy1, 2]] call bcombat_fnc_task_set;
-private _t3PausedBeforeCover = [{ getForcedSpeed _t3Unit == 0 }, 2, 0.02] call BCT_waitUntil;
+private _t3PausedBeforeCover = [{ getForcedSpeed _t3Unit == bcombat_fire_pause_speed }, 2, 0.02] call BCT_waitUntil;
 [_t3PausedBeforeCover, "fire should pause the follower before cover preempts it"] call BCT_assertTrue;
 _t3Enemy1 setCaptive true;
 _t3Enemy2 setCaptive true;

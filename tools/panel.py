@@ -22,6 +22,8 @@ The interval is Student's t over mission pairs. Looking after every block gives 
 widened for the number of looks planned: 95% for one, 98.75% for four. Without --decide all pairs run at once and
 nothing is judged.
 
+`close`, 24 against 24 with cover every 10 to 20 m, runs only when --only names it.
+
 The rule covers one measure. The tables show the others with plain 95% intervals, and a few of those will miss zero by
 chance. Standard library only.
 """
@@ -63,7 +65,10 @@ MEMBERS = {
     "ambush": ("bench_first_contact", ("cover_80_lethal", "cover_200_lethal"), 60, ("kills60", "dead60", "hits60", "taken60", "exposed10")),
     "travel": ("bench_steady_travel", ("travel_open", "travel_wall", "travel_member", "travel_known", "travel_ambush"), 60,
                ("arrived", "took", "still", "exposedFor", "made", "stops")),
+    "close": ("bench_close_fight", ("close_free_24v24_w", "close_free_24v24_e", "close_attack_24v24_w", "close_attack_24v24_e"), 60, FIGHT_MEASURES),
 }
+# What runs without --only. The others are asked for by name.
+STANDARD = ("fights60", "fights30", "ambush", "travel")
 
 
 @dataclass
@@ -267,7 +272,7 @@ def run_block(folder: Path, number: int, state: dict) -> dict[str, str]:
 
 
 def run_panel(args: argparse.Namespace) -> int:
-    members = [m for m in MEMBERS if not args.only or m in args.only.split(",")]
+    members = [m for m in MEMBERS if m in (args.only.split(",") if args.only else STANDARD)]
     if args.only and set(args.only.split(",")) - set(members):
         raise ValueError(f"--only takes {', '.join(MEMBERS)}")
     if args.pairs < 1 or args.block < 1:
@@ -314,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--pairs", type=int, required=True, metavar="N", help="Pairs a scene, at most. A mirrored fight runs each from both sides.")
     run.add_argument("--decide", metavar="RULE", help="MEMBER/SCENE:MEASURE:up|down:EFFECT. Run in blocks and stop once the rule is met or refuted.")
     run.add_argument("--block", type=int, default=BLOCK, metavar="N", help=f"Pairs a block with --decide (default: {BLOCK}).")
-    run.add_argument("--only", metavar="LIST", help=f"Run only these members: {', '.join(MEMBERS)}.")
+    run.add_argument("--only", metavar="LIST", help=f"Run these members: {', '.join(MEMBERS)} (default: {', '.join(STANDARD)}).")
     run.add_argument("--seed", type=int, help="Seed of the launch order (default: from the clock, recorded).")
     for name in ("--force-setting", "--base-setting", "--head-setting"):
         run.add_argument(name, action="append", metavar="NAME=VALUE", help="As for `ab`.")

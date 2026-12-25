@@ -7,7 +7,7 @@
 - **Being called head does nothing.** 316 other pairs of one build against itself, run before or apart from those four runs, give −1.7 m for head, standard error 1.4. At 30 frames, where the lean was +10.3 m, 160 other pairs give +0.3 m, standard error 2.0. No measure of the analyzer leans by name in them.
 - **Being launched second does nothing that shows** in those 316 pairs either: +1.2 m, standard error 1.4. Over 1,141 pairs, with comparisons of two builds added, it is +1.8 m, standard error 0.75. If that is real it is under about 3 m in 58, and no physical cause carries it: the two containers of a pair start within 3 ms of each other, and the one "launched second" was up first in 77 of the 160 pairs.
 - **The interval the analyzers print is honest.** The means of 44 same-build runs scatter as much as their standard errors say.
-- **A change to the harness is proposed** on `claude/pair_symmetry` and waits for the maintainer's word: a randomized order balanced within each scene, not only over the run. It costs nothing and keeps even a small effect of order out of a comparison.
+- **Changed in the harness:** a randomized order is now balanced within each scene, not only over the run. This costs nothing and keeps even a small effect of order out of a comparison.
 
 No earlier conclusion needs to be reread because of the name. Ground gained stays a coarse measure: see [the floors](#the-floors-over-every-same-build-pair).
 

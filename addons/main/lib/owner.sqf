@@ -587,6 +587,7 @@ bcombat_fnc_owner_peek_move = {
 		["task", _handle], ["point", +_pos]
 	]];
 	[_unit, "peek", "moving", "doMove", "shift", "initiative"] call bcombat_fnc_owner_log;
+	[_unit] call bcombat_fnc_order_own;
 	_unit doMove _pos;
 };
 
@@ -756,6 +757,7 @@ bcombat_fnc_search_rejoin = {
 	if (isNull _follow) exitWith { false };
 	_unit setVariable ["bcombat_search_move", nil];
 	[_unit, "search", "released", ["doFollow leader", "doFollow self"] select (_follow == _unit), "new waypoint", _origin get "issuer"] call bcombat_fnc_owner_log;
+	[_unit] call bcombat_fnc_order_own;
 	_unit doFollow _follow;
 	true
 };
@@ -771,7 +773,7 @@ bcombat_fnc_owner_move_order = {
 		if (currentCommand _unit != "") then { _origin set ["clearing", true]; };
 		if (_coverOrder == "") then { _origin set ["frame", diag_frameNo]; };
 	};
-	if (_coverOrder == "STOP") then { doStop _unit; } else { _unit doMove _point; };
+	if (_coverOrder == "STOP") then { doStop _unit; } else { [_unit] call bcombat_fnc_order_own; _unit doMove _point; };
 	if (!isNil "_origin") then {
 		_origin deleteAt "clearing";
 		if (_coverOrder == "" && { currentCommand _unit != "MOVE" }) then { _unit setVariable ["bcombat_search_move", nil]; };
@@ -1061,6 +1063,7 @@ bcombat_fnc_cover_claim_move = {
 
 bcombat_fnc_cover_issue_move = {
 	params ["_unit", "_pos", ["_stance", "Up"], ["_via", "doMove"], ["_past", []]];
+	[_unit] call bcombat_fnc_order_own;
 	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
 	// Where Arma walks him to if that is not _pos (bcombat_fnc_cover_walk_goal).
 	_cover set ["past", _past];

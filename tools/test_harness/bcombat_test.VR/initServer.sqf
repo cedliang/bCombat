@@ -98,6 +98,8 @@ private _tests = [
 	["test_halt_player_squad", "tests\test_halt_player_squad.sqf"],
 	["test_fire_pause", "tests\test_fire_pause.sqf"],
 	["test_fire_pause_ownership", "tests\test_fire_pause_ownership.sqf"],
+	["test_order_ends_pause", "tests\test_order_ends_pause.sqf"],
+	["test_hc_order_ends_pause", "tests\test_hc_order_ends_pause.sqf"],
 	["test_ai_locks", "tests\test_ai_locks.sqf"],
 	["test_framework_guards", "tests\test_framework_guards.sqf"],
 	["test_hc_framework_guards", "tests\test_hc_framework_guards.sqf"],
@@ -176,7 +178,10 @@ private _bench = [
 	["bench_smoke_cover", "bench\bench_smoke_cover.sqf"],
 	["bench_route_exposure", "bench\bench_route_exposure.sqf"],
 	["bench_steady_travel", "bench\bench_steady_travel.sqf"],
+	["bench_corner", "bench\bench_corner.sqf"],
+	["bench_doorway", "bench\bench_doorway.sqf"],
 	["bench_teamfight", "bench\bench_teamfight.sqf"],
+	["bench_close_fight", "bench\bench_close_fight.sqf"],
 	["bench_teamfight_cal", "bench\bench_teamfight_cal.sqf"]
 ];
 
