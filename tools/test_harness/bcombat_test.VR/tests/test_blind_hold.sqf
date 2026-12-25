@@ -133,6 +133,8 @@ isNil {
 	_from = diag_tickTime;
 	for "_i" from 1 to 1000 do { [_u] call bcombat_fnc_squad_contact; };
 	diag_log format ["[blind hold] C7 one comparison %1 ms, one question for a contact %2 ms", _all toFixed 3, ((diag_tickTime - _from)) toFixed 3];
+	// Nothing of his own until the next case: the half second below is long enough for a look.
+	call _still;
 };
 
 private _screen = createVehicle ["Land_CncWall4_F", _mate getPos [1.2, 0], [], 0, "CAN_COLLIDE"];

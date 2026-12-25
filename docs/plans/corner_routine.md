@@ -501,10 +501,12 @@ The way was looked over for men once, before the stride. A stride of his takes u
 - **It is rare.** In 12 fights of 24 against 24, both switches on, it ended 2 of 252 walks to the corner and nothing in 309 turns (run `ab1-728ac53bab0f`, with 12 fights of the build before it). Seated a fight: 19.2 before and 19.8 with it. Turns: 23.4 and 25.8. *Too few fights to tell more than that nothing broke.*
 - **The test** is T3 of `test_step`: a man set down at the mark in mid-stride stops him more than 0.6 m short, and a man 0.8 m to the side of the mark does not. In 20 of 20 he stopped after three or four moves of the body, 1.1 to 1.3 m before the man.
 
-**Two single failures of the routine's own tests, looked into in this round:**
+**Single failures of three tests, looked into in this round:**
 
 - `test_corner_others` E3 failed with a client in 10 of 80 runs of this build and 5 of 70 of the build before it, never without one. *The soldier was turning on his knees, at 0.8 to 0.9 m/s, in the frame in which the test asked, and nobody who moves may look out of cover.* The test now asks once he is still: 60 of 60 with a client, 10 of 10 without.
 - `test_corner_orders` failed once in 60 runs, half of them with a client. The lane "moveOut" gives its order on a step out within six seconds of his last round, and in that run no such moment came, so no order was given. The test then says "fixture". *Why he had no such turn was not logged.* The build before it ran 40 times in the same hour without a failure. The test was left as it is.
+- `test_blind_hold` C5 failed in 7 of 151 runs of this build and 5 of 120 of the build before it, without a client. *The test left his initiative on for half a second between two cases, and now and then he took a shot of his own in it.* It is off there now: 120 of 120.
+- **Left as they are, each rarer than one in a hundred:** in 2 of 271 runs without a client of `test_blind_hold_trace` the holder never came to see the enemy for himself. In 1 of 301 such runs `test_corner_others` E1 counted one soldier too many who fired while hidden. Neither was seen in the 120 and 140 runs of the build before, *which is too few to tell.*
 
 ### What is open
 
