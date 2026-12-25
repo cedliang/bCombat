@@ -106,7 +106,10 @@ python3 -I $P/walk_arms.py ARMS
 ```bash
 python3 $P/run.py 12 --kind cover --range 80 --fps 60 --first 9700 --jobs 12 --ref b8654fc6 --extra $P/leaderless_arms.sqf --out ARMS
 python3 -I $P/leaderless_arms.py ARMS
+python3 -I $P/leaderless_seconds.py ARMS            # --known 5 counts only the first 5 s of a hold
 ```
+
+[leaderless_seconds.py](fights/leaderless_seconds.py) reads the same logs and splits the seconds after the leader's fall by what each man is doing, with the rounds he fires in them ([result](../../../plans/leaderless_cover.md#where-the-lost-fire-goes)). The end of a hold, the posture in it and what the man can see are not in these logs.
 
 How plain Arma ends a `doMove` is in [walk_end.sqf](start/walk_end.sqf), with orders in the last metre, and in [short_move.sqf](start/short_move.sqf), by the length of the move:
 

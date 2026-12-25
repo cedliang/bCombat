@@ -233,7 +233,7 @@ One panel. It is not repeated for a clearer answer.
 - The prototype's record had this as its doubt under RED (−0.19 kills over 96 missions) and did not have it under YELLOW (+0.18). Here it is there under YELLOW too, and larger. That doubt is therefore not smaller but wider: it no longer belongs to RED alone.
 - By the prototype's own second criterion, "the interval of the kills must not lie below 0", this panel would not have passed.
 - Part of the plain count of deaths in the scene, +0.35 a squad, is chance: 0.26 of it fell before the first leader died, when the arms are the same.
-- *Why* is not known. More men are hopping or held, and a man on a hop does not shoot. A held man fires 2.2 rounds from the second to the fifth second of his hold against 2.9, and as many as the others after that.
+- *Why* is sized [below](#where-the-lost-fire-goes). More men are hopping or held, and a man on a hop does not shoot. A held man fires 2.2 rounds from the second to the fifth second of his hold against 2.9, and as many as the others after that.
 
 **The parts of it.** A hold noted while nobody leads is now one: 211 of 214 have the cap, and 172 of the 176 seen alive after 5 s are within a metre of the place. None had moved more than 0.9 m after 0.3 s, so nobody was set back on his old path. Without the part 85 of 95 are, because the next leader is often named within seconds.
 
@@ -245,9 +245,99 @@ One panel. It is not repeated for a clearer answer.
 
 So braking serves as many soldiers as the takeover does, and dropping it would leave them without a way to cover. Of the 54 requests given up, 47 are men with wounded legs, whom no hop carries. They cannot use the [longer walk](wounded_cover_time.md) either while nobody leads, unless they were already on it.
 
+### Where the lost fire goes
+
+Read from the same 48 missions with [leaderless_seconds.py](../research/probes/moving_start/fights/leaderless_seconds.py). No new missions. A measurement, all of it made after the panel was seen. It decides nothing.
+
+Each second a squad's other five live after their leader's fall is put into one state:
+
+- **Running to cover:** from the first order of the run or hop until its record closes.
+- **Held without a leader:** after a hold that began while nobody led. With the part he is held by the speed cap. Without it the mod notes the same hold, but Arma does not take the STOP. He mostly stays near the spot, held by nothing.
+- **Ordinary hold:** after a hold begun under a living leader. Counted apart by whether it began before the first leader fell, when the arms are the same.
+- **None:** everything else, mostly men in formation or standing in the open.
+
+*What the records do not hold is the end of a hold.* So a hold counts here until the man's next run, his death or the end of the scene. With the part 175 of 176 living men are still held after 5 s, and later ends are not known. Counting only the first 5 s of each hold is the other extreme, given below where it matters.
+
+| | Man-seconds in 10 s, without and with | Rounds a second | Man-seconds in 20 s | Rounds a second |
+| --- | ---: | ---: | ---: | ---: |
+| Running to cover | 1,060 and 1,112 | 0.03 and 0.02 | 1,390 and 1,286 | 0.03 and 0.03 |
+| Held without a leader | 717 and 1,298 | 1.32 and 0.86 | 1,427 and 2,767 | 0.87 and 0.65 |
+| Ordinary hold, begun after the fall | 602 and 638 | 0.72 and 0.58 | 1,747 and 1,724 | 0.51 and 0.49 |
+| Ordinary hold, begun before it | 913 and 1,152 | 0.58 and 0.61 | 1,570 and 2,033 | 0.47 and 0.48 |
+| None | 2,254 and 974 | 1.01 and 1.00 | 3,826 and 1,408 | 0.80 and 0.77 |
+| All | 5,546 and 5,174 | 0.76 and 0.61 | 9,960 and 9,218 | 0.60 and 0.51 |
+
+The part takes its seconds from "none", where a man fires most. Each state is therefore charged with the seconds it gains, at its rate against that of "none", and with the change of its own rate.
+
+| Rounds for each second a man lives | 10 s | 20 s |
+| --- | ---: | ---: |
+| More time spent running | −0.03 [−0.05, 0.00] | 0.00 [−0.02, +0.02] |
+| Held without a leader | **−0.08 [−0.11, −0.04]** | **−0.05 [−0.09, −0.02]** |
+| Left over: ordinary holds begun after the fall | −0.02 [−0.05, +0.01] | −0.01 [−0.03, +0.02] |
+| Left over: ordinary holds begun before it | −0.02 [−0.06, +0.03] | −0.02 [−0.05, +0.02] |
+| Left over: none | 0.00 [−0.05, +0.04] | −0.01 [−0.04, +0.03] |
+| **All** | **−0.15 [−0.22, −0.07]** | **−0.09 [−0.15, −0.02]** |
+
+- **Running is not the cause.** It is about a sixth of the drop in the first 10 s and nothing over 20 s.
+- **The held men are the larger part,** about half in 10 s and three fifths in 20 s. If only the first 5 s of a hold are counted it is −0.04 [−0.07, −0.01] and −0.01 [−0.03, +0.01], and the rest moves into "none". So in the first 10 s the held men account for between a quarter and a half of the drop.
+- **Some of it is chance from before the fall.** When the leader fell, the squads with the part had 3.85 other men left against 4.13, 2.82 ambushers against 2.92, and it came 2.6 s later. Nothing sets the arms apart up to there. With these three taken out by a regression the drop is −0.12 [−0.19, −0.05] in 10 s and −0.06 [−0.13, 0.00] in 20 s.
+
+**The kills.** Of the 0.44 a squad, 0.43 are found in squads whose leader fell (165 and 166), where they are 0.57 [0.28, 0.85] a squad. 0.51 of these 0.57 come within 20 s. Kills are men's living seconds, times rounds a second, times kills a round:
+
+| Kills a squad whose leader fell | 10 s | 20 s |
+| --- | ---: | ---: |
+| Fewer living seconds | −0.05 [−0.12, +0.01] | −0.09 [−0.21, +0.03] |
+| Fewer rounds a second | −0.18 [−0.26, −0.09] | −0.19 [−0.33, −0.04] |
+| of these: running, held without a leader, left over | −0.03, −0.09, −0.05 | 0.00, −0.12, −0.07 |
+| Fewer kills a round | −0.16 [−0.36, +0.06] | −0.24 [−0.51, +0.01] |
+| **All** | **−0.39 [−0.61, −0.15]** | **−0.51 [−0.78, −0.25]** |
+
+- Running explains next to nothing of the kills either. Over 20 s fewer rounds are a good third, and fewer kills for each round nearly half. The second is the least certain figure of this table: its interval reaches zero in both spans.
+- With the men, ambushers and time of the fall taken out, 0.57 becomes 0.44 [0.18, 0.72], so about a quarter of the loss is owed to how the squads stood before the part could act.
+- *Weak:* who killed an ambusher is not recorded. If each kill goes to the men who fired in the 0.35 s before it, men held without a leader score 2.9 kills for 100 rounds against 4.5, and the other states are alike in both arms. In about two thirds of the kills two or more men had fired, and there are only 245 and 159 kills, so this points somewhere and shows nothing.
+
+**Seconds 2 to 5 of a hold without a leader: can they not see, or do they not shoot?** *The records cannot settle it.* They hold no line of sight, no exposure and no posture after the hold has begun. What they do say:
+
+| Seconds 2 to 5 | Men | Rounds a second | Fired at all | Rounds a second of those who did |
+| --- | ---: | ---: | ---: | ---: |
+| Without the part, held by nothing | 101 | 1.57 | 84% | 1.87 |
+| With it, held | 182 | 0.92 | 71% | 1.29 |
+| Ordinary hold begun after the fall, without and with | 182, 175 | 0.66, 0.54 | 48%, 44% | 1.36, 1.23 |
+
+- **Most of them have something to shoot at.** 71% fire in those three seconds.
+- **Two thirds of the gap is among men who do fire.** Of the −0.65 [−0.89, −0.39] rounds a second, −0.45 [−0.63, −0.27] is that those who fire do so less, and −0.20 [−0.35, −0.04] that more men are silent.
+- **The silent ones are open.** 52 of 182 against 16 of 101. Of the 52, 49 are still there in the next five seconds and 12 of those fire. That fits men who see nobody, and men who do not shoot, equally well.
+- **A held man without a leader does not shoot less than one in an ordinary hold,** but more. What he shoots less than is a man whom nothing holds.
+- **Posture:** known only up to the last tenth of a second before the hold. 121 of the 213 held men were upright and 92 kneeling, against 48 and 77 without the part. It makes no difference to their fire: 0.95 and 0.89 rounds a second.
+- The two groups are not the same men. 100 of the 182 came walking, against 14 of the 101, because without the part most walkers never reach a hold. Among those who came by an ordinary hop the gap is the same, 0.96 against 1.67 (63 and 72 men). So it is without the autoriflemen, 0.90 against 1.38.
+
+*What an answer would take:* new missions with an observer that notes, several times a second from the hold on, his posture, his target and whether the line from his eye to each ambusher is free. It was not run.
+
+### With the rule that an order ends the fire pause
+
+26 December 2026. Master has since learned to end a soldier's [fire pause](fire_pause_ownership.md#an-order-ends-the-pause) when somebody else orders him to move. Every `doMove`, `doFollow` or `moveTo` of the mod's own has to be marked before it is given (`bcombat_fnc_order_own`), or it counts as such an order. The pause now caps the speed at 0.01, and only a cap of exactly 0 keeps a soldier from being moved.
+
+| What this line adds or changes | Command | Marked? |
+| --- | --- | --- |
+| Takeover, upright start, extra stride, kneel after the run | Animations, `setUnitPosWeak`, `forceSpeed 20` | Needs none: no order to move |
+| What follows a hop | `doMove`, or `moveTo` under an ATTACK, through `bcombat_fnc_cover_issue_move` and `bcombat_fnc_owner_move_order` | Yes, in both |
+| Walk past the spot (part switch, off) | The same two functions, with the farther point | Yes. The merge had to join the two changes of `cover_issue_move` |
+| Hold without a leader, and braking | `setDestination` on his own place with "DoNotPlan", `forceSpeed 0.01` | Deliberately not. It never reads as a new order, and the mark would hide a real one for 0.5 s |
+| The hold becomes a STOP under the next leader | `doStop` | Needs none: a STOP the mod owns is read as its own |
+| Release of the hold | Gives back the speed, no command | Needs none. The `doFollow` or `doMove` of a later return is marked |
+| Longer walk of a wounded man | Moves the time limit only | Needs none |
+
+Forced speeds: the hold's 0.01 passes the test for exactly 0, as it must for the next hop. A 0 of the mission's during the hold still ends it. The hold and the fire pause use the same number, and a restore that finds "his" number would then lift the other's. They never lie on one soldier together: the fire task takes no pause while he is held, and a cover move ends the pause before it starts.
+
+`test_body_orders` is new and has the four places where the two meet: a runner who is taken over in the frame his fire pause begins, and a man who fires from the hold without a leader and gets a leader with an order, a leader without one, or the mission's `forceSpeed 0`.
+
+Two `moveTo` without a mark of their own were seen beside the way, both master's: the one a cover move gives again after 1.5 s, and the step to a cover's edge (`bcombat_fnc_owner_edge_move`). Not looked into and not changed.
+
 ### Checks
 
-`hemtt check`, `hemtt build --no-bin` and the self-test pass. Tier 3 with a Headless Client: 114 of 114, no script errors, `test_hc_locality` passed.
+After the merge of master, on `8e17b7b6`: `hemtt check`, `hemtt build --no-bin` and the self-test pass. Tier 3 with a Headless Client: 117 of 117, no script errors, `test_hc_locality` passed. `test_body_orders` 20 of 20.
+
+Before it, on `928ceb66`: `hemtt check`, `hemtt build --no-bin` and the self-test pass. Tier 3 with a Headless Client: 114 of 114, no script errors, `test_hc_locality` passed.
 
 - `test_leaderless_motion` is new: the switch off (no takeover, no braking, no cap, the ordinary STOP is noted), the part off with the switch on, the takeover and the braking under a dead leader, the extra stride at a barrier, the switch turned off during the hold, a dead player as leader. 10 of 10.
 - `test_leaderless_cover` runs with the switch on and turns it off in its lane M. 10 of 10.
