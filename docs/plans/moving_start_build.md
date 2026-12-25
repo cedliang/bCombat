@@ -493,7 +493,7 @@ The limit stays at 90° until the fights are understood, one variable at a time.
 
 **What it refuses.** In 200 missions of 24 against 24, 1.75 first orders a fight, 2% of all. Those men are 2 m nearer after 2.35 s where a hop takes 1.8 s, and 93% of them hold. Only one in twelve was moving, so it costs the takeover 0.14 men a fight there. **In the ambush it is a third:** 114 of the 359 candidates, since a squad of six is shot at together and its leader runs too.
 
-**If it is ever loosened:** a hop that began under the rule's case would have to outlive the change of the formation plan, which `bcombat_fnc_hop_order_replaced` would have to recognise. The pair trials of the cover policy study are the test for it. *Not tried. The maintainer's choice.*
+**If it is ever loosened:** a hop that began under the rule's case would have to outlive the change of the formation plan, which `bcombat_fnc_hop_order_replaced` would have to recognise. The pair trials of the cover policy study are the test for it. *Since tried:* the change cannot be told safely from an order, but a run that begins with a `doMove` of its own keeps its plan. The [investigation](leader_rule.md) has a prototype, off by default. The rule stands. *The maintainer's choice.*
 
 ### The takeover during a change of gait
 

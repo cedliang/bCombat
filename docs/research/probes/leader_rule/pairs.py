@@ -1,8 +1,9 @@
 """Tables of the pair trials: pairs.py DIR, where DIR holds one folder "scene-arm" for each cell of pairs.sh.
 
 "Sheltered": within 3 m of the spot he was given, hidden from the shooter at 0.5 and 1.0 m of height for a second, in 15 s.
-"Asked" are followers for whom the rule or the prototype decided something: the ones it sent walking, or who ran behind the
-leader. "Back": bCombat has let go of his movement. The squad's waypoint is moved 16 s after the shots.
+The first table has every man. "Asked" are followers for whom the rule or the prototype decided something: the ones it sent
+walking, or who ran behind the leader. That is no fair comparison of times: a man of the prototype whose run is refused for
+another reason counts as not asked, and the same man under the rule as asked. "Back": bCombat has let go of his movement. The squad's waypoint is moved 16 s after the shots.
 """
 from collections import defaultdict
 import json
@@ -41,16 +42,22 @@ def main():
     for scene, arm, _, team in lanes(sys.argv[1]):
         cells[scene, arm].append(team)
     order = {"rule": 0, "own": 1, "bare": 2}
-    print("| Scene | Arm | Squads | All sheltered | Leaders | Followers | Asked | Asked who ran | Given up as an order | 2 m nearer, s | Sheltered, s | Held, s | In the open, share of 15 s |")
-    print("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+    down = lambda m: float(m["shelter"]) >= 0
+    print("| Scene | Arm | Squads | All sheltered | Man | Started | Held or arrived | Sheltered | Started, s | 2 m nearer, s | Sheltered, s | Held, s | In the open, share of 15 s |")
+    print("| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
     for (scene, arm), teams in sorted(cells.items(), key=lambda c: (c[0][0], order[c[0][1]])):
-        down = lambda m: float(m["shelter"]) >= 0
+        for man, ms in (("leader", [t[0] for t in teams]), ("follower", [m for t in teams for m in t[1:]])):
+            f = lambda k: mid(float(m[k]) for m in ms)
+            print(f"| {scene} | {arm} | {len(teams)} | {sum(all(map(down, t)) for t in teams)} | {man} | {sum(float(m['start']) >= 0 for m in ms)} of {len(ms)} | "
+                  f"{sum(m['held'] == 'true' for m in ms)} | {sum(map(down, ms))} | {f('start')} | {f('near')} | {f('shelter')} | {f('heldAt')} | {f('open')} |")
+    print("\n| Scene | Arm | Followers | Asked | Asked who ran | Given up as an order | 2 m nearer, s | Sheltered, s | Held, s | In the open, share of 15 s |")
+    print("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+    for (scene, arm), teams in sorted(cells.items(), key=lambda c: (c[0][0], order[c[0][1]])):
         followers = [m for t in teams for m in t[1:]]
         asked = [m for m in followers if any(k in m["first"] for k in ("leader moving to cover", "behind the leader", "past the man ahead"))]
         ran = [m for m in asked if "direct hop" in m["first"]]
         f = lambda k: mid(float(m[k]) for m in asked)
-        print(f"| {scene} | {arm} | {len(teams)} | {sum(all(map(down, t)) for t in teams)} | {sum(down(t[0]) for t in teams)} | {sum(map(down, followers))} of {len(followers)} | {len(asked)} | {len(ran)} | "
-              f"{sum('order replaced' in m['lost'] for m in asked)} | {f('near')} | {f('shelter')} | {f('heldAt')} | {f('open')} |")
+        print(f"| {scene} | {arm} | {len(followers)} | {len(asked)} | {len(ran)} | {sum('order replaced' in m['lost'] for m in asked)} | {f('near')} | {f('shelter')} | {f('heldAt')} | {f('open')} |")
     print("\n| Scene | Arm | Leader back, s | Follower back, s | In formation at 45 s | Leader's gain to the moved waypoint, m | Follower's | Follower to leader, m |")
     print("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |")
     for (scene, arm), teams in sorted(cells.items(), key=lambda c: (c[0][0], order[c[0][1]])):
