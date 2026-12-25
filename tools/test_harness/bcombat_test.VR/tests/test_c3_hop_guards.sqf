@@ -397,41 +397,38 @@ bcombat_allow_cover = _savedAllowCover7;
 // ============================================================================
 private _g8Base = [5550, 5600, 0];
 private _u8 = [west, _g8Base] call BCT_spawnUnit;
-private _g9Base = [5650, 5600, 0];
-private _g9Grp = createGroup [west, true];
-private _ldr9 = _g9Grp createUnit ["B_Soldier_F", _g9Base, [], 0, "NONE"];
-private _sub9 = _g9Grp createUnit ["B_Soldier_F", _g9Base vectorAdd [0, 4, 0], [], 0, "NONE"];
 private _g10Base = [5750, 5600, 0];
 private _u10 = [west, _g10Base] call BCT_spawnUnit;
-_cleanup append [_u8, _ldr9, _sub9, _u10];
+_cleanup append [_u8, _u10];
 
 {
 	_x allowDamage false;
 	_x allowFleeing 0;
 	_x setDir 90;
-} forEach [_u8, _ldr9, _sub9, _u10];
+} forEach [_u8, _u10];
 (group _u8) setBehaviour "AWARE";
 (group _u8) setCombatMode "BLUE";
-_g9Grp setBehaviour "COMBAT";
-_g9Grp setCombatMode "RED";
-_g9Grp enableAttack true;
-_ldr9 disableAI "PATH";
 (group _u10) setBehaviour "AWARE";
 (group _u10) setCombatMode "BLUE";
 
-{ [[_x, 8] call BCT_waitUnitInit, format ["G8-G10 unit %1 init", _forEachIndex]] call BCT_assertTrue; } forEach [_u8, _ldr9, _sub9, _u10];
+{ [[_x, 8] call BCT_waitUnitInit, format ["G8 and G10 unit %1 init", _forEachIndex]] call BCT_assertTrue; } forEach [_u8, _u10];
 
 // G8: standalone angled hop over an active doMove sprint must not teleport back onto the stale spline.
 private _g8MoveDest = _g8Base vectorAdd [25, 5, 0];
 _u8 doMove _g8MoveDest;
-private _g8Running = [{ vectorMagnitude (velocity _u8) > 1.5 }, 6, 0.05] call BCT_waitUntil;
+// He turns onto his way as he sets off, and overshoots. The hop is laid 25 degrees off the way he runs, so wait until he runs
+// where he faces: at a sharper angle the mod leaves the turn to the engine, which is not the case here.
+private _g8Course = { [0, 0, 0] getDir velocity _u8 };
+private _g8Running = [{
+	vectorMagnitude (velocity _u8) > 1.5 && { cos ((call _g8Course) - getDir _u8) > 0.985 }
+}, 6, 0.05] call BCT_waitUntil;
 [_g8Running, "G8 soldier should be sprinting on doMove before snap hop"] call BCT_assertTrue;
 if (_g8Running) then {
-	private _g8HopDest = (getPosATL _u8) vectorAdd [6.5, -3.0, 0];
+	private _g8HopDest = (getPosATL _u8) getPos [7.2, (call _g8Course) + 25];
 	private _g8Plan = [_u8, _g8HopDest] call bcombat_fnc_hop_probe;
 	// Speed and headings decide hop_can_join, so show them with a refusal.
 	[_g8Plan get "why", "", format ["G8 angled hop plan should pass (plan=%1 speed=%2 dir=%3 motion=%4 bearing=%5 anim=%6)", _g8Plan,
-		(vectorMagnitude velocity _u8) toFixed 2, (getDir _u8) toFixed 0, ([0,0,0] getDir velocity _u8) toFixed 0,
+		(vectorMagnitude velocity _u8) toFixed 2, (getDir _u8) toFixed 0, (call _g8Course) toFixed 0,
 		(_u8 getDir _g8HopDest) toFixed 0, animationState _u8]] call BCT_assertEqual;
 	BCT_g8MaxStep = 0;
 	BCT_g8Prev = getPosASL _u8;
@@ -456,20 +453,43 @@ if (_g8Running) then {
 };
 
 // G9: engine ATTACK in COMBAT/RED must neither abort a cover hop nor teleport on arrival.
-// Spawn _e9 fresh (never captive, rifle kept with empty mags) so _ldr9 recognizes real east threat immediately.
-private _e9 = [east, _g9Base vectorAdd [75, 4, 0]] call BCT_spawnUnit;
-_cleanup pushBack _e9;
-_e9 allowDamage false;
-_e9 allowFleeing 0;
-removeAllMagazines _e9;
-_e9 disableAI "ALL";
-_g9Grp reveal [_e9, 4];
-_sub9 commandTarget _e9;
-// Wait through a possible first bound. A sharp turn mid-bound deliberately stays with
-// the engine, whereas this case needs a real hop over the active attack path.
-private _g9GotAttack = [{
-	[_sub9] call bcombat_fnc_in_engine_attack && { vectorMagnitude velocity _sub9 < 1.2 }
-}, 18, 0.05] call BCT_waitUntil;
+// Arma decides whether the leader gives an ATTACK, and about one squad in fifty never gets it. Such a squad proves nothing, so
+// up to three fresh ones are tried, each on its own ground.
+private _g9Base = [];
+private _g9Grp = grpNull;
+private _ldr9 = objNull;
+private _sub9 = objNull;
+private _g9GotAttack = false;
+for "_try" from 0 to 2 do {
+	if (_g9GotAttack) exitWith {};
+	_g9Base = [5650, 5600 - 250 * _try, 0];
+	_g9Grp = createGroup [west, true];
+	_ldr9 = _g9Grp createUnit ["B_Soldier_F", _g9Base, [], 0, "NONE"];
+	_sub9 = _g9Grp createUnit ["B_Soldier_F", _g9Base vectorAdd [0, 4, 0], [], 0, "NONE"];
+	_cleanup append [_ldr9, _sub9];
+	{ _x allowDamage false; _x allowFleeing 0; _x setDir 90; } forEach [_ldr9, _sub9];
+	_g9Grp setBehaviour "COMBAT";
+	_g9Grp setCombatMode "RED";
+	_g9Grp enableAttack true;
+	_ldr9 disableAI "PATH";
+	{ [[_x, 8] call BCT_waitUnitInit, "G9 soldier init"] call BCT_assertTrue; } forEach [_ldr9, _sub9];
+	// Spawn _e9 fresh (never captive, rifle kept with empty mags) so _ldr9 recognizes real east threat immediately.
+	private _e9 = [east, _g9Base vectorAdd [75, 4, 0]] call BCT_spawnUnit;
+	_cleanup pushBack _e9;
+	_e9 allowDamage false;
+	_e9 allowFleeing 0;
+	removeAllMagazines _e9;
+	_e9 disableAI "ALL";
+	_g9Grp reveal [_e9, 4];
+	_sub9 commandTarget _e9;
+	// Wait through a possible first bound. A sharp turn mid-bound deliberately stays with
+	// the engine, whereas this case needs a real hop over the active attack path.
+	private _asked = time;
+	_g9GotAttack = [{
+		[_sub9] call bcombat_fnc_in_engine_attack && { vectorMagnitude velocity _sub9 < 1.2 }
+	}, 18, 0.05] call BCT_waitUntil;
+	diag_log format ["[BCOMBAT_TEST] INFO test_c3_hop_guards: G9 squad %1 ATTACK=%2 after %3 s", _try + 1, _g9GotAttack, (time - _asked) toFixed 1];
+};
 private _g9StartCmd = currentCommand _sub9;
 [_g9GotAttack, format ["G9 squad leader should assign ATTACK before cover hop (cmd=%1)", _g9StartCmd]] call BCT_assertTrue;
 private _g9Dest = (getPosATL _sub9) vectorAdd [8, 0, 0];
