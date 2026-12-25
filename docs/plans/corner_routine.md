@@ -518,8 +518,6 @@ The way was looked over for men once, before the stride. A stride of his takes u
 
 ## After the body's adoption
 
-**Stopped on 26 December 2026, at a pause asked for by the coordinator. Not finished: the fights are missing.**
-
 **Merged and adapted,** revision `3a749a68`, which holds master `4f407737` ([the adoption](body_adoption.md)):
 
 - `bcombat_dev_body` is registered again and stands for the corner routine alone. `bcombat_dev_cover` stays for the blind hold. Nothing of the adopted body line asks a dev switch. On conflicts there master's side stands.
@@ -527,7 +525,7 @@ The way was looked over for men once, before the stride. A stride of his takes u
 - *Changed in behaviour:* with Driven Movement off there is no routine. Either switch turned off in the middle ends the routine in the next frame. Before, it could wait for the state's own pause.
 - `test_corner_moment` M1 and `test_step` T2 have cases for this. `test_settings_init` counts 89 settings, two of them dev features. The shard plan is written anew. `HC_NEVER` is master's, and no test of this line needed to go on it.
 
-**Finished, on `3a749a68`:** `hemtt check` and build without a warning, the self-test, the nine `tools/test_*.py`. The suite with a Headless Client: 129 of 129 in the first run, no script error, `test_hc_locality` passed. Ten times each, all 10 of 10: this line's tests, `test_settings_init` and `test_c3_hop_guards` with and without a client, `test_hc_corner` with one, and twelve tests of the body line without one.
+**Checked, on `3a749a68`, before the [repairs](#after-two-outside-reviews):** `hemtt check` and build without a warning, the self-test, the nine `tools/test_*.py`. The suite with a Headless Client: 129 of 129 in the first run, no script error, `test_hc_locality` passed. Ten times each, all 10 of 10: this line's tests, `test_settings_init` and `test_c3_hop_guards` with and without a client, `test_hc_corner` with one, and twelve tests of the body line without one.
 
 **With both switches off,** by reading: every place where the branch touches a file of master's asks for a switch first, or for a record that only switched-on code makes. The two exceptions are those [named before](#with-both-switches-off).
 
@@ -545,6 +543,23 @@ The way was looked over for men once, before the stride. A stride of his takes u
 | Runs to cover asked for and held, seconds to the hold | A paired difference a fight whose interval leaves out zero, in all 36 pairs together |
 | Script errors | One |
 
+**Result: no harm.** Runs `ab1-5f58ddf83b3a` (broken ground) and `ab1-126c01b23b9b` (the close scenes), all 36 pairs healthy. The repairs below came later and change no decision with the switches off.
+
+| Measure, branch minus master, [95% interval] | Difference | Floor |
+| --- | --- | --- |
+| Soldiers sent to a corner, turns, script errors | 0 in both | one |
+| Runs to cover asked for, a fight, all pairs | 103.3 to 100.3, −3.0 ± 8.4 | interval |
+| Runs held | 78.8 to 76.8, −1.9 ± 7.0 | interval |
+| Seconds to the hold | 4.62 to 4.69, +0.07 ± 0.20 | interval |
+| Broken ground: sustained stops | −0.016 [−0.03, +0.00] | 0.020 |
+| Broken ground: ground gained | +5.2 m [−5.0, +15.5] | 14 m |
+| Broken ground: attackers, defenders alive | −0.001, +0.002 | 0.087, 0.045 |
+| `close_attack`: stops, ground, attackers, defenders alive | +0.010, +4.8 m, +0.071, −0.046 | 0.049, 9.5 m, 0.16, 0.15 |
+| `close_free`: stops, ground, attackers alive | +0.014, −0.5 m, −0.010 | 0.049, 9.5 m, 0.16 |
+| `close_free`: defenders alive | **+0.166** [−0.07, +0.40] | 0.16 |
+
+The last line is just over its floor. The interval holds zero, the floor is one of 10 pairs and these are 8, and no decision differs by reading. It is read as chance. On broken ground three measures outside this list leave out zero (seconds a contact is in sight +1.7, covered share −0.03, hits on men in cover +0.10), of the many the tool prints.
+
 *Second: `d15ff63c`, the branch before this merge, against the branch, both dev switches on.* Eight pairs in each of the three scenes. The adoption changed the run to cover, so small differences there are expected. Harm is:
 
 | Measure | Harm is |
@@ -553,6 +568,67 @@ The way was looked over for men once, before the stride. A stride of his takes u
 | Seated a hold, turns a seat, turns with a round | A paired difference a fight whose interval leaves out zero on the side of fewer |
 | Attackers and defenders alive, sustained stops | On broken ground beyond the floor widened for 8 pairs (by √(20/8), 1.6 times): 0.14, 0.071, 0.032 |
 | Script errors | One |
+
+### After two outside reviews
+
+Two reviews of `48fc9655`, both by reading only, 26 December 2026. Each claim was looked up or run. **A1** to **A14** are the findings of the first and **AR** its three further risks, **B1** to **B14** those of the second. *True* means it was so at `48fc9655`. "Before" is a run of the new tests on the mod of `48fc9655`: `test_corner_permission`, `test_step_limits`, `test_corner_find` and `test_corner_others` failed there 2 of 2, `test_blind_hold` and its trace test 1 of 1. Where a case has no failing run of its own, the row says so.
+
+**One check for most of it.** `bcombat_fnc_corner_judge` asks in every frame, in every state from the kneel to the way back, before the fire hold and before anything else, whether the routine may go on. Hard reasons end it at once: an order or lock, a mission's stance, another behaviour, a COVER lock, a player as leader, a squad on another machine, cover or initiative switched off. Hold fire and a TARGET lock end it where he sits, and send him home first if he is out. The hold's cap ends every state; a man who is out has four seconds more to get home.
+
+| Finding | Verdict | Evidence, and what was done |
+| --- | --- | --- |
+| A1 A failed turn holds him and his fire for ever | True | The reviewer's own probe: 0 of 5 before, 5 of 5 after. A step ends by itself after 5 s and twice its way ("too long"), and the cap is asked in every state. `test_step_limits` L1, `test_corner_permission` P4 |
+| A2 A blind look goes on with its switch off | True | `held_fire_intact` ends it. `test_blind_hold` C9, 3 of 3 after. Before, by reading: the case did not come about on the old mod |
+| A2 A blind look goes on over a new target order | True, half meant | The exception for a target he cannot see is meant: a squad's leader hands out such targets all the time, and with it gone the blind hold would hardly ever act. He turns to the new one when he has that one in view by his own knowledge. **Left as it is**, see the questions below |
+| A3, B6.1 The corner leaves an ordered area | True | Both places are asked through `can_move_to_cover`, when the corner is offered, before a turn and while he sits. P1 *area* |
+| A3, B5.1 A `moveTo` that comes as he kneels is overwritten | True in a small window | The reviewer's probe (order given while he waits for the kneel to be allowed): carried out 3 of 3, before and after. Given within the kneel itself: ended only after 7.4 s before, at once now. The snapshot is taken as he is sent. P5 |
+| A4, B12.1 `is_visible` on an assigned target reads its true place | True | Master uses that helper on assigned targets in several places. The new code has no need to: `blind_in_view_of_his` asks the place he believes in and his own last sight. `test_corner_others` E3 |
+| A5 A squad's report becomes a target order before he sees the man | True, a question of principle | The order is `doWatch` and `doTarget`, never `doFire`; master's opening already confirms by a line to the man, at 2 m. **Left as it is**, see below |
+| A6 Suppressive fire and the fire hold own one weapon | True | A suppressive return is refused while he is hidden, and a turn while a burst runs. P7 |
+| A7 The speed limit of a hold without a leader | True | No seat and no turn under it ("no leader"). P3 holds it, but that soldier was not seated before either, so the overlap itself is by reading |
+| A8, B7.1 Commands on a body taken by a mission or Zeus | True | The check stands before the kneel and the fire hold; the step's stop asks `hop_may_brake`, and that he is tied to nothing. `test_step_limits` L6: before, the stop was played on a tied man |
+| A9, B10, B13.1 The kneel stays behind | True | `corner_unkneel` wherever he is no longer seated. A mission's stance spelled as bCombat's own is seen as the mission's. P1, P3, L4; after a failed walk (P8) by reading |
+| A10 A refused correction reads as arrival | True | "arrived" 0.72 m off before; now the refusal, or "missed" beyond 0.4 m. L2 |
+| A11, B14.1 The search outlives the hold, or runs for men too far off or led by a player | True | Cap in every state, the same permission and distance as other cover searches. P4 |
+| A12, B14.3 `blindFrom` stays in the owner record | True | Deleted in `owner_release`. No behaviour hung on it |
+| A13 The trace changes state with both switches off | True | Only at action-record level 2, which no player runs. The trace puts back the halt record and the two caches. `test_blind_hold_trace` B4: before, the halt epoch went from 7 to 8. The peek search drops only claims that have run out, which is harmless |
+| A14 More work and a log line with the switches off | True, small | The log line is written only with the switch or action records on. The rest are a few variable reads at a decision, none in a frame |
+| AR1, B8 A step goes on after a change of machine | **Wrong**, by measurement | He moves on 0.13 to 0.18 m in mid-stride and 0 to 0.17 m in the first reviewer's probe, stands with `DoNotPlan`, has no speed limit and carries out a new `doMove`: 10 of 10. The lean is cleared after 2.2 to 2.6 s by master's guard for every lean |
+| AR2, B1.2 The fire hold misses a ninth enemy, or one far off | True in part | The nearest eight are asked now. One beyond 400 m or his own range is still not asked: he could not answer him |
+| AR3 Another rifle animation is taken for the step's own | True, bounded | The family is broad because Arma's transitions are. The new deadline bounds it |
+| B1.1 A low wall or a bush counts as hidden | True for the wall | Two heights must be covered now, his middle and his head. P7: an enemy who looks over a wall at him opens his fire. A bush that blocks the view still counts, as it does for Arma |
+| B1.3 The main enemy is tested at the ideal place, not where he sits | True | True by reading | Asked from his own place. P7 holds it |
+| B1.4 `doFire`, `forceWeaponFire`, `suppressFor` at a wall-hidden enemy | True, partly not to be seen | None of them leaves a trace a script can read (his command stays `STOP`): `forceWeaponFire` gave 0 rounds before and after. A `doTarget` at something that is no enemy opens his fire now. `doSuppressiveFire` works, 11 to 18 rounds, and ends the hold |
+| B1.5 The hold runs up to 0.2 s after a loss of permission | True | The check comes first now |
+| B2 Seated he asks only for orders | True, all of its cases but one | P1: before, the routine went on in all eight cases. A SUPPRESSION lock is no reason to end it; it only forbids the pulse below |
+| B3.1 He walks through `Land_CncWall4_F` without the boxes | **Wrong**, by measurement | Refused as "solid", 0 m, 3 of 3. The wall he sits at is why the boxes are off |
+| B3.2 No check of the middle of the way | True | Water and drops are asked half way as well. Low things under 0.3 m are not: he steps over them |
+| B3.3, B3.4 A vehicle or a door in mid-stride; the lean's room is old news | True | One ray ahead at each move of the body; a lean asks for its room again before it starts, else he steps. L7 |
+| B4 The pulse against `ATTACK` has none of the usual guards | True | `corner_may_pulse`, the guards of `can_interrupt_attack` but for what a cover move has borrowed. Where it may not pulse he takes no turn either ("attack"). P6 |
+| B5.2 A `moveTo` under `ATTACK` | True, not met | Under `ATTACK` the destination is Arma's own, so it cannot be told apart. The pulse takes the `ATTACK` off first; the probe never met the case |
+| B6.2 `GET IN` and the like | True | Through the same `can_move_to_cover` |
+| B6.3 A speed limit other than 0 | True | `forceSpeed 0.2`: a seat and two turns before, none now. bCombat's own pause does not count. L3, P3 |
+| B7.2 A lean ended by an animation on a captive | True | The routine plays nothing on him; master's `lean_exit` has the same gap for its own leans. Proposal below |
+| B9 Steering without a clock | **True, and large** | Up to 515° a second within a frame before. Now at most 170°, measured at 30 and 60 frames a second. L5. A player-simulated soldier could not be measured on a dedicated server |
+| B11.1 Out for 3.5 to 6 s, up to 12 s on a blind look, without a round | True, tuning | For the maintainer's eye |
+| B11.2 Out again soon after a hit; the second enemy at the outer place | True, tuning | Same. [Corners against other enemies](corner_known_enemies.md) prices the second |
+| B11.3 Turning on the spot | True | Same |
+| B11.4 Out with a reload running | Not to be tested here | On a dedicated server the reload phase of `weaponState` stays 0 through a whole reload of 2.8 s, so the check proposed reads nothing |
+| B11.5 The bolt | Open | Needs a screen |
+| B12.2 An unknown enemy round the corner marks it taken | True | He counts only once known; `test_corner_find` F6. A body in the way still stops the step |
+| B12.3 Captive and unconscious mates share what they see | True | Left out. `test_blind_hold` C8, C10 |
+| B13.2 A lean left behind on "there", or stood up from | True by reading | The lean is handed to master's guard unless his pose shows that it is over |
+| B14.2 The squad's contact holds him under hold fire or a COVER lock | True | Asked now. C8 |
+
+**The reviewers' probes,** five in all, were run as temporary tests before and after and are not in the tree. The table names their results. One result decided nothing: with the low wall and the bush the soldiers were out on a turn at the moment of the reading, so `test_corner_permission` P7 builds the wall's case while he is hidden. The bush has no test.
+
+**Checked with the repairs in:** `hemtt check` and build, the self-test, the nine `tools/test_*.py`. The suite with a Headless Client, 131 of 131. The eleven tests of this line ten times each without a client and with one, `test_hc_corner` and `test_hc_locality` ten times with one: all 10 of 10 but `test_corner_others`, 7 of 10 both times. That was the test's fault: it took for granted that the soldier had turned round and seen the man behind him, and in the failing runs he had not. The man fires now until he is seen: 30 of 30 without a client, 10 of 10 with one.
+
+**For the coordinator and the maintainer.** None of these was changed.
+
+1. *May a look that rests on a squad mate's report end in a target order?* My view: yes. Arma's own leader points his men at enemies they have not seen, the order comes only with a clear line, and it is never an order to fire. What is new is the allowance, 8 m where master's is 2 m. If that is too wide, asking for his own sight first is one line in `opening_view`; it costs the up to 20 s that Arma's sight test may take.
+2. *Should a target order that comes in the middle of a blind look end it?* My view: no. An order of the squad's leader and one of a mission look the same.
+3. *Two gaps in master's own code:* `lean_exit` plays an animation on a captive or a carried man, and `lean_guard` waits for the next maintenance after a change of machine, up to three seconds. Both are small, and neither is this branch's.
 
 ## Next action
 
