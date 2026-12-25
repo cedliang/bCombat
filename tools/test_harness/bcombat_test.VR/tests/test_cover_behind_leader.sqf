@@ -151,7 +151,8 @@ private _began = {
 	// The brake holds him for a moment more.
 	[[{ !([_p] call bcombat_fnc_hop_active) && { !([_p, "move"] call bcombat_fnc_owner_holds) } }, 1.5, 0.02] call BCT_waitUntil, _case + " ends the run"] call BCT_assertTrue;
 	if (_case != "speed 0") then {
-		[(([_p, _t0] call _began) findIf { (_x select 2) == "abandoned" && { (_x select 5) == "order replaced" } }) >= 0, _case + " taken for an order"] call BCT_assertTrue;
+		// bCombat lets go as the run ends, and the task says so when it wakes.
+		[[{ (([_p, _t0] call _began) findIf { (_x select 2) == "abandoned" && { (_x select 5) == "order replaced" } }) >= 0 }, 0.5, 0.01] call BCT_waitUntil, _case + " taken for an order"] call BCT_assertTrue;
 	};
 	switch (_case) do {
 		case "move"; case "move to leader's spot"; case "move to waypoint": {
