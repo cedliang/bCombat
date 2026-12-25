@@ -148,13 +148,23 @@ sleep 7;
 	private _r = _x get "record";
 	[(_r get "seats") == 0 && { (_x get "u") distance2D ([_x get "origin", _x get "mirror", -1.1, -1.7] call BCT_cornerAt) < 0.5 }, "E4 without the dev feature he stays where he is. " + ([_x] call _state)] call BCT_assertTrue;
 } forEach (_lanes select [0, 2]);
-bcombat_dev_cover = true;
 private _lane = _lanes select 2;
 private _u = _lane get "u";
 private _hidden = _lane get "given";
 private _ask = {
 	private _got = [];
-	isNil { _u doTarget _hidden; _got = [[createHashMap, _u, _lane get "e"] call bcombat_fnc_corner_barred, assignedTarget _u == _hidden]; };
+	// He turns on his knees now and then, at 0.8 m/s, and nobody who moves may look out of cover.
+	private _until = time + 5;
+	waitUntil {
+		isNil {
+			if (vectorMagnitude velocity _u < 0.3 || { time > _until }) then {
+				bcombat_dev_cover = true;
+				_u doTarget _hidden;
+				_got = [[createHashMap, _u, _lane get "e"] call bcombat_fnc_corner_barred, assignedTarget _u == _hidden];
+			};
+		};
+		_got isNotEqualTo []
+	};
 	_got
 };
 _asked = [call _ask];
