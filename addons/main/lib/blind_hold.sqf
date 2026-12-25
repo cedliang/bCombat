@@ -324,6 +324,21 @@ bcombat_fnc_blind_sight_age = {
 	[-1, time - _seen] select (_personal && { _seen > 0 })
 };
 
+// Has he seen _enemy himself just now? A look on a squadmate's sighting names him the enemy as his target only then: a clear line to
+// where the enemy really stands is not his knowledge. While he fires, a man who drops out of sight stays his target for some seconds.
+// The sight time is his own alone. The flag beside it, that he knows the man, comes some 1.5 s later, after he could have fired.
+bcombat_blind_sighted_seconds = 1;
+bcombat_fnc_blind_seen_ago = {
+	params ["_unit", "_enemy"];
+	private _seen = (_unit targetKnowledge _enemy) select 2;
+	[-1, time - _seen] select (_seen > 0)
+};
+bcombat_fnc_blind_sighted = {
+	params ["_unit", "_enemy", "_firing"];
+	private _ago = [_unit, _enemy] call bcombat_fnc_blind_seen_ago;
+	_ago >= 0 && { _ago <= ([bcombat_blind_sighted_seconds, bcombat_blind_fire_seconds] select _firing) }
+};
+
 // How long ago the soldier is known to have had _enemy in view, -1 for never: a line of sight stood behind the sight
 // time. The stamps are those of bcombat_fnc_position_observe and bcombat_fnc_observe_focus, or a look made now.
 bcombat_fnc_blind_view_age = {

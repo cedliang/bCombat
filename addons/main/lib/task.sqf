@@ -460,6 +460,7 @@ bcombat_fnc_opening_view = {
 	private _view = [_unit, _enemy] call bcombat_fnc_visibility;
 	if (_view <= bcombat_visibility_threshold || { aimPos _enemy distance2D _point > ([2, bcombat_blind_look_drift] select (_sighting >= 0)) }) exitWith { 0 };
 	if ("lookRecord" in _state) then { [_state, "line"] call bcombat_fnc_action_look_note; };
+	if (_sighting >= 0 && { !([_unit, _enemy, _state getOrDefault ["visible", false]] call bcombat_fnc_blind_sighted) }) exitWith { 0 };
 	if (_look select 5 < 0) then {
 		_look set [5, time];
 		// He rose for this: time to bring the weapon to bear and fire.
