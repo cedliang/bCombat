@@ -34,6 +34,9 @@
 //            "leans"      native leans entered on this hold; each restore leaves a sideways residual (lib/lean.sqf)
 //            "heldPolicy" release rules of a prior hold while its replacement is still pending
 //            "retained"   the reason last logged for keeping the claim (see "retained" below)
+//            "lock"       "hold" or "brake" while a speed cap holds the soldier, because his squad has no leader and
+//                         a STOP would not be taken (bcombat_fnc_cover_lock). The claim still reads ["STOP", pos]
+//            "lockOrder"  the command and plan he last showed under the lock, before anybody could order him
 //   "peek"   a local initiative step, with its script handle until the first cleanup.
 //            A surviving leader plan can be identified at cover claim. No movement reservation.
 //   "scout"  a hearing scout, which holds the soldier's movement by time alone:
@@ -120,8 +123,162 @@ bcombat_fnc_owner_note_issued = {
 bcombat_fnc_cover_unpause = {
 	params ["_unit", "_why"];
 	if (!local _unit || { isNil { _unit getVariable "bcombat_cover_pause" } }) exitWith {};
+	private _locked = [_unit] call bcombat_fnc_cover_locked;
+	if (_locked) then { [_unit] call bcombat_fnc_cover_lock_forget; };
 	[_unit, "bcombat_cover_pause"] call bcombat_fnc_restore_ai_state;
-	[_unit, "attack", "resumed", "none", _why] call bcombat_fnc_owner_log;
+	if (_locked) then {
+		[_unit, "cover", "unlocked", "none", _why] call bcombat_fnc_owner_log;
+	} else {
+		[_unit, "attack", "resumed", "none", _why] call bcombat_fnc_owner_log;
+	};
+};
+
+// --- Cover without a leader ---
+
+// The states of bCombat's own actions that can cap the speed over or under a lock.
+bcombat_speed_state_keys = ["bcombat_stop_ai_state", "bcombat_hop_ai_state", "bcombat_task_ai_state"];
+
+// The speed cap beneath bCombat's running actions, that is the lock's or the mission's, and whether one of them hides it.
+bcombat_fnc_speed_beneath = {
+	params ["_unit"];
+	private _speed = getForcedSpeed _unit;
+	private _hidden = false;
+	{
+		(_unit getVariable [_x, []]) params ["", ["_saved", -1], ["_forced", -1], "", ["_speedSaved", false]];
+		if (_speedSaved && { _forced == _speed }) then { _speed = _saved; _hidden = true; };
+	} forEach bcombat_speed_state_keys;
+	[_speed, _hidden]
+};
+
+bcombat_fnc_cover_locked = {
+	params ["_unit"];
+	([_unit, "lock", ""] call bcombat_fnc_cover_field) != ""
+};
+
+// The mission's own speed cap. The lock is none, so a hop may start from it and lift it in its first frame.
+bcombat_fnc_mission_speed = {
+	params ["_unit"];
+	if ([_unit] call bcombat_fnc_cover_locked) exitWith { (_unit getVariable ["bcombat_cover_pause", []]) param [1, -1] };
+	getForcedSpeed _unit
+};
+
+// Holds the soldier where he stands while nobody leads his squad and no doStop is taken. The speed cap leaves aiming, fire and
+// PATH alone, so a PATH lock of the mission stays the mission's in every order. It uses the snapshot of the pause in
+// cover (bcombat_fnc_cover_attack_check), which every release of the claim gives back.
+// _kind "hold" is the cover hold under the claim, "brake" only stops him for his next hop.
+bcombat_fnc_cover_lock = {
+	params ["_unit", "_pos", ["_kind", "hold"]];
+	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
+	if (_kind == "hold") then { [_unit, "move", ["STOP", _pos]] call bcombat_fnc_owner_note_issued; };
+	private _locked = "lock" in _cover;
+	// His plan is still the one from before the hop, and no doStop replaces it. Arma would set him back on it, all the way in
+	// one frame, as soon as MOVE is his again. A plan that ends where he stands does not.
+	_unit setDestination [ASLToAGL getPosASL _unit, "DoNotPlan", true];
+	_cover set ["lock", _kind];
+	_cover set ["lockOrder", [currentCommand _unit, (expectedDestination _unit) select [0, 2]]];
+	if (_locked) exitWith {};
+	[_unit, "lock"] call bcombat_fnc_cover_unpause;
+	// A hop or the walk still caps the speed at this moment. Save what they found, not what they set.
+	private _speed = ([_unit] call bcombat_fnc_speed_beneath) select 0;
+	[_unit, "bcombat_cover_pause", [], true, bcombat_cover_pause_speed] call bcombat_fnc_save_ai_state;
+	(_unit getVariable "bcombat_cover_pause") set [1, _speed];
+	_unit forceSpeed bcombat_cover_pause_speed;
+	[_unit, "cover", "locked", "forceSpeed", _kind] call bcombat_fnc_owner_log;
+};
+
+// Data only, also for a soldier this machine has just lost: a throw begun under the lock must not give the lock back.
+bcombat_fnc_cover_lock_forget = {
+	params ["_unit"];
+	private _record = _unit getVariable "bcombat_owner";
+	private _pause = _unit getVariable ["bcombat_cover_pause", []];
+	if (isNil "_record" || { _pause isEqualTo [] }) exitWith {};
+	private _cover = _record get "cover";
+	if !("lock" in _cover) exitWith {};
+	_cover deleteAt "lock";
+	_cover deleteAt "lockOrder";
+	{
+		private _state = _unit getVariable [_x, []];
+		if ((_state param [1, -1]) == bcombat_cover_pause_speed) then { _state set [1, _pause select 1]; };
+	} forEach bcombat_speed_state_keys;
+};
+
+// Nobody can order him while the squad has no leader. So a command that differs from his last one there is the new
+// leader's or the mission's. Formation, an ATTACK and the group's own waypoint are none.
+bcombat_fnc_cover_lock_free = {
+	params ["_unit"];
+	if ([_unit] call bcombat_fnc_is_leaderless) exitWith { true };
+	([_unit, "lockOrder", ["", []]] call bcombat_fnc_cover_field) params ["_before", "_plan"];
+	private _cmd = currentCommand _unit;
+	if (_cmd == "STOP") exitWith { _before == "STOP" };
+	if (_cmd == "" || { _cmd in bcombat_engine_attack_commands }) exitWith { true };
+	if (_cmd != "MOVE") exitWith { false };
+	private _now = (expectedDestination _unit) select [0, 2];
+	[_unit] call bcombat_fnc_in_formation || { _before == "MOVE" && { _now isEqualTo _plan } }
+		|| { ([_unit, _now] call bcombat_fnc_cover_waypoint_alignment) param [1, false] }
+};
+
+// Reviews a hold under the lock. Returns true while it stands. Otherwise it is over, and the soldier has his speed back:
+// either released without a command, since there is no STOP to clear, or passed on to the STOP of any other hold.
+bcombat_fnc_cover_lock_review = {
+	if (canSuspend) exitWith { [bcombat_fnc_cover_lock_review, _this] call CBA_fnc_directCall };
+	params ["_unit"];
+
+	private _led = !([_unit] call bcombat_fnc_is_leaderless);
+	([_unit] call bcombat_fnc_speed_beneath) params ["_speed", "_hidden"];
+	private _why = switch (true) do {
+		case ([_unit] call bcombat_fnc_grenade_evading): { "grenade" };
+		case (!([_unit] call bcombat_fnc_in_scope)): { "out of scope" };
+		case (!bcombat_dev_body || { bcombat_leaderless_cover <= 0 }): { "switched off" };
+		case (isNil { _unit getVariable "bcombat_cover_pause" } || { _speed != bcombat_cover_pause_speed }): { "new speed" };
+		case (!([_unit] call bcombat_fnc_is_ai_unit)): { [_unit] call bcombat_fnc_describe_ineligibility };
+		// A throw stands him still by a cap of its own.
+		case (!_hidden && { !([_unit] call bcombat_fnc_can_reposition) }): { [_unit] call bcombat_fnc_describe_ineligibility };
+		case (!([_unit] call bcombat_fnc_cover_at_hold)): { "left position" };
+		// A return to formation from a new player leader would look like the formation he is in. So a player gets him free,
+		// with whatever order he has by then, and never under a STOP.
+		case (_led && { [_unit] call bcombat_fnc_is_player_led }): { "player leads" };
+		case (_led && { !([_unit] call bcombat_fnc_cover_lock_free) }): { "new order" };
+		default { "" };
+	};
+	if (_why != "") exitWith {
+		[_unit, "cover", "released", "none", _why] call bcombat_fnc_owner_log;
+		[_unit, "move"] call bcombat_fnc_owner_release;
+		[_unit] call bcombat_fnc_cover_blacklist_release;
+		false
+	};
+	private _cover = (_unit getVariable "bcombat_owner") get "cover";
+	if (!_led) exitWith {
+		_cover set ["lockOrder", [currentCommand _unit, (expectedDestination _unit) select [0, 2]]];
+		true
+	};
+	// Arma has named a leader, so a STOP is taken again. From here on this is the hold of any squad.
+	private _hold = _cover get "hold";
+	if (currentCommand _unit == "MOVE" && { ([_unit, expectedDestination _unit] call bcombat_fnc_cover_waypoint_alignment) param [1, false] }) then {
+		_cover set ["routeGroup", group _unit];
+	};
+	[_unit, _hold select 1, "STOP"] call bcombat_fnc_owner_move_order;
+	[_unit, "leader named"] call bcombat_fnc_cover_unpause;
+	[_unit, "cover", "retained", "doStop", "leader named"] call bcombat_fnc_owner_log;
+	[_unit, _hold] call bcombat_fnc_cover_attack_watch;
+	// Once the STOP shows. A hold already over ends here, not with the next sweep.
+	[{
+		params ["_unit", "_hold"];
+		if (!local _unit || { !(([_unit] call bcombat_fnc_cover_hold) isEqualRef _hold) }) exitWith {};
+		if (!([_unit] call bcombat_fnc_has_task) || { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_fire" }) then {
+			[_unit, bcombat_leaderless_cover == 2] call bcombat_fnc_task_rejoin;
+		};
+	}, [_unit, _hold], 0.3] call CBA_fnc_waitAndExecute;
+	false
+};
+
+// One callback chain on the hold it began with, so that an old one can never end a successor.
+bcombat_fnc_cover_lock_check = {
+	params ["_unit", "_hold"];
+	if (!local _unit || { !alive _unit } || { !(([_unit] call bcombat_fnc_cover_hold) isEqualRef _hold) }
+		|| { !([_unit] call bcombat_fnc_cover_locked) }) exitWith {};
+	if ([_unit] call bcombat_fnc_cover_lock_review) then {
+		[bcombat_fnc_cover_lock_check, _this, bcombat_cover_lock_interval] call CBA_fnc_waitAndExecute;
+	};
 };
 
 // Releases a claim without issuing commands; the caller has already handed the resource back. Releasing
@@ -325,6 +482,8 @@ bcombat_fnc_owner_on_command_changed = {
 			private _claim = (_record get "claims") getOrDefault ["move", []];
 			if (
 				((_claim param [2, []]) param [0, ""]) == "STOP"
+				// Under the lock he has no STOP to lose. bcombat_fnc_cover_lock_review looks for a new order.
+				&& { !([_x] call bcombat_fnc_cover_locked) }
 				&& { !(currentCommand _x in ["STOP", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]) }
 				&& { diag_frameNo - (_claim select 3) > bcombat_owner_own_frames }
 			) then {
@@ -345,6 +504,8 @@ bcombat_fnc_owner_move_intact = {
 	params ["_unit", "_destination", ["_attackKeeps", false]];
 
 	if ([_unit] call bcombat_fnc_is_command_busy) exitWith { false };
+	// Under the lock the command is still the one from before the leader fell.
+	if ([_unit] call bcombat_fnc_cover_locked) exitWith { [_unit] call bcombat_fnc_cover_lock_free };
 	private _cmd = currentCommand _unit;
 	if (_attackKeeps && { _cmd in bcombat_engine_attack_commands }) exitWith { true };
 	!(_cmd in ["MOVE", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]) || {
@@ -901,9 +1062,11 @@ bcombat_fnc_cover_claim_move = {
 };
 
 bcombat_fnc_cover_issue_move = {
-	params ["_unit", "_pos", ["_stance", "Up"], ["_via", "doMove"]];
+	params ["_unit", "_pos", ["_stance", "Up"], ["_via", "doMove"], ["_past", []]];
 	[_unit] call bcombat_fnc_order_own;
 	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
+	// Where Arma walks him to if that is not _pos (bcombat_fnc_cover_walk_goal).
+	_cover set ["past", _past];
 	_cover set ["issuedMove", _pos];
 	_cover set ["moveStance", _stance];
 	_cover set ["via", _via];
@@ -967,15 +1130,25 @@ bcombat_fnc_cover_hold_begin = {
 			};
 			_episode set ["next", time + _delay];
 		};
-		private _group = group _unit;
-		private _wp = _group call bcombat_fnc_group_get_waypoint;
-		if ((_wp select 3 || { (_wp select 2) == "MOVE" }) && { !([_unit] call bcombat_fnc_is_player_led) }
-			&& { [_unit] call bcombat_fnc_cover_owns_stop }) then {
-			private _duty = [_group, leader _unit, currentWaypoint _group, count waypoints _group, _wp];
-			[bcombat_fnc_cover_attack_check, [_unit, _hold, _position, _duty, -1, -1, objNull], 0.2] call CBA_fnc_waitAndExecute;
+		if ([_unit] call bcombat_fnc_cover_locked) then {
+			[bcombat_fnc_cover_lock_check, [_unit, _hold], bcombat_cover_lock_interval] call CBA_fnc_waitAndExecute;
+		} else {
+			[_unit, _hold] call bcombat_fnc_cover_attack_watch;
 		};
 	};
 	true
+};
+
+// Lets a hold that has just begun watch for an engine ATTACK (bcombat_fnc_cover_attack_check).
+bcombat_fnc_cover_attack_watch = {
+	params ["_unit", "_hold"];
+	private _group = group _unit;
+	private _wp = _group call bcombat_fnc_group_get_waypoint;
+	if ((_wp select 3 || { (_wp select 2) == "MOVE" }) && { !([_unit] call bcombat_fnc_is_player_led) }
+		&& { [_unit] call bcombat_fnc_cover_owns_stop }) then {
+		private _duty = [_group, leader _unit, currentWaypoint _group, count waypoints _group, _wp];
+		[bcombat_fnc_cover_attack_check, [_unit, _hold, getPosATL _unit, _duty, -1, -1, objNull], 0.2] call CBA_fnc_waitAndExecute;
+	};
 };
 
 // One opportunity belongs to this claim. Losing it must survive subsequent
@@ -1021,6 +1194,7 @@ bcombat_fnc_cover_end_move = {
 	_cover deleteAt "movingTo";
 	_cover deleteAt "issuedMove";
 	_cover deleteAt "moveStance";
+	_cover deleteAt "past";
 	_cover deleteAt "via";
 	_cover deleteAt "ownMove";
 	_cover deleteAt "hopStance";

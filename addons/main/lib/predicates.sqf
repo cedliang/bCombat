@@ -83,6 +83,21 @@ bcombat_fnc_is_player_led = {
 	!isNull _unit && { isPlayer (leader _unit) }
 };
 
+// True while the squad's leader is dead and Arma has not named the next one. Until it does, the engine takes no doMove,
+// doStop or doFollow for any of the men, and an order given then is lost for good (docs/research/leaderless_squad.md).
+bcombat_fnc_is_leaderless = {
+	params ["_unit"];
+	private _leader = leader _unit;
+	!isNull _leader && { !alive _leader }
+};
+
+// Dev feature Body: true when cover must do without orders, so that hops carry the soldier there and a speed cap holds him
+// (bcombat_fnc_cover_lock). A squad under a player keeps its own rules, also while that player is dead.
+bcombat_fnc_cover_unled = {
+	params ["_unit"];
+	bcombat_dev_body && { bcombat_leaderless_cover > 0 } && { [_unit] call bcombat_fnc_is_leaderless } && { !([_unit] call bcombat_fnc_is_player_led) }
+};
+
 // True when bCombat may assign an enemy target (doTarget) to _unit.
 // Player-led AI require bcombat_allow_player_group_targeting, must not be externally stopped/locked,
 // and never overwrite an alive assignedTarget (respecting explicit player ~2 Target orders).
@@ -587,6 +602,52 @@ bcombat_fnc_hop_can_join = {
 	private _alignment = cos (_bearing - getDir _unit) min cos (_bearing - ([0, 0, 0] getDir _velocity));
 	private _radius = _speed / (bcombat_hop_turn_rate * pi / 180);
 	_alignment >= 0.5 && { _radius * (1 - _alignment) <= 0.35 }
+};
+
+// Dev feature Body: may a hop to _toASL take a moving soldier over, that is stop him itself, turn him meanwhile and run?
+// Only for a spot well beside or behind his motion. With the spot ahead Arma's own walk is there first, and
+// bcombat_fnc_hop_can_join never admits a man this one admits. The stop was measured with the rifle raised, out of a run,
+// and he has to be on his feet and in one posture. A man who lowers his rifle or walks stops too differently to say where.
+// Without a leader the arrival's doStop is lost, so he is taken over only where the speed cap holds him instead.
+// The ground of the stop is another question (bcombat_fnc_hop_stop_ground).
+bcombat_fnc_hop_takeover_wanted = {
+	params ["_unit", "_toASL"];
+
+	if (!bcombat_dev_body || { !bcombat_hop_takeover }) exitWith { false };
+	private _velocity = velocity _unit;
+	if (vectorMagnitude _velocity < bcombat_hop_moving_speed) exitWith { false };
+	private _heading = [0, 0, 0] getDir _velocity;
+	if (cos ((_unit getDir _toASL) - _heading) > cos bcombat_hop_takeover_bearing + 0.0001) exitWith { false };
+	if (cos (getDir _unit - _heading) < 0.7) exitWith { false };
+	if (currentWeapon _unit != primaryWeapon _unit) exitWith { false };
+	private _anim = toLowerANSI (animationState _unit);
+	if (_anim select [0, 5] != "amovp" || { _anim find "sraswrfl" < 0 } || { _anim find "ppne" >= 0 } || { _anim find "mwlk" >= 0 }) exitWith { false };
+	// Upright at the tactical pace: Arma passes through it in the first moments of a run, and there one stop in thirteen
+	// carried him out of the checked ground, by up to 1.25 m. Whoever keeps to that pace mostly has a speed cap.
+	if (_anim find "percmtac" >= 0) exitWith { false };
+	// "amovperc..._amovpknl...": on his way from one posture into another.
+	private _into = _anim find "_amovp";
+	if (_into >= 0 && { _anim select [4, 4] != _anim select [_into + 5, 4] }) exitWith { false };
+	// A crouched man who is faster than his stride, or not yet as fast as a crouched sprint, is often getting up, which
+	// nothing else shows. In the other strides a wound makes him slower.
+	(getUnitMovesInfo _unit) params ["", "", "_cycle", "", "_travel"];
+	private _more = if (_cycle > 0) then { vectorMagnitude _velocity - vectorMagnitude _travel / _cycle } else { 0 };
+	if (_anim find "amovpknl" == 0 && { _more > 0.3 || { _more < -0.3 && { _anim find "meva" >= 0 } } }) exitWith { false };
+	!([_unit] call bcombat_fnc_is_leaderless) || { [_unit] call bcombat_fnc_cover_unled }
+};
+
+// Dev feature Body: may _unit's first hop to cover start in the upright run? Only from standing upright with his rifle in
+// hand, idle or not. The crouched run costs him half a second on the way down, and it is slower. One who is already on his
+// way into another posture has paid for it.
+bcombat_fnc_hop_upright_wanted = {
+	params ["_unit"];
+
+	if (!bcombat_dev_body || { !bcombat_hop_upright_start }) exitWith { false };
+	if (vectorMagnitude velocity _unit >= bcombat_hop_moving_speed || { currentWeapon _unit != primaryWeapon _unit }) exitWith { false };
+	private _anim = toLowerANSI (animationState _unit);
+	if !(_anim select [0, 8] in ["amovperc", "aidlperc"] && { _anim find "wrfl" >= 0 }) exitWith { false };
+	private _into = _anim find "_amovp";
+	_into < 0 || { _anim select [_into + 5, 4] == "perc" }
 };
 
 // A hop temporarily has MOVE off. Check the order it inherited both in flight and after braking.
