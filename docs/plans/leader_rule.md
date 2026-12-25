@@ -17,7 +17,7 @@
 - **What it wins:** in the pair trials on a waypoint followers are 2 m nearer after 1.1 to 1.4 s instead of 2.1 to 2.2 s, and sheltered 1.1 to 1.2 s sooner. Both men reached shelter in 288 of 288 squads. In the ambush, 2 m nearer 0.8 s sooner [0.58 to 1.09].
 - **What it does not show:** fewer hits. In the ambush 1.54 against 1.83 in 20 s, −0.29 [−0.75 to +0.16]. Every guard of that panel was undecided, none on the bad side.
 - **What it costs:** a man on a direct run lets go of it later after an order, mostly by nothing, in 16 of 87 runs by more than half a second and at worst 0.9 s. A walk takes up to 0.4 s. [In one place](#what-the-default-costs).
-- **Open: defending squad leaders may pay for it.** When a follower of theirs runs behind them, more of them were dead within 30 s in two sets of fights. A third set, run to test it, showed the same sign but does not settle it. The fight as a whole does not shift. [Do the leaders pay for it?](#do-the-leaders-pay-for-it)
+- **Open: defending squad leaders may pay for it.** When a follower of theirs runs behind them, more of them were dead within 30 s in two sets of fights. Two fresh sets did not confirm it and did not refute it: +0.100 [−0.024, +0.215], then +0.017 [−0.064, +0.100] in the larger one. The fight as a whole does not shift. [The deciding set](#the-deciding-set)
 - **On the merged build** a panel of squads on the move shows no harm by the measure named beforehand. [Results](#the-panel-on-the-merged-build).
 - **A known gap does not get wider:** an ordinary first direct run does not see `doFollow` until it ends. A run behind the leader does. [Sizes](#a-gap-in-every-first-direct-run).
 
@@ -415,8 +415,8 @@ A squad leader is on his way to cover, and a follower of his decides to go to co
 
 - **The line of all three sets flatters the finding.** It holds the two sets in which it was noticed. The third set alone is the fair one.
 - **The followers themselves pay nothing that can be seen.** Dead within 30 s of their own start, all three sets: defenders 0.348 on master, 0.324 with the rule loosened (−0.024 [−0.087, +0.041]), attackers 0.086 and 0.070 (−0.016 [−0.050, +0.018]).
-- **No cause was found.** Looked at in the first two sets: at the start of the leader's move the groups are alike in distance, stance, wounds and men alive. The extra deaths begin early (dead after 5 s 0.075 and 0.130, after 10 s 0.145 and 0.236). A defending leader also reaches his cover less often, 0.64 instead of 0.71, and after 6.9 instead of 5.9 s. His men fire as much as before. *A guess, not tested:* on master the follower who still walks and stands about draws fire that now falls on the leader.
-- **What would settle it:** the same count in a fresh set, at least twice as large as the third. *For the maintainer to weigh:* if it is real, about 10 to 13 more of 100 defending leaders die whose follower ran behind them. A narrow remedy would be to keep the old rule for a squad that stands in contact. Not built, not tried.
+- **No cause was found.** Looked at in the first two sets: at the start of the leader's move the groups are alike in distance, stance, wounds and men alive. The extra deaths begin early (dead after 5 s 0.075 and 0.130, after 10 s 0.145 and 0.236). A defending leader also reaches his cover less often, 0.64 instead of 0.71, and after 6.9 instead of 5.9 s. His men fire as much as before. *A guess, tested [below](#the-deciding-set) and not borne out:* on master the follower who still walks and stands about draws fire that now falls on the leader.
+- **A narrow remedy** would be to keep the old rule for a squad that stands in contact. Not built, not tried.
 
 #### The deciding set
 
@@ -426,11 +426,44 @@ A squad leader is on his way to cover, and a follower of his decides to go to co
 
 **In the same data, the guess about the cause.** Hits on the leader and on his follower in the first 10 s after the leader starts, with the shots aimed at each and the near misses beside them. The guess is borne out if defending leaders are hit more and their followers less, both intervals without zero. The records hold a man's hits in full, but at most one near miss in 2 s and one burst of a shooter in 1.2 s.
 
-*Running.*
+**The answer: open.** 192 missions, run in three parts and counted once after the last, none failed, no script error.
+
+| Leader dead within 30 s | Master | With the rule loosened | Difference, 95% by mission |
+| --- | ---: | ---: | --- |
+| **Defenders, deciding set alone** | 0.378 of 246 | 0.395 of 266 | **+0.017 [−0.064, +0.100]** |
+| Attackers, deciding set alone | 0.058 of 309 | 0.073 of 330 | +0.014 [−0.024, +0.055] |
+| Defenders, third and deciding set | 0.344 of 337 | 0.384 of 354 | +0.040 [−0.033, +0.109] |
+
+- **The effect is much smaller than it looked,** if there is one: +0.146 where it was noticed, +0.100 in the third set, +0.017 here.
+- **The recommendation written above stands on its edge.** The rule stays loosened if the upper end is below +0.10. The script gave +0.0996, and that is chance in the drawing: 50,000 draws give +0.1001, and of 20 other seeds 6 end below +0.10. So the condition decides nothing, and it is not counted as met.
+- **One thing keeps the question alive.** *Not named beforehand:* leaders who start in the first 20 s of the fight. Here 0.339 and 0.437 (+0.098 [−0.003, +0.194]), in the third and the deciding set together 0.313 and 0.429 (+0.115 [+0.035, +0.197]). Later in the fight it is the other way round (−0.170 [−0.321, −0.012] here), with few men. A split into two halves gives chance two more places to show.
+- **Missions with lost time change little.** 13 of the 192 are left out of the benchmark's own report for that. Without them +0.024 [−0.062, +0.110].
+
+**The guess about the cause is not borne out.** First 10 s after the leader starts, deciding set:
+
+| | Hits, master and loosened | Difference | Bursts aimed at him | Near misses |
+| --- | ---: | --- | --- | --- |
+| Defending leader | 0.76, 0.87 | +0.11 [−0.08, +0.31] | +0.35 [−0.25, +0.96] | −0.02 [−0.24, +0.19] |
+| His follower | 0.82, 0.80 | −0.02 [−0.16, +0.11] | +0.06 [−0.33, +0.46] | −0.05 [−0.20, +0.09] |
+| Attacking leader | 0.18, 0.21 | +0.03 [−0.05, +0.11] | −0.27 [−0.59, +0.01] | −0.11 [−0.32, +0.10] |
+| His follower | 0.25, 0.25 | 0.00 [−0.10, +0.09] | −0.15 [−0.43, +0.14] | −0.12 [−0.29, +0.04] |
+
+No fire is seen to move from the follower to the leader. "Aimed at him" goes by the target Arma had assigned to the shooter.
+
+**What the followers win, looked at again in this set:**
+
+- **In cover sooner: yes.** Attackers after 5.91 instead of 6.96 s (−1.05 [−1.54, −0.54]). Defenders reach cover in 0.74 instead of 0.68 of the runs (+0.05 [−0.01, +0.12]), not sooner.
+- **Hit less: no.** Attackers 0.37 hits a man against 0.35 on master (+0.02 [−0.10, +0.15]). The smaller number of the first two comparisons [below](#what-becomes-of-the-men-by-side) did not come again.
+- **The fight as a whole:** defenders alive +0.02 [−0.03, +0.07], attackers −0.02 [−0.09, +0.05], ground −2.3 m [−8.3, +3.7].
+- **Runs behind a leader:** 599, none ended as an order.
+
+**What this leaves for the default.** *A judgement after the fact, not a result of the rule above.* The gain that is certain is about a second to cover. The possible cost is up to 10 of 100 defending leaders, and more than that at the start of a fight. By the reason given beforehand that speaks for merging the repairs with the rule set back to the walk (`bcombat_cover_behind_leader = false`). It is a close call, and leaving it on is defensible too.
+
+**With the rule set back, nothing else changed,** the full suite gave 121 of 123, no script error, `test_hc_locality` passed. One failure is the test's own: `test_cover_run_interrupted` counts on the default and would have to set the variable itself. The other is the ["duoCover" race](#checks), which stays.
 
 ### Does the fight shift toward the attackers?
 
-**Not in all fights together.** The two comparisons suggest it, the third set and this branch's earlier fights point the other way.
+**No.** The two comparisons suggest it, the third set and this branch's earlier fights point the other way, and [the deciding set](#the-deciding-set) shows nothing either.
 
 | | Defenders alive | Attackers alive | Ground gained, m |
 | --- | --- | --- | --- |
@@ -453,7 +486,7 @@ The first row counts every fight scene at both frame rates with equal weight for
 | Reached cover | 0.86 | 0.84 | 0.66 | 0.74 |
 | Seconds to cover | 6.72 | **6.13** | 7.54 | 8.01 |
 
-- **Attackers** are hit less (−0.13 [−0.25, −0.02] a man) and there sooner (−0.59 s [−0.96, −0.25]). **Defenders** may reach cover more often (+0.08 [0.00, +0.16]). Their hits and deaths do not differ clearly (dead −0.04 [−0.12, +0.04]). Several measures were compared, so one or two of these can be chance.
+- **Attackers** were hit less here, ~~a gain~~ but [not in the deciding set](#the-deciding-set) (−0.13 [−0.25, −0.02] a man) and there sooner (−0.59 s [−0.96, −0.25]). **Defenders** may reach cover more often (+0.08 [0.00, +0.16]). Their hits and deaths do not differ clearly (dead −0.04 [−0.12, +0.04]). Several measures were compared, so one or two of these can be chance.
 - **How the 528 runs behind a leader ended:**
 
 | | Runs | Arrived | Blocked or stalled | Wounded | Dead | Other |
@@ -518,7 +551,7 @@ The logger of the [first count](#does-the-wider-check-take-runs-for-orders-that-
 
 **A man refused at the start because his leader has left.** `test_cover_launch_waypoints` failed on this branch and not on master at first (case "duoCover": one of two followers never starts). The test now names the reason: *new order before launch*. His leader's `doMove` changes the follower's plan while the follower's own start still waits for its turn, 0.2 to 0.4 s, and the start takes that for an order.
 
-- **It is master's race as well:** 1 of 80 missions there, 8 of 140 here. The numbers do not settle whether the branch makes it more frequent. By reading it cannot in this case: the way is 19 m and nobody shoots, so neither build tries a direct run and both take the same path.
+- **It is master's race as well:** 1 of 80 missions there, 8 of 140 here. Side by side with the rule off and on it was 3 of 120 and 6 of 120, so switching the rule off does not cure it. The numbers do not settle whether the branch makes it more frequent. By reading it cannot in this case: the way is 19 m and nobody shoots, so neither build tries a direct run and both take the same path.
 - **In the fights** at 30 frames a second it met 8 men on master and 16 here, of about 3,800 cover moves a side. There a follower behind his leader tries the run first and has a little longer to wait.
 - **What it costs,** by reading: that one cover move. He stays in his squad until the next reason to take cover.
 - **Not repaired.** The check cannot tell this change of plan from an order, for the reasons [above](#1-can-the-plan-change-be-told-from-an-order).
