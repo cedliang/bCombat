@@ -87,6 +87,7 @@ _stranger setPosASL [6200, 3020, 0];
 // F6: an enemy crouches round the corner.
 private _lurker = [east, [6200, 3040, 0]] call BCT_spawnUnit;
 _lurker disableAI "ALL";
+_lurker allowDamage false;
 _all pushBack _lurker;
 sleep 0.3;
 isNil {
@@ -94,7 +95,42 @@ isNil {
 	[[(_man targetKnowledge _lurker) select 0, ([0] call _ask) select 1], [false, ""], "F6 an enemy he knows nothing of is not told to him by it"] call BCT_assertEqual;
 	_man reveal [_lurker, 4];
 	[[(_man targetKnowledge _lurker) select 0, ([0] call _ask) select 1], [true, "taken"], "F6 one he knows of takes the place"] call BCT_assertEqual;
+};
+// Now by a soldier who sees him for a while and goes. Arma lets what he knows follow the man for some seconds after that. Then the man
+// is somewhere else unseen, and only the place where he was seen counts.
+(group _mate) setCombatMode "BLUE";
+_mate disableAI "MOVE";
+_mate allowDamage false;
+private _told = {
+	params ["_place"];
+	_mate forgetTarget _lurker;
+	_lurker setPosASL _place;
+	_mate setPosASL (_place vectorAdd [2, -14, 0]);
+	_mate setDir (_mate getDir _lurker);
+	private _sight = [{ ((_mate targetKnowledge _lurker) select 2) >= 0 }, 12] call BCT_waitUntil;
+	sleep 2;
+	_mate setPosASL [1000, 1000, 5];
+	_mate setDir 180;
+	sleep 14;
+	_sight
+};
+private _out = _offer get "out";
+private _aside = _out vectorAdd [6, -4, 0];
+[[_aside] call _told, "F6 fixture, he has seen him aside"] call BCT_assertTrue;
+isNil {
+	_lurker setPosASL _out;
+	private _man = _mate;
+	private _knows = _man targetKnowledge _lurker;
+	diag_log text format ["[BCT_CORNER] at the corner unseen, at %2 s: %1", _knows, time];
+	[[_knows select 0, (_knows select 6) distance2D _aside < 1.5, ([0] call _ask) select 1], [true, true, ""], "F6 a known enemy who has come there unseen does not show in the answer"] call BCT_assertEqual;
+};
+[[_out] call _told, "F6 fixture, he has seen him at the corner"] call BCT_assertTrue;
+isNil {
 	_lurker setPosASL [6200, 3040, 0];
+	private _man = _mate;
+	private _knows = _man targetKnowledge _lurker;
+	diag_log text format ["[BCT_CORNER] gone unseen, at %2 s: %1", _knows, time];
+	[[_knows select 0, (_knows select 6) distance2D _out < 1, ([0] call _ask) select 1], [true, true, "taken"], "F6 the place he was last known at stays taken when he has gone"] call BCT_assertEqual;
 };
 
 // --- F5 ---

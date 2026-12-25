@@ -377,11 +377,14 @@ bcombat_fnc_blind_trace = {
 	private _group = group _unit;
 	private _halt = _group getVariable "bcombat_halt";
 	private _range = _unit getVariable "bcombat_degradation_cache";
+	private _players = [bcombat_player_positions, bcombat_player_positions_until];
 	private _grenade = _unit getVariable "bcombat_grenade_evade";
 	if (!isNil "_grenade") then { _grenade = +_grenade; };
 	_this call bcombat_fnc_blind_trace_write;
 	_group setVariable ["bcombat_halt", if (isNil "_halt") then { nil } else { _halt }];
 	_unit setVariable ["bcombat_degradation_cache", if (isNil "_range") then { nil } else { _range }];
+	bcombat_player_positions = _players select 0;
+	bcombat_player_positions_until = _players select 1;
 	_unit setVariable ["bcombat_grenade_evade", if (isNil "_grenade") then { nil } else { _grenade }];
 };
 bcombat_fnc_blind_trace_write = {

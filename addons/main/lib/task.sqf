@@ -537,7 +537,7 @@ bcombat_fnc_task_fire_update_peek = {
 			// Leave the native gaze and assignment alone until actual sight.
 			if ([_unit, _state, _base, _pose] call bcombat_fnc_task_fire_raise) then {
 				[_unit, _enemy] call bcombat_fnc_cover_note_look;
-				(_state get "look") set [3, time];
+				if ("look" in _state) then { (_state get "look") set [3, time]; };
 			};
 		};
 	};

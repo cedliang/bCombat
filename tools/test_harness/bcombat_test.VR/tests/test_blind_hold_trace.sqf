@@ -62,6 +62,18 @@ isNil {
 	diag_log format ["[blind trace] B5 one look %1 ms", ((diag_tickTime - _from) * 50) toFixed 3];
 	[(call _state) isEqualTo _before, "B4 a look changes nothing"] call BCT_assertTrue;
 
+	// Asked whether players are near when that has not been looked up for a while, it leaves the looking up to the next who asks.
+	private _near = [bcombat_degradation_distance, bcombat_player_positions, bcombat_player_positions_until];
+	bcombat_degradation_distance = 500;
+	bcombat_player_positions = [[1, 2, 3]];
+	bcombat_player_positions_until = time - 1;
+	_u setVariable ["bcombat_degradation_cache", nil];
+	[_u, [_u] call bcombat_fnc_cover_hold, "", _mate, createHashMap] call bcombat_fnc_blind_trace;
+	[[bcombat_player_positions, bcombat_player_positions_until < time, isNil { _u getVariable "bcombat_degradation_cache" }], [[[1, 2, 3]], true, true], "B4 a look keeps no note of where the players are"] call BCT_assertEqual;
+	bcombat_degradation_distance = _near select 0;
+	bcombat_player_positions = _near select 1;
+	bcombat_player_positions_until = _near select 2;
+
 	// As if the squad had stood until its waypoint changed.
 	private _group = group _u;
 	private _was = _group getVariable "bcombat_halt";

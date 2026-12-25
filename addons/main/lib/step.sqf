@@ -187,17 +187,29 @@ bcombat_fnc_step_plan = {
 		["dist", _dist], ["heading", ((_from getDir _mark) - _offset + 360) mod 360], ["stop", bcombat_step_stops get _pose], ["interval", _interval]
 	];
 	// Nearer than half a jump a step could only carry him past it.
-	if (_dist < (bcombat_step_min max (0.5 * _interval * _speed))) exitWith { _plan set ["why", "there"]; _plan };
+	if (_dist < (bcombat_step_min max (0.5 * _interval * _speed)) min bcombat_step_near) exitWith { _plan set ["why", "there"]; _plan };
 	if (_dist > bcombat_step_max) exitWith { _plan set ["why", "too far"]; _plan };
 	if ([_unit, _speed] call bcombat_fnc_step_capped) exitWith { _plan set ["why", "speed cap"]; _plan };
 	// He can run on by one jump.
 	private _end = _mark vectorAdd (((_mark vectorDiff _from) vectorMultiply ((0.2 * _speed + 0.05) / _dist)));
 	_end set [2, getTerrainHeightASL _end];
+	_plan set ["end", _end];
 	_plan set ["why", [_unit, _from, _end, bcombat_step_heights get _pose, 0.3, _boxes] call bcombat_fnc_step_lane];
 	_plan
 };
 
-// _options: "commands" (default ["STOP"]), "boxes" (default true), "pose" and "stopBy" as above.
+// What has come into his way since it was last looked at, "" for nothing: asked again right before a stride, which walks through a door
+// that has closed while he turned.
+bcombat_fnc_step_shut = {
+	params ["_unit", "_step", "_pos"];
+	if (time - (_step get "laneAt") < 0.05) exitWith { "" };
+	_step set ["laneAt", time];
+	private _plan = _step get "plan";
+	[_unit, _pos, _plan get "end", bcombat_step_heights get (_plan get "pose"), 0.3, _step get "boxes"] call bcombat_fnc_step_lane
+};
+
+// _options: "commands" (default ["STOP"]), "boxes" (default true), "pose" and "stopBy" as above, and "before": his expectedDestination
+// at a moment since which nobody is to have sent him anywhere (default now).
 bcombat_fnc_step_start = {
 	if (canSuspend) exitWith { [bcombat_fnc_step_start, _this] call CBA_fnc_directCall };
 	params ["_unit", "_mark", ["_facing", -1], ["_options", createHashMap]];
@@ -211,8 +223,9 @@ bcombat_fnc_step_start = {
 		["result", _plan get "why"], ["abort", ""], ["state", "turn"], ["start", time], ["from", _pos], ["pos", _pos], ["stillAt", time],
 		["until", time + bcombat_step_patience + 2 * (_plan getOrDefault ["dist", 0]) / (_plan getOrDefault ["speed", 1])],
 		["turnAt", time], ["steerAt", time], ["interval", _plan getOrDefault ["interval", 0.2]], ["jump", 0], ["jumps", 0], ["again", true],
-		["orderAt", -1], ["orders", 0], ["stopAt", -1], ["stops", 0], ["stopPos", []], ["onJump", false], ["shownAt", -1], ["before", expectedDestination _unit]
+		["orderAt", -1], ["orders", 0], ["stopAt", -1], ["stops", 0], ["stopPos", []], ["onJump", false], ["shownAt", -1], ["before", _options getOrDefault ["before", expectedDestination _unit]], ["pathed", false], ["laneAt", time]
 	];
+	if ((_step get "result") == "" && { [_unit, _step get "before"] call bcombat_fnc_step_sent }) then { _step set ["result", "sent"]; };
 	if ((_step get "result") != "") exitWith { _step };
 	_unit setVariable ["bcombat_step", _step];
 	bcombat_steps pushBack _step;
@@ -300,13 +313,15 @@ bcombat_fnc_step_ask_stop = {
 // frame does too, so no replanning is asked for.
 bcombat_fnc_step_path = {
 	params ["_unit", "_step"];
+	_step set ["pathed", true];
 	_unit setDestination [ASLToATL (_step get "mark"), "LEADER DIRECT", false];
 };
 // Arma would walk him the rest of a step that was broken off, even under his STOP. This is the destination its own doStop
-// leaves behind. Somebody else's order or destination is left as it is.
+// leaves behind. Somebody else's order or destination is left as it is. It moves nothing on his body, so it is done for a captive, an
+// unconscious man and one whom Zeus has just taken too: they would walk to the mark once they are let go.
 bcombat_fnc_step_path_end = {
 	params ["_unit", "_step"];
-	if ((_step get "orderAt") < 0 || { !([_unit, true] call bcombat_fnc_is_ai_unit) } || { !(currentCommand _unit in (_step get "commands")) } || { [_unit, _step get "before"] call bcombat_fnc_step_sent }) exitWith {};
+	if (!(_step get "pathed") || { isPlayer _unit } || { !isNull objectParent _unit } || { !(currentCommand _unit in (_step get "commands")) } || { [_unit, _step get "before"] call bcombat_fnc_step_sent }) exitWith {};
 	_unit setDestination [getPosATL _unit, "DoNotPlan", true];
 };
 // True when somebody has sent him somewhere by a moveTo since _before, his expectedDestination then. That leaves his STOP as it
@@ -378,6 +393,8 @@ bcombat_fnc_step_tick = {
 	switch (_step get "state") do {
 		case "turn": {
 			if !([_unit, _step, _plan get "heading"] call bcombat_fnc_step_turn) exitWith {};
+			private _shut = [_unit, _step, _pos] call bcombat_fnc_step_shut;
+			if (_shut != "") exitWith { [_unit, _shut] call bcombat_fnc_step_stop; };
 			[_unit, _step] call bcombat_fnc_step_ask_stride;
 			_step set ["state", "wait"];
 		};
@@ -393,6 +410,8 @@ bcombat_fnc_step_tick = {
 			};
 			if (time - (_step get "orderAt") <= 0.8) exitWith {};
 			if ((_step get "orders") >= 2) exitWith { [_unit, "no start"] call bcombat_fnc_step_stop; };
+			private _shut = [_unit, _step, _pos] call bcombat_fnc_step_shut;
+			if (_shut != "") exitWith { [_unit, _shut] call bcombat_fnc_step_stop; };
 			[_unit, _step] call bcombat_fnc_step_ask_stride;
 		};
 		case "go": {
@@ -416,8 +435,14 @@ bcombat_fnc_step_tick = {
 				// Somebody has come into what is left of the way: a stride goes through men. A little narrower than the look
 				// before the stride, so that nobody who was beside the way then stops him now.
 				if (_jumped && { [_unit, _pos, _mark] call bcombat_fnc_hop_man_in_lane }) exitWith { [_unit, "man in the way"] call bcombat_fnc_step_stop; };
-				// The same for a vehicle that has driven up or a door: one line at the middle of his body, where five were free before.
-				if (_jumped && { _left > 0.3 } && { [_pos vectorAdd [0, 0, 0.8], _mark vectorAdd [0, 0, 0.8], _unit, false] call bcombat_fnc_hop_ray_blocked }) exitWith { [_unit, "something in the way"] call bcombat_fnc_step_stop; };
+				// The same for a vehicle that has driven up or a door: three lines at the height of his middle, within the five before the stride.
+				if (_jumped && { _left > 0.3 } && {
+					private _aside = [cos _travel, -(sin _travel), 0];
+					([0, -0.15, 0.15] findIf {
+						private _by = (_aside vectorMultiply _x) vectorAdd [0, 0, 0.8];
+						[_pos vectorAdd _by, _mark vectorAdd _by, _unit, false] call bcombat_fnc_hop_ray_blocked
+					}) >= 0
+				}) exitWith { [_unit, "something in the way"] call bcombat_fnc_step_stop; };
 				// Steered right after a jump, so that Arma's drawn frames between two jumps stay smooth.
 				if (_jumped && { _left > 0.3 }) then {
 					private _diff = [(_pos getDir _mark) - (_plan get "offset"), getDir _unit] call bcombat_fnc_step_angle;
@@ -447,6 +472,7 @@ bcombat_fnc_step_tick = {
 				private _next = [_unit, _mark, _plan get "facing", _step get "commands", _step get "boxes"] call bcombat_fnc_step_plan;
 				if ((_next get "why") != "") exitWith { _step set ["refused", _next get "why"]; };
 				_step set ["plan", _next];
+				_step set ["laneAt", time];
 				_step deleteAt "restAt";
 				{ _step set _x; } forEach [["state", "turn"], ["stopAt", -1], ["stops", 0], ["orders", 0], ["orderAt", -1], ["shownAt", -1], ["jump", 0], ["onJump", false], ["turnAt", time], ["steerAt", time]];
 			};

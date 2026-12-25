@@ -113,6 +113,8 @@ isNil {
 	[call _try,"fire","a real opening admits a fire task"] call BCT_assertEqual;
 	private _plan = _u getVariable ["bcombat_fire_state",createHashMap];
 	["opening" in _plan,"admission keeps the selected posture in the fire task"] call BCT_assertTrue;
+	// As shipped nobody reads how the look went, so nothing is kept of it. The rise below must do without.
+	[["look" in _plan,"lookRecord" in _plan],[bcombat_dev_cover || { bcombat_action_record > 0 },bcombat_action_record > 0],"a look keeps times only for a reader"] call BCT_assertEqual;
 	if ("opening" in _plan) then {
 		[[_u,"bcombat_fnc_task_fire",bcombat_task_prio_initiative,[_e,1]] call bcombat_fnc_task_set,"a duplicate cannot turn a look into direct fire"] call BCT_assertFalse;
 		_u disableAI "PATH";

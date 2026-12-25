@@ -152,12 +152,15 @@ private _lane = _lanes select 2;
 private _u = _lane get "u";
 private _hidden = _lane get "given";
 private _ask = {
+	params ["_sees"];
 	private _got = [];
 	// He turns on his knees now and then, at 0.8 m/s, and nobody who moves may look out of cover.
 	private _until = time + 5;
 	waitUntil {
 		isNil {
-			if (vectorMagnitude velocity _u < 0.3 || { time > _until }) then {
+			// The place he remembers a man who fires at moves about by some decimetres, and now and then lies in the ground.
+			private _in = !_sees || { [_u, [_hidden]] call bcombat_fnc_blind_in_view_of_his };
+			if ((_in && { vectorMagnitude velocity _u < 0.3 }) || { time > _until }) then {
 				bcombat_dev_cover = true;
 				_u doTarget _hidden;
 				_got = [[createHashMap, _u, _lane get "e"] call bcombat_fnc_corner_barred, assignedTarget _u == _hidden];
@@ -167,7 +170,7 @@ private _ask = {
 	};
 	_got
 };
-_asked = [call _ask];
+_asked = [[false] call _ask];
 // The enemy he was given now stands in the open behind him, and he does not know it yet.
 private _behind = [];
 isNil {
@@ -189,7 +192,7 @@ private _seen = [{
 	false
 }, 15, 0.1] call BCT_waitUntil;
 [_seen, "fixture: he has seen the enemy he was given"] call BCT_assertTrue;
-_asked pushBack (call _ask);
+_asked pushBack ([true] call _ask);
 [_asked, [["", true], ["not permitted", true]], "E3 he may look at another while he does not see the enemy he was given, and not when he does"] call BCT_assertEqual;
 [_all select { !isNull _x }] call BCT_cleanup;
 
