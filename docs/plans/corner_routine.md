@@ -531,13 +531,28 @@ The way was looked over for men once, before the stride. A stride of his takes u
 
 **With both switches off,** by reading: every place where the branch touches a file of master's asks for a switch first, or for a record that only switched-on code makes. The two exceptions are those [named before](#with-both-switches-off).
 
-**Cut off, no result:** two sets of fights, 24 against 24, in the scenes used above. Their partial logs are not to be read.
+### In fights
 
-**What remains:**
+**Written before the runs, 26 December 2026.** Two comparisons, 24 against 24, 60 frames a second, action records on, launch order randomized. Head is `48fc9655`.
 
-1. Master `4f407737` against this branch, shipped settings, 12 fights a side.
-2. `d15ff63c` against this branch with both dev switches on, 24 a side: the funnel, and whether the routine ends more often with "MOVE lock". The adopted line keeps `MOVE` off until a man kneels after an upright run, and the routine reads a `MOVE` that is off as the mission's.
-3. The result of both in this section.
+*First: master `4f407737` against the branch, shipped settings.* The branch has to play as master. 20 pairs on broken ground, 8 pairs each in `close_free` and `close_attack`. Harm is:
+
+| Measure | Harm is |
+| --- | --- |
+| Soldiers sent to a corner, turns, soldiers with a corner record | One. The reading says there can be none |
+| Broken ground: sustained stops, ground gained, attackers and defenders alive | A difference beyond the [floor of one build against itself](../workpad/shelf_control.md) at 20 pairs: 0.020, 14 m, 0.087, 0.045. An interval that leaves out zero inside the floor is a reason to look, no more |
+| The close scenes | No shelf floor. With 8 pairs only a gross difference shows. An interval that leaves out zero in the same measure and the same direction as on broken ground |
+| Runs to cover asked for and held, seconds to the hold | A mean outside the range of single fights of master is no use as a limit. So: a paired difference in holds whose interval leaves out zero |
+| Script errors | One |
+
+*Second: `d15ff63c`, the branch before this merge, against the branch, both dev switches on.* Eight pairs in each of the three scenes. The adoption changed the run to cover, so small differences there are expected. Harm is:
+
+| Measure | Harm is |
+| --- | --- |
+| Routines that end with "MOVE lock", and ways or turns called off for it | More than before by an interval that leaves out zero, or any at all that comes within 3 s of a run that ended upright. Then it is sized: how many, and what the soldier does instead |
+| Seated a hold, turns a seat, turns with a round | A paired difference a fight whose interval leaves out zero on the side of fewer |
+| Attackers and defenders alive, sustained stops | On broken ground beyond the floor widened for 8 pairs (by √(20/8), 1.6 times): 0.14, 0.071, 0.032 |
+| Script errors | One |
 
 ## Next action
 
