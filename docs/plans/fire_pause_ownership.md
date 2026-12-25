@@ -241,7 +241,7 @@ The first sentence of the rule was wrong. The scene does give orders: its script
 
 ### Verification
 
-On the final code, with master at `7ba22b35` merged in:
+On the final code, with master at `6a31bccf` merged in:
 
 - `hemtt check` and `hemtt build --no-bin` clean, self-test passed.
 - The full suite with `--hc`: 109 of 109, no script error, `test_hc_locality` passed.
