@@ -2273,9 +2273,9 @@ bcombat_fnc_cover_launch = {
 	true
 };
 
-// A follower whose leader runs to cover too gets his first direct run instead of the walk. Off, it is a prototype under study
-// (docs/plans/leader_rule.md).
-bcombat_cover_behind_leader = false;
+// May a follower whose leader runs to cover too make his first direct run at once (docs/plans/leader_rule.md)? false: he
+// walks first. A script variable and no setting, so that a benchmark can leave it out.
+bcombat_cover_behind_leader = true;
 bcombat_fnc_cover_behind_leader_wanted = { bcombat_cover_behind_leader };
 
 // The launch of such a run: with the claim he gets the doMove the walk would begin with. From then on his plan is his own,
@@ -2478,10 +2478,8 @@ bcombat_fnc_task_move_to_cover = {
 	// _next marks a further hop of a soldier whose squad has no leader. He holds the claim and stands under the lock.
 	private _runHop = {
 		params ["_plan", "_arrive", "_kind", ["_ownMoveDest", []], ["_next", false]];
-		// A first hop still carries the formation plan. If the leader is also
-		// diverting, take the validated native leg before that plan can change.
-		// A later snap already has its own destination.
-		// Without a squad leader there is no native leg to take.
+		// A first hop still carries the formation plan, and that changes when his leader leaves for cover too. So he needs a
+		// destination of his own before it does. A later snap already has one. Without a squad leader Arma takes no order.
 		private _behind = _ownMoveDest isEqualTo [] && { !_next } && { _trigger != "halt" } && { [_unit] call bcombat_fnc_in_formation }
 			&& { !([_unit] call bcombat_fnc_is_player_led) } && {
 				private _parent = formationLeader _unit;
@@ -2490,7 +2488,7 @@ bcombat_fnc_task_move_to_cover = {
 					&& { [_parent] call bcombat_fnc_cover_moving }
 			};
 		private _walkFirst = _behind && { !(call _unled) };
-		// With a doMove of his own to the spot he keeps his plan whatever his leader does, and runs.
+		// With a doMove to the spot as he starts he keeps his plan whatever his leader does, and runs. Otherwise the walk gives it.
 		private _ownFirst = _walkFirst && { [_unit] call bcombat_fnc_cover_behind_leader_wanted };
 		if (_walkFirst && { !_ownFirst }) exitWith { ["", "leader moving to cover"] };
 		if (_behind) then { _kind = _kind + ([" past the man ahead", " behind the leader"] select _ownFirst); };
