@@ -69,8 +69,8 @@ bcombat_hop_brake_min = 0.35;
 bcombat_hop_brake_max = 0.75;
 // Longest settle of a soldier who kneels after an upright run under an engine ATTACK.
 bcombat_hop_kneel_max = 2;
-// A hop without a result this long after its handler must have ended it has lost the handler (seconds of mission time,
-// which gains at most 0.1 s a frame, so ten frames at the least).
+// A hop whose handler has not run for this long has lost it, and so has one without a result this long after the handler
+// must have ended it. Seconds of mission time, which gains at most 0.1 s a frame, so ten frames at the least.
 bcombat_hop_silent_margin = 1;
 
 // Gaits: [stance, [rifle, pistol], capsule heights]. Each set has forward, stop, speed (m/s),
@@ -1063,6 +1063,8 @@ bcombat_fnc_hop_start = {
 		["speed", _plan get "speed"],
 		["slide", _plan get "slide"],
 		["start", _now],
+		// When the handler last ran.
+		["tickAt", _now],
 		["deadline", _now + bcombat_hop_start_time + 1.5 * _dist / (_plan get "speed") + 0.5],
 		["animAt", -1],
 		["runAt", -1],
@@ -1140,18 +1142,23 @@ bcombat_fnc_hop_start = {
 	_hop
 };
 
-// True when the handler of a running hop must have ended it by now and has not: by its deadline it begins to brake at the
-// latest, and the longest settle comes after that. Read anew each time, on the clock the deadline was set by.
+// True when a running hop has lost its handler: the handler has left no stamp for a second, or it should have ended the hop
+// by now and has not. A live one cannot be a second late. CBA calls it in every frame, whatever becomes of the soldier, and
+// it stamps before anything else. A long frame adds 0.1 s to this clock at most, a pause nothing.
+// The second test is for a handler that runs and gets nowhere. By the deadline it begins to brake at the latest, and the
+// longest settle comes after that.
 bcombat_fnc_hop_silent = {
 	params ["_hop"];
 	(_hop get "result") == "" && {
-		time >= (_hop get "deadline") + ([bcombat_hop_brake_max, bcombat_hop_kneel_max] select ("kneels" in _hop)) + bcombat_hop_silent_margin
+		time - (_hop get "tickAt") > bcombat_hop_silent_margin
+			|| { time >= (_hop get "deadline") + ([bcombat_hop_brake_max, bcombat_hop_kneel_max] select ("kneels" in _hop)) + bcombat_hop_silent_margin }
 	}
 };
 
 bcombat_fnc_hop_tick = {
 	params ["_hop", "_handle"];
 
+	_hop set ["tickAt", time];
 	private _unit = _hop get "unit";
 	if ((_hop get "result") != "") exitWith { [_handle] call CBA_fnc_removePerFrameHandler; };
 	if (isNull _unit || { !local _unit }) exitWith { [_unit, _hop, "remote", false, true] call bcombat_fnc_hop_end; };
