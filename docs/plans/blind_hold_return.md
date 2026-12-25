@@ -243,7 +243,7 @@ Engine 2.22.154089, plain Arma ([probe](../research/probes/blind_hold/README.md)
 
 So with a squadmate's eyes on the enemy all the time, going back beats staying after about six seconds without a view. Another module offers an option of its own through `bcombat_blind_offers`, with the code that carries it out. No other file changes for it.
 
-**A look** goes up to 12 s while nobody shows, and at least 6 s from the first sight of him. A round close by ends it at once, as do pressure, an order, a friend in the line, or a reported place that moves more than 8 m. On sight the ordinary fire task takes over.
+**A look** goes up to 12 s while nobody shows, and at least 6 s from the first sight of him. A round close by ends it at once, as do pressure, an order, a friend in the line, or a reported place that moves more than 8 m. Once he has seen him himself the ordinary fire task takes over. Until 26 December 2026 a clear line to the enemy near the reported place was enough for that, and the six seconds ran from then ([the decision and its cost](corner_routine.md#a-look-on-a-squad-mates-report)).
 
 **The rules that refuse a rise,** each with what was decided. Counted in the first trace as holds a fight in which a rise would be open, on broken ground, VR village and Altis village:
 
@@ -259,7 +259,7 @@ So with a squadmate's eyes on the enemy all the time, going back beats staying a
 
 - A sight time alone never counts as a view, neither his own nor a squadmate's. It needs a line to the place now, or the mod's own stamp from when there was one.
 - The comparison forecasts a view of the *place*, by geometry. It does not know whether the enemy moves and does not discount for it. That is why a look lasts up to 12 s.
-- "He saw him" in the log is a clear line to the enemy near the reported place. It is not yet the engine's sight, and he fires only on that. Of 29 looks with a clear line 17 got the engine's sight within 3.2 s and 10 fired, while 8 had to wait 10 s or more or got none.
+- "Saw" in the log of a look on a report is his own sight of the enemy since 26 December 2026. In the figures here it is a clear line to the enemy near the reported place, which is not yet the engine's sight, and he fires only on that. Of 29 looks with a clear line 17 got the engine's sight within 3.2 s and 10 fired, while 8 had to wait 10 s or more or got none.
 
 ## The screens
 

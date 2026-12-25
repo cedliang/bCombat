@@ -1,6 +1,6 @@
 # Fighting from a corner: the driven step and the corner routine
 
-[Roadmap: what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · Built and through its tests, answered two outside reviews on 26 December 2026, not watched yet · Base `271fdcd8` · Work `claude/corner_routine`, since then together with the body's line on `claude/body_corner` ([the merged build](#the-merged-build), [after the body's adoption](#after-the-bodys-adoption))
+[Roadmap: what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · Built and through its tests, answered three outside reviews on 26 December 2026, not watched yet · Base `271fdcd8` · Work `claude/corner_routine`, since then together with the body's line on `claude/body_corner` ([the merged build](#the-merged-build), [after the body's adoption](#after-the-bodys-adoption))
 
 ## Decision and scope
 
@@ -643,17 +643,38 @@ Two reviews of `48fc9655`, both by reading only, 26 December 2026. Each claim wa
 
 **Checked with the repairs in:** `hemtt check` and build, the self-test, the nine `tools/test_*.py`. The suite with a Headless Client, 131 of 131. The eleven tests of this line ten times each without a client and with one, `test_hc_corner` and `test_hc_locality` ten times with one: all 10 of 10 but `test_corner_others`, 7 of 10 both times. That was the test's fault: it took for granted that the soldier had turned round and seen the man behind him, and in the failing runs he had not. The man fires now until he is seen: 30 of 30 without a client, 10 of 10 with one.
 
-**For the coordinator and the maintainer.** None of these was changed.
-
-1. *May a look that rests on a squad mate's report end in a target order?* My view: yes. Arma's own leader points his men at enemies they have not seen, the order comes only with a clear line, and it is never an order to fire. What is new is the allowance, 8 m where master's is 2 m. If that is too wide, asking for his own sight first is one line in `opening_view`; it costs the up to 20 s that Arma's sight test may take.
-2. *Should a target order that comes in the middle of a blind look end it?* My view: no. An order of the squad's leader and one of a mission look the same.
-3. *Two gaps in master's own code:* `lean_exit` plays an animation on a captive or a carried man, and `lean_guard` waits for the next maintenance after a change of machine, up to three seconds. Both are small, and neither is this branch's.
+**Three questions left with these repairs** have been answered since: whether a look on a report may end in a target order ([no, not without his own sight](#a-look-on-a-squad-mates-report)), whether a target order ends a blind look ([no](#a-target-order-during-a-blind-look)), and two gaps in master's own code: `lean_exit` on a captive is [repaired](#after-a-third-outside-review) (finding 5), and `lean_guard` still waits up to three seconds after a change of machine.
 
 ### After a third outside review
 
 A third review, of `07332b27`, 26 December 2026: 18 findings, by reading. Each was looked up or run. "Before" is a run of the reviewer's probes or of the new tests on the mod of `db28172f`, the branch without these repairs. The repairs are three commits: one to master's own lean and brake, one to the routine and the step, one for the [look on a report](#a-look-on-a-squad-mates-report).
 
-*The table of the findings follows here with the results of the runs.*
+| Finding | Verdict | Evidence, and what was done |
+| --- | --- | --- |
+| 1 A waypoint changed during a turn sends him outside his orders | True | Before: a stride back into forbidden ground, 10 of 10. The area is asked every 0.2 s in every state. Where his place behind the corner is forbidden the routine ends where he stands; where only the outer place is, he goes home and that was the last turn. `test_corner_handover` H2 |
+| 2 A short `moveTo` becomes the routine's own baseline | True | Before: seated 10 of 10, with the mission's destination as his own. The destination he arrived with is kept from the start of the hold, and any other bars him from the corner and from a step. H1. A command that the pulse uncovers ends the routine; that case is built by reading and has no test, nor has a `moveTo` under `ATTACK` |
+| 2 The old cover claim stays over a `moveTo` that was seen | True, **not changed** | Dropping the claim with nobody to give the next order would leave him in a `STOP` that nobody lifts. Every hold on master does the same |
+| 3 Where an unseen enemy really is decides whether the corner is taken | True | Before: "taken" by a known enemy who had come there unseen. He counts where he is remembered now, within 1.5 m, if that place is known to 2 m. Friends and claims as before, bodies in the way at the stride itself. `test_corner_find` F6, both ways |
+| 4 A report becomes a target order without a sight of his own | True, decided | [Below](#a-look-on-a-squad-mates-report) |
+| 4 A target order during a blind look does not end it | True, decided | It stays. [Below](#a-target-order-during-a-blind-look) |
+| 5 The lean handed over is ended by an animation on a captive | True, **master's code** | Before: `PlayerCrouch` on the captive, 10 of 10. `lean_exit` waits while he is captive, carried or remote controlled, and ends the lean afterwards. Own commit. H3, `test_lean` |
+| 6 A step forgets a destination it has given | True | Before: a soldier freed from captivity walked 1.66 to 2.05 m to the old mark, 10 of 10, and 0 m with the destination withdrawn. A step remembers that it gave one, and takes it back from a captive too. `test_step_limits` L8. A braking hop asks the same about the body as `lean_exit` (master's code, same commit) |
+| 7 The fire hold resumes over a burst of suppressive fire | True | He is not taken for hidden while the burst runs. H6 |
+| 8 An opening writes to a record that was never made | True, harmless | With both switches off and records at 0, `test_opening` gave no script error 5 of 5: engine 2.22 lets the missing value pass. The write is guarded, and the test asserts that a shipped look has neither record |
+| 9 `away` keeps the kneel | True | Before: 10 of 10. It is given back on the way into every state in which he is not at the corner. H4. A crouch that was his before the routine came stays with whoever gave it |
+| 10 Hold fire or a TARGET lock starts a new fire hold and a new way back | True | Before: his fire was held on the way home. The return is marked as his last, his weapon is let go at once, and the routine ends at home or where he fails to get there, also when the lock is gone by then. H5 |
+| 11 A hard end leaves the corner's task in the way | True | Before: routine gone, task still there. Both go in the same frame, without sending him anywhere. H3 |
+| 12 A blocked lean becomes a step that lost | True | The lean is taken out and the rest compared again, and room is asked for from where he stands. H7, with the scores of the review's example |
+| 13 The trace changes the cache of player positions | True, records at level 2 only | Put back. `test_blind_hold_trace` B4 |
+| 14 The ninth enemy is never asked | True | The one he fights and the one who last had him in view come first, the others take turns, so ten are through within a few looks. No distance limit any more: the earlier answer, that he could not reply beyond 400 m, was wrong. H9. An enemy he cannot place still does not count |
+| 15 The pulse is weaker than the rule it follows | True | Detail range and a grenade are asked before a pulse, and a seated man far from all players is let go |
+| 16 The lane has gaps before and during the stride | True in part | It is asked again right before the stride and before a second try, and in motion with three rays over the body's width. A door that shuts while he turns, and a thing that crosses at the shoulder: L7. Not done: things under 0.3 m, since a ray at the ankle refuses house slabs and kerbs he steps over, and a sweep of the lean's whole path |
+| 17 "there" and "arrived" can be farther off than 0.4 m | True for "there" | Capped at the same 0.4 m. L9. The 0.4 m itself is the known tolerance |
+| 18 Cleaning up can release the hold's own reservation | True | The routine releases the entries it made and no other. H8 |
+
+**The two verdicts marked wrong, of the second review.** *A step after a change of machine:* the third review accepts the measurement for the walk and points out that the 2.2 to 2.6 s until the lean is cleared are what had been predicted. That is so: wrong for the walk, right for the lean. *`Land_CncWall4_F`:* it asks for other offsets and angles. Its probe gave 0 clear lanes of 735 through the wall, so the verdict stands for this wall.
+
+**Three remarks besides the findings.** The outer place may be 2.9 m from the hold and 3 m count as having left it: "left position" ended 1 of 507 and 0 of 488 routines in fights, so nothing was changed. A soldier let go with nobody to follow and no earlier order gets no order to return; master has the same. The judge costs 65 to 75 µs a call, once a frame for a seated man, so about 0.4% of a 60th of a second each.
 
 ### A look on a squad mate's report
 
@@ -674,6 +695,12 @@ A third review, of `07332b27`, 26 December 2026: 18 findings, by reading. Each w
 *The shipped mod:* master `509d3c17` against the branch with its repairs, shipped settings, **no action records on either side**. The third review found that both earlier comparisons had them on and so never ran the mod as it ships. 20 pairs on broken ground, 10 each in `close_free` and `close_attack`. Harm is a script error, or a difference beyond the floor of one build against itself: broken ground sustained stops 0.020, ground gained 14 m, attackers alive 0.087, defenders alive 0.045; the close scenes stops 0.049 and 0.041, ground 7.5 and 9.5 m, focal side alive 0.16 and 0.15. Runs to cover are not counted here, since the records count them.
 
 
+
+### A target order during a blind look
+
+**Decided by the maintainer, 26 December 2026: it stays as it is.** A target given to him while he looks over his cover on a report does not end the look, as long as he cannot see that target. He turns to it when he has it in view by his own knowledge. The reason: a target handed out by the squad's leader, which happens all the time, and one given by a mission look the same to a script, and the look lasts 12 s at most.
+
+The third review argues for a narrower exception: keep the assignments that stood when he chose the look, and end the look on any later one. If this is ever looked at again, that is the thing to try. It would also end looks on every new target of the leader's.
 
 ## Next action
 
