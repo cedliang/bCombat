@@ -5,7 +5,6 @@ if (!isServer) exitWith {};
 
 // Capture PreInit readiness immediately on frame 0 before any sleep/wait.
 BCT_bootInitDoneImmediate = !isNil "bcombat_init_done" && { bcombat_init_done };
-BCT_bootSuppressionDuration = missionNamespace getVariable ["BCT_initPostSuppressionDuration", []];
 
 call compile preprocessFileLineNumbers "tests\helpers.sqf";
 
@@ -36,6 +35,7 @@ private _tests = [
 	["test_smoke_decision", "tests\test_smoke_decision.sqf"],
 	["test_smoke_release", "tests\test_smoke_release.sqf"],
 	["test_throwables", "tests\test_throwables.sqf"],
+	["test_throw_over_wall", "tests\test_throw_over_wall.sqf"],
 	["test_evidence", "tests\test_evidence.sqf"],
 	["test_contact_loss", "tests\test_contact_loss.sqf"],
 	["test_chase_orders", "tests\test_chase_orders.sqf"],

@@ -179,6 +179,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_smoke_decision": 6.0,
     "test_smoke_release": 9.0,
     "test_throwables": 14.0,
+    "test_throw_over_wall": 14.0,
     "test_c3_direct_hop": 40.0,
     "test_c3_hop_guards": 30.0,
     "test_framework_guards": 45.0,

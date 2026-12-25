@@ -138,7 +138,10 @@ private _other = [];
 } forEach _ours;
 
 // 5. Mission-placed entity InitPost (runs BEFORE PostInit) must already see PreInit + CBA Settings.
-[BCT_bootSuppressionDuration, [0.2, 0.2], "mission force override should reach the scalar and backing array by InitPost"] call BCT_assertEqual;
+// The probe in description.ext takes the value inside the first mission soldier's InitPost. About one mission in forty
+// starts this script before that handler has run, so wait for the reading; the reading itself is not repeated.
+[{ !isNil "BCT_initPostSuppressionDuration" }, 10, 0.05] call BCT_waitUntil;
+[missionNamespace getVariable ["BCT_initPostSuppressionDuration", []], [0.2, 0.2], "mission force override should reach the scalar and backing array by InitPost"] call BCT_assertEqual;
 if (!isNil "HC1" && { !isNull HC1 }) then {
 	private _hcSnap = HC1 getVariable "BCT_initPostSnapshot";
 	[!isNil "_hcSnap", "mission-placed HC1 should record BCT_initPostSnapshot during InitPost"] call BCT_assertTrue;

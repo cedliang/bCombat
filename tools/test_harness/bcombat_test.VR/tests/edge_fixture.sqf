@@ -168,11 +168,27 @@ if (_hc > 0) then {
 
 	// Transfer while the commanded walk is physically under way.
 	private _start = (_lanes select 0) select 6;
-	private _walking = [{
-		_u distance2D _start >= 0.15
-			&& { [_u] call bcombat_fnc_task_get_name == "bcombat_fnc_task_peek" }
-			&& { [_u] call bcombat_fnc_cover_owns_stop }
-	},3,0.02] call BCT_waitUntil;
+	// About one time in fifty Arma takes the order and does not set off before the mod gives the walk up at 4 s. Without a stride
+	// there is nothing to transfer, so let that walk end and have him decide again.
+	private _walking = false;
+	for "_try" from 1 to 3 do {
+		if (_try > 1) then {
+			diag_log format ["[edge stride] walk %1 did not start: task=%2 speed=%3 owner=%4",_try - 1,[_u] call bcombat_fnc_task_get_name,speed _u,[_u] call BCT_ownerEntries];
+			[{ !([_u] call bcombat_fnc_has_task) },5] call BCT_waitUntil;
+			private _again = "";
+			isNil {
+				[_u] call _quiet;
+				_again = [_u,_e,true] call bcombat_fnc_initiative_try;
+			};
+			[_again,"shift","the walk that did not start is decided again"] call BCT_assertEqual;
+		};
+		_walking = [{
+			_u distance2D _start >= 0.15
+				&& { [_u] call bcombat_fnc_task_get_name == "bcombat_fnc_task_peek" }
+				&& { [_u] call bcombat_fnc_cover_owns_stop }
+		},3,0.02] call BCT_waitUntil;
+		if (_walking) exitWith {};
+	};
 	[_walking,"observed a real stride before transfer"] call BCT_assertTrue;
 	diag_log format ["[edge stride] %1",[_u distance2D _start,animationState _u,currentCommand _u,expectedDestination _u]];
 	if (!_walking) then {
