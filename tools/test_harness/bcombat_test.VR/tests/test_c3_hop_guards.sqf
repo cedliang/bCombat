@@ -11,6 +11,7 @@
 //   G8: A standalone hop over an active doMove settles before restoring MOVE/PATH and never teleports onto the stale spline.
 //   G9: An engine ATTACK under COMBAT/RED neither aborts a cover hop nor teleports when MOVE/PATH return on arrival.
 //       He runs it upright and kneels at the spot, and gets MOVE back only on his knee.
+//       What a run that began with a doMove of its own takes for an order: not an ATTACK, and not a plan still being made.
 //   G10: Stall detection requires closing toward the leg target (progDist), not sideways drift at constant distance.
 //   G11: An outgoing sprint cannot pull the body back on a zero-time tick during the blend.
 
@@ -494,6 +495,21 @@ for "_try" from 0 to 2 do {
 private _g9StartCmd = currentCommand _sub9;
 [_g9GotAttack, format ["G9 squad leader should assign ATTACK before cover hop (cmd=%1)", _g9StartCmd]] call BCT_assertTrue;
 private _g9Dest = (getPosATL _sub9) vectorAdd [8, 0, 0];
+// The same for a run that began with a doMove of its own (behind a leader who runs to cover).
+private _g9Ordered = createHashMapFromArray [["ordered", [_g9Dest, true]], ["start", time - 1], ["startFrame", diag_frameNo - 30]];
+private _g9Asked = [];
+isNil { _g9Asked = [currentCommand _sub9, [_sub9, _g9Ordered] call bcombat_fnc_hop_order_replaced]; };
+[(_g9Asked select 0) in bcombat_engine_attack_commands, format ["G9 he is under ATTACK when the run is asked (%1)", _g9Asked]] call BCT_assertTrue;
+[_g9Asked select 1, "G9 an ATTACK is no order against a run with its own move"] call BCT_assertFalse;
+// Such a run whose plan does not show. While it has not shown yet it may still be coming, at a low frame rate for longer than
+// half a second. Seen once and gone, somebody took it away. The soldier here has neither command nor plan.
+isNil {
+	_g9Asked = [currentCommand _u10] + ([[false, 1, 5], [false, 0.1, 30], [false, 1, 30], [true, 0.1, 5]] apply {
+		_x params ["_seen", "_age", "_frames"];
+		[_u10, createHashMapFromArray [["ordered", [_g9Dest, _seen]], ["start", time - _age], ["startFrame", diag_frameNo - _frames]]] call bcombat_fnc_hop_order_replaced
+	});
+};
+[_g9Asked, ["", false, false, true, true], "G9 a plan that does not show: 1 s and 5 frames, 0.1 s and 30, 1 s and 30, seen before"] call BCT_assertEqual;
 _sub9 setVariable ["bcombat_owner_log", []];
 _sub9 setVariable ["bcombat_move_to_cover_checktime", time + 60];
 BCT_g9MaxStep = 0;

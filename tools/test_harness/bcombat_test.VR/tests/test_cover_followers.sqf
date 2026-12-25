@@ -4,13 +4,19 @@ call compile preprocessFileLineNumbers "tests\cover_launch_helpers.sqf";
 call compile preprocessFileLineNumbers "tests\cover_waypoint_helpers.sqf";
 call compile preprocessFileLineNumbers "bench\launch_observe.sqf";
 private _saved = [bcombat_degradation_distance, bcombat_debug_enable, bcombat_allow_halt_cover];
+// Once with bcombat_cover_behind_leader off, when a follower walks first if his leader goes too, and once with it on, when he
+// runs at once. Everything else has to hold for both.
+private _behindSaved = bcombat_cover_behind_leader;
+{
+private _runs = _x;
+bcombat_cover_behind_leader = _runs;
 bcombat_degradation_distance = -1;
 bcombat_debug_enable = true;
 bcombat_allow_halt_cover = false;
 private _cases = [];
 private _people = [];
 {
-	private _base = [1000 + _forEachIndex * 350, 4390, 0];
+	private _base = [1000 + _forEachIndex * 350, 4390 + ([0, 1200] select _runs), 0];
 	private _north = _base vectorAdd [0,300,0];
 	private _u = [west, _base] call BCT_spawnUnit;
 	private _p = (group _u) createUnit ["B_Soldier_F",_base vectorAdd [5,-5,0],[],0,"NONE"];
@@ -88,7 +94,7 @@ call BCB_launchRestore;
 				[count _other,1,"brief follower also started"] call BCT_assertEqual;
 				[(_p getVariable ["BCT_probe",["no probe"]]) select 0,"","follower had a viable direct hop"] call BCT_assertEqual;
 				if (_other isNotEqualTo []) then {
-					[_other select 0 select 0,"doMove","native follower leg during concurrent departure"] call BCT_assertEqual;
+					[_other select 0 select 0,["doMove","hop"] select _runs,"follower's first leg during concurrent departure"] call BCT_assertEqual;
 					[(_other select 0 select 1) <= _at, "pending follower goes first"] call BCT_assertTrue;
 				};
 				[_issued select 0 select 5,"departed partner still gives a shared return"] call BCT_assertTrue;
@@ -134,6 +140,8 @@ if (_west isNotEqualTo []) then {
 };
 { [_x] call bcombat_fnc_task_clear; } forEach _people;
 [_people] call BCT_cleanup;
+} forEach [false, true];
+bcombat_cover_behind_leader = _behindSaved;
 bcombat_degradation_distance = _saved select 0;
 bcombat_debug_enable = _saved select 1;
 bcombat_allow_halt_cover = _saved select 2;

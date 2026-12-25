@@ -656,6 +656,18 @@ bcombat_fnc_hop_order_replaced = {
 
 	if ([_unit] call bcombat_fnc_is_command_busy) exitWith { true };
 	private _cmd = currentCommand _unit;
+	// A run that began with a doMove to the spot. The plan of that move stands until somebody gives him another order.
+	// It shows after two frames as a rule and up to twenty among houses, so half a second alone says nothing at a low frame rate.
+	if ("ordered" in _hop) exitWith {
+		private _ordered = _hop get "ordered";
+		_ordered params ["_spot", "_seen"];
+		if (_cmd == "STOP") exitWith { true };
+		if (_cmd in bcombat_engine_attack_commands) exitWith { false };
+		(expectedDestination _unit) params [["_pos", []], ["_mode", ""]];
+		private _planned = _mode == "LEADER PLANNED" && { count _pos >= 2 };
+		if (_planned && { _cmd == "MOVE" } && { _pos distance2D _spot <= 2 }) exitWith { _ordered set [1, true]; false };
+		_seen || { _planned && { _cmd == "MOVE" } } || { time - (_hop get "start") > 0.5 && { diag_frameNo - (_hop get "startFrame") > 20 } }
+	};
 	private _preCmd = _hop get "preCmd";
 	if (_cmd == "STOP" && { _preCmd != "STOP" }) exitWith { true };
 	// The cover's own move is gone well before its end: doFollow, or whoever else took it away. With MOVE off the

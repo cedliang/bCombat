@@ -26,6 +26,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 
 - [Maintenance decisions](maintenance_decisions/README.md), [cover movement under fire](cover_freeze/README.md) and [reachable cover](reachable_cover/README.md)
 - [Cover return](cover_return/README.md), [reactive cover and edited orders](cover_policy/README.md) and [participation from cover](cover_participation/README.md)
+- [Direct runs of a follower whose leader runs to cover](leader_rule/README.md): the change of plan against real orders, pair trials and an ambush
 - [Movement authority](movement_authority/README.md), its [owner-side player and Zeus recorder](movement_authority/manual.md) and [uninterrupted ATTACK travel](attack_launch/README.md)
 - [Animation queues](animation_queue/README.md), [formation paths](formation_path/README.md) and [cover path handover](cover_path_handover/README.md)
 - [Movement execution under fire](movement_execution/README.md)

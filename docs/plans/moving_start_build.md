@@ -9,7 +9,7 @@
 - **Ambushes: the gain is there.** The soldiers it is for are 2 m nearer 0.9 s sooner at 60 frames and 1.2 s at 30, and 60% of them hold their cover against 49%. 62% of the takeovers arrive, where 80% was asked. The shipped hop from rest arrives in 58% in the same fights, so the criterion was [replaced](#the-arrival-criterion-replaced).
 - **24 against 24: the loss seen in the first two panels does not come back at that size, and most of it was luck in their control.** Forty more missions a side show attackers alive −0.02 [−0.10, +0.06] and ground −7 m [−16, +2] against their own control. A small loss is not excluded. One thing holds over all 90 missions with the switch: 1.6 more *defenders* live. Both sides have the switch, and the wounded hop serves the defender twice as often. [What was found](#why-the-two-panels-came-out-worse).
 - **The wounded hop does in fights what it is for.** A wounded man with sound legs holds his cover in 64% instead of 50% of his first requests and is 2 m nearer half a second sooner, and is not hit more.
-- **Where the gain is lost in the ambush:** a third of the soldiers it could take over have a formation leader who is running to cover himself, and the shipped rule gives those no first hop of any kind. [Why it does](#why-a-man-whose-leader-runs-to-cover-gets-no-first-hop).
+- **Where the gain is lost in the ambush:** a third of the soldiers it could take over have a formation leader who is running to cover himself, and the rule of that time gave those no first hop of any kind. [Why it did](#why-a-man-whose-leader-runs-to-cover-gets-no-first-hop). *Since [loosened](leader_rule.md#adopted-26-december).*
 - [What was built](#as-built), [what differs from the plan](#deviations-from-the-plan), [results](#results), [the coordinator's answers](#the-coordinators-answers-and-what-followed), [decisions needed](#decisions-needed). The sections before *As built* are the plan as it was written before the build, with the answers to its open points.
 
 ## Decision and scope
@@ -485,6 +485,8 @@ The limit stays at 90° until the fights are understood, one variable at a time.
 
 ### Why a man whose leader runs to cover gets no first hop
 
+*The rule was [loosened on 26 December](leader_rule.md#adopted-26-december). What follows is how it stood before.*
+
 **The rule** stands in `_runHop` of `bcombat_fnc_task_move_to_cover`. It holds for a first hop only, for a formation follower in an AI-led squad whose leader is on this machine and himself on a run to cover. Such a man gets the walk at once. It came with `912483d4` on 17 December, as part **H** of the [cover policy](cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) the maintainer played and chose for v1.27.
 
 - **The mechanism.** A hop gives no order of its own. Until the walk behind it the man still stands under his formation plan. When his leader leaves for cover, Arma turns that plan into another one in the same moment ([seen](perceived_evidence/movement.md)), and bCombat's guard against a newer order cannot tell this from a word of the mission. His run is then given up. With the walk first he has a destination of his own before the leader's plan changes under him.
@@ -493,7 +495,7 @@ The limit stays at 90° until the fights are understood, one variable at a time.
 
 **What it refuses.** In 200 missions of 24 against 24, 1.75 first orders a fight, 2% of all. Those men are 2 m nearer after 2.35 s where a hop takes 1.8 s, and 93% of them hold. Only one in twelve was moving, so it costs the takeover 0.14 men a fight there. **In the ambush it is a third:** 114 of the 359 candidates, since a squad of six is shot at together and its leader runs too.
 
-**If it is ever loosened:** a hop that began under the rule's case would have to outlive the change of the formation plan, which `bcombat_fnc_hop_order_replaced` would have to recognise. The pair trials of the cover policy study are the test for it. *Not tried. The maintainer's choice.*
+**If it is ever loosened:** a hop that began under the rule's case would have to outlive the change of the formation plan, which `bcombat_fnc_hop_order_replaced` would have to recognise. The pair trials of the cover policy study are the test for it. *Since tried:* the change cannot be told safely from an order, but a run that begins with a `doMove` of its own keeps its plan. The [investigation](leader_rule.md) led to that, and it is now on by default.
 
 ### The takeover during a change of gait
 
@@ -516,7 +518,7 @@ Arma sets a soldier back by about 2 m along his old way, 0.7 to 1.2 s after a ho
 
 None before the next step. For the maintainer, in their own time:
 
-1. **Loosen the leader rule?** The figures are [above](#why-a-man-whose-leader-runs-to-cover-gets-no-first-hop). Recommended: not now. It matters in small squads, and it needs a hop that outlives a change of the formation plan.
+1. **Loosen the leader rule?** The figures are [above](#why-a-man-whose-leader-runs-to-cover-gets-no-first-hop). Recommended: not now. It matters in small squads, and it needs a hop that outlives a change of the formation plan. *Loosened since, 26 December: [record](leader_rule.md#adopted-26-december).*
 2. **75° for upright men?** The lanes would carry it. Recommended: after the upright first hop, as a run of its own.
 
 ## Handoff
