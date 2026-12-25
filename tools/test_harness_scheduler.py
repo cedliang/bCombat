@@ -425,6 +425,28 @@ class Queue(Simulated):
         again = [entry("s", 1, asked=50), entry("large", 40)]
         self.assertEqual(sched.Admission.in_order(again, [])[0]["name"], "large40", "a long run's next mission waits anew")
 
+    def test_a_fresh_shard_waits_behind_a_pair_in_its_session(self):
+        root = self.root
+        for cpus in (8, 32):
+            with self.subTest(cpus=cpus):
+                self.root = root / str(cpus)
+                self.host = Host(cpus=cpus, total=2 * cpus, used=4)
+                batch = self.gate("shared")
+                sched.write_json(batch.records / "limits.json", {"servers": 2})
+                _, (up,) = self.ask(batch, [1])
+                self.host.step(1)
+                pair, got = self.ask(self.gate("shared"), [2])
+                self.assertEqual((got, pair.why), (None, "servers"))
+                self.host.step(1)
+                more, got = self.ask(batch, [1])
+                self.assertEqual((got, more.why), (None, "line"))
+                batch.release(up)
+                both, = pair.look()
+                self.assertIsNone(more.look())
+                pair.gate.release(both)
+                last, = more.look()
+                batch.release(last)
+
     def test_one_sessions_many_runs_do_not_stand_ahead_of_others(self):
         self.host = Host(cpus=8, total=16, used=4, other_cores=0.5)
         crowd = [Run(self.host, self.root, "crowd", [(1, 0.3, 100)] * 3) for _ in range(6)]
