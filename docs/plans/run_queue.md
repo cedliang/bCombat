@@ -2,6 +2,8 @@
 
 Tooling · 24 December 2026 · Base `992cbd17` · Work `claude/run_queue` · Status: **merged in `8c218f96`; dev2 switched over on 24 December**
 
+Second step: [background runs and room by kind](#second-step-background-runs-and-room-by-kind) · 25 December 2026 · Base `76455a41` · Work `claude/queue_classes` · Status: **built, awaits review**. Where the two differ, the second step is what the code does.
+
 ## Decision and scope
 
 Two layers stand between a command and an Arma server on dev2. An untracked shell script gives runs a lane by a class someone chose (`small`, `big`, `heavy`, `solo`). The harness's own scheduler then admits servers one by one. The script was meant for one night and has become infrastructure. Its widths were set by hand for one machine, twice.
@@ -170,6 +172,122 @@ Two probes (`cover_under_attack`, `first_contact/arms`) set their ceiling by rep
 | The switch-over with a copy of the script in a scratch folder | A waiter of the old script ran to its end after the swap, a new call went through the queue, exit codes arrived |
 
 **What dev2 uses today**, to compare with later: the coordinator's log of 23 December has 25% of the CPUs busy on average from 17:08 to 21:21, after the memory upgrade, and less than 30% busy for two thirds of that time.
+
+## Second step: background runs and room by kind
+
+### What was asked, and what the log says
+
+Two additions: a class of run that can wait, and admission by what each kind of run costs, in memory and in CPU, in place of one count of processes. Memory should count compressed swap honestly.
+
+Measured on the same host from the queue's log of seven hours (24 December 18:57 to 25 December 02:06) and 23,543 records of the test history.
+
+- **What held cheap runs back was the line and the CPU booking, not memory.** Waits were about 4 h behind others, 90 min for CPUs and 9 min for memory. The machine was over 70% busy for 3% of that time and never over 85%.
+- **A booting server was counted twice.** Its whole expected cost was booked until ten seconds after it was up, although the average already showed most of it. With missions of 20 to 60 s most servers are booting or just up.
+- **One dear kind set the memory of all.** The cost was the largest of the last 20 servers of a world. One probe of 1.80 GiB raised everyone's.
+- **Kinds differ in CPUs and hardly in memory.**
+
+| Kind | CPUs on average, once up | GiB for each process |
+| --- | --- | --- |
+| Suite shard | 0.11 | 1.0 to 1.1 |
+| Steady travel | 0.15 | 1.0 to 1.1 |
+| Moving start | 0.24 | 1.0 to 1.1 |
+| Fight in the VR world, 24 against 24 | 0.63, peak 1.08 | 1.0 to 1.1 |
+| Fight on Altis | 1.01 | 1.9 |
+| Any boot, about 12 s | 0.93 | |
+
+- **Swap here is memory.** It is compressed and stays in RAM (zram). 14.9 GiB of pages took about 4 GiB. In busy hours up to 15 GiB of running servers' pages were there, and `MemAvailable` calls that room free although the servers will want it back. In several hours of 23 December swap was full while 12 to 16 GiB were called available.
+
+**The slow servers were not suite shards.** The usage command said that 33 of 942 servers missed their frame rate, and this was read as starved suite shards. All 33 were `bench_teamfight_altis` at 60 frames a second, of 42 that ran. They reach 93 to 95% of their rate on a machine 34% busy and 82 to 91% at 55 to 62%: that scene is nearly too much for one server. Of 12,127 suite records two were under 90% of their rate. The command now names the kinds.
+
+**Neither swap nor pressure is shown to fail tests**, once a test is compared with itself at the same revision and the same place in its shard. Odds of failing with over 200 MB swapped against under 10: 1.37 (z 1.2). With CPU pressure over 20% against under 10: 1.23 (z 0.8). Without matching the place in the shard they looked like 2.59 and 1.41, because later tests of a shard fail more and swap more. The figure of what swap owes is therefore bookkeeping that keeps the machine safe, not the cure of a known fault.
+
+### Design
+
+**Background runs.** `arma_queue.py run --background -- COMMAND`, or `BCOMBAT_ARMA_BACKGROUND=1`.
+
+| Rule | Why |
+| --- | --- |
+| It stands behind every ordinary request, whenever it came. Among background runs sessions take turns as usual | Room goes to it only when nobody else waits. A server that is up is never stopped, so it yields at the next admission |
+| Beside other servers it also leaves room for one more process for every 16 CPUs, at least one | An ordinary command then finds a place at once. Without it the shelf fills the last place each time and every newcomer waits for a server to end |
+| What it holds does not count against its session's ordinary turn | A session is not set back for having used idle hours |
+| It takes no placeholder, and its request has a file of its own (`later-*`) | Checkouts from before the class read `wait-*` as an ordinary request and would wait behind it while it waits for them |
+| `--quiet`, `--alone` and twice the speed are refused with it | They hold others back |
+| `run --background` is refused in a checkout whose harness does not know the class | Its servers would start as an ordinary run's and take the room of those it was meant to let pass. A warning is not enough: such a run is started when nobody watches. Refusing costs nothing, since nothing has started, and the message names the ways on: merge master, or `--servers N`, whose place is waited for in the background |
+
+Two limits of the class:
+
+- **A background run can wait without bound.** Nothing ages it forward: as long as an ordinary run waits for room, or too little is left over for the next one, it stands still. On a machine that is full for a day it does not start that day. Whoever needs the result by a certain time starts it as an ordinary run.
+- **An ordinary run can wait for one background mission to end.** The spare room is one process for every 16 CPUs. A run that needs more at once, a server with its client on a small machine or a second newcomer, waits until a background server ends, since none is stopped. That is one mission, minutes as a rule and as long as the longest one that runs in the background.
+
+**Room by kind.** The limit of two and a half processes for each CPU is gone from admission. A number set by hand still holds. Memory and CPUs decide:
+
+- Memory for each process is the largest of the last 20 of the same kind and world, and of the world until three of that kind have run.
+- A boot is booked at its whole cost when it starts and less each second as the ten-second average comes to show it. Until the host has measured its boots, the default is booked in full.
+- What a server takes in its mission beyond a boot stays booked until it has run for as long as the average is.
+- Every server that is up counts at least at the mean of its kind, so that a calm moment before the squads meet does not let a second wave in.
+- The store keeps the last 20 of every kind, 300 in all, so that a day of suites does not forget the fights.
+
+**Swap.** Pages of running Arma servers in swap, less the share that compressed swap already keeps in memory, are taken off the available memory. The share comes from the kernel's figures for zram and zswap, and is zero for swap on a disk. A server's own cost counts its swapped pages too. The reading looks at every process and is shared for five seconds.
+
+A server is known by the program it was started as, not by its `comm`. The 2.22 server renames itself: `comm` was `rvMain` on all 21 processes looked at, clients included. The first version matched `comm` against `arma3server_x64`, so it always found nothing, and its test passed because it wrote the expected name itself. The review found it. The test now shows the processes as a real host does, with the docker and bash above a server among them.
+
+The status has a line with the room by kind: how many would start at once, how many the machine would hold side by side, and whether memory or CPUs end it.
+
+**Unchanged: 70% of the CPUs, 15% pressure and the reserve.** They set what every session's runs cost and are for the maintainer to change. The matched figures above say that the 15% rests on little.
+
+### Alternatives turned down
+
+- **Stopping a background server when someone waits.** A killed mission is lost work, and a pair of a comparison would lose its other half. Missions end within minutes.
+- **A share of the machine for background runs.** It would stand empty or be too small. "What nobody waits for" needs no number.
+- **A limit for each kind.** Limits would have to be set by hand for one machine. The cost of a kind is measured.
+- **Counting all swap as used memory.** Pages of idle programs that nobody touches would close a machine that has room.
+
+### Results
+
+**Simulated hosts**, both schedulers under the same mixes. Pressure follows the curve measured on this host.
+
+| CPUs / GiB | Short cheap missions, before and after |
+| --- | --- |
+| 4 / 8 | 493 and 416 s |
+| 8 / 16 | 512 and 406 s |
+| 8 / 64 | 512 and 375 s |
+| 32 / 62 | 471 and 356 s |
+| 64 / 256 | 457 and 411 s |
+
+Fights on 32 / 62 took 1,257 and 1,200 s. Time above 20% pressure hardly moves (12.8 and 13.6% for a mix on 32 / 62), and the reserve was never touched.
+
+**A shelf of fights beside six sessions that come with short probes.** Wait of a probe, mean and longest:
+
+| CPUs / GiB | No shelf | Shelf in the background | The same shelf as an ordinary run | Shelf servers up when alone, background and ordinary |
+| --- | --- | --- | --- | --- |
+| 4 / 16 | 1 and 1 s | 4 and 21 s | 81 and 181 s | 1 and 1 |
+| 8 / 32 | 0 and 1 s | 6 and 13 s | 27 and 84 s | 4 and 6 |
+| 32 / 62 | 0 and 1 s | 4 and 33 s | 7 and 82 s | 27 and 27 |
+| 64 / 256 | 0 and 1 s | 2 and 44 s | 6 and 113 s | 55 and 56 |
+
+**On the real queue**, among the night's fights of three other sessions, 24 to 33 processes up (seven servers, 0.12 process hours):
+
+| Run | Result |
+| --- | --- |
+| Two tests in the background | Passed. The run waited 313 s, all of it behind others, while ordinary servers of its own session and of others started past it. Then both servers started within 0.1 s |
+| One ordinary test asked for two seconds after it | Started after 2.5 s |
+| Four ordinary tests, one with a Headless Client | Passed, no script error. Three servers started within 2 s, the fourth after 12 s for CPUs. No server missed its rate |
+
+The full suite was not run: nothing under `addons/` or in the test mission changed.
+
+These runs were admitted without the figure for swap, which read 0 until the match was repaired (see [the design](#design)). The simulated hosts were given theirs and are not affected. After the repair, on the same host with zram and 20 servers up, the queue counted 0.57 GiB of their pages in swap, as did a separate sum over `/proc` by `comm`. It booked 0.43 GiB as owed, a quarter being in memory already, and the status showed it. With 17 servers a moment earlier it was 1.08 and 0.78 GiB.
+
+### Mixed versions
+
+Tickets keep their format. An older checkout with a queue does not see waiting background runs and passes them, which is what should happen. It keeps its own rules: the count of processes, the largest memory of the world and the full booking of a boot. A new checkout can therefore start beside servers an older one waits behind. Costs are stored in the same file with two more fields, which older checkouts ignore, but they cut the store to their own length when they write.
+
+### Open
+
+- **How much more the host carries** shows in `usage` once most sessions have this commit.
+- **Zswap and disk swap** were tried on made-up kernel files only.
+- **What the swap figure costs in width** on a busy night has not been measured. It holds servers back only when memory is what ends the room.
+- **`BCOMBAT_ARMA_BACKGROUND=1` set for a harness from before the class** is still ignored without a word when the harness is called directly. Only `arma_queue.py run` can refuse.
+- **An Altis fight at 60 frames** is a matter for whoever plans that comparison: fewer soldiers, or 30 frames.
 
 ## What remains
 

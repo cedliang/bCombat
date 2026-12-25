@@ -2635,6 +2635,8 @@ def cmd_ab(args: argparse.Namespace) -> int:
         frame = frame_settings(args)
         forced = parse_forced_settings(getattr(args, "force_setting", None))
         setups = side_setups(args, forced)
+        if args.clock and args.clock["time_scale"] == 2 and os.environ.get("BCOMBAT_ARMA_BACKGROUND") == "1":
+            raise RuntimeError("A run at twice the speed holds the others back, so it cannot be a background run")
         checkout = ab_checkout()
         src_mission_digest = artifacts.tree_digest(MISSION_SRC_DIR)
         src_config_digest = artifacts.file_digest(SERVER_CFG_PATH)
@@ -3252,6 +3254,8 @@ def _run_parser_unit_tests() -> None:
         (Path(tmp) / "memory.current").write_text("1000\n")
         (Path(tmp) / "memory.stat").write_text("anon 700\nfile 300\npgmajfault 2\n")
         assert conditions.container_snapshot(Path(tmp))["held_bytes"] == 700, "cached files are given back"
+        (Path(tmp) / "memory.swap.current").write_text("250\n")
+        assert conditions.container_snapshot(Path(tmp))["held_bytes"] == 950, "pages in swap are still the server's"
     meter = conditions.Meter()
     for second, cpu, held in ((0, 0, 5), (5, 8e6, 9), (10, 10e6, 7)):
         meter.add({"mono": second, "usage_usec": cpu, "held_bytes": held})
