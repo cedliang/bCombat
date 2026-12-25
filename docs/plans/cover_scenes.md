@@ -215,7 +215,22 @@ The run with the direct run off and that of 20 pairs stood on slightly other gro
 
 ### What others should know
 
-- **The village of `bench_teamfight` has eight houses of twelve that can hardly be entered or left.** The covers the mod finds in them cost a run that does not arrive. It is the same for both sides of a comparison, and the layout is not changed here, because the control on the shelf rests on it. Whether to change it is the coordinator's.
+- **The village of `bench_teamfight` had eight houses of twelve that could hardly be entered or left.** *Repaired on `claude/village_houses`:* they stood exactly on level ground, where Arma finds no way through their doors ([figures](../research/probes/real_ground/README.md#houses-on-level-ground)). They now stand 10 cm higher.
+  - **The village's fights hardly change.** The build of the shelf (`f21eb230`) against itself on the repaired village, twenty mirrored pairs at 60 frames (`ab1-7002461d5112`) and at 30 (`ab1-2b4bc63758f8`), all kept, set beside the shelf's forty missions each:
+
+    | | 60, shelf | 60, repaired | difference | 30, shelf | 30, repaired | difference |
+    | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+    | Sustained stops | 0.398 | 0.396 | −0.001 ±0.013 | 0.376 | 0.359 | −0.017 ±0.014 |
+    | Short moves | 0.35 | 0.39 | +0.04 ±0.03 | 0.35 | 0.34 | −0.01 ±0.03 |
+    | Stride, m | 17.2 | 15.4 | −1.8 ±1.9 | 16.1 | 16.7 | +0.5 ±1.6 |
+    | Ground gained, m | 42.0 | 34.3 | −7.7 ±7.7 | 39.3 | 40.9 | +1.6 ±8.4 |
+    | Lagging | 0.16 | 0.17 | +0.01 ±0.03 | 0.18 | 0.18 | 0.00 ±0.03 |
+    | Attackers alive | 0.58 | 0.53 | −0.06 ±0.10 | 0.55 | 0.58 | +0.03 ±0.10 |
+    | Defenders alive | 0.20 | 0.27 | +0.07 ±0.09 | 0.25 | 0.21 | −0.04 ±0.09 |
+
+  - Of 45 measures at each rate no behaviour moved the same way at both beyond its interval. The two sets were run hours apart, not side by side.
+  - **Hardly anybody goes into these houses.** Attackers spent under 0.2% of their living time within the footprint of the eight, defenders 5 to 6%, before and after. So the shelf's village figures did not rest on the fault, and the scene still asks little about houses.
+  - The floors of the repaired scene, half-widths over twenty pairs at 60 and 30: sustained stops 0.015 and 0.02, stride 2.2 and 2.1 m, ground gained 9.5 and 11 m, lagging 0.035 and 0.04.
 - **The digest of the benchmark mission changes with this branch.** Runs from before and after do not pool. Rerun the control on the shelf after the last of these scenes is merged.
 
 ### Checks on the final state
