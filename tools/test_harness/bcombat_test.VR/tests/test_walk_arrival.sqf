@@ -1,11 +1,12 @@
-// The last metre of a walk to cover (dev feature Body; bcombat_fnc_cover_step_on in lib/hop.sqf, _walkOn in
-// task_move_to_cover). Arma ends a doMove up to 1 m before its goal, and there the walk used to count as arrived.
-//   K1: Who is sent on, and where: a soldier within a metre of the spot, open to the threat, whose spot is hidden from it. The
-//       goal lies past the spot, at least 1.85 m from him. Not a soldier who is hidden, one farther off, one whose spot is
-//       open or whose cover ends just past it, one with something in the way, one without a threat, and nobody with the part
-//       or the dev feature off.
-//   K2: Walks of six lengths along a low barrier that begins at the spot. With the part off nobody is sent on. With it on
-//       some are, none of those ends beside the barrier or far past the spot, and every walk ends in a hold.
+// The end of a walk to cover (dev feature Body; bcombat_fnc_cover_walk_goal in lib/hop.sqf, _walkOn in
+// task_move_to_cover). Arma ends a doMove up to 1 m before its goal, and there the walk used to count as arrived. So where
+// that place is open, Arma is told to walk him past the spot, and bCombat stops him once the cover hides him.
+//   K1: Who is sent past the spot, and where to: a soldier who would stop open to the threat 0.9 m before a spot that is
+//       hidden from it. The goal lies past the spot, at least 1.85 m from him. Not one who would be hidden there too, one
+//       whose spot is open or whose cover ends just past it, one with something in the way, one without a threat, and
+//       nobody with the part or the dev feature off. Nor one who walks to a position or away from contact.
+//   K2: Walks of six lengths along a low barrier that begins at the spot. With the part off nobody walks on within the last
+//       metre. With it on some do, none of those ends beside the barrier or far past the spot, and every walk ends in a hold.
 //   K3: A new order in the last metre wins: doMove, doStop and doFollow. The walk ends within 0.6 s, and bCombat gives no STOP
 //       after it and claims nothing.
 //   K4: A soldier whom nothing ever hides holds where Arma ends his move, near the spot, and one who gets no nearer holds
@@ -17,6 +18,7 @@ private _savedAllowHop = bcombat_allow_direct_hop;
 private _savedSteady = bcombat_allow_steady_travel;
 private _savedSides = +bcombat_allowed_sides;
 private _savedDev = bcombat_dev_body;
+private _savedPast = bcombat_cover_walk_past;
 private _hidden = bcombat_fnc_cover_shoulders_hidden;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
@@ -25,6 +27,7 @@ bcombat_allow_direct_hop = false;
 bcombat_allow_steady_travel = false;
 bcombat_allowed_sides = [west];
 bcombat_dev_body = true;
+bcombat_cover_walk_past = true;
 
 private _base = [6440, 3400, 0];
 private _cleanup = [];
@@ -80,6 +83,11 @@ private _walk = {
 	private _meta = createHashMapFromArray [["threatASL", _lane get "threat"], ["class", "hard"], ["height", "low"]];
 	[_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_lane get "to", objNull, 2, _meta], objNull, "incoming fire"]] call bcombat_fnc_task_set
 };
+// The spot and the ground past it are hidden, the soldier never is, wherever he stands.
+private _neverHidden = {
+	params ["_u", "_at", "", "", ["_facing", []]];
+	_at distance2D getPosASL _u > 0.01 && { _facing isEqualTo [] || { _at select 1 > (_facing select 1) - 0.1 } }
+};
 private _back = {
 	params ["_lane"];
 	private _u = _lane get "man";
@@ -89,8 +97,8 @@ private _back = {
 	_u disableAI "PATH";
 };
 private _steps = { params ["_u"]; (([_u] call BCT_ownerEntries) findIf { "last metre" in (_x select 5) }) >= 0 };
-// Walks until he is sent on in his last metre. Arma may end the first doMove in the very moment he comes within it, and then he
-// holds as he always did, so he gets another start or two. Returns whether he is on his way.
+// Walks until he is in his last metre and goes on. A stride may bring him to a place where the walk is over at once, so he
+// gets another start or two. Returns whether he is on his way.
 private _sentOn = {
 	params ["_lane"];
 	private _u = _lane get "man";
@@ -125,22 +133,21 @@ private _ask = {
 	private _goal = [];
 	_one setPosATL (_spot vectorAdd [0, -_short, 0]);
 	sleep 0.1;
-	isNil { _goal = [_one, _spot, _point, objNull] call bcombat_fnc_cover_step_on; };
+	isNil { _goal = [_one, _spot, _point, objNull] call bcombat_fnc_cover_walk_goal; };
 	_goal
 };
 {
 	private _goal = [_x] call _ask;
-	[_goal isNotEqualTo [], format ["K1 %1 m short and open: he goes on", _x]] call BCT_assertTrue;
+	[_goal isNotEqualTo [], format ["K1 from %1 m, open before the spot: past it", _x]] call BCT_assertTrue;
 	if (_goal isNotEqualTo []) then {
 		private _past = (_goal select 1) - (_spot select 1);
-		[_past >= 1.19 && { _past + _x >= 1.84 } && { _past < 1.4 }, format ["K1 the goal lies past the spot (%1 m from %2 m short)", _past toFixed 2, _x]] call BCT_assertTrue;
+		[_past >= 1.19 && { _past + _x >= 1.84 } && { _past < 1.4 }, format ["K1 the goal lies past the spot (%1 m, from %2 m before it)", _past toFixed 2, _x]] call BCT_assertTrue;
 	};
-} forEach [0.95, 0.7, 0.55];
-[[1.2] call _ask, [], "K1 farther than a metre"] call BCT_assertEqual;
+} forEach [6, 2.5, 0.95, 0.55];
 [[0.8, []] call _ask, [], "K1 no threat"] call BCT_assertEqual;
-bcombat_cover_step_on = false;
+bcombat_cover_walk_past = false;
 [[0.8] call _ask, [], "K1 the part switched off"] call BCT_assertEqual;
-bcombat_cover_step_on = true;
+bcombat_cover_walk_past = true;
 bcombat_dev_body = false;
 [[0.8] call _ask, [], "K1 the dev feature off"] call BCT_assertEqual;
 bcombat_dev_body = true;
@@ -152,15 +159,37 @@ bcombat_dev_body = true;
 	[[0.8] call _ask, [], format ["K1 %1", _label]] call BCT_assertEqual;
 	_thing setPosATL _was;
 	sleep 0.1;
-} forEach [["he is hidden already", _wall, [0, -1, 0]], ["the spot is open too", _wall, [0, 4, 0]], ["the cover ends just past the spot", _wall, [0, -1.9, 0]], ["something stands past the spot", _block, [0, 41, 0]]];
+} forEach [["he would be hidden before the spot too", _wall, [0, -1, 0]], ["the spot is open too", _wall, [0, 4, 0]], ["the cover ends just past the spot", _wall, [0, -1.9, 0]], ["something stands past the spot", _block, [0, 41, 0]]];
 [([0.8] call _ask) isNotEqualTo [], "K1 the same again with everything back"] call BCT_assertTrue;
+// The order itself, for every kind of walk.
+_one setPosATL (_spot vectorAdd [0, -5, 0]);
+sleep 0.1;
+{
+	_x params ["_trigger", "_extra", "_expected"];
+	private _past = [];
+	private _to = [];
+	isNil {
+		private _meta = createHashMapFromArray ([["threatASL", _threat], ["class", "hard"], ["height", "low"]] + _extra);
+		private _cover = ([_one] call bcombat_fnc_owner_record) get "cover";
+		_one setVariable ["bcombat_task", [scriptNull, "", 0, [[_spot, objNull, 2, _meta], objNull, _trigger]]];
+		_cover set ["trigger", _trigger];
+		[_one, _spot] call bcombat_fnc_cover_travel;
+		_past = [_one, "past", []] call bcombat_fnc_cover_field;
+		_to = (expectedDestination _one) select 0;
+		_one setVariable ["bcombat_task", nil];
+		{ _cover deleteAt _x; } forEach ["trigger", "past", "issuedMove", "moveStance", "via", "ownMove"];
+		[_one, "move"] call bcombat_fnc_owner_release;
+	};
+	diag_log text format ["[BCOMBAT_TEST] INFO test_walk_arrival K1 %1 %2: past=%3 planned=%4", _trigger, _extra, _past, _to];
+	[_past isNotEqualTo [], _expected, format ["K1 walk for '%1' %2: past the spot", _trigger, _extra apply { _x select 0 }]] call BCT_assertEqual;
+} forEach [["incoming fire", [], true], ["contact", [], false], ["position", [], false], ["halt", [["sighting", true]], false]];
 
 // ============================================================================
 // K2: walks along a barrier
 // ============================================================================
 {
 	private _on = _x;
-	bcombat_cover_step_on = _on;
+	bcombat_cover_walk_past = _on;
 	private _six = _lanes select [0, 6];
 	{ [[_x] call _walk, "K2 the walk starts"] call BCT_assertTrue; } forEach _six;
 	[{ (_six findIf { ([_x get "man"] call _ends) isEqualTo [] }) < 0 }, 14, 0.05] call BCT_waitUntil;
@@ -191,14 +220,14 @@ bcombat_dev_body = true;
 // ============================================================================
 // K3: orders in the last metre
 // ============================================================================
-bcombat_cover_step_on = true;
+bcombat_cover_walk_past = true;
 {
 	private _lane = _lanes select (6 + _forEachIndex);
 	private _u = _lane get "man";
 	private _elsewhere = (_lane get "from") vectorAdd [-20, 0, 0];
 	private _label = format ["K3 %1", _x];
 	// Never hidden, so that he is on his way when the order comes.
-	bcombat_fnc_cover_shoulders_hidden = { params ["_u", "_at"]; _at distance2D getPosASL _u > 0.01 };
+	bcombat_fnc_cover_shoulders_hidden = _neverHidden;
 	private _in = [_lane] call _sentOn;
 	[_in, format ["%1: he should be sent on (log=%2)", _label, [_u] call BCT_ownerEntries]] call BCT_assertTrue;
 	sleep 0.05;
@@ -233,7 +262,7 @@ bcombat_cover_step_on = true;
 // ============================================================================
 // K4: the bounds
 // ============================================================================
-bcombat_fnc_cover_shoulders_hidden = { params ["_u", "_at"]; _at distance2D getPosASL _u > 0.01 };
+bcombat_fnc_cover_shoulders_hidden = _neverHidden;
 {
 	_x params ["_label", "_stall"];
 	private _lane = _lanes select (9 + _forEachIndex);
@@ -256,6 +285,7 @@ bcombat_fnc_cover_shoulders_hidden = _hidden;
 { [_x get "man"] call bcombat_fnc_task_clear; } forEach _lanes;
 [_cleanup] call BCT_cleanup;
 bcombat_dev_body = _savedDev;
+bcombat_cover_walk_past = _savedPast;
 bcombat_allowed_sides = _savedSides;
 bcombat_allow_direct_hop = _savedAllowHop;
 bcombat_allow_steady_travel = _savedSteady;

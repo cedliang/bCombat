@@ -11,6 +11,7 @@
 //           threat: number, time, metres left, speed, stance. Seen from outside, the same way in both arms.
 //   [WA] E  2, 10 and 20 seconds after either: number, T or S, seconds, alive, hits since, rounds since
 bcombat_dev_body = true;
+bcombat_cover_walk_past = true;
 if (!isNil "_this" && { _this isEqualType [] } && { (_this param [0, ""]) isEqualType 0 }) then { MS_mission = _this select 0; };
 WA_n = 0;
 WA_walks = [];
