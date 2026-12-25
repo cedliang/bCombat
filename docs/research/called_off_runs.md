@@ -102,6 +102,8 @@ Who still walks in 24 against 24: cover too far for a hop or he is in cover alre
 - **What it is worth.** Its trials gave 5 points fewer dead after 60 s [−10.7, +0.9] in the run that was to decide, and about 7 in all wounded panels added up afterwards. On 2.8 men that is 0.15 to 0.2 lives in a fight of 48. No benchmark of whole fights can see it. A panel of soldiers who start with wounded legs can, with about 1,400 of them or 130 missions an arm, which is the [run of three times the size](../workpad/workplan.md) already named.
 - **Cost.** 22 lines in one place, no conflict in the mod's code. The healthy men who run out of time, 1.5 a fight, are fewer and a third of them no longer move. They need no rule.
 
+**Since built:** both are part of the dev feature Body on `claude/body_leaderless` ([the hold](../plans/leaderless_cover.md#in-the-dev-feature-body), [the longer walk](../plans/wounded_cover_time.md)). Braking stayed, as the second choice: the takeover does not admit a man who runs towards his cover.
+
 **Recommended:**
 
 1. Put both behind `bcombat_dev_body`, the leaderless hold first. Both make the body finish what was decided, and both are judged best by watching: does he stay in the cover he reached, does the limping man arrive.

@@ -149,7 +149,7 @@ The prototype wraps six shipped functions in the probe's mission. Each wrapper b
 
 ### What to take from `claude/leaderless_cover`
 
-Read at `e63e5e08`. That branch is not merged, and this plan does not ask for it.
+Read at `e63e5e08`, before it was merged. It is now [part of the same switch](leaderless_cover.md#in-the-dev-feature-body): the takeover is asked first, braking second.
 
 | On that branch | For this build |
 | --- | --- |
@@ -228,7 +228,7 @@ Written before any run.
 
 Answered by the coordinator before the build:
 
-1. **A squad whose leader is dead:** no takeover in this build.
+1. **A squad whose leader is dead:** no takeover in this build. *Lifted since:* a speed cap now [holds him at the cover](leaderless_cover.md#in-the-dev-feature-body) until somebody leads, so he is taken over there too. Not in a player's squad.
 2. **Ground past the spot not free:** refused. No earlier brake.
 3. **The limit at 90°** stays. The lanes include 60° and 75° and say [where the gain begins](#lanes).
 4. **A wounded soldier** with sound legs is taken over if his lane cell keeps its ground. It does.
@@ -524,5 +524,5 @@ None before the next step. For the maintainer, in their own time:
 - **Branch** `claude/body_moving_start`, code last changed and tested at `c4f80b52`. The commits after it change documents only. The lanes and the fights ran on `89f650ed`, before the tactical pace was refused.
 - **Script variables:** `bcombat_hop_takeover` (false leaves only the wounded hop), `bcombat_hop_takeover_bearing`, `bcombat_hop_takeover_upright` (false sends everybody in the crouched run).
 - **Cost:** 63 queued runs, 1,271 server processes, 25 process hours for the build. 11 runs, 194 processes, 8.5 process hours for the question of the fights, the gait probe and the tests after it. Set aside: the 48 ambush missions above, two pilots of the arms script, and the lanes of two earlier versions of the ground check.
-- **Open:** human play. Whether the defender's gain is the switch's doing or chance. Corners, a dead leader once `claude/leaderless_cover` is merged, uneven ground.
+- **Open:** human play. Whether the defender's gain is the switch's doing or chance. Corners, uneven ground. The dead leader has its [answer](leaderless_cover.md#in-the-dev-feature-body).
 - **Next:** the [upright first hop from standing](upright_start_build.md), built on `claude/body_upright_start`.

@@ -99,6 +99,15 @@ python3 $P/run.py 8 --kind cover --range 80 --fps 60 --first 9516 --jobs 8 --ref
 python3 -I $P/walk_arms.py ARMS
 ```
 
+### Cover without a leader, in two arms
+
+[leaderless_arms.sqf](fights/leaderless_arms.sqf) leaves the dev feature on everywhere and lets only every second squad have the [hold under a dead leader](../../../plans/leaderless_cover.md#in-the-dev-feature-body), with the takeover it admits there. [leaderless_arms.py](fights/leaderless_arms.py) counts how the runs end, what a squad's other five suffer in the 20 s after their leader fell, and how far the held men move. The panel is `--first 9700` to `9747` in blocks of 12, by turns at 60 and 30 frames a second, on `b8654fc6`.
+
+```bash
+python3 $P/run.py 12 --kind cover --range 80 --fps 60 --first 9700 --jobs 12 --ref b8654fc6 --extra $P/leaderless_arms.sqf --out ARMS
+python3 -I $P/leaderless_arms.py ARMS
+```
+
 How plain Arma ends a `doMove` is in [walk_end.sqf](start/walk_end.sqf), with orders in the last metre, and in [short_move.sqf](start/short_move.sqf), by the length of the move:
 
 ```bash

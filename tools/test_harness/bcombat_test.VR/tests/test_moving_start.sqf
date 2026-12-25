@@ -200,7 +200,8 @@ isNil {
 sleep 0.05;
 
 // The ground. The obstacle is placed for where he will stand two frames on. In those two frames he can fall into the tactical
-// pace, at which nobody is taken over. Then he is asked again.
+// pace, at which nobody is taken over, or a late frame can bring him so near that the thing stands in his run and no longer
+// in his stop. Then he is asked again, but never after a yes.
 private _fwd = { [sin getDir _u6, cos getDir _u6, 0] };
 private _wall = createVehicle ["Land_CncWall4_F", (_base vectorAdd [-20, 0, 0]), [], 0, "CAN_COLLIDE"];
 private _mate = [west, (_base vectorAdd [-20, 15, 0])] call BCT_spawnUnit;
@@ -221,7 +222,7 @@ _mate disableAI "ALL";
 		sleep 0.03;
 		_out = [_goal] call _answerAt;
 		_thing setPosATL _away;
-		if (_out != "no room to blend") exitWith {};
+		if (_out in [_expected, "", "launch veto"]) exitWith {};
 	};
 	[_out, _expected, format ["M6 %1", _label]] call BCT_assertEqual;
 } forEach [

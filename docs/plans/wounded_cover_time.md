@@ -4,6 +4,8 @@
 
 ## Outcome
 
+**Since 25 December 2026 part of the dev feature Body** (`bcombat_dev_body`), on `claude/body_leaderless`, to be judged by watching. `bcombat_cover_wounded_walk_on` is true there and only tells the part apart from the others. With the switch off he is stopped at 10 s as before, and `test_wounded_cover_time` checks both. No new trial of lives was made for it. What follows is the record of the branch it comes from.
+
 Built as rule B: a wounded soldier walks on past the 10 s while he gets nearer, for 25 s at most. **Switched off by default.** Both trials that were to decide on lives missed their mark, so by the criteria below the recommendation is off. All wounded panels together still point the same way, about 7 fewer dead in a hundred of the soldiers concerned, so the maintainer has reason to try it. The switch is `bcombat_cover_wounded_walk_on` in `addons/main/lib/task.sqf`. [Results](#results).
 
 ## Decision and scope
@@ -135,4 +137,4 @@ More die *on the way* because they are on the way for longer. A soldier stopped 
 
 Not checked: a Headless Client, terrain other than VR, `bench_attack` and `bench_contact` with the rule, and moves toward spots in buildings, which keep their own limit.
 
-**In play, with the switch on** (`bcombat_cover_wounded_walk_on = true` in the debug console, on every machine that runs AI): a soldier with wounded legs limps the whole way to his cover instead of stopping in the open after ten seconds. If it has gone wrong, he limps on for a long time under fire without shooting back, or toward a spot that no longer protects him.
+**In play, with Dev: Body on:** a soldier with wounded legs limps the whole way to his cover instead of stopping in the open after ten seconds. If it has gone wrong, he limps on for a long time under fire without shooting back, or toward a spot that no longer protects him.
