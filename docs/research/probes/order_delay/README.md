@@ -10,6 +10,11 @@ python3 $P/run.py bcombat orders.sqf --case mod      --params "[6,20,'']"      -
 python3 $P/run.py bcombat orders.sqf --case modpause --params "[6,20,'pause']" --log out/orders-modpause-1.rpt
 python3 $P/run.py bcombat orders.sqf --case modtask  --params "[6,20,'task']"  --log out/orders-modtask-1.rpt
 python3 $P/read.py orders out/orders-*.rpt
+# The repair (docs/plans/fire_pause_ownership.md): the same lanes on its build, and with its rule switched off
+python3 $P/run.py bcombat orders.sqf --ref REV --case repaired --params "[6,20,'']"    --log out/orders-repaired-1.rpt
+python3 $P/run.py bcombat orders.sqf --ref REV --case off      --params "[6,20,'off']" --log out/orders-off-1.rpt
+# How firmly a speed cap of 0.01 holds a soldier, against 0
+python3 $P/run.py native  caps.sqf --log out/caps.rpt
 
 # Walks, three missions an arm
 python3 $P/run.py bcombat walks.sqf --case mod          --params "['mod',240]"    --log out/walks-mod-1.rpt
@@ -23,6 +28,9 @@ python3 $P/read.py walks out/walks-*.rpt
 # Fights, eight missions a cell. The last parameter: the west defends.
 python3 $P/run.py bcombat fight.sqf --case attack-bcombat --params "[140,'',false]" --log out/fight-attack-bcombat-1.rpt
 python3 $P/read.py fight out/fight-*.rpt
+# Fights without an order of the probe's, both sides with the mod: what the mod takes for one. Waypoints MOVE or SAD.
+python3 $P/run.py bcombat fight.sqf --ref REV --case none --params "[180,'none',false,'MOVE']" --log out/none-1.rpt
+grep "order given in a fight\|fire pause ended by an order" out/none-*.rpt
 ```
 
 The case name is the column of the tables. Each probe describes its parameters and its output lines at its head. `[OD LATE]` and `[OW LATE]` lines hold the history of a slow soldier.

@@ -2,13 +2,15 @@
 // From the first west shot, every 1.5 s one living west soldier at random, none of whom had an order in the last 22 s, gets a personal
 // order 30 m to his left or right: doMove and commandMove by turns. The east side is plain Arma in every arm.
 //
-// FO_params: [seconds, what if, defend], "what if" as in orders.sqf. With defend the west holds the north without waypoints and the east
+// FO_params: [seconds, what if, defend, waypoint type], "what if" as in orders.sqf. "none": the mod runs on both sides, nobody is given an order, and
+// the mod's own log says which orders it thought it saw ("order given in a fight"). With defend the west holds the north without waypoints and the east
 // attacks it, instead of the other way round. A line per order: who gave it, state at the order, seconds since his last own
 // shot (-1: none yet), seconds until the plan matched, 1 m, 3 m and 2 m/s, shots before the first metre, whether he lived 20 s, his how manieth order.
-FO_params params [["_length", 140], ["_whatIf", ""], ["_defend", false]];
+FO_params params [["_length", 140], ["_whatIf", ""], ["_defend", false], ["_waypoint", "MOVE"]];
 call compile preprocessFileLineNumbers "bench\teamfight_layouts.sqf";
 OD_isB = isClass (configFile >> "CfgPatches" >> "bcombat");
-if (OD_isB) then { bcombat_allowed_sides = [west]; bcombat_danger_max_distance = -1; };
+if (OD_isB && { _whatIf != "none" }) then { bcombat_allowed_sides = [west]; bcombat_danger_max_distance = -1; };
+if (OD_isB && { _whatIf == "none" }) then { bcombat_debug_enable = true; bcombat_debug_levels = [6]; };
 private _origin = [3000, 3000, 0];
 [_origin] call BTF_buildBrokenGround;
 private _west = [];
@@ -17,7 +19,7 @@ private _west = [];
 	if (_defend) then { _side = [west, east] select (_side == west); };
 	([_side, _origin vectorAdd _off, _dir, _mode, _form, 8, _beh] call BTF_spawnSquad) params ["_grp", "_units"];
 	if (_side == west) then { _west append _units; };
-	if (_goal isNotEqualTo []) then { (_grp addWaypoint [_origin vectorAdd _goal, 0]) setWaypointType "MOVE"; };
+	if (_goal isNotEqualTo []) then { (_grp addWaypoint [_origin vectorAdd _goal, 0]) setWaypointType _waypoint; };
 } forEach [
 	[west, [-68, 12, 0], 0, "YELLOW", "WEDGE", "AWARE", [-68, 178, 0]],
 	[west, [56, 12, 0], 0, "RED", "WEDGE", "AWARE", [56, 178, 0]],
@@ -49,7 +51,7 @@ OD_eh = addMissionEventHandler ["EachFrame", {
 }];
 private _end = time + _length;
 private _turn = 0;
-while { time < _end } do {
+while { time < _end && { _whatIf != "none" } } do {
 	sleep 1.5;
 	private _free = _west select { alive _x && { lifeState _x != "INCAPACITATED" } && { vectorMagnitude velocity _x < 0.5 } && { time - (_x getVariable ["OD_last", -100]) > 22 } };
 	if (_free isEqualTo [] || { time > _end - 21 }) then { continue };
@@ -77,6 +79,7 @@ while { time < _end } do {
 		};
 	};
 };
+waitUntil { sleep 1; time >= _end };
 removeMissionEventHandler ["EachFrame", OD_eh];
 {
 	_x params ["_u", "_order", "_t", "", "", "_state", "_since", "_times", "_count"];
