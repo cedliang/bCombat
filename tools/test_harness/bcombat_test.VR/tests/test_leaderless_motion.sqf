@@ -3,7 +3,10 @@
 //   L1: Off, he is neither taken over, nor braked, nor held. The same soldier at rest gets the ordinary STOP. As on master.
 //   L2: On, with the part off, the same.
 //   L3: On, cover beside or behind him: taken over in his run and held at the spot by the cap, without a jump.
-//   L4: On, cover ahead of him, where nobody is taken over: braked, sent from rest and held.
+//   L4: On, cover ahead of him, where nobody is taken over: braked, sent from rest and held. The same where the cover is too
+//       far for a hop and a route may lead there.
+//   L7: On, refused the hop for something no stop can mend (wounded legs, a mission's speed cap or stance, a cover too far
+//       with no routes): not braked, and his cover is given up at once.
 //   L5: On, runs from rest along a barrier whose near end is at the spot. Those who take one more stride to get behind it
 //       are held there like the others.
 //   L6: Who may be taken over under a dead leader: not where the part or the dev feature is off, or the dead leader is a player.
@@ -49,8 +52,24 @@ private _on = [
 	["L3 run, 135", "run", 135, 6] call _new,
 	["L3 sprint, 180", "sprint", 180, 8] call _new,
 	["L3 crouched run, -135", "crouch", -135, 6] call _new,
-	["L4 run, 45", "run", 45, 8] call _new
+	["L4 run, 45", "run", 45, 8] call _new,
+	["L4 too far", "run", 0, 16] call _new
 ];
+// Each keeps his run: what he is refused for comes in the frame of the request.
+private _wont = [
+	["L7 wounded legs", "run", 45, 8, ["wounded", { params ["_u"]; _u allowDamage true; _u setHitPointDamage ["HitLegs", 0.7]; _u allowDamage false; }]],
+	["L7 speed cap", "run", 45, 8, ["speed cap", { params ["_u"]; _u forceSpeed 2; }]],
+	["L7 mission stance", "run", 45, 8, ["mission stance", { params ["_u"]; _u setUnitPos "DOWN"; }]]
+] apply {
+	_x params ["_label", "_gait", "_bearing", "_dist", "_refusal"];
+	private _rec = [_label, _gait, _bearing, _dist] call _new;
+	_rec set ["fall", _rec get "before"];
+	_rec set ["why", _refusal select 0];
+	_rec set ["refuse", _refusal select 1];
+	_rec set ["before", { params ["_u", "_rec"]; [_u, _rec] call (_rec get "fall"); [_u] call (_rec get "refuse"); }];
+	_rec
+};
+private _far = [["L7 too far, no routes", "run", 0, 16, [["why", "too far"]]] call _new];
 private _runs = [];
 for "_i" from 0 to 5 do {
 	private _dist = 7.9 + 0.13 * _i;
@@ -106,7 +125,8 @@ bcombat_fnc_hop_run_on = {
 	if (_more) then { LLM_extra pushBackUnique (_this select 0); };
 	_more
 };
-[_on + _runs, 6] call BCT_msRunBatch;
+// The long way takes five to six seconds.
+[_on + _runs, 8] call BCT_msRunBatch;
 bcombat_fnc_hop_run_on = _runOn;
 {
 	private _u = _x get "unit";
@@ -126,6 +146,30 @@ bcombat_fnc_hop_run_on = _runOn;
 	if (_leaderless) then { [getForcedSpeed _u > 0 && { [_u] call bcombat_fnc_cover_locked }, format ["%1: still held while nobody leads", _label]] call BCT_assertTrue; };
 } forEach (_on + _runs);
 [LLM_extra isNotEqualTo [], "L5 fixture: some of these runs take the extra stride"] call BCT_assertTrue;
+
+// ============================================================================
+// L7: no brake where a stand helps nothing
+// ============================================================================
+private _savedSteady = bcombat_allow_steady_travel;
+{
+	_x params ["_recs", "_steady"];
+	bcombat_allow_steady_travel = _steady;
+	[_recs, 1] call BCT_msRunBatch;
+	{
+		private _u = _x get "unit";
+		private _label = _x get "label";
+		private _entries = [_u] call BCT_ownerEntries;
+		private _log = _entries apply { [_x select 2, _x select 4, _x select 5] };
+		diag_log text format ["[BCOMBAT_TEST] INFO test_leaderless_motion %1: log=%2", _label, _log];
+		[[_u, "locked"] call _phases, [], format ["%1: he is not braked (%2)", _label, _log]] call BCT_assertEqual;
+		private _end = _entries select { (_x select 2) == "abandoned" };
+		[_end isNotEqualTo [] && { ("no hop (" + (_x get "why")) in ((_end select 0) select 5) } && { ((_end select 0) select 0) - (_x get "asked") < 0.5 },
+			format ["%1: his cover is given up at once, for that reason (asked at %2, %3)", _label, _x get "asked", _entries]] call BCT_assertTrue;
+		[[_u] call bcombat_fnc_cover_locked, format ["%1: nothing holds him", _label]] call BCT_assertFalse;
+		[_u] call bcombat_fnc_task_clear;
+	} forEach _recs;
+} forEach [[_wont, true], [_far, false]];
+bcombat_allow_steady_travel = _savedSteady;
 
 // The switch goes off under them: each is free within a second.
 bcombat_dev_body = false;

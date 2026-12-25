@@ -11,6 +11,8 @@
 //       after it and claims nothing.
 //   K4: A soldier whom nothing ever hides holds where Arma ends his move, near the spot, and one who gets no nearer holds
 //       where he is.
+//   K5: A walk sent past the spot is bCombat's own as long as the plan leads within 2 m of the goal it was ordered to. A plan
+//       that is nearer to the spot than to that goal is somebody else's. Without a goal past the spot the spot counts.
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
@@ -184,6 +186,37 @@ sleep 0.1;
 	diag_log text format ["[BCOMBAT_TEST] INFO test_walk_arrival K1 %1 %2: past=%3 planned=%4", _trigger, _extra, _past, _to];
 	[_past isNotEqualTo [], _expected, format ["K1 walk for '%1' %2: past the spot", _trigger, _extra apply { _x select 0 }]] call BCT_assertEqual;
 } forEach [["incoming fire", [], true], ["contact", [], false], ["position", [], false], ["halt", [["sighting", true]], false]];
+
+// K5: whose order it is. Plans in metres past the spot. The goal lies 1.2 m past it.
+{
+	_x params ["_part", "_plan", "_expected"];
+	private _own = !_expected;
+	private _read = [];
+	private _cover = ([_one] call bcombat_fnc_owner_record) get "cover";
+	isNil {
+		bcombat_cover_walk_past = _part;
+		private _meta = createHashMapFromArray [["threatASL", _threat], ["class", "hard"], ["height", "low"]];
+		_one setVariable ["bcombat_task", [scriptNull, "", 0, [[_spot, objNull, 2, _meta], objNull, "incoming fire"]]];
+		_cover set ["trigger", "incoming fire"];
+		[_one, _spot] call bcombat_fnc_cover_travel;
+		if (_plan isEqualType 0) then { _one doMove (_spot vectorAdd [0, _plan, 0]); };
+	};
+	// The plan shows a frame or two after the order.
+	sleep 0.3;
+	isNil {
+		_read = [currentCommand _one, (((expectedDestination _one) select 0) select 1) - (_spot select 1), [_one, "past", []] call bcombat_fnc_cover_field isNotEqualTo []];
+		_own = [_one, _spot, true] call bcombat_fnc_owner_move_intact;
+		_one setVariable ["bcombat_task", nil];
+		{ _cover deleteAt _x; } forEach ["trigger", "past", "issuedMove", "moveStance", "via", "ownMove"];
+		[_one, "move"] call bcombat_fnc_owner_release;
+	};
+	diag_log text format ["[BCOMBAT_TEST] INFO test_walk_arrival K5 part=%1 plan=%2: %3 own=%4", _part, _plan, _read, _own];
+	[_read select 2, _part, "K5 fixture: a goal past the spot only with the part on"] call BCT_assertEqual;
+	[_read select 1, if (_plan isEqualType 0) then { _plan } else { [0, 1.2] select _part }, 0.05, "K5 fixture: the plan is the one asked about"] call BCT_assertNear;
+	[_own, _expected, format ["K5 part %1, plan %2 m past the spot (%3)", ["off", "on"] select _part, _plan, _read]] call BCT_assertEqual;
+	sleep 0.1;
+} forEach [[true, "as ordered", true], [true, 2.9, true], [true, 3.6, false], [true, -1.2, false], [false, "as ordered", true], [false, -1.2, true], [false, 2.9, false]];
+bcombat_cover_walk_past = true;
 
 // ============================================================================
 // K2: walks along a barrier

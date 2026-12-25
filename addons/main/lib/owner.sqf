@@ -171,13 +171,14 @@ bcombat_fnc_cover_lock = {
 	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
 	if (_kind == "hold") then { [_unit, "move", ["STOP", _pos]] call bcombat_fnc_owner_note_issued; };
 	private _locked = "lock" in _cover;
+	// Before the lock is on record: giving a pause back forgets the lock it finds there.
+	if (!_locked) then { [_unit, "lock"] call bcombat_fnc_cover_unpause; };
 	// His plan is still the one from before the hop, and no doStop replaces it. Arma would set him back on it, all the way in
 	// one frame, as soon as MOVE is his again. A plan that ends where he stands does not.
 	_unit setDestination [ASLToAGL getPosASL _unit, "DoNotPlan", true];
 	_cover set ["lock", _kind];
 	_cover set ["lockOrder", [currentCommand _unit, (expectedDestination _unit) select [0, 2]]];
 	if (_locked) exitWith {};
-	[_unit, "lock"] call bcombat_fnc_cover_unpause;
 	// A hop or the walk still caps the speed at this moment. Save what they found, not what they set.
 	private _speed = ([_unit] call bcombat_fnc_speed_beneath) select 0;
 	[_unit, "bcombat_cover_pause", [], true, bcombat_cover_pause_speed] call bcombat_fnc_save_ai_state;
@@ -292,6 +293,12 @@ bcombat_fnc_owner_release = {
 	if (_resource == "move") then {
 		[_unit, "release"] call bcombat_fnc_cover_unpause;
 		private _cover = _record get "cover";
+		// Without its snapshot cover_unpause leaves a lock on record, and a later one would then cap nothing. For a soldier
+		// this machine has just lost it stays: bcombat_fnc_cover_lock_forget still has to read it (unit.sqf).
+		if (local _unit) then {
+			_cover deleteAt "lock";
+			_cover deleteAt "lockOrder";
+		};
 		_cover deleteAt "hold";
 		_cover deleteAt "episode";
 		_cover deleteAt "holdAt";
@@ -508,6 +515,9 @@ bcombat_fnc_owner_move_intact = {
 	if ([_unit] call bcombat_fnc_cover_locked) exitWith { [_unit] call bcombat_fnc_cover_lock_free };
 	private _cmd = currentCommand _unit;
 	if (_attackKeeps && { _cmd in bcombat_engine_attack_commands }) exitWith { true };
+	// A walk to cover can be ordered to a goal past the spot (bcombat_fnc_cover_walk_goal). Then that is where the plan leads.
+	private _past = [_unit, "past", []] call bcombat_fnc_cover_field;
+	if (_past isNotEqualTo [] && { ([_unit] call bcombat_fnc_cover_issued_move) isEqualTo _destination }) then { _destination = _past; };
 	!(_cmd in ["MOVE", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]) || {
 		(expectedDestination _unit) params [["_planned", []], ["_mode", ""]];
 		_mode == "DoNotPlan" || { _planned isNotEqualTo [] && { _planned distance2D _destination <= 2 } }

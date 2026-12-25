@@ -12,6 +12,8 @@
 //   M6: On, who is refused, asked as a start that is vetoed at the last moment: cover ahead, ground of the stop or past
 //       the spot not free, going down, another weapon, no leader and nothing to hold him by, a mission's speed or stance,
 //       the tactical pace that a run passes through.
+//   M7: On, the ground of a slow man's stop is looked at from where he is. His first two steps are shorter than the least
+//       length that is checked, so they are checked as one.
 
 call compile preprocessFileLineNumbers "tests\moving_start_helpers.sqf";
 private _savedDetail = bcombat_degradation_distance;
@@ -276,6 +278,43 @@ isNil {
 };
 [_slow, "no room to blend", "M6 the tactical pace"] call BCT_assertEqual;
 
+// M7: at 1.2 to 1.75 m/s.
+_u6 forceSpeed 1.5;
+private _creeps = [{ private _pace = vectorMagnitude velocity _u6; _pace >= 1.25 && { _pace <= 1.72 } }, 10, 0.02] call BCT_waitUntil;
+[_creeps, format ["M7 fixture: a slow walk (%1 m/s)", vectorMagnitude velocity _u6]] call BCT_assertTrue;
+{
+	_x params ["_label", "_shut", "_expected"];
+	private _ground = [];
+	private _gap = 99;
+	private _from = 99;
+	isNil {
+		private _here = getPosASL _u6;
+		private _spotASL = _here vectorAdd ((call _fwd) vectorMultiply -6);
+		private _clear = bcombat_fnc_hop_path_clear;
+		BCT_msShut = [_here vectorAdd ((call _fwd) vectorMultiply 0.2), _clear];
+		// Something in his way 0.2 m ahead: every checked leg that passes the place is refused.
+		if (_shut) then {
+			bcombat_fnc_hop_path_clear = {
+				params ["", "_to", "", "_from"];
+				BCT_msShut params ["_at", "_clear"];
+				if ([_at, [[_from, _to]]] call BCT_msOutside < 0.05) exitWith { "obstacle" };
+				_this call _clear
+			};
+		};
+		_ground = [_u6, _spotASL, true, []] call bcombat_fnc_hop_stop_ground;
+		bcombat_fnc_hop_path_clear = _clear;
+		// Slide legs lead ahead of him, the run and the ground past the spot behind.
+		{ _from = _from min ((_x select 0) distance2D _here); } forEach (_ground select 1);
+		if ((_ground select 1) isNotEqualTo []) then { _gap = [_here vectorAdd ((call _fwd) vectorMultiply 0.2), _ground select 1] call BCT_msOutside; };
+	};
+	[_ground select 0, _expected, format ["M7 %1", _label]] call BCT_assertEqual;
+	if (!_shut) then {
+		[_from < 0.05 && { _gap < 0.05 }, format ["M7 %1: the checked ground begins where he is (%2 m off, first step %3 m outside it)", _label, _from toFixed 2, _gap toFixed 2]] call BCT_assertTrue;
+	};
+	sleep 0.05;
+} forEach [["the way free", false, ""], ["something in his first step", true, "stop not clear"]];
+_u6 forceSpeed -1;
+
 // Without a leader. The leader of the group dies and Arma has not named the next one. With the part off that would hold him at
 // the cover then (test_leaderless_motion has it on).
 call _settled;
@@ -312,6 +351,7 @@ while { time < _until } do {
 
 [_cleanup] call BCT_cleanup;
 BCT_msBatch = nil;
+BCT_msShut = nil;
 bcombat_dev_body = _savedDev;
 bcombat_allowed_sides = _savedSides;
 bcombat_allow_direct_hop = _savedAllowHop;

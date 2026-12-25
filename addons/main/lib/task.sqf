@@ -2537,7 +2537,10 @@ bcombat_fnc_task_move_to_cover = {
 		_hopWhy = _plan get "why";
 		// No order slows him down, and the hop neither joins his run nor takes him over (bcombat_fnc_hop_takeover_wanted): the
 		// spot lies ahead of him, or his stride is none of those the stop was measured in. The cap brakes him first.
-		if (_hopWhy != "" && { vectorMagnitude velocity _unit >= bcombat_hop_moving_speed } && { call _unled }) then {
+		// Only where a stand can help: his motion alone spoke against the hop, or a route may answer, which he can follow from
+		// rest only. Whoever is refused for another reason keeps his pace.
+		private _mended = _hopWhy == "no room to blend" || { bcombat_allow_steady_travel && { _hopWhy in ["too far", "obstacle", "low obstacle"] } };
+		if (_mended && { vectorMagnitude velocity _unit >= bcombat_hop_moving_speed } && { call _unled }) then {
 			isNil { if (call _isCurrentTask) then { [_unit, _pos, "brake"] call bcombat_fnc_cover_lock; }; };
 			private _until = time + 1.5;
 			waitUntil { sleep 0.05; time >= _until || { vectorMagnitude velocity _unit < 0.5 } || { !(call _isCurrentTask) } };
@@ -2711,9 +2714,14 @@ bcombat_fnc_task_move_to_cover = {
 		};
 		if (_step isEqualTo []) exitWith { false };
 		if (_left <= (_step select 2) - 0.2) then { _step set [2, _left]; _step set [3, time]; };
-		// Arma ends its own move 1 m from the goal or nearer (VR probe, 156 moves). Gone before that, somebody took it, as a
-		// doFollow does. At a run he covers most of a metre in 0.2 s, so from here on it is looked at on every frame.
-		if (currentCommand _unit == "") exitWith { _orderTook = _left > 1.05; false };
+		// Arma ends its own move 1 m from the goal or nearer (VR probe, 156 moves), and beside an obstacle, on a slope, up to
+		// 1.7 m from it. Gone before that, somebody took it, as a doFollow does. In the frame of an end of its own Arma still
+		// names the goal, while a doFollow clears the plan at once (VR probe). So from here on it is looked at on every frame.
+		if (currentCommand _unit == "") exitWith {
+			(expectedDestination _unit) params [["_plan", []], ["_mode", ""]];
+			_orderTook = _unit distance2D _goal > 1.05 && { _mode != "DoNotPlan" || { _plan isEqualTo [] } || { _plan distance2D _goal > 0.5 } };
+			false
+		};
 		time < (_step select 1) && { time - (_step select 3) < bcombat_cover_step_stall }
 			&& { !([_unit, getPosASL _unit, _threatASL, _threat] call bcombat_fnc_cover_shoulders_hidden) }
 	};

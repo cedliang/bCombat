@@ -478,6 +478,18 @@ bcombat_fnc_cover_shoulders_hidden = {
 	([0.2, -0.2] findIf { !(([_atASL vectorAdd (_across vectorMultiply _x), 0.6, _threatASL, _unit, _threat] call bcombat_fnc_close_cover_probe) select 0) }) < 0
 };
 
+// The place _metres from _spotASL along _dir, with the ground beneath it: 0.6 m up is where the shoulders are looked for, and
+// a slope is a third of a metre higher or lower at the end of a stride. A spot off the ground, as on the floor of a house,
+// keeps its height.
+bcombat_fnc_cover_beside_spot = {
+	params ["_spotASL", "_dir", "_metres"];
+
+	private _at = _spotASL vectorAdd [_metres * sin _dir, _metres * cos _dir, 0];
+	private _ground = getTerrainHeightASL _spotASL;
+	if (abs ((_spotASL select 2) - _ground) <= 0.35) then { _at set [2, (_spotASL select 2) + (getTerrainHeightASL _at) - _ground]; };
+	_at
+};
+
 // Dev feature Body: where Arma shall walk _unit to for the cover at _pos, or [] for the spot itself. Arma ends a doMove up to
 // 1 m before its goal, and there bCombat stopped him too, beside the cover rather than behind it. So where the straight way
 // would end open to the threat his cover was chosen for, 0.9 m before a spot that is hidden from it, the goal lies past the
@@ -495,7 +507,7 @@ bcombat_fnc_cover_walk_goal = {
 	if (_left < 0.2) exitWith { [] };
 	private _dir = _from getDir _spot;
 	private _hidden = {
-		[_unit, _spot vectorAdd [_this * sin _dir, _this * cos _dir, 0], _threatASL, _threat, _spot] call bcombat_fnc_cover_shoulders_hidden
+		[_unit, [_spot, _dir, _this] call bcombat_fnc_cover_beside_spot, _threatASL, _threat, _spot] call bcombat_fnc_cover_shoulders_hidden
 	};
 	if ((-(0.9 min _left)) call _hidden || { !(0 call _hidden) } || { !(0.6 call _hidden) }) exitWith { [] };
 	private _boxes = [_unit, _pos, 3] call bcombat_fnc_hop_boxes_collect;
@@ -516,8 +528,7 @@ bcombat_fnc_hop_run_on = {
 	private _from = getPosASL _unit;
 	private _spot = _hop get "dest";
 	private _dir = _from getDir _spot;
-	private _way = [sin _dir, cos _dir, 0];
-	private _screened = { [_unit, _spot vectorAdd (_way vectorMultiply _this), _threatASL, _threat, _spot] call bcombat_fnc_cover_shoulders_hidden };
+	private _screened = { [_unit, [_spot, _dir, _this] call bcombat_fnc_cover_beside_spot, _threatASL, _threat, _spot] call bcombat_fnc_cover_shoulders_hidden };
 	!((-_short) call _screened)
 		&& { (_stride - _short) call _screened }
 		&& { ([_unit, _from, _spot, _stride - _short, [0.3, 0.8, 1.3], _hop get "boxes"] call bcombat_fnc_hop_past_spot) isNotEqualTo [] }
@@ -566,6 +577,8 @@ bcombat_fnc_hop_stop_ground = {
 		_start params ["_px", "_py"];
 		private _dir = getDir _unit;
 		private _at = _start;
+		// As far as his slide has been checked. A step shorter than a third of a metre is checked together with the next.
+		private _checked = _start;
 		private _turn = bcombat_hop_turn_rate * _wait;
 		private _stood = false;
 		for "_i" from 0 to 12 do {
@@ -584,12 +597,13 @@ bcombat_fnc_hop_stop_ground = {
 			_turn = bcombat_hop_turn_rate * ([0.2, 0.1] select (_i == 0));
 			_px = _px + sin _dir * _pace * 0.2;
 			_py = _py + cos _dir * _pace * 0.2;
-			private _next = [_px, _py, getTerrainHeightASL [_px, _py]];
-			private _from = _at;
-			_at = _next;
-			if (_from distance2D _next < 0.35 || { (_legs findIf { (_x select 0) distance2D _from < 0.35 && { (_x select 1) distance2D _next < 0.35 } }) >= 0 }) then { continue };
-			if (([_unit, _next, _heights, _from, false, _boxes, true] call bcombat_fnc_hop_path_clear) != "") exitWith { _why = "stop not clear"; };
-			_legs pushBack [_from, _next];
+			_at = [_px, _py, getTerrainHeightASL [_px, _py]];
+			private _from = _checked;
+			if (_from distance2D _at < 0.35) then { continue };
+			_checked = _at;
+			if ((_legs findIf { (_x select 0) distance2D _from < 0.35 && { (_x select 1) distance2D _at < 0.35 } }) >= 0) then { continue };
+			if (([_unit, _at, _heights, _from, false, _boxes, true] call bcombat_fnc_hop_path_clear) != "") exitWith { _why = "stop not clear"; };
+			_legs pushBack [_from, _at];
 		};
 		if (_why != "") exitWith {};
 	} forEach [0.01, 0.1, 0.2];
