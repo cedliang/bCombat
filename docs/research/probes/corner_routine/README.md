@@ -10,6 +10,8 @@ For [the plan](../../../plans/corner_routine.md). A whole fight says little abou
 - [stride.sqf](stride.sqf), read with [stride.py](stride.py) — a coin for every step: the stride alone, with `MOVE` off, or with a path to the mark. Only fights show the difference.
 - [test_probe_hold_fire.sqf](test_probe_hold_fire.sqf), [test_probe_stride_free.sqf](test_probe_stride_free.sqf) — whether his fire and Arma's planner can be kept off without switching a feature of his off. Tests for the harness: copied into its `tests` folder, named in `initServer.sqf`, run with `--pool -k test_probe_`, never committed there. The second one found nothing wrong with a stride alone, because its soldiers had not walked to their place before. `stride.sqf` is the answer that counts.
 - [test_probe_hold_leak.sqf](test_probe_hold_leak.sqf) — how tight the hold of his fire by the shot timer is, with more men and for longer. Run in the same way.
+- [guard.sqf](guard.sqf), read with [guard.py](guard.py) — what the look for enemies who have a held man in view costs, how often it finds one during a step, and a coin for every step: his fire given back, or held all the same. Put at the end of `corner.sqf`, both dev features on.
+- [test_probe_launcher.sqf](test_probe_launcher.sqf), read with [launcher.py](launcher.py) — a soldier with a launcher, or with a rifle only, hidden at a corner when a vehicle comes. Lanes, run like the other tests here.
 
 ```sh
 cat docs/research/probes/corner_routine/arms.sqf >> addons/main/lib/corner.sqf

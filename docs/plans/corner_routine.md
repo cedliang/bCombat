@@ -50,7 +50,8 @@ The six choices of the research are answered for now by the coordinator on the m
 | Something 0.9 m in front of him | Steps, no leans | A lean would only tip his head |
 | Suppressed above 0.5 while out, or hit | Back at once | |
 | Knows a corner, but is suppressed, has fired in the last 3 s, or a second enemy would see him there | Stays where he is, untouched | The corner is for coming out of |
-| Seated, and an enemy other than his own has him in view | Leave to fire from where he is | Hidden from one is not hidden |
+| Another enemy has him in view, a man or a vehicle, while he sits at the corner, goes there, comes out or goes back | His fire is his own within a quarter of a second. Whatever he is doing goes on ([how](#held-only-while-nobody-has-him-in-view)) | Hidden from one is not hidden |
+| Knows of a vehicle and of nobody else | No corner, no turn | The routine is for riflemen |
 | Suppressed above 0.25 while hidden, hold fire, fire locked by the mission, a friend in the line | No turn | |
 | Less than 3 s of the hold left | No turn | A turn may not lengthen a hold |
 | A new order, a lock, captive, a grenade, another machine | Given over where he is, everything returned | Orders before initiative |
@@ -62,7 +63,7 @@ The six choices of the research are answered for now by the coordinator on the m
 
 | Command | When | Given back |
 | --- | --- | --- |
-| `setWeaponReloadingTime` | In every frame while seated and hidden from every enemy he can place | Nothing to give back: a frame later he may fire |
+| `setWeaponReloadingTime` | In every frame from the walk to the corner to the end of the hold, except while he is out to fire, as long as no enemy he can place has a line to him | Nothing to give back: a frame later he may fire |
 | `playMoveNow`, `playMove`, `playActionNow` | The stride, its stop, the lean and its end | The rifle stop of his stance |
 | `setVectorDir` | Turning at rest at a man's rate, small corrections in the stride | |
 | `setUnitPosWeak "Middle"` | While seated, under bCombat's stance tag | `AUTO` at the end, if the tag is still the routine's |
@@ -170,7 +171,7 @@ A feature is one flag: a script that switches it off cannot see that a mission w
 | Unit combat mode GREEN | 0.7 | 0.2 |
 | Unit combat mode BLUE | 9.3, it does not stop a man under a `doTarget` | 0.2 |
 
-**It leaks.** Looked at longer ([probe](../research/probes/corner_routine/test_probe_hold_leak.sqf), 40 to 100 m, 24 to 40 s held a man), 9 of 64 men fired while held, some of them as fast as if they were not. That is about one round in thirty of what all would have fired. A longer time than one shot's is cut to that, and setting it from a second place in the frame, every other frame or anew after a leak changes nothing. A soldier hidden from his enemy mostly has nothing to fire at, so fights show less of it (0.32 rounds a man to 0.03, [below](#the-missions-locks)). A burst already begun can end first, as under the lock. It holds at 10 frames a second as well. He goes on aiming and changes magazines meanwhile in the same 3.2 to 3.7 s. Its state lasts one frame, so there is nothing for a mission to lose and nothing to restore. Not looked at: whether a player beside him sees the bolt of his weapon stand back.
+**It leaks.** Looked at longer ([probe](../research/probes/corner_routine/test_probe_hold_leak.sqf), 40 to 100 m, 24 to 40 s held a man), 9 of 64 men fired while held, some of them as fast as if they were not. That is about one round in thirty of what all would have fired. A longer time than one shot's is cut to that, and setting it from a second place in the frame, every other frame or anew after a leak changes nothing. A soldier hidden from his enemy mostly has nothing to fire at, so fights show less of it (0.32 rounds a man to 0.03, [below](#the-missions-locks)). A burst already begun can end first, as under the lock. It holds at 10 frames a second as well. He goes on aiming and changes magazines meanwhile in the same 3.2 to 3.7 s. Its state lasts one frame, so there is nothing for a mission to lose and nothing to restore. Not looked at: whether a player beside him sees the bolt of his weapon stand back. When it is held, and when not, is [the next section](#held-only-while-nobody-has-him-in-view).
 
 **A stride with `MOVE` on** often plays without moving him. In fights 124 of 337 steps had gone nowhere 0.7 s after the stride showed, some for ten seconds and more, and one turn in three ended as "never out". VR lanes had not shown it, where 96 of 96 arrived: it takes a man whom Arma has walked to his place. A coin for every step, in 120 fights ([stride.sqf](../research/probes/corner_routine/stride.sqf), runs `ab1-4d0e09d59912`, `ab1-00b2c2530b48`, `ab1-cb87cf7bed49`, `ab1-c43c49cdf2d8`, `ab1-37a3b685cf60`, `ab1-899721229b52`):
 
@@ -214,13 +215,64 @@ The direct hop still switches `MOVE`, `TARGET` and `AUTOTARGET` off while it run
 
 It stays on. What it saves for certain is 0.3 rounds a man. That it saves him hits is likely and not shown. Without it the routine would do. Both arms had the strides that did not move him, so the figures for hits are lower than the routine's own.
 
+### Held only while nobody has him in view
+
+Up to `96cd3c20` a hidden man's fire was held by the state of the routine, and whether another enemy had him in view was asked once a second in one state only, sitting at the corner. On the walk there, on the way out and on the way back nobody asked, and in no state did a vehicle count, nor a man nearer than 10 m. **Such an enemy could shoot at a man who was not let fire back,** for as long as his hold lasted.
+
+Now there is one place that holds his fire (`bcombat_fnc_corner_guard`), in every state that would have it held, and it asks five times a second whether an enemy he knows of and can place has a line to him where he is. Men count at any distance, and so do vehicles; a vehicle does not hide him from itself. If one has, his fire is his own until the line is gone. Nothing else happens: the routine goes on, the stride plays out, and he takes no turn against a vehicle. The enemy he comes out for does not count on the way out and back, for 2 s at most.
+
+`test_corner_guard`, seconds from the second enemy's coming until his fire was his own, on the former build and on this one:
+
+| He is | The second enemy | `96cd3c20` | Now |
+| --- | --- | --- | --- |
+| On the way back | A man 11 m off | 2.9 | 0.14 to 0.17 |
+| On the walk to the corner | The same | 1.5 to 1.7 | 0.13 to 0.17 |
+| On the way out | The same | 0.5 to 0.7 | 0.13 to 0.23 |
+| Hidden at the corner | The same | 0.7 to 0.8 | 0.23 |
+| On the walk there or back | A man 9 m off | 4.6 to 6, or not in 12 s | 0.13 to 0.17 |
+| Hidden at the corner | A man 6 m off | 3.5 to 4.4, or not in 12 s | 0.03 to 0.17 |
+| The same, and on the way back | An armed car 7 m off | 2.6 to 3.9 | 0.03 to 0.20 |
+| Hidden at the corner | A tank 7 m off | 2.9 to 4.5 | 0.20 to 0.23 |
+
+**What it costs and how often it matters,** in 12 fights of 24 against 24 with both dev features on ([guard.sqf](../research/probes/corner_routine/guard.sqf), run `ab1-d9757a0b9bf5`): one look takes 0.71 ms by the mean and 3.0 at most. All 48 men together asked for 8.4 a second and 5.9 ms of it, 37 looks and 28 ms a second in the worst ten seconds, with ten men held at once.
+
+**His own fire does not disturb the stride.** A coin for every step in those fights: his fire given back as built, or held whoever saw him.
+
+| Step | All | In view of another | Of those with his fire back arrived | Held all the same arrived | Not in view arrived |
+| --- | --- | --- | --- | --- | --- |
+| Walk to the corner | 270 | 42, 16% | 16 of 17 | 25 of 25 | 218 of 228 |
+| Way out | 158 | 91, 58% | 46 of 47 | 44 of 44 | 62 of 67 |
+| Way back | 279 | 111, 40% | 50 of 53 | 56 of 58 | 141 of 168, and 22 stood there already |
+
+They take as long (1.90, 1.56 and 1.58 s against 1.76, 1.56 and 1.58) and end as near the mark (0.04 m). Of the five that did not arrive two men had fallen, two ran for a better cover and one turned back. He seldom fires on the way: in 4 of the 117 steps in view with his fire back, in 9 of the 127 without, from a burst that ends and from [the leak](#the-missions-locks). So on the ways the change gives leave more than it brings rounds. No comparison of hits was run: nothing else about a hidden man changes.
+
+One thing beyond his fire does change. Whether going to a corner would bring him into another's view is the same question, so a vehicle that would see him there, or a man within 10 m, now keeps him where he is. Between infantry it does not show: 5.0 refusals a fight for it, 4.8 before.
+
+### With a launcher
+
+The routine is for riflemen, and nothing in it is made for a launcher. Lanes for what happens ([probe](../research/probes/corner_routine/test_probe_launcher.sqf), no fight): a soldier sits hidden at the corner of a house from a rifleman 40 m off. An armoured car (Marid) or an armed offroad with a crew that does nothing comes into view on his open side, 80 m off, and he knows of it. Two kinds of launcher (NLAW, Titan) and a rifleman without one, on both sides of the house. His fire was his own 0.03 to 0.23 s after the vehicle came, in all lanes.
+
+| Soldier, vehicle | Without the routine; he never sees the rifleman | With it, nobody given him as target just then | With it, the rifleman of his turns is his target | Without it, the rifleman in view all the time |
+| --- | --- | --- | --- | --- |
+| Launcher, armoured car: in hand | 16 of 16, 0.5 s | 14 of 14, 0.3 s | 12 of 18, 4.3 s (2.9 to 8.5) | 0 of 16 |
+| launched | 6.8 s | 6.6 s | 11.2 s (9.2 to 15.4) | |
+| Launcher, offroad: in hand | 16 of 16, 0.5 s | 14 of 14, 0.3 s | 8 of 18, 4.2 s (3.1 to 5.1) | 0 of 16 |
+| launched | 6.9 s | 6.6 s | 10.9 s (9.5 to 12.1) | |
+| Rifle only, offroad: first round at it | 8 of 8, 2.3 s | 8 of 9, 1.3 s | 3 of 7, 9.1 s | 0 of 8 |
+| Rifle only, armoured car | None | None | None | None |
+
+- **The timer on his rifle does not keep the launcher from his hands.** What does is Arma's choice of target. A man who fights a rifleman does not turn to the vehicle at once, and with the rifleman before him all the time he did not in 42 s. The routine gives him a rifleman to fight, whom he would not have seen behind his corner. The others went on taking turns at the rifleman for the 50 s they were watched.
+- **The routine gives way when he takes the launcher:** it ends ("weapon"), or bCombat's return fire has him already and it waits without a claim on his fire and asks for no turn. The timer lay on the launcher for one frame at most.
+- **A timer on the launcher holds the launch and does not stick.** Set on purpose in every frame for ten seconds, bCombat off: none of 12 launched meanwhile, all 12 did 3.2 to 3.4 s after it was left alone, three times each, and those not held 6.0 s after they had it in hand. One second after the end the timer reads 0.
+- **The launcher put into his hands by script** in each state: hidden or on the way out the routine is over in the next frame and he launches after 6.7 to 8.4 s, one after 10.6. On the walk to the corner the step ends, nothing is held, 6.5 to 9.8 s. On the way back Arma, whose target is the rifleman, takes the rifle again within a second, and 5 of 6 did not launch.
+
 ### What it costs the machine
 
 One look for a corner takes 3.4 ms by the mean and up to 10 in one of twenty, in fights on a host shared with other runs (0.6 to 2.4 ms in the test). One soldier a frame looks, four times a hold at most, five seconds apart.
 
 ### What it lacks to be offered to a blind holder
 
-The trace of blind soldiers (`docs/plans/cover_to_cover.md` on `claude/cover_to_cover`) found that a step of up to 3 m to the side would show them an enemy in 47% of looks in dense cover, 79% in the open scene and 23% in a village, and that another cover seldom would. That is this routine's ground. Nothing of that branch is used here yet. Two of its answers this one had come to by itself: he stays in the middle of the face until a turn is worth it, and a corner is asked about up to five other enemies he can place.
+The trace of blind soldiers (`docs/plans/cover_to_cover.md` on `claude/cover_to_cover`) found that a step of up to 3 m to the side would show them an enemy in 47% of looks in dense cover, 79% in the open scene and 23% in a village, and that another cover seldom would. That is this routine's ground. Nothing of that branch is used here yet. Two of its answers this one had come to by itself: he stays in the middle of the face until a turn is worth it, and a corner is asked about the other enemies he can place.
 
 Four things were missing. [Corners against the other enemies he knows of](corner_known_enemies.md) has since closed them, on a branch of its own:
 
@@ -234,11 +286,12 @@ Four things were missing. [Corners against the other enemies he knows of](corner
 - `hemtt check` and build without a warning, `self-test` passing.
 - The suite with a Headless Client: code `b33ad8a2`, 111 of 111 in the second run. In the first `test_halt_player_squad` and `test_voluntary_positioning` failed. Neither touches this code with the dev feature off, and alone both passed three times of three.
 - `test_step`, `test_corner_find`, `test_corner`, `test_corner_moment`, `test_hc_corner` are new. A mission's locks, orders, `moveTo`, stance, animation and move in the middle of a step are in `test_step` T2 to T4 and `test_corner` C3 and C6.
+- The hold of his fire that asks who sees him: `hemtt check` and build clean, self-test passing, the corner tests ten times of ten on a warm server, `test_corner_guard` new among them. The suite with a Headless Client: 114 of 115, no script error, `test_hc_locality` passed. `test_c3_hop_guards` failed at its case of an engine attack; alone it passed five times of six. It has failed now and then before and touches nothing of this.
 - The mission to watch runs on a server with "bCombat's corner routine" as the one who fights.
 
 ### Open
 
-- **Nobody has watched it.** The questions are under [to watch in play](#proposed-change).
+- **Nobody has watched it.** The questions are under [to watch in play](#proposed-change). One more: whether the bolt of a held weapon is seen to stand back.
 - One turn in three finds nobody to fire at. Part of it is Arma's rule of looking again only after a while beyond 50 m, part an enemy in cover himself.
 - What makes a lean go nowhere in front of some objects.
 - Between squads that stand in dense cover without an order it won nothing: 0.42 hits dealt without and 0.35 with it [−0.23, +0.09], and as many taken. With the [corners for other enemies](corner_known_enemies.md) it is 0.35 and 0.48 [−0.05, +0.30].
