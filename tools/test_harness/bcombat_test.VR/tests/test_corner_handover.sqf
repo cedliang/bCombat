@@ -28,11 +28,12 @@ private _of = { private _name = _this; _lanes select (_lanes findIf { (_x get "l
 	[[_x get "u", 8] call BCT_waitUnitInit, "unit init"] call BCT_assertTrue;
 } forEach _lanes;
 
-// H9: nine who lie behind the house, and one farther off in the open on his flank.
+// H9: nine who lie beside the house where it hides them, and one farther off in the open on his flank. The holder may have
+// moved half a metre back from the edge when he is asked, so the angle to the one on the flank is wide.
 private _many = "many" call _of;
 private _crowd = [];
 for "_i" from 0 to 9 do {
-	private _at = ([_many get "origin", 1] + ([[-6.5 + 0.65 * _i, 11.5], [9.3, 10]] select (_i == 9))) call BCT_cornerAt;
+	private _at = ([_many get "origin", 1] + ([[-6.5, 4 + 0.4 * _i], [9.3, 3]] select (_i == 9))) call BCT_cornerAt;
 	private _man = [east, ASLToATL _at] call BCT_spawnUnit;
 	_man disableAI "ALL";
 	_man allowDamage false;
@@ -169,6 +170,13 @@ isNil {
 };
 private _seen = ([_many get "u", getPosASL (_many get "u"), objNull, [_crowd select 9]] call bcombat_fnc_corner_viewers) apply { _crowd find (_x select 0) };
 
+private _flank = {
+	private _u = _many get "u";
+	private _raw = _u targetKnowledge (_crowd select 9);
+	format ["%1, he stands at %2, knows %3, placed %4, rays blocked %5", _seen, [_many get "origin", 1, getPosASL _u] call BCT_cornerRel, _raw,
+		count ([_u, [_crowd select 9], 1, true] call bcombat_fnc_corner_threats), [getPosASL _u, _raw select 6, _u, _crowd select 9] call bcombat_fnc_corner_hidden]
+};
+private _flankSaid = call _flank;
 private _by = time + 32;
 [{ time > _by || { _lanes findIf { !((_x get "label") in ["blocked", "many"]) && { !("acted" in _x) || { time - (_x get "acted") < 7 } } } < 0 } }, 34, 0.1] call BCT_waitUntil;
 [_eye] call CBA_fnc_removePerFrameHandler;
@@ -215,7 +223,7 @@ private _blocked = "blocked" call _of;
 	format ["H7 he waits, asked %1 times. %2", (_blocked get "record") getOrDefault ["weighed", 0], _blocked call _show]] call BCT_assertTrue;
 [("claims" call _of) getOrDefault ["counts", []], [1, 2, 1], "H8 claims to his place: the hold's, with the routine's made twice, after they went"] call BCT_assertEqual;
 [_known, 10, "H9 fixture, he knows them all"] call BCT_assertEqual;
-[9 in _seen, format ["H9 fixture, the one on his flank has him in view (%1)", _seen]] call BCT_assertTrue;
+[9 in _seen, format ["H9 fixture, the one on his flank has him in view: %1", _flankSaid]] call BCT_assertTrue;
 [(_views find true) >= 0 && { !(false in (_views select [_views find true, 99])) }, format ["H9 found within a few looks and not lost again: %1", _views]] call BCT_assertTrue;
 
 [_all] call BCT_cleanup;
