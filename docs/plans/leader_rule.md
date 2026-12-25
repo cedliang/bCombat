@@ -10,13 +10,14 @@
 
 - **Now he runs at once.** He gets a `doMove` of his own to the spot in the frame his direct run starts, and the run is given up as soon as his plan is no longer that one. It takes both. In the text below this is *the prototype*.
 - **The change of plan cannot be told safely from an order.** The order reading that came with the order repair never mistakes it, but it misses 425 of 814 real orders. The `doMove` gets round the question: a man with a plan of his own keeps it when his leader leaves.
-- **With the `doMove`, neither mistake was seen.** The leader's leaving was taken for an order in 0 of 380 runs, and no run was given up that way in the fights logged since (0 of 334, then 0 of 282). Of 811 real orders to the man or to all his squad, 0 were missed. *The 811 were judged by the probe's own look at the plan, every frame, not by the check that ships.* What the shipped check does with orders is shown by the [pair trials](#what-the-default-costs) (77 and 87 runs, four kinds of order, none missed), by `test_cover_behind_leader` and by the [outside review's probe](#an-outside-review-26-december).
+- **With the `doMove`, neither mistake was seen.** The leader's leaving was taken for an order in 0 of 380 runs, and no run was given up that way in the fights logged since (0 of 334, 0 of 282, 0 of 265 and 0 of 249). Of 811 real orders to the man or to all his squad, 0 were missed. *The 811 were judged by the probe's own look at the plan, every frame, not by the check that ships.* What the shipped check does with orders is shown by the [pair trials](#what-the-default-costs) (77 and 87 runs, four kinds of order, none missed), by `test_cover_behind_leader` and by the [outside review's probe](#an-outside-review-26-december).
 - **Seven findings of an outside review** are answered [below](#an-outside-review-26-december). Five are repaired here. Two are shared with the walk and written down.
 - **Five findings of a second review** of those repairs are answered [as well](#a-second-outside-review-26-december). Four were repaired first, the fifth after [a third reading](#a-third-reading-26-december) showed that it was not harmless.
 - **One kind of order it does not see:** an edit of the squad's waypoint during the run, 144 of 144 missed. The walk does not see it either, and afterwards he follows the edited route in both cases. The maintainer accepts it.
 - **What it wins:** in the pair trials on a waypoint followers are 2 m nearer after 1.1 to 1.4 s instead of 2.1 to 2.2 s, and sheltered 1.1 to 1.2 s sooner. Both men reached shelter in 288 of 288 squads. In the ambush, 2 m nearer 0.8 s sooner [0.58 to 1.09].
 - **What it does not show:** fewer hits. In the ambush 1.54 against 1.83 in 20 s, −0.29 [−0.75 to +0.16]. Every guard of that panel was undecided, none on the bad side.
 - **What it costs:** a man on a direct run lets go of it later after an order, mostly by nothing, in 16 of 87 runs by more than half a second and at worst 0.9 s. A walk takes up to 0.4 s. [In one place](#what-the-default-costs).
+- **Open: defending squad leaders may pay for it.** When a follower of theirs runs behind them, more of them were dead within 30 s in two sets of fights. A third set, run to test it, showed the same sign but does not settle it. The fight as a whole does not shift. [Do the leaders pay for it?](#do-the-leaders-pay-for-it)
 - **On the merged build** a panel of squads on the move shows no harm by the measure named beforehand. [Results](#the-panel-on-the-merged-build).
 - **A known gap does not get wider:** an ordinary first direct run does not see `doFollow` until it ends. A run behind the leader does. [Sizes](#a-gap-in-every-first-direct-run).
 
@@ -374,7 +375,7 @@ The 263 behind the leader ended so: 195 arrived, 5 more walked the last bit afte
 - **Missions with more of these runs did not lose more defenders.** Over the ten the share alive even rises slightly with their number (correlation +0.18, at 60 frames +0.33).
 - **The same scene at 60 frames** shows −0.008 [−0.182, +0.166] with 18 such runs. The earlier fights of this branch (master `b0294b8f` against `d57b6b21`, 60 frames, 8 missions a village scene and side) went the other way: ±0.00 and +0.13.
 - **One thing to keep in mind:** of the defenders' 37 runs behind a leader in the village, at both rates, 11 ended with his death (30%), of their other direct runs there about a fifth. With 37 runs this can be chance.
-- **It looks like chance.** An indirect effect, through what the rest of the squad then does, is not excluded by this count.
+- ~~It looks like chance.~~ The second comparison, `f46e5abc` on the repaired code, shows −0.08 [−0.15, −0.01] in the same scene, so two sets agree there. A third set of fights does not (+0.04 over its four scenes). What was then found and what stays open is [below](#do-the-leaders-pay-for-it).
 
 ## A third reading, 26 December
 
@@ -388,7 +389,7 @@ The same kind of reading, of the repairs of the second review only. It confirms 
 | **4.** A stance on record, and the changelog on captivity | **True** | By reading | [Written down](#a-second-outside-review-26-december), changelog corrected |
 
 - **How E8 is staged:** a wrapper holds the task back until the run is over, and his `MOVE` is put into the list of attack commands. Neither can be had for a chosen moment in play. The case holds that no move, stop or lock of bCombat follows, that claim, speed and stance are gone and that he goes where he was told.
-@@EARLY@@
+- **How often a run ends before its task looks again: 0 of 2,201 on this branch, 1 of 2,234 on master** (that man was dead). Counted in fights and ambushes, [below](#how-runs-end-on-the-repaired-code). So it takes a script that is held up for longer than usual, and an order in that moment. The repair closes it, but nothing in these scenes would have shown it.
 
 ### Do the leaders pay for it?
 
@@ -403,7 +404,77 @@ A squad leader is on his way to cover, and a follower of his decides to go to co
 
 **Before the test of it.** *Written and committed before the end of the run that decides.* A third set of fights is running, master `0c51ad89` against `bbc1b65c`, the four scenes at 30 frames a second, 32 missions a side. The first line of the table is counted there in the same way, by the same script. It is confirmed if its interval lies wholly above zero in the new set alone. It is refuted if the difference is zero or below. Otherwise it stays open and all three sets are given together.
 
-@@SIZE@@
+**The answer: open, by that rule.** In the new set alone the difference has the same sign and about two thirds of the size, and its interval holds zero.
+
+| Leader dead within 30 s | Master | With the rule loosened | Difference, 95% by mission |
+| --- | ---: | ---: | --- |
+| **Defenders, third set alone** | 0.253 of 91 | 0.352 of 88 | **+0.100 [−0.024, +0.215]** |
+| Attackers, third set alone | 0.028 of 107 | 0.084 of 107 | +0.056 [−0.006, +0.115] |
+| Defenders, all three sets | 0.275 of 305 | 0.408 of 304 | +0.132 [+0.066, +0.200] |
+| Attackers, all three sets | 0.046 of 436 | 0.043 of 439 | −0.003 [−0.029, +0.026] |
+
+- **The line of all three sets flatters the finding.** It holds the two sets in which it was noticed. The third set alone is the fair one.
+- **The followers themselves pay nothing that can be seen.** Dead within 30 s of their own start, all three sets: defenders 0.348 on master, 0.324 with the rule loosened (−0.024 [−0.087, +0.041]), attackers 0.086 and 0.070 (−0.016 [−0.050, +0.018]).
+- **No cause was found.** Looked at in the first two sets: at the start of the leader's move the groups are alike in distance, stance, wounds and men alive. The extra deaths begin early (dead after 5 s 0.075 and 0.130, after 10 s 0.145 and 0.236). A defending leader also reaches his cover less often, 0.64 instead of 0.71, and after 6.9 instead of 5.9 s. His men fire as much as before. *A guess, not tested:* on master the follower who still walks and stands about draws fire that now falls on the leader.
+- **What would settle it:** the same count in a fresh set, at least twice as large as the third. *For the maintainer to weigh:* if it is real, about 10 to 13 more of 100 defending leaders die whose follower ran behind them. A narrow remedy would be to keep the old rule for a squad that stands in contact. Not built, not tried.
+
+### Does the fight shift toward the attackers?
+
+**Not in all fights together.** The two comparisons suggest it, the third set and this branch's earlier fights point the other way.
+
+| | Defenders alive | Attackers alive | Ground gained, m |
+| --- | --- | --- | --- |
+| `5f01b72e` and `f46e5abc`, 80 missions a side | −0.037 [−0.083, +0.008] | +0.025 [−0.042, +0.092] | +5.0 [−1.4, +11.6] |
+| Third set, 32 a side | +0.044 [−0.047, +0.139] | −0.064 [−0.183, +0.050] | −3.2 [−14.5, +7.8] |
+| All three, 112 a side | −0.014 [−0.056, +0.031] | 0.000 [−0.055, +0.058] | +2.7 [−3.1, +8.2] |
+| Earlier logged fights, 60 frames, 32 a side, mean of four scenes | +0.06 | −0.04 | −2.9 |
+
+The first row counts every fight scene at both frame rates with equal weight for each mission. The two comparisons share the build of the rule only in part: the first ran before the second repairs, the second after them. The last row is `81b32367` against `1f7c1188`, means only.
+
+### What becomes of the men, by side
+
+**The same choice of men on both sides:** a run to cover whose maker's leader was on a move to cover at his first step. On master those are the men who had to walk first, and some whose way was not clear anyway. Both comparisons together, within 30 s:
+
+| | Attackers, master (358) | Attackers, loosened (358) | Defenders, master (299) | Defenders, loosened (314) |
+| --- | ---: | ---: | ---: | ---: |
+| Hit at all | 0.26 | 0.20 | 0.57 | 0.55 |
+| Hits a man | 0.41 | **0.27** | 1.14 | 1.11 |
+| Dead | 0.09 | 0.08 | 0.34 | 0.30 |
+| Reached cover | 0.86 | 0.84 | 0.66 | 0.74 |
+| Seconds to cover | 6.72 | **6.13** | 7.54 | 8.01 |
+
+- **Attackers** are hit less (−0.13 [−0.25, −0.02] a man) and there sooner (−0.59 s [−0.96, −0.25]). **Defenders** may reach cover more often (+0.08 [0.00, +0.16]). Their hits and deaths do not differ clearly (dead −0.04 [−0.12, +0.04]). Several measures were compared, so one or two of these can be chance.
+- **How the 528 runs behind a leader ended:**
+
+| | Runs | Arrived | Blocked or stalled | Wounded | Dead | Other |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Attackers | 290 | 231 | 29 | 11 | 10 | 9 |
+| Defenders | 238 | 172 | 23 | 18 | 25 | 0 |
+
+- **None ended as an order.** Of the other direct runs of both sides 120 of 4,882 did on master and 110 of 4,313 with the rule loosened, attackers and defenders together.
+- **The reach holds:** 263 of 2,022 first direct runs in `5f01b72e` (13%), 265 of 1,879 in `f46e5abc` (14%).
+
+### How runs end on the repaired code
+
+The logger of the [first count](#does-the-wider-check-take-runs-for-orders-that-are-none), now on master `0c51ad89` against `bbc1b65c`: 36 ambushes and 32 fights at 30 frames a second on each side. No mission gives an order.
+
+| Direct runs | Master | Repaired |
+| --- | ---: | ---: |
+| First, leader not on his way | 1,532 | 1,476 |
+| of these ended as an order | 58 | 47 |
+| Later runs and last metres | 681 | 455 |
+| of these ended as an order | 1 | 2 |
+| **Behind the leader** | — | **249** |
+| of these ended as an order | — | **0** |
+| Ended as "plan back" | — | 0 |
+| Broken off without a finished brake | 117 | 108 |
+| **of these ended as an order** | 0 | **0** |
+| **Ended as an order under an `ATTACK`** | **0 of 59** | **0 of 49** |
+
+- **At one of the 108 the check would have seen an order:** a run whose task had ended ("cover ended"). There it is left out on purpose, so nothing was read as an order.
+- **With the count before the repairs** that is 0 of 278 and 0 of 108 broken-off runs.
+- **"New order before launch"** turned a man down before his first step 8 times on master and 16 times here. That is counted in the fights at 30 frames a second of `f46e5abc` and the third set, about 3,800 cover moves a side. [Why](#checks).
+
 
 ## What the branch changes under `tools/`
 
@@ -421,7 +492,28 @@ A squad leader is on his way to cover, and a follower of his decides to go to co
 
 ## Checks
 
-**After the second review.** The code under `addons/` is the same from `63e88601` on. One test and this record changed after it. Master `81b32367` is merged in.
+**The tree that would merge.** Master `1f41653c` is merged in, with the [task's own end for a silent run](hop_wait_deadline.md). Such an end goes through the same check for an order as every other end of a run, and an order releases the claim there too. That record leaves open that a `doFollow` in the last 3 m of a run that ends a walk is not seen. Nothing here changes that.
+
+| Check, on `995ac348` | Result |
+| --- | --- |
+| `hemtt check`, `hemtt build --no-bin`, the eight `tools/test_*.py` | Clean, all passed. One of the eight fails while the machine is swapping, see below |
+| Self-test | Passed on a quiet machine |
+| Full suite with a client, twice | 122 of 123, then **123 of 123. No script error and `test_hc_locality` passed both times** |
+| `test_hop_silent_handler`, `test_cover_launch`, `test_cover_launch_waypoints`, `test_cover_followers`, `test_cover_behind_leader`, `test_cover_run_interrupted`, `test_c3_hop_extensions`, `test_c3_hop_guards`, `test_c3_direct_hop`, `test_leaderless_cover`, `test_leaderless_motion`, `test_upright_start`, `test_grenade_evade`, `test_steady_travel`, `test_wounded_hop`, and with a client `test_hc_cover_launch`, `test_hc_cover_convention` and `test_hc_steady_travel`, ten times each | 10 of 10 each |
+| `test_moving_start`, ten times | 9 of 10: 0.36 m beside the checked ground where 0.3 m is allowed, [known from master](hop_wait_deadline.md#verification) |
+
+- **The one failure of the first suite** was `test_attack_cover`, case K3: the engine held a man's move under an `ATTACK`, in a mission that stood still for 0.7 s. Repeated with the tests before it, it passed 16 of 16 here and 16 of 16 on master.
+- **`test_edge_response`, case "ordered",** fails now and then on both builds: 3 of 60 here, 2 of 60 on master, in the same way.
+- **`test_harness_scheduler.py`** failed 9 of 15 times while Arma servers had more than 10 GiB in swap, on master as well. One of its tests uses a made-up machine but reads the real one's swap.
+
+**A man refused at the start because his leader has left.** `test_cover_launch_waypoints` failed on this branch and not on master at first (case "duoCover": one of two followers never starts). The test now names the reason: *new order before launch*. His leader's `doMove` changes the follower's plan while the follower's own start still waits for its turn, 0.2 to 0.4 s, and the start takes that for an order.
+
+- **It is master's race as well:** 1 of 80 missions there, 8 of 140 here. The numbers do not settle whether the branch makes it more frequent. By reading it cannot in this case: the way is 19 m and nobody shoots, so neither build tries a direct run and both take the same path.
+- **In the fights** at 30 frames a second it met 8 men on master and 16 here, of about 3,800 cover moves a side. There a follower behind his leader tries the run first and has a little longer to wait.
+- **What it costs,** by reading: that one cover move. He stays in his squad until the next reason to take cover.
+- **Not repaired.** The check cannot tell this change of plan from an order, for the reasons [above](#1-can-the-plan-change-be-told-from-an-order).
+
+**After the second review.** *Earlier revisions from here on.* The code under `addons/` is the same from `63e88601` on. One test and this record changed after it. Master `81b32367` is merged in.
 
 | Check | Revision | Result |
 | --- | --- | --- |
