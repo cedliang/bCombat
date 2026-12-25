@@ -96,7 +96,7 @@ private _p = _none get "p";
 [[{ [_p] call bcombat_fnc_in_formation }, 8] call BCT_waitUntil, "back in his formation"] call BCT_assertTrue;
 
 { [_x get "u"] call bcombat_fnc_task_clear; [_x get "p"] call bcombat_fnc_task_clear; } forEach _pairs;
-[_pairs apply { [_x get "u", _x get "p"] }] call BCT_cleanup;
+{ [[_x get "u", _x get "p"]] call BCT_cleanup; } forEach _pairs;
 bcombat_degradation_distance = _saved select 0;
 bcombat_allow_halt_cover = _saved select 1;
 bcombat_cover_behind_leader = _saved select 2;
