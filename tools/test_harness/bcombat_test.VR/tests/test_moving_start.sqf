@@ -10,7 +10,7 @@
 //       leaves nothing locked and does not set him back onto his old way. The new order is carried out. Where the way
 //       from the place he came to stand is not free, he does not run it.
 //   M6: On, who is refused, asked as a start that is vetoed at the last moment: cover ahead, ground of the stop or past
-//       the spot not free, going down, another weapon, no leader, a mission's speed or stance,
+//       the spot not free, going down, another weapon, no leader and nothing to hold him by, a mission's speed or stance,
 //       the tactical pace that a run passes through.
 
 call compile preprocessFileLineNumbers "tests\moving_start_helpers.sqf";
@@ -265,13 +265,15 @@ isNil {
 };
 [_slow, "no room to blend", "M6 the tactical pace"] call BCT_assertEqual;
 
-// Without a leader. The leader of the group dies and Arma has not named the next one.
+// Without a leader. The leader of the group dies and Arma has not named the next one. With the part off that would hold him at
+// the cover then (test_leaderless_motion has it on).
 call _settled;
 private _chief = [west, (_base vectorAdd [-20, 30, 0])] call BCT_spawnUnit;
 _cleanup pushBack _chief;
 [_u6] joinSilent group _chief;
 (group _chief) selectLeader _chief;
 private _headless = "";
+bcombat_leaderless_cover = 0;
 isNil {
 	private _behind = (getPosATL _u6) vectorAdd ((call _fwd) vectorMultiply -6);
 	_behind set [2, 0];
@@ -279,6 +281,7 @@ isNil {
 	if (!alive leader _u6 && { vectorMagnitude velocity _u6 >= bcombat_hop_moving_speed }) then { _headless = [_behind] call _answerAt; };
 };
 [_headless, "no room to blend", format ["M6 a squad whose leader has just died (leader alive=%1)", alive leader _u6]] call BCT_assertEqual;
+bcombat_leaderless_cover = 1;
 
 // On his way down to prone, with the pace still in him.
 private _down = _askedDown get "unit";

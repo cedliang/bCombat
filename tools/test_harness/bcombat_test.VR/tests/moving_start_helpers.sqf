@@ -137,6 +137,7 @@ BCT_msNotes = { params ["_u"]; (([_u] call BCT_ownerEntries) select { (_x select
 BCT_msAskCover = {
 	params ["_u", "_rec"];
 	[_u] call BCT_msFree;
+	if ("before" in _rec) then { [_u, _rec] call (_rec get "before"); };
 	if ("stanceOrder" in _rec) then { _u setUnitPos (_rec get "stanceOrder"); };
 	private _dir = getDir _u + (_rec get "bearing");
 	private _goal = (getPosATL _u) vectorAdd [(_rec get "dist") * sin _dir, (_rec get "dist") * cos _dir, 0];
@@ -148,7 +149,8 @@ BCT_msAskCover = {
 	_rec set ["accepted", [_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_goal, objNull, 2, _rec getOrDefault ["meta", createHashMap]], objNull, "incoming fire"]] call bcombat_fnc_task_set];
 };
 
-// Runs a batch side by side: each soldier is asked once he is steady and followed for _seconds after it. "act" is done to
+// Runs a batch side by side: each soldier is asked once he is steady and followed for _seconds after it. "before" is done to
+// him in the frame of the request, ahead of it. "act" is done to
 // him 0.2 s after the start of his hop, or after its first stride where "actFrom" is "runAt".
 BCT_msRunBatch = {
 	params ["_recs", "_seconds"];

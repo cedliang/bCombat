@@ -1,4 +1,4 @@
-// A soldier takes cover while his squad has no leader: Arma takes no order from him until it has named the next one.
+// A soldier takes cover while his squad has no leader (dev feature Body): Arma takes no order from him until it has named the next one.
 //
 // Held in cover under the dead leader for LLC_HOLD seconds, then:
 // A  an AI leads: the ordinary STOP, his speed free again
@@ -13,16 +13,17 @@
 // J  a player leads and orders a return to formation in the same frame
 // K  a second, better cover: he hops there and is held again
 // L  he dies in the hold
-// M  the feature is switched off in the hold
+// M  the dev feature is switched off in the hold
 // O  he had a MOVE on the squad's waypoint when the leader fell
 // N  the leader lives: the ordinary STOP from the start
 private _base = [2600, 1500, 0];
 LLC_HOLD = 9;
-private _names = ["bcombat_allow_smoke_grenades", "bcombat_degradation_distance", "bcombat_allow_direct_hop", "bcombat_allow_player_group_cover", "bcombat_leaderless_cover"];
+private _names = ["bcombat_allow_smoke_grenades", "bcombat_degradation_distance", "bcombat_allow_direct_hop", "bcombat_allow_player_group_cover", "bcombat_dev_body"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
 bcombat_degradation_distance = -1;
 bcombat_allow_direct_hop = true;
 bcombat_allow_player_group_cover = true;
+bcombat_dev_body = true;
 call BCT_beginThrowControl;
 private _eligible = bcombat_fnc_hop_eligibility;
 LLC_eligible = _eligible;
@@ -187,7 +188,7 @@ isNil {
 }, 1, 0] call BCT_waitUntil;
 [!isNil { ("A" call _lane) get "stop" }, "A: under a new leader the hold should be a STOP within a second"] call BCT_assertTrue;
 [getForcedSpeed ("M" call _unit) > 0, "M: fixture, still held"] call BCT_assertTrue;
-bcombat_leaderless_cover = 0;
+bcombat_dev_body = false;
 sleep 1;
 {
 	[getForcedSpeed (_x call _unit), -1, format ["%1: his speed should be his own again", _x]] call BCT_assertEqual;
