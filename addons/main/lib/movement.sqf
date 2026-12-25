@@ -400,7 +400,12 @@ bcombat_fnc_order_new = {
 	if (_kind in ["attack", "unplanned"]) exitWith { "" };
 	switch (_kindNow) do {
 		case "attack"; case "unplanned"; case "route"; case "": { "" };
-		case "own": { ["", "moveto"] select (_kind == "own" && { _pointNow isNotEqualTo [] } && { _point isEqualTo [] || { _pointNow distance2D _point > 0.1 } }) };
+		// A point within 3 m never stands as an order (bcombat_fnc_order_check), and bCombat's own walk to the end of a cover
+		// (bcombat_fnc_owner_edge_move) leaves one behind.
+		case "own": {
+			["", "moveto"] select (_kind == "own" && { _pointNow isNotEqualTo [] } && { _unit distance2D _pointNow > 3 }
+				&& { _point isEqualTo [] || { _pointNow distance2D _point > 0.1 } })
+		};
 		case "move": { ["move", ""] select (_kind == "move" && { _pointNow distance2D _point < 0.1 }) };
 		// Called back before he got there. One who has arrived falls in by himself.
 		case "formation": { ["", "formation"] select (_kind == "stop" || { _kind == "move" && { _unit distance2D _point > 5 } }) };
