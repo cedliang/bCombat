@@ -532,7 +532,8 @@ bcombat_fnc_corner_set = {
 
 // Holds his fire, or gives it back. No feature is switched off for it, because a mission could not lock one that is off
 // already, and its lock would go when the routine gave it back. His weapon is kept as it is right after a shot, anew in every
-// frame. That stops the next shot and nothing else: he aims, turns and changes magazines, and a frame later it is over.
+// frame. That stops the next shot and nothing else: he aims, turns and changes magazines, and a frame later it is over. About one round
+// in thirty gets through, in bouts of a few men.
 bcombat_fnc_corner_hush = {
 	params ["_r", "_on"];
 	_r set ["down", _on];
