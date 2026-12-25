@@ -6,6 +6,7 @@
 //   F3: Refused as well: open ground, a corner more than 2.2 m away, a spot where another man stands, or that a squadmate
 //       has reserved. His own reservation does not count against him.
 //   F4: What one look costs.
+//   F5: The line tried before a look: there wherever a corner is offered, and not from behind the middle of a long face. Costs a fraction.
 
 private _all = [];
 private _range = 40;
@@ -81,6 +82,26 @@ _stranger setPosASL _anchor;
 _all pushBack _stranger;
 sleep 0.3;
 [([0] call _ask) select 1, "taken", "F3 a man of another squad stands there"] call BCT_assertEqual;
+
+// --- F5 ---
+{
+	_x params ["_label", "", "_mirror", "_from", "_threat", "_side"];
+	private _origin = _lanes select _forEachIndex;
+	private _at = [_origin, _mirror] + _from call BCT_cornerAt;
+	private _point = (([_origin, _mirror] + _threat) call BCT_cornerAt) vectorAdd [0, 0, 1.2];
+	if (_side != "") then { [[_man, _at, _point] call bcombat_fnc_corner_hope, "F5 a line beside him: " + _label] call BCT_assertTrue; };
+	if (_forEachIndex == 0) then {
+		private _longer = ["Land_VR_Block_05_F", ASLToATL ([_origin, _mirror, -7.5, 5] call BCT_cornerAt)] call BCT_cornerPut;
+		_all pushBack _longer;
+		sleep 0.3;
+		_at = [_origin, _mirror, -5, -1.7] call BCT_cornerAt;
+		[!([_man, _at, _point] call bcombat_fnc_corner_hope), "F5 none from 5 m along the face"] call BCT_assertTrue;
+		private _hope = diag_codePerformance [{ _this call bcombat_fnc_corner_hope }, [_man, _at, _point], 200];
+		private _look = diag_codePerformance [{ _this call bcombat_fnc_corner_offer }, [_man, _at, _point], 200];
+		diag_log text format ["[BCT_CORNER] ms: line %1, look %2", _hope select 0, _look select 0];
+		[(_hope select 0) < 0.3 * (_look select 0), format ["F5 the line costs a fraction of the look (%1, %2 ms)", _hope select 0, _look select 0]] call BCT_assertTrue;
+	};
+} forEach _cases;
 
 // --- F4 ---
 {

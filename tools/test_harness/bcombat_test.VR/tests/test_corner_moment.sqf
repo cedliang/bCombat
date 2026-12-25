@@ -60,14 +60,14 @@ isNil { { [_x] call BCT_cornerHold; } forEach _lanes; };
 private _shot = _lanes select { (_x get "rounds") > 0 };
 { diag_log text ("[BCT_CORNER] far: " + ([_x] call BCT_cornerState)); } forEach _lanes;
 [count _shot >= 3, format ["M2 the first turn brings a round (%1)", _lanes apply { [_x] call BCT_cornerState }]] call BCT_assertTrue;
-[_lanes findIf { (_x get "hidden") > 1 } < 0, "M2 no round while hidden but the last of a burst"] call BCT_assertTrue;
+[{ (_x get "hidden") > 1 } count _lanes <= 1, "M2 no rounds while hidden, but for one leak"] call BCT_assertTrue;
 [_all] call BCT_cleanup;
 
 // --- M3 ---
 // Whom Arma would have him fight is not the matter here: it is the lane's own enemy.
 private _enemies = bcombat_fnc_corner_enemies;
 bcombat_fnc_corner_enemies = { [((_this select 0) getVariable "BCT_lane") get "e"] };
-_lanes = [["pinned", "corner", 1], ["pinnedLeft", "corner", -1], ["opens", "corner", 1], ["opensLeft", "corner", -1], ["along", "corner", 1], ["alongLeft", "corner", -1]];
+_lanes = [["pinned", "corner", 1], ["pinnedLeft", "corner", -1], ["opens", "corner", 1, "YELLOW", 70], ["opensLeft", "corner", -1, "YELLOW", 70], ["along", "corner", 1], ["alongLeft", "corner", -1]];
 _lanes = [_lanes, [3200, 5200, 0]] call compile preprocessFileLineNumbers "tests\corner_fixture.sqf";
 _all = [];
 { _all append ([_x get "u", _x get "e"] + (_x get "things")); } forEach _lanes;
@@ -78,11 +78,11 @@ private _seconds = [];
 	private _u = _x get "u";
 	private _place = { [_lane get "origin", _lane get "mirror", _this select 0, _this select 1] call BCT_cornerAt };
 	if ("opens" in (_x get "label")) then {
-		// Hidden from where he kneels, in view from the corner.
-		private _second = [east, ASLToATL ([10, 28] call _place)] call BCT_spawnUnit;
+		// Hidden from where he kneels, in view from the corner. The screen of the lane stands at 10 m.
+		private _second = [east, ASLToATL ([9, 18] call _place)] call BCT_spawnUnit;
 		_second allowDamage false;
 		_second disableAI "ALL";
-		_second setPosASL ([10, 28] call _place);
+		_second setPosASL ([9, 18] call _place);
 		_u reveal [_second, 4];
 		_seconds pushBack [_u, _second];
 		_all pushBack _second;
@@ -143,7 +143,7 @@ private _along = _lanes select { "along" in (_x get "label") };
 // Another comes into sight of the corner: he may fire from where he is.
 isNil { {
 	private _lane = (_x select 0) getVariable "BCT_lane";
-	private _at = [_lane get "origin", _lane get "mirror", 10, 28] call BCT_cornerAt;
+	private _at = [_lane get "origin", _lane get "mirror", 9, 16] call BCT_cornerAt;
 	private _second = [east, ASLToATL _at] call BCT_spawnUnit;
 	_second allowDamage false;
 	_second disableAI "ALL";

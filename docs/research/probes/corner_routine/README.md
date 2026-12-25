@@ -9,6 +9,7 @@ For [the plan](../../../plans/corner_routine.md). A whole fight says little abou
 - [hush.sqf](hush.sqf) — the coin for holding his fire while hidden: the soldiers go to the corner alike, and one half may fire. Put in the same way, read with `arms.py`, and its own lines `[CRH]` count the rounds fired while hidden.
 - [stride.sqf](stride.sqf), read with [stride.py](stride.py) — a coin for every step: the stride alone, with `MOVE` off, or with a path to the mark. Only fights show the difference.
 - [test_probe_hold_fire.sqf](test_probe_hold_fire.sqf), [test_probe_stride_free.sqf](test_probe_stride_free.sqf) — whether his fire and Arma's planner can be kept off without switching a feature of his off. Tests for the harness: copied into its `tests` folder, named in `initServer.sqf`, run with `--pool -k test_probe_`, never committed there. The second one found nothing wrong with a stride alone, because its soldiers had not walked to their place before. `stride.sqf` is the answer that counts.
+- [test_probe_hold_leak.sqf](test_probe_hold_leak.sqf) — how tight the hold of his fire by the shot timer is, with more men and for longer. Run in the same way.
 
 ```sh
 cat docs/research/probes/corner_routine/arms.sqf >> addons/main/lib/corner.sqf

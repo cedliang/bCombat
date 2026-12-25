@@ -170,7 +170,7 @@ A feature is one flag: a script that switches it off cannot see that a mission w
 | Unit combat mode GREEN | 0.7 | 0.2 |
 | Unit combat mode BLUE | 9.3, it does not stop a man under a `doTarget` | 0.2 |
 
-A burst already begun can end first, as under the lock. It holds at 10 frames a second as well. He goes on aiming and changes magazines meanwhile in the same 3.2 to 3.7 s. Its state lasts one frame, so there is nothing for a mission to lose and nothing to restore. Not looked at: whether a player beside him sees the bolt of his weapon stand back.
+**It leaks.** Looked at longer ([probe](../research/probes/corner_routine/test_probe_hold_leak.sqf), 40 to 100 m, 24 to 40 s held a man), 9 of 64 men fired while held, some of them as fast as if they were not. That is about one round in thirty of what all would have fired. A longer time than one shot's is cut to that, and setting it from a second place in the frame, every other frame or anew after a leak changes nothing. A soldier hidden from his enemy mostly has nothing to fire at, so fights show less of it (0.32 rounds a man to 0.03, [below](#the-missions-locks)). A burst already begun can end first, as under the lock. It holds at 10 frames a second as well. He goes on aiming and changes magazines meanwhile in the same 3.2 to 3.7 s. Its state lasts one frame, so there is nothing for a mission to lose and nothing to restore. Not looked at: whether a player beside him sees the bolt of his weapon stand back.
 
 **A stride with `MOVE` on** often plays without moving him. In fights 124 of 337 steps had gone nowhere 0.7 s after the stride showed, some for ten seconds and more, and one turn in three ended as "never out". VR lanes had not shown it, where 96 of 96 arrived: it takes a man whom Arma has walked to his place. A coin for every step, in 120 fights ([stride.sqf](../research/probes/corner_routine/stride.sqf), runs `ab1-4d0e09d59912`, `ab1-00b2c2530b48`, `ab1-cb87cf7bed49`, `ab1-c43c49cdf2d8`, `ab1-37a3b685cf60`, `ab1-899721229b52`):
 
@@ -222,7 +222,7 @@ One look for a corner takes 3.4 ms by the mean and up to 10 in one of twenty, in
 
 The trace of blind soldiers (`docs/plans/cover_to_cover.md` on `claude/cover_to_cover`) found that a step of up to 3 m to the side would show them an enemy in 47% of looks in dense cover, 79% in the open scene and 23% in a village, and that another cover seldom would. That is this routine's ground. Nothing of that branch is used here yet. Two of its answers this one had come to by itself: he stays in the middle of the face until a turn is worth it, and a corner is asked about up to five other enemies he can place.
 
-Four things are missing:
+Four things were missing. [Corners against the other enemies he knows of](corner_known_enemies.md) has since closed them, on a branch of its own:
 
 1. **It looks for a corner against one enemy only,** the one he fights. In 8 fights (run `ab1-484139dbea66`, [others.sqf](../research/probes/corner_routine/others.sqf)) 841 looks found none, and 243 of them, 29%, would have found one against one of the four others he could place, hidden from the first as well in all but 4. With them 433 looks in place of 190 end in an offer. **This is the largest thing to be had.**
 2. **He may not look at those others.** In 213 of the 243 the rule for every look from a hold (`bcombat_fnc_may_raise_in_cover`) says no, because Arma has given him another man to attack or hold against. The blind hold's branch has the answer: a man without a view may look at another (`bcombat_fnc_may_look_at` with its last argument).
@@ -241,8 +241,8 @@ Four things are missing:
 - **Nobody has watched it.** The questions are under [to watch in play](#proposed-change).
 - One turn in three finds nobody to fire at. Part of it is Arma's rule of looking again only after a while beyond 50 m, part an enemy in cover himself.
 - What makes a lean go nowhere in front of some objects.
-- Between squads that stand in dense cover without an order it won nothing: 0.42 hits dealt without and 0.35 with it [−0.23, +0.09], and as many taken.
+- Between squads that stand in dense cover without an order it won nothing: 0.42 hits dealt without and 0.35 with it [−0.23, +0.09], and as many taken. With the [corners for other enemies](corner_known_enemies.md) it is 0.35 and 0.48 [−0.05, +0.30].
 
 ## Next action
 
-The coordinator reviews the branch. After it and the blind hold are on `master`: corners against the other enemies he knows of, offered through the blind hold's comparison, tried with the same coin.
+The coordinator reviews the branch and the maintainer watches it. What came next is built on it: [corners against the other enemies he knows of](corner_known_enemies.md), offered through the blind hold's comparison.
