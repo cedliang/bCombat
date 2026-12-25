@@ -315,7 +315,7 @@ The part takes its seconds from "none", where a man fires most. Each state is th
 
 ### With the rule that an order ends the fire pause
 
-26 December 2026. Master has since learned to end a soldier's [fire pause](fire_pause_ownership.md#an-order-ends-the-pause) when somebody else orders him to move. Every `doMove`, `doFollow` or `moveTo` of the mod's own has to be marked before it is given (`bcombat_fnc_order_own`), or it counts as such an order. The pause now caps the speed at 0.01, and only a cap of exactly 0 keeps a soldier from being moved.
+25 December 2026. Master has since learned to end a soldier's [fire pause](fire_pause_ownership.md#an-order-ends-the-pause) when somebody else orders him to move. Every `doMove`, `doFollow` or `moveTo` of the mod's own has to be marked before it is given (`bcombat_fnc_order_own`), or it counts as such an order. The pause now caps the speed at 0.01, and only a cap of exactly 0 keeps a soldier from being moved.
 
 | What this line adds or changes | Command | Marked? |
 | --- | --- | --- |
