@@ -191,6 +191,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_leaderless_motion": 45.0,
     "test_body_orders": 35.0,
     "test_cover_lock": 6.0,
+    "test_frame_watch": 8.0,
     "test_c3_hop_extensions": 60.0,
     "test_hop_motion": 14.0,
     "test_wounded_hop": 25.0,
