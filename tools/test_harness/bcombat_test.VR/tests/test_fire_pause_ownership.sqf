@@ -121,6 +121,9 @@ private _fire = "bcombat_fnc_task_fire";
 			bcombat_task_registry deleteAt "BCT_interrupt_fire";
 
 			// The Move still stands, so a new engagement takes no pause either.
+			// Arma plans a Move some 10 to 20 ms after it was given. Until then nobody can read where it leads, and an engagement
+			// that begins in between is held for the 0.1 s to the next look. A server at 900 frames a second gets here within 2 ms.
+			[[{ (([_u] call bcombat_fnc_order_reading) select 3) == "move" }, 2, 0.02] call BCT_waitUntil, "the Move is planned"] call BCT_assertTrue;
 			[[_u, _fire, bcombat_task_prio_return_fire, [_other, 2]] call bcombat_fnc_task_set, "successor admitted"] call BCT_assertTrue;
 			[[{ [_u] call bcombat_fnc_is_stopped }, 2, 0.02] call BCT_waitUntil, "no pause for a successor under the same Move"] call BCT_assertFalse;
 			[_u] call bcombat_fnc_task_clear;
