@@ -1,6 +1,6 @@
 # A direct run whose frame handler is lost
 
-[Adoption of the body line, open points](body_adoption.md#tests) · Built, reviewed once and repaired · 26 December 2026 · Base `f9ae2730` · Work `claude/hop_wait_deadline`
+[Adoption of the body line, open points](body_adoption.md#tests) · Built, reviewed once and repaired · 26 December 2026 · Base `0d83787d` · Work `claude/hop_wait_deadline`
 
 ## Decision and scope
 
@@ -87,7 +87,7 @@ The panel was run once for the deadline rule alone and once more for the build w
 | Never runs once | 1.06 to 1.13 s after the start | Not reached | `fell silent` | The same |
 | Runs and does nothing | 8.8 to 9.1 s after the start, by the deadline rule | Up to 26 m | `fell silent` | The same |
 | Lost, and a `doMove` 0.5 s later | 1.06 to 1.16 s | Not reached | `order` | Follows the order |
-| Lost while he brakes for a `doFollow` it has seen, and the order no longer shows | 1.09 to 1.13 s | Not reached | `order` | No further cover command, no claim, back to his leader. On the first build he was sent to the cover again, in 7 of 7 copies |
+| Lost while he brakes for a `doFollow` it has seen, and the order no longer shows | 1.00 to 1.13 s | Not reached | `order` | No further cover command, no claim, back to his leader. On the first build he was sent to the cover again, in 7 of 7 copies |
 | Alive | Not cut off | At most 0.2 m | `arrived` | Holds his cover |
 | Alive, one frame of 2 s in mid-run | Not cut off | At most 0.4 m | `arrived` | Holds his cover |
 
@@ -106,6 +106,8 @@ The ambush and travel scenes write no action records, so nothing was counted the
 - `test_halt_player_squad` "G": the sighting was 31.2 s old and the case needs one under 30 s, as [seen before](release_1_29.md). Repeated, it passed 40 of 40 on `master`'s mod code and 39 of 40 here. That one failed at its first fixture, where Arma had given the soldier an attack order, before any run to cover.
 
 When the new test fails it leaves nothing behind: with `master`'s mod code it failed in 2 of 2 missions, and the test after it passed without a script error.
+
+**The case with the `doFollow` made steady.** In a later suite its fixture failed once: the run arrived in the ordinary way and the handler was never taken away. The order was given 0.3 s after he began to run and only more than 3.8 m from the spot. The run is 7 to 8 m long and its start varies by a third of a second, so a late start could leave no such moment. The log of that mission does not say whether the order was given, and 120 traced copies did not repeat it; the nearest was given 3.9 m out. The other way to fail, an order given and then missed because one step took him inside 3 m, needs a gap of a few centimetres. Now the run begins 11 m from the spot, the order comes as soon as he runs and at least 4.2 m out, and the log says when and where it was given. Given 0 to 0.4 s after the start of the run and 8.2 to 11 m from the spot, it passed 32 of 32 with the tests of its shard at 30 frames a second, 20 of 20 with the same tests and a Headless Client (server at about 920), and the full suite 121 of 121 with no script error and `test_hc_locality` passed (`863ea865`, with `master` at `0d83787d`). In these repeats `test_edge_response` "ordered" failed in 1 of 52 missions. It runs before this test and was not compared with `master`.
 
 **Tests before the repair.** The suite passed twice, 121 of 121, and the twelve tests 10 of 10 each. `test_analyze_benchmarks.py` failed once and passed the next 39 times. Its output was not kept and the cause is not known. This branch does not touch what it tests.
 
@@ -126,6 +128,6 @@ Bold leaves out zero. In the second panel one interval of all does, the time exp
 
 - **He still runs up to 3.6 m past his cover** if the handler is lost just before he would brake. A shorter second would shorten that and leave fewer frames as proof.
 - **An order given in that second can cost a jump.** The order plans his way from where he then was. When he gets `MOVE` back up to a second later he has run on, and Arma puts him back on that way: steps of 1.4 to 2.1 m in the test, once 2.3 m. In a run that ends normally the handler sees the order within 0.1 s and lets him settle. It takes a lost handler and an order in the same second, so it was left.
-- **A `doFollow` in that second can be missed.** This is the order above that shows only more than 3 m from the spot. If the handler was lost before it saw it, and he is nearer than 3 m when the task asks, nothing shows it any more and he goes on to his cover. It takes a lost handler, a `doFollow` in the last metres of a walk and the same second.
+- **A `doFollow` in the last 3 m of a run that ends a walk is not seen, also when the handler works.** This is how the mod was before this branch, and the branch does not change it. `bcombat_fnc_hop_order_replaced` counts the missing `MOVE` as an order only more than 3 m from the spot, because a walk's own `MOVE` can be gone near its end. Measured in ordinary runs at 30 frames a second, 12 a distance: given more than 3 m from the spot the order was followed in 59 of 59, given nearer in 0 of 49. Those soldiers took their cover and held it for 5 to 8 s, until bCombat's own release sent them back to the squad. In all 108 the command still read `MOVE` just before the order, as near as 0.9 m, so the 3 m may be wider than they need to be. Whether to narrow them is a question of its own. With a lost handler the same holds for an order it had not yet seen.
 - **Whether handlers registered later still run** in the state of the two missions is not certain. If they do not, a second run in the same cover move is ended after a second as well. The number of runs in a move is bounded.
 - **The cause** is not known. The harness now has a [watch for silent frame work](../../tools/AGENTS.md#running), which logs CBA's tables when it happens again. `test_hop_silent_handler` does not set it off: the watch looks at runs only where a test lists them (`BCT_frameLanes`), and only `test_leaderless_cover` does.
