@@ -321,7 +321,7 @@ The part takes its seconds from "none", where a man fires most. Each state is th
 | --- | --- | --- |
 | Takeover, upright start, extra stride, kneel after the run | Animations, `setUnitPosWeak`, `forceSpeed 20` | Needs none: no order to move |
 | What follows a hop | `doMove`, or `moveTo` under an ATTACK, through `bcombat_fnc_cover_issue_move` and `bcombat_fnc_owner_move_order` | Yes, in both |
-| Walk past the spot (part switch, off) | The same two functions, with the farther point | Yes. The merge had to join the two changes of `cover_issue_move` |
+| Walk past the spot (part switch) | The same two functions, with the farther point | Yes. The merge had to join the two changes of `cover_issue_move` |
 | Hold without a leader, and braking | `setDestination` on his own place with "DoNotPlan", `forceSpeed 0.01` | Deliberately not. It never reads as a new order, and the mark would hide a real one for 0.5 s |
 | The hold becomes a STOP under the next leader | `doStop` | Needs none: a STOP the mod owns is read as its own |
 | Release of the hold | Gives back the speed, no command | Needs none. The `doFollow` or `doMove` of a later return is marked |

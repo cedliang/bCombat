@@ -47,10 +47,9 @@ bcombat_hop_stop_screened = true;
 // And for every other hop that ends at the cover (bcombat_fnc_hop_screen_wanted).
 bcombat_hop_stop_screened_any = true;
 // Dev feature Body: a walk to cover that would end short of the spot and in the open is sent past the spot from the start
-// (bcombat_fnc_cover_walk_goal), and bCombat stops him once the cover hides him. A part of its own, and off: in its panel
-// nobody ended in the open any more, but it narrowly missed its limits for soldiers lost on the last metre. Seconds from a
-// metre before the spot that this may take in all, and without coming nearer.
-bcombat_cover_walk_past = false;
+// (bcombat_fnc_cover_walk_goal), and bCombat stops him once the cover hides him. A part of its own. Seconds from a metre
+// before the spot that this may take in all, and without coming nearer.
+bcombat_cover_walk_past = true;
 bcombat_cover_step_time = 2;
 bcombat_cover_step_stall = 1;
 // The run must begin within this many seconds of the start. Leaving an AI idle animation takes ~1.8-2.3 s (probe),

@@ -1,6 +1,6 @@
 # The last metre of a walk to cover
 
-**Status:** built and measured behind `bcombat_dev_body`, and **off inside it** (`bcombat_cover_walk_past = false`): it does what it is for and narrowly missed two of its limits. The maintainer's choice, [below](#for-the-maintainer). Follows [where a hop leaves the soldier](landing_of_hops.md), which found that a soldier who *walks* to his cover (`doMove`, no hop) ends in the open far more often than one who hops.
+**Status:** built and measured behind `bcombat_dev_body`, and **on inside it for play** (`bcombat_cover_walk_past = true`) by the maintainer's choice of 26 December 2026: it does what it is for and narrowly missed two of its limits ([the choice](#for-the-maintainer)). Follows [where a hop leaves the soldier](landing_of_hops.md), which found that a soldier who *walks* to his cover (`doMove`, no hop) ends in the open far more often than one who hops.
 
 ## In short
 
@@ -128,7 +128,7 @@ Addon `eded3dee`, 120 of 120 missions healthy. 174 walks came within a metre whi
 - **It does its job:** met. He stops *because* the cover hides him, so the open share falls to nothing almost by construction. The enemies who see him are counted by Arma's own line of sight and say the same.
 - **It stays behind the switch if:** the hold 0.27 s later, met. Hits not higher, met in both counts. Dead after 20 s, met. **Dead after 2 s, 5.4 points for at most 5, missed. Alive without a hold, 6.0 points for at most 5, missed.**
 - **A gain in fights:** not shown.
-- **So by the rule it goes out.** It is switched off inside the dev feature.
+- **So by the rule it goes out.** It was switched off inside the dev feature, until the maintainer [chose](#for-the-maintainer) to have it on.
 
 Looked at afterwards:
 
@@ -153,9 +153,9 @@ As bCombat gives the `doMove` of a reaction to fire (`bcombat_fnc_cover_travel`)
 
 ## For the maintainer
 
-Whether the walk past the spot is **on inside the dev feature** for the playtest of the arrival.
+**Decided on 26 December 2026: on, for play.** The variable stays, so that the two can be compared: `bcombat_cover_walk_past = false` in the debug console, where the AI runs. What was asked: whether the walk past the spot is on inside the dev feature for the playtest of the arrival.
 
-- **As it stands, off.** The rule says so, and fights show no fewer hits.
+- **Off.** The rule says so, and fights show no fewer hits.
 - **On,** by `bcombat_cover_walk_past = true;` in `lib/hop.sqf`, one word. What one would see is a soldier who kneels behind the end of the wall instead of beside it, about one walk and a half in an ambush mission and one in two fights of 24 against 24.
 - **Recommended: on, for playing only.** This is a matter of how it looks as much as of hits, the two misses are one man each, and nothing measured over 20 s is worse. *A judgement, not a result.* A panel that could settle the 5 points needs about 500 missions.
 

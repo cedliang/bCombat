@@ -11,6 +11,8 @@ Unreleased
 
 * **Dev: Body**, when on: a soldier who dashes to cover takes one more stride where he would otherwise stop just short of it with a shoulder in the open. This was about one dash in 15 in ambushes and one in 25 in larger fights. In ambushes the soldiers concerned took about a third fewer hits in the next 20 s.
 
+* **Dev: Body**, when on: a soldier who walks to cover, because a dash is not possible, now goes all the way behind it. Until now about half of these walks stopped up to a metre short, beside the end of the wall and in the open. He now kneels behind it, about half a second later. It is not shown that fewer are hit, and the last half metre may cost a few.
+
 * **Dev: Body**, when on: a soldier who reaches cover just after his squad leader died stays there until the squad has a new leader. Until now he ran on alone towards the place where the leader fell. If he cannot reach cover by a direct run in that time, he still runs on. A soldier who is running towards the cover is slowed down first. This does not apply to squads led by a player.
 
 * **Dev: Body**, when on: a wounded soldier on his way to cover walks on past ten seconds while he gets nearer, for 25 seconds at most. Until now he was stopped in the open part way, since wounded legs carry him only about 1 m a second. More soldiers reach their cover that way. It is not shown that fewer die.

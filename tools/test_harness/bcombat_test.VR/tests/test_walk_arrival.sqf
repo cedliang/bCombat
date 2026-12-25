@@ -19,6 +19,7 @@ private _savedSteady = bcombat_allow_steady_travel;
 private _savedSides = +bcombat_allowed_sides;
 private _savedDev = bcombat_dev_body;
 private _savedPast = bcombat_cover_walk_past;
+[_savedPast, "the part is on inside the dev feature"] call BCT_assertTrue;
 private _hidden = bcombat_fnc_cover_shoulders_hidden;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
