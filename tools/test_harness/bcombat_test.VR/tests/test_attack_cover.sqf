@@ -25,7 +25,7 @@
 private _savedDetail = bcombat_degradation_distance;
 private _savedDanger = bcombat_danger_max_distance;
 private _savedSides = +bcombat_allowed_sides;
-private _savedHop = bcombat_allow_direct_hop;
+private _savedHop = bcombat_allow_driven_movement;
 private _savedSmoke = bcombat_allow_smoke_grenades;
 private _savedHalt = bcombat_allow_halt_cover;
 private _savedInitiative = bcombat_allow_initiative;
@@ -36,7 +36,7 @@ bcombat_player_positions_until = -1;
 bcombat_allowed_sides = [west];
 bcombat_allow_smoke_grenades = false;
 // Exercise the engine fallback even on the short halt move. Hop guards cover the direct route under ATTACK.
-bcombat_allow_direct_hop = false;
+bcombat_allow_driven_movement = false;
 bcombat_allow_initiative = false;
 bcombat_allow_halt_cover = false;
 bcombat_cover_mode = 1;
@@ -584,7 +584,7 @@ doStop _retry;
 bcombat_degradation_distance = _savedDetail;
 bcombat_danger_max_distance = _savedDanger;
 bcombat_allowed_sides = _savedSides;
-bcombat_allow_direct_hop = _savedHop;
+bcombat_allow_driven_movement = _savedHop;
 bcombat_allow_smoke_grenades = _savedSmoke;
 bcombat_allow_halt_cover = _savedHalt;
 bcombat_allow_initiative = _savedInitiative;

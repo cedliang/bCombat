@@ -18,7 +18,7 @@ private _savedDetail = bcombat_degradation_distance;
 private _savedDanger = bcombat_danger_max_distance;
 private _savedSides = +bcombat_allowed_sides;
 private _savedSmoke = bcombat_allow_smoke_grenades;
-private _savedHop = bcombat_allow_direct_hop;
+private _savedHop = bcombat_allow_driven_movement;
 private _savedHalt = bcombat_allow_halt_cover;
 private _savedInit = bcombat_allow_initiative;
 private _savedPlayerCover = bcombat_allow_player_group_cover;
@@ -100,7 +100,7 @@ private _gridPos = {
 
 	bcombat_allow_halt_cover = false;
 	bcombat_allow_initiative = true;
-	bcombat_allow_direct_hop = !(_name in ["travel_native_attack", "buried_order_compat"]);
+	bcombat_allow_driven_movement = !(_name in ["travel_native_attack", "buried_order_compat"]);
 	bcombat_allow_player_group_cover = true;
 
 	for "_t" from 0 to (_trials - 1) do {
@@ -665,7 +665,7 @@ bcombat_degradation_distance = _savedDetail;
 bcombat_danger_max_distance = _savedDanger;
 bcombat_allowed_sides = _savedSides;
 bcombat_allow_smoke_grenades = _savedSmoke;
-bcombat_allow_direct_hop = _savedHop;
+bcombat_allow_driven_movement = _savedHop;
 bcombat_allow_halt_cover = _savedHalt;
 bcombat_allow_initiative = _savedInit;
 bcombat_allow_player_group_cover = _savedPlayerCover;

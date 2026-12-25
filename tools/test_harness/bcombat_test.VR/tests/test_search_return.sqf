@@ -2,8 +2,8 @@
 // Physical route turns for both investigations and pursuit are measured in
 // bench_search_return. Use one harmless event source for these isolated orders.
 call compile preprocessFileLineNumbers "tests\evidence_helpers.sqf";
-private _hops = bcombat_allow_direct_hop;
-bcombat_allow_direct_hop = false;
+private _hops = bcombat_allow_driven_movement;
+bcombat_allow_driven_movement = false;
 private _source = [east,[1900,6900,0]] call BCT_spawnUnit;
 _source disableAI "ALL";
 private _all = [_source];
@@ -236,5 +236,5 @@ isNil {
 };
 [_scope call _forgotten,"scope loss discards origin"] call BCT_assertTrue;
 [_all] call BCT_cleanup;
-bcombat_allow_direct_hop = _hops;
+bcombat_allow_driven_movement = _hops;
 call BCT_endEvidence;

@@ -1,6 +1,6 @@
-// A hop that takes over a moving soldier (dev feature Body; bcombat_fnc_hop_takeover_wanted, bcombat_fnc_hop_stop_ground
+// A hop that takes over a moving soldier (bcombat_fnc_hop_takeover_wanted, bcombat_fnc_hop_stop_ground
 // and the "takeover" branches of lib/hop.sqf). Every soldier runs along a waypoint when he is given the cover.
-//   M1: Off, cover behind his shoulder is walked to: "no room to blend", as before the dev feature.
+//   M1: Off (bcombat_hop_takeover), cover behind his shoulder is walked to: "no room to blend".
 //   M2: On, an upright runner is taken over: stopped, turned, run to the spot over the checked ground, on one knee there,
 //       with everything he was locked in given back. Two asked in one frame are both taken over.
 //   M3: On, a crouched runner is taken over in the crouched run. A mission's MIDDLE gives an upright runner the crouched
@@ -11,18 +11,19 @@
 //       from the place he came to stand is not free, he does not run it.
 //   M6: On, who is refused, asked as a start that is vetoed at the last moment: cover ahead, ground of the stop or past
 //       the spot not free, going down, another weapon, no leader and nothing to hold him by, a mission's speed or stance,
-//       the tactical pace that a run passes through.
+//       the tactical pace that a run passes through, the part or direct hops off.
+//   M7: On, the ground of a slow man's stop is looked at from where he is. His first two steps are shorter than the least
+//       length that is checked, so they are checked as one.
 
 call compile preprocessFileLineNumbers "tests\moving_start_helpers.sqf";
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
-private _savedAllowHop = bcombat_allow_direct_hop;
+private _savedAllowHop = bcombat_allow_driven_movement;
 private _savedSides = +bcombat_allowed_sides;
-private _savedDev = bcombat_dev_body;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 bcombat_allowed_sides = [west];
 
 private _cleanup = [];
@@ -82,16 +83,16 @@ private _askedDown = ["M6 going down", "run", 135, 6] call _new;
 // ============================================================================
 // M1: off
 // ============================================================================
-bcombat_dev_body = false;
+bcombat_hop_takeover = false;
 [[_off], 1.5] call BCT_msRunBatch;
 private _first = ([_off get "unit"] call BCT_msNotes) param [0, ["", ""]];
-[_first select 0 == "doMove" && { "no room to blend" in (_first select 1) }, format ["M1: with the dev feature off he is given a doMove that says why (log=%1)", [_off get "unit"] call _log]] call BCT_assertTrue;
+[_first select 0 == "doMove" && { "no room to blend" in (_first select 1) }, format ["M1: with the part off he is given a doMove that says why (log=%1)", [_off get "unit"] call _log]] call BCT_assertTrue;
 ["hop" in _off, "M1: no hop may run"] call BCT_assertFalse;
 
 // ============================================================================
 // M2-M4: taken over
 // ============================================================================
-bcombat_dev_body = true;
+bcombat_hop_takeover = true;
 { [(_arrive select _x) get "unit", 0.7] call _wound; } forEach [6, 7];
 [_arrive, 7] call BCT_msRunBatch;
 {
@@ -259,7 +260,7 @@ isNil { _near = [_u6, AGLToASL ((getPosATL _u6) vectorAdd ((call _fwd) vectorMul
 	["a mission's DOWN", { _u6 setUnitPos "DOWN"; }, { _u6 setUnitPos "AUTO"; }, "mission stance"],
 	["his pistol in his hands", { _u6 selectWeapon handgunWeapon _u6; }, { _u6 selectWeapon primaryWeapon _u6; }, "no room to blend"],
 	["the part switched off", { bcombat_hop_takeover = false; }, { bcombat_hop_takeover = true; }, "no room to blend"],
-	["the dev feature off", { bcombat_dev_body = false; }, { bcombat_dev_body = true; }, "no room to blend"]
+	["direct hops switched off", { bcombat_allow_driven_movement = false; }, { bcombat_allow_driven_movement = true; }, "disabled"]
 ];
 
 // Upright at the tactical pace, which every run passes through in its first moments. The cap that holds him there is
@@ -275,6 +276,43 @@ isNil {
 	if ((toLowerANSI animationState _u6) find "percmtac" >= 0) then { _slow = [_behind] call _answerAt; };
 };
 [_slow, "no room to blend", "M6 the tactical pace"] call BCT_assertEqual;
+
+// M7: at 1.2 to 1.75 m/s.
+_u6 forceSpeed 1.5;
+private _creeps = [{ private _pace = vectorMagnitude velocity _u6; _pace >= 1.25 && { _pace <= 1.72 } }, 10, 0.02] call BCT_waitUntil;
+[_creeps, format ["M7 fixture: a slow walk (%1 m/s)", vectorMagnitude velocity _u6]] call BCT_assertTrue;
+{
+	_x params ["_label", "_shut", "_expected"];
+	private _ground = [];
+	private _gap = 99;
+	private _from = 99;
+	isNil {
+		private _here = getPosASL _u6;
+		private _spotASL = _here vectorAdd ((call _fwd) vectorMultiply -6);
+		private _clear = bcombat_fnc_hop_path_clear;
+		BCT_msShut = [_here vectorAdd ((call _fwd) vectorMultiply 0.2), _clear];
+		// Something in his way 0.2 m ahead: every checked leg that passes the place is refused.
+		if (_shut) then {
+			bcombat_fnc_hop_path_clear = {
+				params ["", "_to", "", "_from"];
+				BCT_msShut params ["_at", "_clear"];
+				if ([_at, [[_from, _to]]] call BCT_msOutside < 0.05) exitWith { "obstacle" };
+				_this call _clear
+			};
+		};
+		_ground = [_u6, _spotASL, true, []] call bcombat_fnc_hop_stop_ground;
+		bcombat_fnc_hop_path_clear = _clear;
+		// Slide legs lead ahead of him, the run and the ground past the spot behind.
+		{ _from = _from min ((_x select 0) distance2D _here); } forEach (_ground select 1);
+		if ((_ground select 1) isNotEqualTo []) then { _gap = [_here vectorAdd ((call _fwd) vectorMultiply 0.2), _ground select 1] call BCT_msOutside; };
+	};
+	[_ground select 0, _expected, format ["M7 %1", _label]] call BCT_assertEqual;
+	if (!_shut) then {
+		[_from < 0.05 && { _gap < 0.05 }, format ["M7 %1: the checked ground begins where he is (%2 m off, first step %3 m outside it)", _label, _from toFixed 2, _gap toFixed 2]] call BCT_assertTrue;
+	};
+	sleep 0.05;
+} forEach [["the way free", false, ""], ["something in his first step", true, "stop not clear"]];
+_u6 forceSpeed -1;
 
 // Without a leader. The leader of the group dies and Arma has not named the next one. With the part off that would hold him at
 // the cover then (test_leaderless_motion has it on).
@@ -312,9 +350,9 @@ while { time < _until } do {
 
 [_cleanup] call BCT_cleanup;
 BCT_msBatch = nil;
-bcombat_dev_body = _savedDev;
+BCT_msShut = nil;
 bcombat_allowed_sides = _savedSides;
-bcombat_allow_direct_hop = _savedAllowHop;
+bcombat_allow_driven_movement = _savedAllowHop;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;
 bcombat_degradation_distance = _savedDetail;
 bcombat_player_positions_until = -1;

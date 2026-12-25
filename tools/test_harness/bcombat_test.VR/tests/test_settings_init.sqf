@@ -65,7 +65,7 @@ if (isDedicated) then {
 [bcombat_allow_pursuit, "bcombat_allow_pursuit default should be true"] call BCT_assertTrue;
 [bcombat_allow_lof_safety, "bcombat_allow_lof_safety default should be false"] call BCT_assertFalse;
 [bcombat_allow_lof_sidestep, "bcombat_allow_lof_sidestep default should be false"] call BCT_assertFalse;
-[bcombat_allow_direct_hop, "Direct Cover Hops should be on by default"] call BCT_assertTrue;
+[bcombat_allow_driven_movement, "Driven Movement should be on by default"] call BCT_assertTrue;
 [bcombat_allow_long_strides, "Long Strides should be on by default"] call BCT_assertTrue;
 [bcombat_allow_combat_handback, "Give COMBAT Back After Contact should be on by default"] call BCT_assertTrue;
 [bcombat_stride_leader_pause, 20, "Long Strides Leader Pause default should be 20"] call BCT_assertEqual;
@@ -94,7 +94,7 @@ private _mainExpected = [
 	"bcombat_allow_targeting", "bcombat_allow_player_group_targeting", "bcombat_allow_pursuit",
 	"bcombat_allow_waypointless_pursuit", "bcombat_allow_initiative", "bcombat_allow_cover", "bcombat_cover_mode",
 	"bcombat_allow_player_group_cover", "bcombat_allow_halt_cover", "bcombat_allow_contact_cover", "bcombat_allow_lean", "bcombat_allow_player_group_halt_cover",
-	"bcombat_allow_long_strides", "bcombat_allow_direct_hop", "bcombat_allow_steady_travel", "bcombat_allow_prone_rolls", "bcombat_allow_grenades", "bcombat_grenades_no_los_only",
+	"bcombat_allow_long_strides", "bcombat_allow_driven_movement", "bcombat_allow_steady_travel", "bcombat_allow_prone_rolls", "bcombat_allow_grenades", "bcombat_grenades_no_los_only",
 	"bcombat_allow_smoke_grenades", "bcombat_allow_hearing", "bcombat_allow_investigate", "bcombat_allow_reveal"
 ];
 private _ours = cba_settings_allSettings select { (_x select [0, 8]) == "bcombat_" };
@@ -116,16 +116,16 @@ private _other = [];
 [bcombat_allow_contact_cover, false, "Contact cover defaults off"] call BCT_assertEqual;
 [bcombat_allow_lean, false, "Native lean defaults off"] call BCT_assertEqual;
 [bcombat_allow_steady_travel, true, "Keep Moving Under Fire defaults on"] call BCT_assertEqual;
-[count _ours, 88, "bCombat should register 88 settings"] call BCT_assertEqual;
+[count _ours, 87, "bCombat should register 87 settings"] call BCT_assertEqual;
 [_other, [], "every bCombat setting should be in bCombat, bCombat Advanced or bCombat Dev"] call BCT_assertEqual;
 [_main - _mainExpected, [], "only feature switches should be in the bCombat category"] call BCT_assertEqual;
 [_mainExpected - _main, [], "every feature switch should be in the bCombat category"] call BCT_assertEqual;
-[count _advanced, 88 - count _mainExpected - count _dev, "the rest should be in bCombat Advanced"] call BCT_assertEqual;
+[count _advanced, 87 - count _mainExpected - count _dev, "the rest should be in bCombat Advanced"] call BCT_assertEqual;
 
 // 4c. Dev features: work in progress, one switch a line of work, in a section of its own. Each is named
 // bcombat_dev_<line>, labelled "Dev:", a checkbox that is off by default and synchronised like any gameplay setting,
 // and nothing outside that section carries the prefix or the label.
-[_dev, ["bcombat_dev_body"], "the dev features of this build"] call BCT_assertEqual;
+[_dev, [], "the dev features of this build"] call BCT_assertEqual;
 {
 	private _entry = cba_settings_default getVariable [_x, []];
 	private _isDev = _x in _dev;

@@ -1,6 +1,6 @@
 # The last metre of a walk to cover
 
-**Status:** built and measured behind `bcombat_dev_body`, and **on inside it for play** (`bcombat_cover_walk_past = true`) by the maintainer's choice of 26 December 2026: it does what it is for and narrowly missed two of its limits ([the choice](#for-the-maintainer)). Follows [where a hop leaves the soldier](landing_of_hops.md), which found that a soldier who *walks* to his cover (`doMove`, no hop) ends in the open far more often than one who hops.
+**Status:** [adopted](body_adoption.md) after the maintainer watched it: the mod does this by default and the dev switch is gone. Before that it was built and measured behind `bcombat_dev_body` and on inside it for play (`bcombat_cover_walk_past = true`) by the maintainer's choice of 26 December 2026: it does what it is for and narrowly missed two of its limits ([the choice](#for-the-maintainer)). Follows [where a hop leaves the soldier](landing_of_hops.md), which found that a soldier who *walks* to his cover (`doMove`, no hop) ends in the open far more often than one who hops.
 
 ## In short
 

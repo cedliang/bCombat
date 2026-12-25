@@ -38,7 +38,8 @@ bcombat_fnc_cover_launch = BCT_originalLaunch;
 BCT_originalLaunch = nil;
 {
 	private _case = _x get "case";
-	private _hop = _case in ["hop","opening","route","hopClear","openingClear","routeClear"];
+	// In "cross" the cover lies beside his way, so a hop takes him over in his run.
+	private _hop = _case in ["hop","opening","route","hopClear","openingClear","routeClear","cross"];
 	[_x get "boundary", [false, false, _case != "settled", _hop], _case + " pending plan at actual first issue"] call BCT_assertEqual;
 	[_x get "control", _case + " untouched twin follows mission"] call BCT_assertTrue;
 	// These three private points coincide with the editable MOVE. In

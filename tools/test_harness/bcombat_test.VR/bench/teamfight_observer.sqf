@@ -485,7 +485,7 @@ BTF_runObservedFight = {
 		[0, 1] select (!isNil "bcombat_fnc_cover_evaluate"),
 		[0, 1] select (!isNil "bcombat_fnc_task_get_name"),
 		[0, 1] select (!isNil "bcombat_fnc_owner_holds"),
-		[0, 1] select (!isNil "bcombat_allow_direct_hop"),
+		[0, 1] select (!isNil "bcombat_fnc_hop_start"),
 		[0, 1] select (!isNil "bcombat_allow_lean"),
 		if (isNil "bcombat_version") then { "unknown" } else { bcombat_version call BTF_cleanStr }
 	];

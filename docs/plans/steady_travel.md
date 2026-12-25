@@ -50,7 +50,7 @@ The way is the straight line where a man's width of level ground is clear, other
 | First stride | `cover_launch` unchanged | `test_cover_launch`, `test_cover_launch_waypoints`, `test_hc_cover_launch` with route cases |
 | Hand-over | `unit.sqf` clears the route record | `test_hc_steady_travel`, `test_hc_locality` |
 
-Setting: **Keep Moving Under Fire** (`bcombat_allow_steady_travel`), on by default, needs **Direct Cover Hops**.
+Setting: **Keep Moving Under Fire** (`bcombat_allow_steady_travel`), on by default, needs **Driven Movement** (then called Direct Cover Hops).
 
 Revise or drop the change if soldiers clip through walls or each other, ignore orders, or look mechanical on long runs in play.
 
@@ -174,7 +174,7 @@ The maintainer played `7198291` on 22 December in a hosted game with Zeus. Movem
 
 ### What to watch in play
 
-The first playtest was positive, see above. The turns after the fix have not been watched yet. Leave **Direct Cover Hops** on and compare with **Keep Moving Under Fire** off.
+The first playtest was positive, see above. The turns after the fix have not been watched yet. Leave **Driven Movement** on and compare with **Keep Moving Under Fire** off.
 
 1. A squad ambushed in the open by an enemy it has not seen. Does anyone still stand still for more than about two seconds?
 2. Runs round walls, rocks and vehicles, on slopes and in towns. Does anyone clip, slide or swing wide?

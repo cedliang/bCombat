@@ -1,6 +1,6 @@
 # The moving start, built into the hop
 
-[What the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · **Built, not played** · 25 December 2026 · Built on `1c7637f1`, merged with `f54856b2` · Work `claude/body_moving_start`
+[What the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · **Built** 25 December 2026, [adopted](body_adoption.md) after the maintainer watched it: the mod does this by default and the dev switch is gone · Built on `1c7637f1`, merged with `f54856b2` · Work `claude/body_moving_start`
 
 ## In short
 

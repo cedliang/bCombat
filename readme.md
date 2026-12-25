@@ -52,7 +52,7 @@ Open **Addon Options → bCombat** for feature switches. **bCombat Advanced** ho
 | Keep your AI closer to formation under fire | Turn off **Reactive Cover for Player Squads** under **Cover & Stance**. AI-led groups can still seek cover. |
 | Keep Arma's own cautious pace in COMBAT | Turn off **Long Strides in Combat** under **Cover & Stance**. To keep the squad tighter instead, raise **Long Strides Leader Pause** in the Advanced menu. |
 | Keep a squad in COMBAT after a fight until the mission changes it | Turn off **Give COMBAT Back After Contact** under **Core & Performance**. |
-| Keep cover decisions but use ordinary Arma movement for the whole trip | Turn off **Direct Cover Hops** under **Cover & Stance**. |
+| Keep cover decisions but use ordinary Arma movement for the whole trip | Turn off **Driven Movement** under **Cover & Stance**. |
 | Keep short dashes but leave longer runs to cover to Arma | Turn off **Keep Moving Under Fire** under **Cover & Stance**. |
 | Keep patrols from leaving a scripted scene to check a sound | Turn off **Investigate Heard Gunfire** under **Awareness & Hearing**. Hearing stays on. For lost visual contacts, review **Pursue Hidden Targets (AI Squads)** separately. |
 | Try cover on sight before anyone shoots | Enable **Experimental: Contact Cover** under **Cover & Stance**. Leave **Reactive Cover Under Fire** on and **Cover Eligible Units** set to **All units**. This can slow an advance. |

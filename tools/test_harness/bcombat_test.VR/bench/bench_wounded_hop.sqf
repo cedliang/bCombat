@@ -3,12 +3,9 @@
 // standing (trials 0-5, 6-11, 12-17), to a spot beside him, behind his shoulder or behind him (90, 135 and 180 degrees
 // from his facing, two trials each), 4 m away in the even trials and 8 m in the odd ones. Read it by trial: a mean over
 // a scenario mixes the cells.
-//   _on    sets the dev feature Body, so a soldier with sound legs may hop
-//   _off   clears it: today's rule, a walk from overall damage 0.5
-//   _asrun leaves the dev feature as the run set it, for `ab --base . --head . --head-setting bcombat_dev_body=true`
-//   _walk  switches direct hops off, for the walk of a sound soldier
-// A build from before the dev feature ignores its variable and gives today's behaviour in _on and _off alike, which makes
-// it the control.
+//   _on    direct hops on: a soldier with sound legs may hop, whatever else he suffers
+//   _walk  direct hops off, for the walk of the same soldier
+// A build from before he was allowed to walks in _on from overall damage 0.5, which makes it the control.
 //   body  overall damage with the legs put back to sound (setDamage, then HitLegs)
 //   legs  the legs alone, or with a body wound
 // Metrics: hop is 1 when a direct hop was the first order and woundedNotes counts the orders that name a wound as the
@@ -20,36 +17,31 @@
 // PATH and the hop's state were back. damage0, legs0, canMove0 and canStand0 are what the engine reported at the
 // request, damage1 and legs1 at the end.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
-private _savedHop = bcombat_allow_direct_hop;
+private _savedHop = bcombat_allow_driven_movement;
 private _savedDetail = bcombat_degradation_distance;
-private _hadDev = !isNil "bcombat_dev_body";
-private _savedDev = missionNamespace getVariable ["bcombat_dev_body", false];
 bcombat_degradation_distance = -1;
 
-// [id, window, trials, overall damage, leg damage, the dev feature, direct hops]
+// [id, window, trials, overall damage, leg damage, direct hops]
 private _scenarios = [
-	["body000_walk", 22, 18, 0, 0, false, false],
-	["body000_on", 22, 18, 0, 0, true, true],
-	["body050_on", 22, 18, 0.5, 0, true, true],
-	["body070_off", 22, 18, 0.7, 0, false, true],
-	["body070_on", 22, 18, 0.7, 0, true, true],
-	["body085_on", 22, 18, 0.85, 0, true, true],
-	["body097_off", 22, 18, 0.97, 0, false, true],
-	["body097_on", 22, 18, 0.97, 0, true, true],
-	["body070_legs045_on", 22, 18, 0.7, 0.45, true, true],
-	["legs060_off", 26, 18, 0, 0.6, false, true],
-	["legs060_on", 26, 18, 0, 0.6, true, true],
-	["body070_legs060_on", 26, 18, 0.7, 0.6, true, true],
-	["body070_asrun", 22, 18, 0.7, 0, "as run", true]
+	["body000_walk", 22, 18, 0, 0, false],
+	["body000_on", 22, 18, 0, 0, true],
+	["body050_on", 22, 18, 0.5, 0, true],
+	["body070_walk", 22, 18, 0.7, 0, false],
+	["body070_on", 22, 18, 0.7, 0, true],
+	["body085_on", 22, 18, 0.85, 0, true],
+	["body097_walk", 22, 18, 0.97, 0, false],
+	["body097_on", 22, 18, 0.97, 0, true],
+	["body070_legs045_on", 22, 18, 0.7, 0.45, true],
+	["legs060_on", 26, 18, 0, 0.6, true],
+	["body070_legs060_on", 26, 18, 0.7, 0.6, true]
 ];
 private _stances = [["DOWN", "PRONE", "AmovPpneMstpSrasWrflDnon"], ["MIDDLE", "CROUCH", "AmovPknlMstpSrasWrflDnon"], ["UP", "STAND", "AmovPercMstpSrasWrflDnon"]];
 private _bearings = [90, 135, 180];
 private _lengths = [4, 8];
 {
-	_x params ["_name", "_window", "_trials", "_damage", "_legs", "_dev", "_hops"];
+	_x params ["_name", "_window", "_trials", "_damage", "_legs", "_hops"];
 	if !([_name] call BCB_runScenario) then { continue; };
-	bcombat_dev_body = if (_dev isEqualType true) then { _dev } else { _savedDev };
-	bcombat_allow_direct_hop = _hops;
+	bcombat_allow_driven_movement = _hops;
 	private _row = _forEachIndex;
 	private _units = [];
 	for "_i" from 0 to _trials - 1 do {
@@ -163,6 +155,5 @@ private _lengths = [4, 8];
 	[_units] call BCT_cleanup;
 } forEach _scenarios;
 
-bcombat_allow_direct_hop = _savedHop;
+bcombat_allow_driven_movement = _savedHop;
 bcombat_degradation_distance = _savedDetail;
-if (_hadDev) then { bcombat_dev_body = _savedDev; } else { bcombat_dev_body = nil; };

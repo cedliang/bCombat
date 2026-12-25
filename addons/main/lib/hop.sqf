@@ -32,22 +32,22 @@ bcombat_hop_snap_dist = 8;
 // Continue a forward stride when the turn can stay close to the cleared line.
 bcombat_hop_moving_speed = 1.2;
 bcombat_hop_turn_rate = 170;
-// Dev feature Body: a hop that takes over a moving soldier (bcombat_fnc_hop_takeover_wanted). It is a part of its own, so
-// that a benchmark can leave it out. The least angle between his motion and the way to the spot, in degrees. Whether a
-// soldier who is up runs upright, or crouched like the other hops. The frame of this machine's last check of a stop's ground.
+// A hop that takes over a moving soldier (bcombat_fnc_hop_takeover_wanted). A script variable and no setting, so that a
+// benchmark can leave it out, as with the parts below. The least angle between his motion and the way to the spot, in
+// degrees. Whether a soldier who is up runs upright, or crouched like the other hops. The frame of this machine's last check of a stop's ground.
 bcombat_hop_takeover = true;
 bcombat_hop_takeover_bearing = 90;
 bcombat_hop_takeover_upright = true;
 bcombat_hop_takeover_frame = -1;
-// Dev feature Body: the first hop of a run to cover starts in the upright run if he stands upright
-// (bcombat_fnc_hop_upright_wanted). Also a part of its own.
+// The first hop of a run to cover starts in the upright run if he stands upright
+// (bcombat_fnc_hop_upright_wanted).
 bcombat_hop_upright_start = true;
 // The same for the last stride: false lets a run end wherever its strides bring it nearest the spot, screened or not.
 bcombat_hop_stop_screened = true;
 // And for every other hop that ends at the cover (bcombat_fnc_hop_screen_wanted).
 bcombat_hop_stop_screened_any = true;
-// Dev feature Body: a walk to cover that would end short of the spot and in the open is sent past the spot from the start
-// (bcombat_fnc_cover_walk_goal), and bCombat stops him once the cover hides him. A part of its own. Seconds from a metre
+// A walk to cover that would end short of the spot and in the open is sent past the spot from the start
+// (bcombat_fnc_cover_walk_goal), and bCombat stops him once the cover hides him. Seconds from a metre
 // before the spot that this may take in all, and without coming nearer.
 bcombat_cover_walk_past = true;
 bcombat_cover_step_time = 2;
@@ -65,6 +65,8 @@ bcombat_hop_aim_interval = 0.1;
 // snaps the soldier back onto the stale spline (VR probe, December 2026: 1.8-4.4 m teleport without settle).
 bcombat_hop_brake_min = 0.35;
 bcombat_hop_brake_max = 0.75;
+// Longest settle of a soldier who kneels after an upright run under an engine ATTACK.
+bcombat_hop_kneel_max = 2;
 
 // Gaits: [stance, [rifle, pistol], capsule heights]. Each set has forward, stop, speed (m/s),
 // slide (m), two diagonals and optional short runs. Directions can override speed and slide.
@@ -462,10 +464,10 @@ bcombat_fnc_hop_past_spot = {
 	_past
 };
 
-// Dev feature Body: may an ordinary hop of _unit, neither an upright start nor a takeover, choose its last stride too?
+// May an ordinary hop of _unit, neither an upright start nor a takeover, choose its last stride too?
 bcombat_fnc_hop_screen_wanted = {
 	params ["_unit"];
-	bcombat_dev_body && { bcombat_hop_stop_screened_any }
+	bcombat_hop_stop_screened_any
 };
 
 // Would both shoulders of _unit, 0.6 m up, be hidden from _threatASL if he stood at _atASL? _facing: the place from which
@@ -478,7 +480,19 @@ bcombat_fnc_cover_shoulders_hidden = {
 	([0.2, -0.2] findIf { !(([_atASL vectorAdd (_across vectorMultiply _x), 0.6, _threatASL, _unit, _threat] call bcombat_fnc_close_cover_probe) select 0) }) < 0
 };
 
-// Dev feature Body: where Arma shall walk _unit to for the cover at _pos, or [] for the spot itself. Arma ends a doMove up to
+// The place _metres from _spotASL along _dir, with the ground beneath it: 0.6 m up is where the shoulders are looked for, and
+// a slope is a third of a metre higher or lower at the end of a stride. A spot off the ground, as on the floor of a house,
+// keeps its height.
+bcombat_fnc_cover_beside_spot = {
+	params ["_spotASL", "_dir", "_metres"];
+
+	private _at = _spotASL vectorAdd [_metres * sin _dir, _metres * cos _dir, 0];
+	private _ground = getTerrainHeightASL _spotASL;
+	if (abs ((_spotASL select 2) - _ground) <= 0.35) then { _at set [2, (_spotASL select 2) + (getTerrainHeightASL _at) - _ground]; };
+	_at
+};
+
+// Where Arma shall walk _unit to for the cover at _pos, or [] for the spot itself. Arma ends a doMove up to
 // 1 m before its goal, and there bCombat stopped him too, beside the cover rather than behind it. So where the straight way
 // would end open to the threat his cover was chosen for, 0.9 m before a spot that is hidden from it, the goal lies past the
 // spot. It has to from the start: a doMove given again in the last two metres left four walkers in ten standing under fire.
@@ -488,14 +502,14 @@ bcombat_fnc_cover_shoulders_hidden = {
 bcombat_fnc_cover_walk_goal = {
 	params ["_unit", "_pos", "_threatASL", "_threat"];
 
-	if (!bcombat_dev_body || { !bcombat_cover_walk_past } || { _threatASL isEqualTo [] }) exitWith { [] };
+	if (!bcombat_cover_walk_past || { _threatASL isEqualTo [] }) exitWith { [] };
 	private _from = getPosASL _unit;
 	private _spot = AGLToASL _pos;
 	private _left = _from distance2D _spot;
 	if (_left < 0.2) exitWith { [] };
 	private _dir = _from getDir _spot;
 	private _hidden = {
-		[_unit, _spot vectorAdd [_this * sin _dir, _this * cos _dir, 0], _threatASL, _threat, _spot] call bcombat_fnc_cover_shoulders_hidden
+		[_unit, [_spot, _dir, _this] call bcombat_fnc_cover_beside_spot, _threatASL, _threat, _spot] call bcombat_fnc_cover_shoulders_hidden
 	};
 	if ((-(0.9 min _left)) call _hidden || { !(0 call _hidden) } || { !(0.6 call _hidden) }) exitWith { [] };
 	private _boxes = [_unit, _pos, 3] call bcombat_fnc_hop_boxes_collect;
@@ -516,8 +530,7 @@ bcombat_fnc_hop_run_on = {
 	private _from = getPosASL _unit;
 	private _spot = _hop get "dest";
 	private _dir = _from getDir _spot;
-	private _way = [sin _dir, cos _dir, 0];
-	private _screened = { [_unit, _spot vectorAdd (_way vectorMultiply _this), _threatASL, _threat, _spot] call bcombat_fnc_cover_shoulders_hidden };
+	private _screened = { [_unit, [_spot, _dir, _this] call bcombat_fnc_cover_beside_spot, _threatASL, _threat, _spot] call bcombat_fnc_cover_shoulders_hidden };
 	!((-_short) call _screened)
 		&& { (_stride - _short) call _screened }
 		&& { ([_unit, _from, _spot, _stride - _short, [0.3, 0.8, 1.3], _hop get "boxes"] call bcombat_fnc_hop_past_spot) isNotEqualTo [] }
@@ -566,6 +579,8 @@ bcombat_fnc_hop_stop_ground = {
 		_start params ["_px", "_py"];
 		private _dir = getDir _unit;
 		private _at = _start;
+		// As far as his slide has been checked. A step shorter than a third of a metre is checked together with the next.
+		private _checked = _start;
 		private _turn = bcombat_hop_turn_rate * _wait;
 		private _stood = false;
 		for "_i" from 0 to 12 do {
@@ -584,12 +599,13 @@ bcombat_fnc_hop_stop_ground = {
 			_turn = bcombat_hop_turn_rate * ([0.2, 0.1] select (_i == 0));
 			_px = _px + sin _dir * _pace * 0.2;
 			_py = _py + cos _dir * _pace * 0.2;
-			private _next = [_px, _py, getTerrainHeightASL [_px, _py]];
-			private _from = _at;
-			_at = _next;
-			if (_from distance2D _next < 0.35 || { (_legs findIf { (_x select 0) distance2D _from < 0.35 && { (_x select 1) distance2D _next < 0.35 } }) >= 0 }) then { continue };
-			if (([_unit, _next, _heights, _from, false, _boxes, true] call bcombat_fnc_hop_path_clear) != "") exitWith { _why = "stop not clear"; };
-			_legs pushBack [_from, _next];
+			_at = [_px, _py, getTerrainHeightASL [_px, _py]];
+			private _from = _checked;
+			if (_from distance2D _at < 0.35) then { continue };
+			_checked = _at;
+			if ((_legs findIf { (_x select 0) distance2D _from < 0.35 && { (_x select 1) distance2D _at < 0.35 } }) >= 0) then { continue };
+			if (([_unit, _at, _heights, _from, false, _boxes, true] call bcombat_fnc_hop_path_clear) != "") exitWith { _why = "stop not clear"; };
+			_legs pushBack [_from, _at];
 		};
 		if (_why != "") exitWith {};
 	} forEach [0.01, 0.1, 0.2];
@@ -1135,11 +1151,16 @@ bcombat_fnc_hop_tick = {
 	private _braking = _hop get "braking";
 	if (_braking != "") exitWith {
 		private _elapsed = _now - (_hop get "brakeAt");
+		// Under an ATTACK Arma keeps its own path. Given MOVE back while he still goes down on one knee, one soldier in four
+		// was set back 4 to 5 m onto it (VR probe). So he keeps still until he kneels.
+		private _kneels = "kneels" in _hop
+			&& { [_unit] call bcombat_fnc_in_engine_attack }
+			&& { toLowerANSI (animationState _unit) find "amovpknl" != 0 };
 		if (
 			!([_unit] call bcombat_fnc_is_ai_unit)
 			|| { !isNull objectParent _unit }
-			|| { _elapsed >= bcombat_hop_brake_max }
-			|| { _elapsed >= bcombat_hop_brake_min && { vectorMagnitude (velocity _unit) < 0.25 } }
+			|| { _elapsed >= ([bcombat_hop_brake_max, bcombat_hop_kneel_max] select _kneels) }
+			|| { !_kneels && { _elapsed >= bcombat_hop_brake_min } && { vectorMagnitude (velocity _unit) < 0.25 } }
 		) then {
 			// A Move during the settle must survive both arrival doStop and launch doMove.
 			if ([_unit, _hop] call bcombat_fnc_hop_order_replaced) then { _braking = "order"; };
@@ -1445,6 +1466,7 @@ bcombat_fnc_hop_end = {
 				_hop set ["stance", "Middle"];
 				_unit setVariable ["bcombat_stance", "Middle"];
 				_unit playMove "AmovPknlMstpSrasWrflDnon";
+				_hop set ["kneels", true];
 				if ([_unit] call bcombat_fnc_cover_moving) then { [_unit, "Middle"] call bcombat_fnc_cover_note_hop; };
 			};
 		};
