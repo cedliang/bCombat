@@ -1081,8 +1081,8 @@ bcombat_fnc_hop_start = {
 	};
 	if ("kneel" in _plan) then { _hop set ["kneel", true]; };
 	if ("screen" in _plan) then { _hop set ["screen", _plan get "screen"]; };
-	// He got a doMove of his own as the run began: the spot, whether his plan has been seen on it, and his speed limit.
-	if ("ordered" in _plan) then { _hop set ["ordered", [_plan get "ordered", false, getForcedSpeed _unit]]; };
+	// He got a doMove of his own as the run began: the spot, and whether his plan has been seen on it.
+	if ("ordered" in _plan) then { _hop set ["ordered", [_plan get "ordered", false]]; };
 	if (_taken || { "kneel" in _plan }) then { _hop set ["gaitStop", [_plan get "stop", _plan get "slide"]]; };
 	_unit setVariable ["bcombat_hop", _hop];
 	// Chain the run cycle only when the run animation itself completes (not intermediate idle/stance transitions,

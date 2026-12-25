@@ -2275,6 +2275,7 @@ bcombat_fnc_cover_launch = {
 // Dev feature Body: a follower whose leader runs to cover too gets his first direct run instead of the walk. Off, it is a
 // prototype under study (docs/plans/leader_rule.md). Part of the dev feature, no setting of its own.
 bcombat_cover_behind_leader = false;
+bcombat_fnc_cover_behind_leader_wanted = { bcombat_dev_body && { bcombat_cover_behind_leader } };
 
 // The launch of such a run: with the claim he gets the doMove the walk would begin with. From then on his plan is his own,
 // and his leader's leaving does not change it.
@@ -2489,7 +2490,7 @@ bcombat_fnc_task_move_to_cover = {
 			};
 		private _walkFirst = _behind && { !(call _unled) };
 		// Dev feature Body: with a doMove of his own to the spot he keeps his plan whatever his leader does, and runs.
-		private _ownFirst = _walkFirst && { bcombat_dev_body && { bcombat_cover_behind_leader } };
+		private _ownFirst = _walkFirst && { [_unit] call bcombat_fnc_cover_behind_leader_wanted };
 		if (_walkFirst && { !_ownFirst }) exitWith { ["", "leader moving to cover"] };
 		if (_behind) then { _kind = _kind + ([" past the man ahead", " behind the leader"] select _ownFirst); };
 		_hopHandoff set [0, ""];
