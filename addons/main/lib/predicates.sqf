@@ -92,11 +92,11 @@ bcombat_fnc_is_leaderless = {
 };
 
 // True when cover must do without orders, so that hops carry the soldier there and a speed cap holds him
-// (bcombat_fnc_cover_lock). A squad under a player keeps its own rules, also while that player is dead. With direct hops off
-// nothing can carry him, and his cover is given up as Arma loses its orders.
+// (bcombat_fnc_cover_lock). A squad under a player keeps its own rules, also while that player is dead. With driven movement
+// off nothing can carry him, and his cover is given up as Arma loses its orders.
 bcombat_fnc_cover_unled = {
 	params ["_unit"];
-	bcombat_allow_direct_hop && { bcombat_leaderless_cover > 0 } && { [_unit] call bcombat_fnc_is_leaderless } && { !([_unit] call bcombat_fnc_is_player_led) }
+	bcombat_allow_driven_movement && { bcombat_leaderless_cover > 0 } && { [_unit] call bcombat_fnc_is_leaderless } && { !([_unit] call bcombat_fnc_is_player_led) }
 };
 
 // True when bCombat may assign an enemy target (doTarget) to _unit.
@@ -565,7 +565,7 @@ bcombat_fnc_hop_wounded = {
 bcombat_fnc_hop_eligibility = {
 	params ["_unit"];
 
-	if (!bcombat_allow_direct_hop) exitWith { ["disabled"] };
+	if (!bcombat_allow_driven_movement) exitWith { ["disabled"] };
 	if (isNull _unit || { !local _unit }) exitWith { ["remote"] };
 	if (!alive _unit) exitWith { ["dead"] };
 	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { ["not eligible"] };

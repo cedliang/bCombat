@@ -5,13 +5,13 @@
 //   P2: Downhill, a barrier that begins at the spot: he is sent past it.
 //   P3: A spot off the ground, as on the floor of a house, keeps its height at every place along the way.
 //   P4: Walks and hops up and down the slope end behind the barrier, near the spot, in a hold.
-private _names = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_allow_smoke_grenades", "bcombat_allow_direct_hop",
+private _names = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_allow_smoke_grenades", "bcombat_allow_driven_movement",
 	"bcombat_allow_steady_travel"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
-bcombat_allow_direct_hop = false;
+bcombat_allow_driven_movement = false;
 bcombat_allow_steady_travel = false;
 
 private _base = [324, 2900, 0];
@@ -125,7 +125,7 @@ private _past = [_down] call _goal;
 sleep 0.2;
 {
 	_x params ["_how", "_hop", "_far"];
-	bcombat_allow_direct_hop = _hop;
+	bcombat_allow_driven_movement = _hop;
 	{
 		private _u = _x get "man";
 		_u setVariable ["bcombat_owner_log", []];

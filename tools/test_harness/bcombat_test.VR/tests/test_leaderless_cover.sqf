@@ -18,10 +18,10 @@
 // N  the leader lives: the ordinary STOP from the start
 private _base = [2600, 1500, 0];
 LLC_HOLD = 9;
-private _names = ["bcombat_allow_smoke_grenades", "bcombat_degradation_distance", "bcombat_allow_direct_hop", "bcombat_allow_player_group_cover", "bcombat_leaderless_cover"];
+private _names = ["bcombat_allow_smoke_grenades", "bcombat_degradation_distance", "bcombat_allow_driven_movement", "bcombat_allow_player_group_cover", "bcombat_leaderless_cover"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
 bcombat_degradation_distance = -1;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 bcombat_allow_player_group_cover = true;
 call BCT_beginThrowControl;
 private _eligible = bcombat_fnc_hop_eligibility;

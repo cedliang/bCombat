@@ -14,13 +14,13 @@
 //   L6: Who may be taken over under a dead leader: not where the part or direct hops are off, or the dead leader is a player.
 
 call compile preprocessFileLineNumbers "tests\moving_start_helpers.sqf";
-private _names = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_allow_smoke_grenades", "bcombat_allow_direct_hop",
+private _names = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_allow_smoke_grenades", "bcombat_allow_driven_movement",
 	"bcombat_allowed_sides", "bcombat_leaderless_cover"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 bcombat_allowed_sides = [west];
 
 private _base = [9000, 4300, 0];
@@ -93,7 +93,7 @@ sleep 1;
 // ============================================================================
 {
 	_x params ["_recs", "_hops", "_leaderless"];
-	bcombat_allow_direct_hop = _hops;
+	bcombat_allow_driven_movement = _hops;
 	bcombat_leaderless_cover = _leaderless;
 	[_recs, 3] call BCT_msRunBatch;
 	{
@@ -120,7 +120,7 @@ sleep 1;
 		[_u] call bcombat_fnc_task_clear;
 	} forEach _recs;
 } forEach [[_off, false, 1], [_part, true, 0]];
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 bcombat_leaderless_cover = 1;
 
 // ============================================================================
@@ -181,13 +181,13 @@ private _savedSteady = bcombat_allow_steady_travel;
 bcombat_allow_steady_travel = _savedSteady;
 
 // Direct hops are switched off under them: each is free within a second.
-bcombat_allow_direct_hop = false;
+bcombat_allow_driven_movement = false;
 sleep 1;
 {
 	private _u = _x get "unit";
 	[[getForcedSpeed _u, [_u] call bcombat_fnc_cover_locked], [-1, false], format ["%1: free once direct hops are off", _x get "label"]] call BCT_assertEqual;
 } forEach (_on + _runs);
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 
 // ============================================================================
 // L6: who may be taken over
@@ -211,7 +211,7 @@ isNil {
 	bcombat_fnc_is_player_led = { true };
 	call _ask;
 	bcombat_fnc_is_player_led = _playerLed;
-	bcombat_allow_direct_hop = false;
+	bcombat_allow_driven_movement = false;
 	call _ask;
 };
 [_answers, [true, true, false, false, false], "L6 led, nobody leads, the part off, a dead player leads, direct hops off"] call BCT_assertEqual;

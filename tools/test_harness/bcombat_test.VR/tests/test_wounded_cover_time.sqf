@@ -6,12 +6,12 @@
 //   W4: a whole soldier boxed in the same way keeps the ordinary limit.
 //   W5: the walk ends at the upper bound even while he still gets nearer.
 private _savedDetail = bcombat_degradation_distance;
-private _savedHop = bcombat_allow_direct_hop;
+private _savedHop = bcombat_allow_driven_movement;
 private _savedOn = bcombat_cover_wounded_walk_on;
 [_savedOn, "the part is on"] call BCT_assertTrue;
 private _savedMax = bcombat_cover_wounded_max;
 bcombat_degradation_distance = -1;
-bcombat_allow_direct_hop = false;
+bcombat_allow_driven_movement = false;
 
 private _cleanup = [];
 private _mk = {
@@ -87,7 +87,7 @@ private _w5 = [5240, true, false] call _mk;
 [_timedOut && { _took > 12 } && { _took < 14.5 } && { _left > 1 }, format ["W5 the upper bound ends the walk (%1 s, %2 m left, %3)", _took, _left, _log]] call BCT_assertTrue;
 
 bcombat_degradation_distance = _savedDetail;
-bcombat_allow_direct_hop = _savedHop;
+bcombat_allow_driven_movement = _savedHop;
 bcombat_cover_wounded_walk_on = _savedOn;
 bcombat_cover_wounded_max = _savedMax;
 { deleteVehicle _x; } forEach _cleanup;

@@ -65,7 +65,7 @@ if (isDedicated) then {
 [bcombat_allow_pursuit, "bcombat_allow_pursuit default should be true"] call BCT_assertTrue;
 [bcombat_allow_lof_safety, "bcombat_allow_lof_safety default should be false"] call BCT_assertFalse;
 [bcombat_allow_lof_sidestep, "bcombat_allow_lof_sidestep default should be false"] call BCT_assertFalse;
-[bcombat_allow_direct_hop, "Direct Cover Hops should be on by default"] call BCT_assertTrue;
+[bcombat_allow_driven_movement, "Driven Movement should be on by default"] call BCT_assertTrue;
 [bcombat_allow_long_strides, "Long Strides should be on by default"] call BCT_assertTrue;
 [bcombat_allow_combat_handback, "Give COMBAT Back After Contact should be on by default"] call BCT_assertTrue;
 [bcombat_stride_leader_pause, 20, "Long Strides Leader Pause default should be 20"] call BCT_assertEqual;
@@ -94,7 +94,7 @@ private _mainExpected = [
 	"bcombat_allow_targeting", "bcombat_allow_player_group_targeting", "bcombat_allow_pursuit",
 	"bcombat_allow_waypointless_pursuit", "bcombat_allow_initiative", "bcombat_allow_cover", "bcombat_cover_mode",
 	"bcombat_allow_player_group_cover", "bcombat_allow_halt_cover", "bcombat_allow_contact_cover", "bcombat_allow_lean", "bcombat_allow_player_group_halt_cover",
-	"bcombat_allow_long_strides", "bcombat_allow_direct_hop", "bcombat_allow_steady_travel", "bcombat_allow_prone_rolls", "bcombat_allow_grenades", "bcombat_grenades_no_los_only",
+	"bcombat_allow_long_strides", "bcombat_allow_driven_movement", "bcombat_allow_steady_travel", "bcombat_allow_prone_rolls", "bcombat_allow_grenades", "bcombat_grenades_no_los_only",
 	"bcombat_allow_smoke_grenades", "bcombat_allow_hearing", "bcombat_allow_investigate", "bcombat_allow_reveal"
 ];
 private _ours = cba_settings_allSettings select { (_x select [0, 8]) == "bcombat_" };

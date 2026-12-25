@@ -100,9 +100,9 @@ order.
 4. A short dash, then a pause
 -----------------------------
 
-Direct Cover Hops let soldiers dash up to 12 m along a clear route, even
+Driven Movement lets soldiers dash up to 12 m along a clear route, even
 around a corner. On a longer move you may see a quick start, ordinary Arma
-movement and a final dash. Turning off Direct Cover Hops leaves the choice
+movement and a final dash. Turning off Driven Movement leaves the choice
 of cover in place and lets Arma handle the whole journey.
 
 A soldier who stands upright runs there upright and kneels behind it. One

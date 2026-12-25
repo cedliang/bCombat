@@ -18,12 +18,12 @@
 call compile preprocessFileLineNumbers "tests\moving_start_helpers.sqf";
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
-private _savedAllowHop = bcombat_allow_direct_hop;
+private _savedAllowHop = bcombat_allow_driven_movement;
 private _savedSides = +bcombat_allowed_sides;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 bcombat_allowed_sides = [west];
 
 private _cleanup = [];
@@ -260,7 +260,7 @@ isNil { _near = [_u6, AGLToASL ((getPosATL _u6) vectorAdd ((call _fwd) vectorMul
 	["a mission's DOWN", { _u6 setUnitPos "DOWN"; }, { _u6 setUnitPos "AUTO"; }, "mission stance"],
 	["his pistol in his hands", { _u6 selectWeapon handgunWeapon _u6; }, { _u6 selectWeapon primaryWeapon _u6; }, "no room to blend"],
 	["the part switched off", { bcombat_hop_takeover = false; }, { bcombat_hop_takeover = true; }, "no room to blend"],
-	["direct hops switched off", { bcombat_allow_direct_hop = false; }, { bcombat_allow_direct_hop = true; }, "disabled"]
+	["direct hops switched off", { bcombat_allow_driven_movement = false; }, { bcombat_allow_driven_movement = true; }, "disabled"]
 ];
 
 // Upright at the tactical pace, which every run passes through in its first moments. The cap that holds him there is
@@ -352,7 +352,7 @@ while { time < _until } do {
 BCT_msBatch = nil;
 BCT_msShut = nil;
 bcombat_allowed_sides = _savedSides;
-bcombat_allow_direct_hop = _savedAllowHop;
+bcombat_allow_driven_movement = _savedAllowHop;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;
 bcombat_degradation_distance = _savedDetail;
 bcombat_player_positions_until = -1;

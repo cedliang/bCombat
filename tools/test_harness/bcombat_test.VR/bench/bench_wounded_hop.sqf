@@ -17,7 +17,7 @@
 // PATH and the hop's state were back. damage0, legs0, canMove0 and canStand0 are what the engine reported at the
 // request, damage1 and legs1 at the end.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
-private _savedHop = bcombat_allow_direct_hop;
+private _savedHop = bcombat_allow_driven_movement;
 private _savedDetail = bcombat_degradation_distance;
 bcombat_degradation_distance = -1;
 
@@ -41,7 +41,7 @@ private _lengths = [4, 8];
 {
 	_x params ["_name", "_window", "_trials", "_damage", "_legs", "_hops"];
 	if !([_name] call BCB_runScenario) then { continue; };
-	bcombat_allow_direct_hop = _hops;
+	bcombat_allow_driven_movement = _hops;
 	private _row = _forEachIndex;
 	private _units = [];
 	for "_i" from 0 to _trials - 1 do {
@@ -155,5 +155,5 @@ private _lengths = [4, 8];
 	[_units] call BCT_cleanup;
 } forEach _scenarios;
 
-bcombat_allow_direct_hop = _savedHop;
+bcombat_allow_driven_movement = _savedHop;
 bcombat_degradation_distance = _savedDetail;

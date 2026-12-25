@@ -823,10 +823,10 @@ private _pendingCover = [];
 // snapshot, HC1 must find the soldier free to move, and the server gives MOVE, PATH and speed back on return. A
 // transfer takes 6-16 s and a hop about 3, so the soldier is pinned (attached, he runs on the spot) and the start
 // and stall windows stretched.
-private _savedHopAllow = bcombat_allow_direct_hop;
+private _savedHopAllow = bcombat_allow_driven_movement;
 private _savedHopStart = bcombat_hop_start_time;
 private _savedHopStall = bcombat_hop_stall_time;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 bcombat_hop_start_time = 90;
 bcombat_hop_stall_time = 90;
 private _hGrp = createGroup [west, true];
@@ -882,7 +882,7 @@ if ((_hHop get "result") == "") then {
 };
 detach _hU;
 [[_hU, _hPin, _hGrp]] call BCT_cleanup;
-bcombat_allow_direct_hop = _savedHopAllow;
+bcombat_allow_driven_movement = _savedHopAllow;
 bcombat_hop_start_time = _savedHopStart;
 bcombat_hop_stall_time = _savedHopStall;
 

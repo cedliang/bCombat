@@ -15,7 +15,7 @@
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
-private _savedAllowHop = bcombat_allow_direct_hop;
+private _savedAllowHop = bcombat_allow_driven_movement;
 private _savedSides = +bcombat_allowed_sides;
 private _savedEnable = bcombat_enable;
 private _savedGaits = bcombat_hop_gaits;
@@ -23,7 +23,7 @@ private _savedGaits = bcombat_hop_gaits;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 bcombat_allowed_sides = [west];
 
 private _cleanup = [];
@@ -64,9 +64,9 @@ sleep 0.3;
 // G2: what the probe refuses.
 [[_u, _base vectorAdd [1, 0, 0]] call _why, "too short", "G2 under 1.5 m"] call BCT_assertEqual;
 [[_u, _base vectorAdd [13, 0, 0]] call _why, "too far", "G2 over 12 m"] call BCT_assertEqual;
-bcombat_allow_direct_hop = false;
+bcombat_allow_driven_movement = false;
 [[_u, _clear] call _why, "disabled", "G2 the setting off"] call BCT_assertEqual;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 {
 	_u disableAI _x;
 	[[_u, _clear] call _why, "cannot reposition", format ["G2 a mission %1 lock", _x]] call BCT_assertEqual;
@@ -201,9 +201,9 @@ isNil {
 	_u3 setUnitPos "UP";
 	[([_u3, _g3Plan] call bcombat_fnc_hop_start) get "result", "mission stance", "G3 late stance change"] call BCT_assertEqual;
 	_u3 setUnitPos "AUTO";
-	bcombat_allow_direct_hop = false;
+	bcombat_allow_driven_movement = false;
 	[([_u3, _g3Plan] call bcombat_fnc_hop_start) get "result", "disabled", "G3 late opt-out"] call BCT_assertEqual;
-	bcombat_allow_direct_hop = true;
+	bcombat_allow_driven_movement = true;
 	[getDir _u3, _dir, "G3 no turn on a refused plan"] call BCT_assertEqual;
 };
 // 8 m across the line, too long to round on a corner.
@@ -591,7 +591,7 @@ isNil {
 bcombat_degradation_distance = _savedDetail;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;
-bcombat_allow_direct_hop = _savedAllowHop;
+bcombat_allow_driven_movement = _savedAllowHop;
 bcombat_allowed_sides = _savedSides;
 bcombat_enable = _savedEnable;
 bcombat_hop_gaits = _savedGaits;

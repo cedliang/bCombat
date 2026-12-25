@@ -13,11 +13,11 @@ private _ready = [{ !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 } }, 8, 0
 if (!_ready) exitWith { ["HC1 not connected"] call BCT_skip; };
 private _hc = owner HC1;
 private _names = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_stance_prone_min_distance", "bcombat_allow_prone_rolls",
-	"bcombat_allow_direct_hop", "bcombat_hop_start_time", "bcombat_hop_stall_time"];
+	"bcombat_allow_driven_movement", "bcombat_hop_start_time", "bcombat_hop_stall_time"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
 // A transfer takes 6 to 16 s and a dash about 3, so the runner is pinned and its time limits stretched.
 private _set = _names apply { [_x, createHashMapFromArray [["bcombat_degradation_distance", -1], ["bcombat_player_positions_until", -1],
-	["bcombat_stance_prone_min_distance", 0], ["bcombat_allow_prone_rolls", false], ["bcombat_allow_direct_hop", true],
+	["bcombat_stance_prone_min_distance", 0], ["bcombat_allow_prone_rolls", false], ["bcombat_allow_driven_movement", true],
 	["bcombat_hop_start_time", 90], ["bcombat_hop_stall_time", 90]] get _x] };
 private _apply = { { missionNamespace setVariable _x; } forEach _this; };
 _set call _apply;

@@ -3,8 +3,8 @@
 // the attack is still present, to expose the existing hand-back trade-off.
 params ["_name","_window","_trials"];
 private _sites = [];
-private _hops = bcombat_allow_direct_hop;
-bcombat_allow_direct_hop = false;
+private _hops = bcombat_allow_driven_movement;
+bcombat_allow_driven_movement = false;
 for "_i" from 0 to (_trials - 1) do {
 	private _base = [950 + 3000 * (_i mod 3),985 + 3000 * floor (_i / 3),0];
 	private _grp = createGroup [west,true];
@@ -100,4 +100,4 @@ while { time - _start < _window } do {
 		["gain",_gain toFixed 1],["endStop",parseNumber (currentCommand _u == "STOP")]]] call BCB_emit;
 	[_team] call BCT_cleanup;
 } forEach _sites;
-bcombat_allow_direct_hop = _hops;
+bcombat_allow_driven_movement = _hops;

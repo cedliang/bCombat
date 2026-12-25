@@ -12,12 +12,12 @@
 call compile preprocessFileLineNumbers "tests\moving_start_helpers.sqf";
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
-private _savedAllowHop = bcombat_allow_direct_hop;
+private _savedAllowHop = bcombat_allow_driven_movement;
 private _savedSides = +bcombat_allowed_sides;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 bcombat_allowed_sides = [west];
 
 private _base = [6440, 2200, 0];
@@ -152,9 +152,9 @@ _mate disableAI "ALL";
 	["his pistol in his hands", { _u4 selectWeapon handgunWeapon _u4; }, { _u4 selectWeapon primaryWeapon _u4; }]
 ];
 call _stands;
-bcombat_allow_direct_hop = false;
+bcombat_allow_driven_movement = false;
 [(call _dry) select 0, "disabled", "U4 direct hops switched off"] call BCT_assertEqual;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 _mate setPosATL (_goal vectorAdd [0, 1.4, 0]);
 sleep 0.1;
 call _stands;
@@ -202,7 +202,7 @@ sleep 0.2;
 [_cleanup] call BCT_cleanup;
 BCT_msBatch = nil;
 bcombat_allowed_sides = _savedSides;
-bcombat_allow_direct_hop = _savedAllowHop;
+bcombat_allow_driven_movement = _savedAllowHop;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;
 bcombat_degradation_distance = _savedDetail;
 bcombat_player_positions_until = -1;

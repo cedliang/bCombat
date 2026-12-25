@@ -1287,7 +1287,7 @@ bcombat_fnc_cover_handback_target = {
 bcombat_cover_pause_speed = 0.01;
 
 // Cover for a soldier whose leader has just died, until Arma names the next one (lib/owner.sqf, "Cover without a leader").
-// A script variable, no setting of its own. It rests on direct hops: with them off it is off too. 0 off, 1 the hold goes on
+// A script variable, no setting of its own. It rests on driven movement: with that off it is off too. 0 off, 1 the hold goes on
 // as any other once a leader is named, 2 he rejoins him at once.
 bcombat_leaderless_cover = 1;
 // How often such a hold looks for a leader, a new order and a mission's locks, in seconds.
@@ -2762,7 +2762,7 @@ bcombat_fnc_task_move_to_cover = {
 		// fire (where the planner holds it), hands the rest to a hop into the cover. Once per move: a snap that does
 		// not arrive leaves the doMove to finish. After a launch, give doMove longer to accelerate before snapping,
 		// and never hijack a fast-moving sprint unless already facing toward the hop's first leg (avoids dead stops).
-		private _snapUsed = _contact || !bcombat_allow_direct_hop || { (_cover select 2) == 1 };
+		private _snapUsed = _contact || !bcombat_allow_driven_movement || { (_cover select 2) == 1 };
 		private _snapDelay = [1.5, 2.5] select _launched;
 		private _snapNext = 0;
 		private _snapTries = 0;

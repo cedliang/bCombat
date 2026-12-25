@@ -8,7 +8,7 @@ The maintainer watched the body line for ten minutes, liked it and adopted it. E
 
 1. **Repairs** a review of the line had asked for.
 2. **Adoption.** The switch goes from the mod, the tests, the benchmarks and the text.
-3. **A new name** for the setting all of it rests on: **Direct Cover Hops** (`bcombat_allow_direct_hop`) is now **Driven Movement** (`bcombat_allow_driven_movement`), one setting for every movement bCombat plays itself. **Native Lean** and **Prone Rolls** keep theirs.
+3. **A new name** for the setting all of it rests on: **Direct Cover Hops** (`bcombat_allow_direct_hop`) is now **Driven Movement** (`bcombat_allow_driven_movement`), one setting for every movement bCombat plays itself. **Experimental: Native Lean** and **Evasive Prone Rolls** keep theirs.
 
 A fourth commit, tests only, makes three of the line's tests steady.
 

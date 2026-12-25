@@ -9,13 +9,13 @@
 //   O4: A mission's forceSpeed 0 during the hold ends it and stays.
 
 call compile preprocessFileLineNumbers "tests\moving_start_helpers.sqf";
-private _names = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_allow_smoke_grenades", "bcombat_allow_direct_hop",
+private _names = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_allow_smoke_grenades", "bcombat_allow_driven_movement",
 	"bcombat_allow_initiative", "bcombat_allow_halt_cover"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 bcombat_allow_initiative = false;
 bcombat_allow_halt_cover = false;
 

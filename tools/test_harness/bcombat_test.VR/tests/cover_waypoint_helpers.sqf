@@ -120,8 +120,8 @@ BCT_routePanel = {
 	params ["_cases", ["_scenario", ""]];
 	private _bench = _scenario != "";
 	private _nextFrame = _scenario == "route_pending";
-	private _settings = [bcombat_allow_direct_hop, bcombat_allow_halt_cover, bcombat_allow_initiative];
-	bcombat_allow_direct_hop = true;
+	private _settings = [bcombat_allow_driven_movement, bcombat_allow_halt_cover, bcombat_allow_initiative];
+	bcombat_allow_driven_movement = true;
 	bcombat_allow_halt_cover = false;
 	bcombat_allow_initiative = false;
 	if (_bench) then { call BCB_beginIsolationCheck; };
@@ -398,7 +398,7 @@ BCT_routePanel = {
 	[_units findIf { !local _x || { !local group _x } || { !alive _x } } < 0, "local groups and units at end"] call BCT_assertTrue;
 	if (_bench) then { [_scenario] call BCB_endIsolationCheck; };
 	[_units] call BCT_cleanup;
-	bcombat_allow_direct_hop = _settings select 0;
+	bcombat_allow_driven_movement = _settings select 0;
 	bcombat_allow_halt_cover = _settings select 1;
 	bcombat_allow_initiative = _settings select 2;
 	_results

@@ -10,13 +10,13 @@
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
-private _savedAllowHop = bcombat_allow_direct_hop;
+private _savedAllowHop = bcombat_allow_driven_movement;
 private _savedSides = +bcombat_allowed_sides;
 
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
-bcombat_allow_direct_hop = true;
+bcombat_allow_driven_movement = true;
 bcombat_allowed_sides = [west];
 
 private _cleanup = [];
@@ -80,9 +80,9 @@ private _clear = _base vectorAdd [5, 0, 0];
 	[damage _u, _body, 0.02, format ["W2 fixture: the overall damage asked for (%1)", _state]] call BCT_assertNear;
 	[_u getHitPointDamage "HitLegs", _legs, 0.02, format ["W2 fixture: the leg damage asked for (%1)", _state]] call BCT_assertNear;
 	[[_u, _clear] call _why, ["", "wounded"] select _refused, format ["W2 (%1)", _state]] call BCT_assertEqual;
-	bcombat_allow_direct_hop = false;
+	bcombat_allow_driven_movement = false;
 	[[_u, _clear] call _why, "disabled", format ["W1 direct hops off (%1)", _state]] call BCT_assertEqual;
-	bcombat_allow_direct_hop = true;
+	bcombat_allow_driven_movement = true;
 } forEach [
 	[0, 0, false],
 	[0.45, 0, false],
@@ -190,7 +190,7 @@ if (count _hop7 > 0) then {
 
 [_cleanup] call BCT_cleanup;
 bcombat_allowed_sides = _savedSides;
-bcombat_allow_direct_hop = _savedAllowHop;
+bcombat_allow_driven_movement = _savedAllowHop;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;
 bcombat_degradation_distance = _savedDetail;
 bcombat_player_positions_until = -1;
