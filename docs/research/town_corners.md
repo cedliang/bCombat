@@ -330,3 +330,197 @@ An attack order was visible in 10,864 moving seconds (55.6%), including 2,285 as
 All twelve dedicated-server fights passed the harness with zero script diagnostics. Same v1.30 PBO, sites, 150 s, orders and settings as the first count. They ran at 53.8–59.5 frames/s with rounded mission time / wall time 1.00. The queue was shared. The new fights averaged 47.85 m of attacker gain and 31.6% sustained stops against 47.7 m and 31.6% in the original observed fights. These are unpaired runs with a different town mix. They cannot rule out an observer effect. The new frame handler took 1.50 to 3.31 s over a fight, up to 35 ms in one frame. Same-frame records matter. Two soldiers died just after a tick at its exact mission timestamp.
 
 Run IDs `town-78de13c2`, `town-3ac8f867`, `town-490d992a`. The new fight logs are in `.hemttout/town/activity`. Use the validated `town-dad1fa40` under `.hemttout/town/loaded` for the nearby distances. Discard the earlier `nearby`, `groundcheck` and `raycheck` calibration outputs for that purpose. The only changes are to the opt-in probe and this report. No gameplay change or human playtest.
+
+## Voluntary cover before incoming fire
+
+Halt Cover did nearly all the work. Allowing 20 m trips almost eliminated empty Halt searches in the observed comparisons. The extra reach gave no consistent shift from still-open time into holds or corners. Contact Cover never issued a trip. Free positioning seldom got as far as a search. **The common loss came before geometry.** Often the squad had contact and the soldier knew of a target, but he had no usable date for it.
+
+### Comparison and spread
+
+Use the twelve activity fights above as A. Add 36 new fights on the same v1.30 PBO and final sites. Each arm has four fights per town, west attacking twice and east twice. Slots match the orders, location and attacking side, with no common random seed. The earlier 16 observed fights have a different mix. All percentages below use the activity definition of contact and the original screen test.
+
+B enabled `bcombat_allow_contact_cover`. C widened `bcombat_halt_radius` from [8, 6] to [20, 20] m for members and leaders and `bcombat_halt_max_travel` from 10 to 20 m. D did both. These are mission overrides. The two Halt values are script variables. They also bound Contact. The unchanged global `bcombat_cover_radius` already allows 40 m for objects and 25 m for houses. The two local searches allow up to 5 m extra to find object centres. Free positioning retains the global radii. No change to the 3 m shortest trip, 15 m minimum threat range, orders or behaviour code. [Runner, readbacks and measurement](probes/town_corners/README.md#how-the-three-voluntary-ways-to-cover-fare).
+
+First compare two fights of **the same arm, town and direction**. Six absolute gaps per arm. Median and largest gap, percentage points for shares.
+
+| Arm | Still open | Hold | Turns | Attackers alive | Dead | Gain m | Sustained stops |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 2.49 / 10.11 | 2.63 / 5.75 | 1 / 4 | 2 / 9 | 4 / 9 | 11.1 / 21.8 | 6.5 / 11 |
+| B | 4.22 / 9.21 | 3.32 / 4.94 | 0.5 / 3 | 3 / 5 | 4.5 / 6 | 11.6 / 21.2 | 4.5 / 7 |
+| C | 2.44 / 5.84 | 1.81 / 3.20 | 2.5 / 7 | 2.5 / 7 | 2 / 5 | 15.35 / 40.2 | 1.5 / 4 |
+| D | 2.67 / 11.15 | 1.58 / 4.89 | 2 / 8 | 1 / 3 | 4.5 / 7 | 6 / 28.2 | 2.5 / 7 |
+
+### Where the time went
+
+Pooled percentages of contact seconds. The first four shares partition the clock. Offered means unseated and seated means waiting. Turn includes the subset with fire. The last column counts actions per fight and gives the range, including turns between samples.
+
+| Arm | Contact s | Moving | Still open | Close | Hold | Offered | Seated | Turn | With fire | Turns per fight |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A defaults | 57,564 | 33.97 | 46.55 | 7.61 | 11.87 | 0.500 | 0.233 | 0.342 | 0.191 | 3.00 (0–6) |
+| B Contact | 56,896 | 33.78 | 48.24 | 8.41 | 9.58 | 0.501 | 0.079 | 0.130 | 0.046 | 1.25 (0–4) |
+| C wide | 55,966 | 33.31 | 47.87 | 8.12 | 10.70 | 0.563 | 0.175 | 0.272 | 0.080 | 2.67 (0–7) |
+| D both | 57,130 | 33.09 | 46.88 | 7.57 | 12.45 | 0.800 | 0.254 | 0.273 | 0.123 | 2.42 (0–11) |
+
+Fight means and individual ranges. Survivors are out of 24 attackers, deaths out of 48 soldiers. Gain and sustained stops use the benchmark's attacker figures. The stop share counts samples from four seconds into a stop below 0.3 m/s.
+
+| Arm | Attackers alive | Dead | Gain m | Sustained stops % | Turns with fire per fight |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 19.33 (11–23) | 10.67 (5–18) | 47.85 (35.4–68.5) | 31.58 (25–43) | 1.50 (0–4) |
+| B | 20.08 (14–23) | 10.42 (7–18) | 46.14 (29–60.7) | 32.50 (24–43) | 0.42 (0–1) |
+| C | 19.83 (15–23) | 10.33 (3–15) | 46.52 (26–74.4) | 33.33 (27–39) | 0.58 (0–4) |
+| D | 19.67 (17–23) | 10.50 (6–15) | 46.54 (36.5–71.6) | 30.50 (22–41) | 1.00 (0–3) |
+
+Change within the twelve matched slots. Each cell gives the mean change, range and number of slots higher / lower, omitting ties. This weights each fight equally. The last row isolates the extra reach with Contact enabled.
+
+| Comparison | Still open, points | Hold, points | Turns per fight |
+| --- | ---: | ---: | ---: |
+| B less A | +1.58 (−4.48 to +10.60) 7/5 | −2.39 (−8.26 to +4.27) 2/10 | −1.75 (−5 to +1) 1/10 |
+| C less A | +1.23 (−7.37 to +10.44) 8/4 | −1.11 (−6.98 to +3.60) 6/6 | −0.33 (−6 to +5) 4/6 |
+| D less A | +0.27 (−9.93 to +12.75) 5/7 | +0.61 (−5.77 to +6.50) 8/4 | −0.58 (−6 to +7) 2/8 |
+| D less B | −1.31 (−10.24 to +11.00) 4/8 | +3.00 (−3.41 to +8.27) 9/3 | +1.17 (−3 to +9) 6/5 |
+
+D against A gave more hold time in Sofia (15.53% against 14.97%) and Kavala (10.98% against 6.98%), less in Neochori (10.38% against 12.99%). Neochori provided one turn in D against nine in A. Sofia provided 21 of D's 29 turns. B had fewer turns than A in ten slots despite issuing no Contact move. The within-arm spread, reversals between sites and different result of widening with Contact off make a causal reading unsafe.
+
+### First failed check on a still-open second
+
+There were 26,797 such seconds in A, 27,444 in B, 26,793 in C and 26,785 in D. A lacks the active target, group clock, work deadlines and comparison traces. Its activity records show a task on 20.91%, engine attack on 49.49% and an active waypoint on 64.15%. Just 11.82% had no task, command or waypoint, three necessary conditions for free positioning. Contact was off on 100% of A and C. The full count below therefore covers **81,022 seconds for Halt and free positioning** in B through D, **54,229 for Contact** in B and D. Detail distance was −1 in every fight, so the detail gate accounts for zero.
+
+Each column gives the percentage of **all** its enabled seconds failing first at that check. A candidate got through the sampled checks. The three columns are separate questions about the same soldier. A dash means zero or inapplicable. Read the shared rows first, then the relevant branch. The branch tables combine the same check across arms. The reader prints the counts and percentages by arm as well.
+
+| Shared check | Halt % | Contact % | Free position % |
+| --- | ---: | ---: | ---: |
+| Outside COMBAT | 0.02 | 0.01 | 0.02 |
+| Active task | 18.46 | 18.72 | 18.46 |
+| Movement already held | 1.18 | 1.31 | 1.18 |
+| No live target | 1.72 | 1.58 | 1.72 |
+| Knowledge flags clear | 0.03 | 0.02 | 0.03 |
+| Knows of target, no date | 30.23 | 28.83 | 30.23 |
+| Date at least 30 s old | 12.19 | 12.54 | 12.19 |
+| Unsplit date or knowledge refusal in pilot | 1.10 | 1.64 | 1.10 |
+| Cannot place threat reliably | 4.66 | 4.59 | 4.66 |
+
+| Further check in each branch | Halt % | Contact % | Free position % |
+| --- | ---: | ---: | ---: |
+| MOVE outside formation | 5.11 | – | – |
+| Search cooldown | 4.73 | 0.92 | 0.41 |
+| Other movement owner or evasion | 0.04 | – | – |
+| 3D speed at least 0.5 m/s | &lt;0.01 | – | &lt;0.01 |
+| Other command | 0.42 | – | 0.27 |
+| Engine attack | – | 13.10 | 11.58 |
+| Is leader | – | 5.56 | – |
+| Leader missing or dead | – | 1.03 | – |
+| Movement permission | – | 0.57 | – |
+| Grenade evasion | – | &lt;0.01 | &lt;0.01 |
+| Outside formation | – | 2.06 | – |
+| Leader below 0.5 m/s | – | 5.50 | – |
+| Squad halted | – | 0.21 | – |
+| Squad not halted | 15.47 | – | 0.25 |
+| Target closer than 8 m | – | – | 0.03 |
+| Beyond weapon range | – | – | &lt;0.01 |
+| MOVE | – | – | 11.32 |
+| Busy command, includes MOVE in pilot | – | – | 0.86 |
+| Scouting | – | – | 0.03 |
+| No ammunition | – | – | 0.16 |
+| Above initiative suppression threshold | – | – | 0.49 |
+| Already has a working view | – | – | 1.96 |
+| No recent sight evidence | – | – | 1.10 |
+| Suppression above 25 | 1.51 | 0.42 | 0.31 |
+| Inside 15 m at distance check | 0.03 | 0.01 | 0.02 |
+| Active movement plan | – | – | &lt;0.01 |
+| Active waypoint | – | – | 0.01 |
+| Fire inhibited | – | – | 0.03 |
+| Different assigned target | – | – | 0.32 |
+| Different attack target | – | – | &lt;0.01 |
+| Mission stance | – | – | 0.44 |
+| Fired within 2 s | – | – | 0.16 |
+| Hit within 2 s | – | 0.01 | &lt;0.01 |
+| Suppressed within 2 s | 0.53 | 0.20 | 0.07 |
+| Sighting already used | – | – | 0.02 |
+| Outside slot radius | 0.80 | – | – |
+| Fix at least 10 s old | – | 0.52 | – |
+| Fix too uncertain | – | 0.01 | – |
+| No permitted peek stance | – | 0.27 | – |
+| Already sheltered | 0.25 | 0.04 | – |
+| Another choice dominates search | – | &lt;0.01 | – |
+| No qualifying spot, combined | 0.11 | 0.33 | – |
+| Winner below 3 m | 0.25 | – | – |
+| Winner beyond limit | &lt;0.01 | – | – |
+| No projected firing lane | – | – | 0.49 |
+| Lane found, no usable trip | – | – | 0.02 |
+| Candidate survives | 1.17 | – | 0.05 |
+
+The rows reflect each function's order of tests even where the table groups like checks together. Earlier checks hide later ones. Counting them independently, the squad failed the mod's halt test in **54,907 of 81,022 seconds (67.77%)**, the soldier had an engine attack in **39,342 (48.56%)** and both applied in 26,382 (32.56%). The mod looks for a leader who has settled for 3 s with no outstanding travel, or is under the mod's own movement control. An engine attack permits Halt at the soldier's own position. Contact refuses it. Free positioning allows a stalled ATTACK into the initiative checks, then requires an empty command. The held positioning path cannot apply to a still-open soldier.
+
+The target and placement rows together account for 40,453 seconds (49.93%). `initiative_target` uses the attack target or nearest known enemy. `knowledge_from_raw` needs a dated sighting or endangerment. Of the 24,492 clearly undated seconds, 7,594 were already at a mod halt. Of these, **6,437** had a recent squad sight, a perceived point, no incoming fire counted in 15 s, no shot in 5 s, suppression at most 25 and a compatible Halt command. Of these, 3,472 had an engine attack. The squad sight or the observer's point might belong to another target. No claim that all 6,437 are eligible. The first Sofia B log groups 892 earlier knowledge refusals and includes MOVE in the busy command row. All subsequent logs split these.
+
+Halt's sampled slot refusals were 292 / 27,444 in B, 161 / 26,793 in C and 196 / 26,785 in D. The 3 m floor rejected 72, 60 and 68 returned winners respectively. Contact checks the destination against the slot and travel limits during selection, with no separate test of whether the soldier starts in the slot. In D, 83 sampled searches lacked a qualifying destination. Of these, 24 returned no finalist, none had only sub-3 m finalists, two failed the remaining destination or pose filters and 57 had a filtered spot but no surviving engagement option. The last group can include pruning by the existing comparison and the evaluation budget as well as a blocked lane. The B logs combine these failures. A missing option alone cannot distinguish them.
+
+### How often the mod tried
+
+A try here means the mod actually charged the work clock. The denominator is minutes spent still and open, assigning work to the last sample before the charge. Returns before that point leave no work record. The shared comparison ran after such a sample 6.51, 5.77 and 5.32 times per minute in B, C and D respectively. One comparison can try several searches or none. The one-second checks above measure states that can prevent a search. They do not count literal function entries.
+
+| Mechanism | B tries / rate | C tries / rate | D tries / rate | Pooled rate when on | Issued from tries |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Halt | 317 / 0.693 | 293 / 0.656 | 314 / 0.703 | 0.684 | 346 / 924 |
+| Contact | 50 / 0.109 | off | 51 / 0.114 | 0.112 | 0 / 101 |
+| Free positioning | 62 / 0.136 | 48 / 0.107 | 60 / 0.134 | 0.126 | 9 / 170 |
+
+| Outcome among charged tries | Halt % | Contact % | Free position % |
+| --- | ---: | ---: | ---: |
+| Already sheltered | 12.23 | – | – |
+| No spot | 7.14 | – | – |
+| Travel or destination refused | 13.96 | – | – |
+| No offer, reason unresolved | – | 100 | 91.18 |
+| Continue won | 19.70 | – | 1.18 |
+| Advance won | 3.68 | – | – |
+| Fire won | 2.38 | – | – |
+| Recover won | 2.27 | – | 0.59 |
+| Suppress won | 0.97 | – | – |
+| Position won | 0.22 | – | – |
+| Halt won | – | – | 1.76 |
+| Issued | 37.45 | – | 5.29 |
+
+Of the 317 actual Halt tries in B, 63 found no spot and 92 issued. C had one empty search in 293 and issued 138. D had two in 314 and issued 116. Continue beat the Halt offer 55, 46 and 81 times respectively. A larger search can find a place too expensive to reach. The work clock is charged even then. Contact charged 193 tries across **all** states in B and D. No Contact offer appeared in any logged comparison.
+
+### From a request to a corner
+
+All states in the twelve fights per arm. Each cell is requests / starts / recorded arrivals. A start requires an admitted leg and 0.5 m progress towards the goal, following the action reader. Free positioning borrows the Halt trigger. Identify it from the request intent. An explicit position trigger denotes travel from an existing hold.
+
+| Arm | Halt | Contact | Free position | Held transfer |
+| --- | ---: | ---: | ---: | ---: |
+| A | 162 / 125 / 92 | 0 / 0 / 0 | 5 / 3 / 1 | 4 / 2 / 0 |
+| B | 110 / 79 / 60 | 0 / 0 / 0 | 1 / 1 / 1 | 5 / 4 / 2 |
+| C | 158 / 126 / 93 | 0 / 0 / 0 | 4 / 4 / 0 | 7 / 6 / 3 |
+| D | 141 / 114 / 83 | 0 / 0 / 0 | 9 / 8 / 5 | 8 / 7 / 5 |
+
+Every request in these rows had an admitted leg except one Halt request in D. Across C and D, 68 Halt requests had a recorded goal beyond 10 m. Of these 37 arrived and 16 timed out. No such trip occurred in A or B. The longer journeys are a visible cost. The ordinary fight figures provide no stable estimate of a casualty or progress cost.
+
+Now restrict to requests after a **still-open tick**. Count contact seconds on the resulting hold, including the subset spent at any stage of a corner and the subset in a turn. A previous open tick does not establish that those seconds would otherwise have stayed open.
+
+| Arm | Halt requests | Holds observed | Hold s | Corner s | Turn s | Free requests / holds / hold s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 141 | 79 | 1,194 | 0 | 0 | 1 / 1 / 103 |
+| B | 92 | 48 | 688 | 33 | 10 | 0 / 0 / 0 |
+| C | 138 | 79 | 1,085 | 0 | 0 | 4 / 0 / 0 |
+| D | 116 | 68 | 1,097 | 55 | 11 | 5 / 3 / 122 |
+
+Free positioning produced three corner seconds in D, none turning. C's Halt trips as a whole produced 22 turn seconds, all from trips without a preceding still-open tick. Across all arms, only 21 sampled turn seconds followed a still-open tick into a voluntary trip. Most turn time came by other routes. Widening with Contact enabled gave 34 more seconds per fight on those Halt holds on average, ranging from 61 fewer to 139 more. With Contact off it gave nine fewer, ranging from 210 fewer to 130 more.
+
+### What to try next
+
+1. Halt was the only substantial route from this row into a hold. A had the most time on those holds.
+2. Increasing its reach to 20 m removed most empty searches, with 16 timeouts on the 68 longer requests.
+3. D had the most total hold time. It still had more open time and fewer turns than A. No setting reliably converted open time into corners.
+4. Test one small change to Halt alone. For a known but undated enemy, accept a fresh `squad_view_age` for **that same enemy** at target selection and the Halt recheck. Use only the soldier's own perceived place. Keep orders, the halt test, the comparison and the normal leash.
+5. Count newly dated eligible samples, offers, actual arrivals, resulting hold and firing-turn seconds, then compare matched open time, deaths, progress and sustained stops. Do not grant a personal sighting or permission to fire.
+
+### Checks and limits of this comparison
+
+The 36 new fights passed the harness with no reported script errors or warnings. They ran at 56.1–60.3 frames/s with rounded mission/wall ratio 1.00. The new frame handler took 1.75–3.63 s per 150 s fight and peaked at 39 ms in one frame. The saved fights had the earlier observer and no extra decision logging. An effect from timing or extra geometry work remains possible. There were 227,556 contact seconds, 107,819 still open. Seconds on one soldier are correlated. There are only twelve fights per arm.
+
+Two discrepancies are left for the owning code.
+
+- `BTF_runObservedFight` in `tools/test_harness/bcombat_test.VR/bench/teamfight_observer.sqf` drains the owner log in samples. In C, Sofia slot 3, the request for soldier 11 at 149.49 s has no owner event before the end. A matching work clock and actual Halt decision identify it. It had no measured start.
+- In D, Neochori slot 1, soldier 30, `action.sqf` in `bcombat_fnc_action_backstop` recorded a cancellation with no reason at 36.15 mission seconds. The hold appeared at 36.149 and persisted across samples until a Halt release. `task.sqf` in `bcombat_fnc_task_move_to_cover` normally logs holding after `cover_hold_begin`. The cause of the missing transition is unresolved. Preserve 83 recorded arrivals and 84 observed Halt holds for D. Only an independently sampled hold for the same soldier within 10 ms and without a matching holding CLOSE qualifies for this exception.
+
+The saved A logs remain under `.hemttout/town/activity`. New logs are under `.hemttout/town/arms`, in B (`town-0b64d218`, `town-2a98d6f1`, `town-6d80d652`), C (`town-2e7aeed2`) and D (`town-208e03a0`). All use the same build digest. No change to the mod or harness and no human playtest.

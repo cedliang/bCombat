@@ -7,6 +7,7 @@ import unittest
 
 import read
 import activity
+import arms
 
 
 class Census(unittest.TestCase):
@@ -208,6 +209,112 @@ class Activity(unittest.TestCase):
             self.f.activity[sec, 0][8] = "CROUCH"
             with self.assertRaisesRegex(ValueError, "bad sample key"):
                 activity.ground([self.f], Path(tmp))
+
+
+class Arms(unittest.TestCase):
+    def setUp(self):
+        self.lines = Path(__file__).with_name("sample_arms.txt").read_text().splitlines()
+        self.rows = list(read.records(self.lines))
+        self.keys = {(2, 8), (3, 8), (5, 8)}
+        self.r = arms.Result("D")
+
+    def test_one_first_failure_per_mechanism(self):
+        arms.snapshots(self.r, self.keys, self.rows[:3])
+        self.assertEqual([c.total() for c in self.r.gates.values()], [3, 3, 3])
+        self.assertEqual(self.r.n["both"], 1)
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            arms.snapshots(self.r, self.keys, self.rows[:3] * 2)
+        with self.assertRaisesRegex(ValueError, "missing gate"):
+            arms.snapshots(self.r, self.keys, self.rows[:2])
+        with self.assertRaisesRegex(ValueError, "wrong Contact"):
+            arms.snapshots(arms.Result("C"), self.keys, self.rows[:3])
+
+    def test_charged_clocks_are_edges(self):
+        clocks = self.rows[3:]
+        self.assertEqual([(t, k) for _, _, t, k in arms.charges(clocks)],
+                         [(3.5, "halt"), (4.5, "contact"), (5.5, "position")])
+        times = [[s + 0.1 for s in range(8)] for _ in range(6)]
+        arms.attempts(self.r, self.lines, clocks, times, self.keys)
+        self.assertEqual(self.r.attempts["halt"], {"issued": 1})
+        self.assertEqual(self.r.attempts["position"], {"no offer": 1})
+        self.assertEqual(self.r.attempts["contact"], {})
+        self.assertEqual(self.r.n["contact", "charged"], 1)
+        self.assertEqual(self.r.n["comparisons"], 2)
+
+    def test_actual_halt_outcome_from_comparison_and_search(self):
+        clocks = self.rows[3:4]
+        lose = self.lines[4].replace("winner=halt actual=halt", "winner=continue actual=")
+        no_offer = lose.replace(',[""halt"",5]', "")
+        failed = ' "3.5 [bcombat v1.30] Frame:2 L4: halt no move unit=B Alpha 1-2:1 threat=enemy reach=13 close=[false]'
+        for lines, reason in [([lose], "lost to continue"), ([no_offer], "travel or destination"),
+                              ([no_offer, failed], "no spot"), ([no_offer, failed.replace("false", "true")], "sheltered")]:
+            r = arms.Result("D")
+            arms.attempts(r, lines, clocks, [[], list(range(5))], self.keys)
+            self.assertEqual(r.attempts["halt"], {reason: 1})
+
+    def test_comparison_date_beats_rounded_open(self):
+        f = read.Fight({}, {}, [])
+        a = {"open": dict(trigger="halt", time=4.02, soldier="man", state={"distance": 5}),
+             "close": dict(time=6.0, result="called off", reason="timed out", body={"near05": "na"}),
+             "legs": [dict(method="doMove")]}
+        arms.journeys(self.r, f, [a], {"man": 0}, {0: [(4.02, "5 m hard low hold")]},
+                      [[3, 4.015, 5]], {(1, 0)}, {0: [(4.015, "halt")]})
+        self.assertEqual(self.r.n["halt", "request"], 1)
+        self.assertEqual(self.r.n["halt", "open request"], 0)
+
+    def test_position_borrows_halt(self):
+        req = {7: [(13.05, "9 m hard low position Up"), (19, "4 m hard low hold")]}
+        for t, wanted in ((13.054, "position"), (19, "halt")):
+            self.assertEqual(arms.mechanism(dict(trigger="halt", time=t), 7, req), wanted)
+        self.assertEqual(arms.mechanism(dict(trigger="position"), 7, req), "held")
+        with self.assertRaisesRegex(ValueError, "unmatched"):
+            arms.mechanism(dict(trigger="halt", time=18), 7, req)
+
+    def test_missing_owner_event_needs_a_matching_charge_and_decision(self):
+        opened = dict(trigger="halt", time=149.49)
+        req = {7: []}
+        self.assertEqual(arms.mechanism(opened, 7, req, {7: [(149.494, "halt")]}), "halt")
+        with self.assertRaisesRegex(ValueError, "unmatched"):
+            arms.mechanism(opened, 7, req, {8: [(149.494, "halt")]})
+        with self.assertRaisesRegex(ValueError, "conflicting"):
+            arms.mechanism(opened, 7, {7: [(149.49, "7 m hard full hold")]}, {7: [(149.494, "position")]})
+
+    def test_open_before_request_and_held_time_after_arrival(self):
+        f = read.Fight({}, {}, [])
+        f.events[5] = dict(kind="hold", who=0, at=9)
+        f.samples = {(s, 0): ["second", s, 0, True, False, False, 0, 5, state]
+                     for s, state in enumerate(("ask", "seat", "out"), 9)}
+        a = {"open": dict(trigger="halt", time=5.4, soldier="man", state={"distance": 4}),
+             "close": dict(time=9.01, result="arrived", reason="holding", body={"near05": 0.5}),
+             "legs": [dict(method="doMove")]}
+        arms.journeys(self.r, f, [a], {"man": 0}, {0: [(5.4, "4 m hard low hold")]},
+                      [list(range(15))], {(5, 0)}, {})
+        self.assertEqual(self.r.n["halt", "start"], 1)
+        self.assertEqual(self.r.n["halt", "open landed"], 1)
+        self.assertEqual(self.r.n["halt", "open hold seconds"], 3)
+        self.assertEqual(self.r.n["halt", "open offered seconds"], 2)
+        self.assertEqual(self.r.n["halt", "open turn seconds"], 1)
+
+    def test_backstop_requires_an_independent_sample(self):
+        f = read.Fight({}, {}, [])
+        f.events[4] = dict(kind="hold", who=8, at=36.149)
+        action = {"open": dict(id="trip", trigger="halt", soldier="man"),
+                  "close": dict(result="called off", reason="no reason given", time=36.15)}
+        for landings, samples, expected in [([], {}, set()),
+                                            ([(8, 36.15)], {1: [0, 1, 8, True, False, False, 0, 4]}, set()),
+                                            ([], {1: [0, 1, 8, True, False, False, 0, 4]}, {"trip"})]:
+            f.samples = samples
+            read.backstop_holds(f, [action], {"man": 8}, landings)
+            self.assertEqual(f.observed_only, expected)
+
+    def test_spread_pairs_same_direction(self):
+        pairs = {}
+        for town in arms.SITES:
+            for slot, n in zip(arms.SLOTS, (1, 11, 2, 14)):
+                r = arms.Result("A", town, slot)
+                r.n["turns"] = n
+                pairs[town, slot] = r
+        self.assertEqual(arms.compare(pairs, "turns"), (2, 3))
 
 
 if __name__ == "__main__":
