@@ -390,3 +390,23 @@ remains a failure. The saved reports in `.hemttout/walls` are
 The full suite, focused test and both panels used the addon above.
 Inspect the sheltered stops short of a wall, especially at sheds and
 large houses, on the existing movement task before changing arrival.
+
+## The coordinator's review and gate, 26 December 2026
+
+**Built in 31 minutes of 100. Awaits the maintainer's word: it changes what a soldier does by default.**
+
+**Read.** The change is in `cover.sqf` alone: enterable houses that the collection used to leave to their rooms are kept in a list of their own, the nearest four are passed through the existing outdoor evaluator after everything else, and a spot is kept only where a ray square to the house's side meets real wall of that house, away from a door, with nothing overhead and nothing at his feet. The scores, the reservations, the leash, the permissions and the executor are the existing ones. With `bcombat_cover_house_walls` false the collection is as before. A soldier under a roof gets no outside candidates.
+
+**Gate.** `master` merged into the branch (one conflict in the town runner, both panels kept; the house observer's test now skips where its copied function is absent). The suite once on that tip: 143 of 143, `test_hc_locality` passed, no script errors. After the later merge of the second-host tool into `master`, which changes the harness and not the mod, `master` merged again, `hemtt check` and the self-test pass; the suite was not run a third time. The builder's own suite had failed `test_moving_start` by a centimetre and passed it alone.
+
+**Reading of the figures** (the builder's, 12 pairs for each comparison):
+
+- **It is used.** With both dev switches off a fifth of the cover moves under fire go to a house wall (169 of 859) and rooms are chosen less (226 to 142). At a halt it is rare (9 of 126).
+- **Getting there is the weak part, as expected.** Of 145 wall trips started under fire 72 arrived. By driven movement alone 28 of 36, by Arma's order alone 14 of 46; with a clear straight approach 42 of 52, obstructed 38 of 101. Those that failed were a median of 4.6 m short when the time ran out, so the fault is the way round, not the last step. Arrivals over all cover trips did not fall (63.9% to 66.0%, +2.1 [−1.6, 5.9]).
+- **Once there it holds.** 75 holds at a wall ran 1,086 s without a recorded hit. Hits per 100 s of any hold 0.77 to 0.45 (−0.32 [−0.72, 0.08]).
+- **No harm line crossed; two not settled.** Attacker ground −5.1 m [−16.8, 6.6] against a line of 10, deaths −1.0 [−3.9, 1.9] against 1.5 more.
+- **Cost.** A search under fire 6.4 to 8.1 ms in the mean and 11 to 15 ms at the 95th percentile. Frame rate 56.0 to 55.3, not established.
+- **Not explained.** More halt searches came up empty (18.1% to 27.0%, +8.9 [1.8, 16.0]). No candidate is removed for a given search and most of the rise is in one town where no wall ranked first, so it reads as fights that went differently; it is not shown to be that.
+- **No visible change in where time is spent:** still in the open 48.2% to 47.0%, in a hold 10.9% to 12.4%, both inside their intervals.
+
+**Open after a merge:** the way to a wall when the straight line is blocked (by the maintainer's word a matter to fix from here, with driven movement first); the corner worth of [a place with an end](corner_places.md) tried on these places as a separate arm; play.
