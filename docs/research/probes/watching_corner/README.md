@@ -2,7 +2,7 @@
 
 [The plan these decide](../../../plans/watching_corner.md) · [Arma's sight test](../../sight_retest.md) · [the step and the corner](../../step_and_corner.md)
 
-Three questions to plain Arma, engine 2.22.154089, on the VR map at 60 fps, 26 December 2026. The lane, the lean and the step are those of the step-and-corner study. One rifleman a lane kneels inside the edge of a house in COMBAT, free to fire. The harness gives riflemen 0.5 of each skill, which the game makes 0.58 of `spotDistance` and `spotTime`.
+Three questions to plain Arma and a [count in Altis fights](#how-often-is-there-a-lane-in-an-altis-town). Engine 2.22.154089, on the VR map at 60 fps, 26 December 2026. The lane, the lean and the step are those of the step-and-corner study. One rifleman a lane kneels inside the edge of a house in COMBAT, free to fire. The harness gives riflemen 0.5 of each skill, which the game makes 0.58 of `spotDistance` and `spotTime`.
 
 ```bash
 python3 docs/research/probes/watching_corner/run.py unseen.sqf 8 --fps 60 --plain --set "SC_reps=16;" --out DIR
@@ -83,6 +83,47 @@ In all eight lanes with a death, both men's `targetKnowledge` still gave EAST ha
 
 So the engine's own record cannot serve as "what the soldier can know of a death", and neither can `alive`.
 
-## Limits
+## How often is there a lane in an Altis town?
+
+**In a third of the seconds in which a hold is refused a corner for its line, and in a sixth of those in which a man stands in close cover without a hold.** Together with the holds that have nobody placed that is 1,326 of 54,919 contact soldier-seconds, 2.4%. Turns took 263 seconds in the same fights, 0.5%.
+
+Twelve fights of the [town count](../town_corners/README.md), four a town (slots 1, 3, 4 and 6), 24 against 24 for 150 s, with its observer and its rows. The build is `4e73870c`: v1.30 and the memory, which nothing reads, so the soldiers fight as in v1.30. The observer gives no order. 54 to 60 frames a second.
+
+```bash
+python3 docs/research/probes/watching_corner/town_lanes.py fight --slots 1 3 4 6 --out DIR
+python3 docs/research/probes/watching_corner/town_lanes.py read DIR
+```
+
+Once a second for each man in a row below: for each enemy in `bcombat_fnc_memory_known` the ends of cover within 2.2 m are found towards the remembered place, or 60 m along the bearing once only that is left. **A lane** is the first bearing, 0 to 30° off the cue in steps of 5°, on which a kneeling man past the edge sees 20 m over the ground and a man behind the edge does not. The columns go by the latest sighting that gives one. Percentages are of the row.
+
+| Contact soldier-seconds | Row | Under 30 s | 30 to 60 s | 60 to 180 s | Any | Of all contact |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Hold refused, no line | 2,072 | 558 (26.9%) | 55 (2.7%) | 39 (1.9%) | 652 (31.5%) | 1.19% |
+| – an end in reach, screened | 868 | 495 (57.0%) | 35 (4.0%) | 33 (3.8%) | 563 (64.9%) | 1.03% |
+| – no end found again | 1,204 | 63 (5.2%) | 20 (1.7%) | 6 (0.5%) | 89 (7.4%) | 0.16% |
+| Hold with no enemy placed | 310 | 25 (8.1%) | 11 (3.5%) | 13 (4.2%) | 49 (15.8%) | 0.09% |
+| Close cover, still, no hold | 3,714 | 467 (12.6%) | 99 (2.7%) | 59 (1.6%) | 625 (16.8%) | 1.14% |
+
+- **By town,** any lane: refused for the line and screened, Sofia 72%, Neochori 66%, Kavala 49%. Close cover without a hold 25, 27 and 7%. By fight 10 to 50% of all refusals for the line and 5 to 39% of close cover.
+- **By hold:** of 466 holds sampled 295 were refused for the line at some time, 110 had a lane then, and 79 of those were held for 6 s more.
+- **By stretch:** 247 in which one man kept a lane, half of them 3 s or less, 94 of 6 s or more.
+- **The lane lies near the cue:** 591 of the 652 within 15°. In 611 one of the two latest sightings gives it. In close cover it is 569 and 485 of 625.
+- **A screen within 8 m of the remembered place** stood there in 8 seconds of all, and each had a lane anyway. At the median the screen is 11 m from him, 6 m in close cover, and the place some 90 m behind it.
+- **A fighting corner towards the remembered place,** clear as far as it, was there in 87 of the 2,072 seconds and 139 of the 3,714.
+- **Two of one squad within 10 m** with a lane on the same side less than 20° apart: 68 of the 1,326 seconds (5.1%), 32 of them at one edge within 3 m.
+
+**Holds are short, and end while the sighting is fresh.** 486 holds, of which 404 were given up, 53 ran to the end of the fight, 20 fell between two samples and 9 men fell. In seconds:
+
+| | 10% | 25% | 50% | 75% | 90% | Under 30 s | 30 to 60 | 60 to 180 | None |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Length, given up | 5 | 7 | 10 | 17 | 32 | | | | |
+| His own last remembered sighting at the end | 2 | 7 | 22 | 37 | 61 | 176 | 56 | 29 | 143 |
+| His squad's, the latest | 0 | 2 | 5 | 11 | 22 | 352 | 21 | 6 | 25 |
+
+Of the contact seconds in holds 88.0% have a sighting by the squad under 30 s old, 6.2% one of 30 to 60 s, 1.6% an older one, 4.2% none.
+
+**Limits.** A lane says he could look down it, not that anybody comes. Geometry only: no lean or stance is tried, no friend in the lane, nobody else who sees the spot. The hold refused for its line may get a corner a few seconds later. Sightings are those the mod confirms, about three of four. The men in close cover are where they happen to stand, and with a hold they would stay longer or stand elsewhere. In the ages at the end of a hold, a sighting confirmed by nobody of the squad and a death he saw both count as none or as the older one.
+
+## Limits of the first three
 
 One man alone, on level ground, by day, with the harness's ordinary riflemen. Nobody shoots at him, and he is not suppressed. The enemy is unarmed, upright and in the open. Ranges of 30 and 75 m only. The rows with the enemy at 15° on the open side are left out: he was in view there. The hidden enemy is at 30 m, and only one is known. `gaze.sqf` gives no metres of the eye past the edge while he is out, so why the lean fails at 45° on the closed side is not measured. Probably the head turns towards the hidden enemy and takes the eye back behind the edge.

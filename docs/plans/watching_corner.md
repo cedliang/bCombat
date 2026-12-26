@@ -2,7 +2,7 @@
 
 [Fighting from a corner](corner_routine.md) · [corners against the other enemies he knows of](corner_known_enemies.md) · [a holder without a view](blind_hold_return.md) · 26 December 2026 · Base `21d16ae1` · Work `watching_corner`
 
-**State: probes and memory done, the routine not begun.** Behind **Dev: Body** (`bcombat_dev_body`).
+**State: probes, memory, two repairs and the count on Altis done, the routine not begun.** Behind **Dev: Body** (`bcombat_dev_body`).
 
 ## Decision and scope
 
@@ -21,7 +21,8 @@ Figures and method: [what a soldier sees who only looks](../research/probes/watc
 - **Confirmed: `doWatch` gives nothing more** than facing him that way.
 - **Confirmed: Arma tells the squad of every death within two seconds,** seen or not. Its lists and `alive` are no evidence of what he knows.
 - **Confirmed earlier:** Arma's place for a man out of sight runs on, 31 to 45 m off in nine seconds ([knowledge](../research/engine_knowledge.md)). Beyond 50 m it tests sight again only after some time or movement ([sight test](../research/sight_retest.md)).
-- **Not known:** how many Altis holds have an open lane within 30° of the cue past the edge. The [first step](#the-first-playable-step) counts it before anything is tuned.
+- **Counted: how often there is a lane in Altis towns** ([twelve fights](../research/probes/watching_corner/README.md#how-often-is-there-a-lane-in-an-altis-town)). A hold refused for its line has one in 32% of its seconds, 65% where an end is in reach. A man in close cover without a hold has one in 17%. Both together with the holds that place nobody are 2.4% of contact time, five times what turns take today.
+- **Not known:** how often somebody shows in such a lane while he looks.
 
 **So watching down a lane is built, not only the look past a near screen.** With one limit from the probes: the lane lies within 30° of the cue. A wider street is not watched from here, since Arma would look elsewhere.
 
@@ -55,7 +56,7 @@ For 2 and 3 the corner is found as today, with the bearing of the cue in place o
 
 - From past the edge, at a kneeling eye, one ray a step of 5°, from the cue's bearing outwards to 30°, the open side first.
 - **The lane is the first that is open for 20 m** over the ground as it runs, and that he does not see from behind his edge. The least angle wins, not the longest street.
-- A screen within 8 m of a remembered place that is still a place counts as a lane at the cue itself: the enemy went behind that wall and comes out beside it.
+- A near screen needs no rule of its own. One within 8 m of the remembered place stood there in 8 of 6,096 seconds counted, each with an open lane as well.
 - No lane, no corner. He never watches a wall.
 
 ### States
@@ -90,7 +91,7 @@ The comparison stays that of `bcombat_fnc_corner_choice`, with a worth of its ow
 - **The lean comes first wherever it shows the lane.** The step is for a lane it does not show and for the look after an empty lean. He never stands.
 - Between looks he rests as between turns, longer after an empty one. There is no timer: nothing new, no look.
 - **The look on a squadmate's report becomes a turn of this** for whoever knows a corner: the report is a cue, a place in view gives the fighting corner, a screened one the watching corner. The look over a low top stays with the [blind hold](blind_hold_return.md).
-- To a holder without a view it is offered as today through `bcombat_blind_offers`. There the score must leave out what is left of his suppression once "recover" is set to nought ([below](#two-faults-claimed-in-v130)).
+- To a holder without a view it is offered as today through `bcombat_blind_offers`. There the score must leave out what is left of his suppression once "recover" is set to nought ([repaired](#two-faults-claimed-in-v130)).
 
 ### When he sees someone
 
@@ -107,18 +108,26 @@ Orders, locks, stance, hold fire, a leader who moves on, detail range and the mi
 
 No command is added, so the ownership entry of the routine holds.
 
+## What the count says
+
+- **It is worth a look, not a large change.** 110 of 466 holds had a lane while they were refused for the line, 79 of them for 6 s more: six or seven holds in a fight of 48. Close cover without a hold has as many lane seconds again, 1.14% of contact against 1.19%, and they count only once a hold begins there.
+- **The first 30 s are nearly all of it.** In holds refused for the line 86% of the lane seconds come from a sighting under 30 s old, in close cover 75%. A hold given up lasts 10 s at the median, and in 87% the squad's last sighting is then under 30 s old. A longer memory begins to matter when holds get longer, and then the direction is there already.
+- **The search can be small.** Two latest sightings find 94% of the lanes of refused holds, and 15° to either side 91%. The 30° stay as the limit, asked last.
+- **Two men on one lane are rare,** 5% of the seconds. The guard is one comparison and no reason for more.
+
 ## The first playable step
 
-**In:** cues from the memory, the lane, the state `look`, its score, the hand-over, the guards. For soldiers led by an AI, and by a player once the hold admits them.
+**In:** a hold that is refused a fighting corner for its line, or places nobody, and remembers a sighting. Its two latest cues, the lane, the state `look`, its score, the hand-over, the guards. A man in close cover comes in by himself once a hold begins where he stands. For soldiers led by an AI, and by a player once the hold admits them.
 
-**Out:** the line of fire as a cue, looks over a low top, longer holds, a wider lane, any search for a corner further off.
+**Out:** the line of fire as a cue, looks over a low top, longer holds, a wider lane, any search for a corner further off, anything tuned for sightings older than 30 s.
 
 | Step | Where | Check |
 | --- | --- | --- |
-| 1. Count without acting | `corner_asks`, a new lane finder, action records | On 12 Altis fights: how many holds that end with "no line past the edge" have a lane, and how many of those men live and hold for 6 s more. **Under one hold in ten: stop and report** |
-| 2. The look | `corner.sqf` | `test_corner_watch`, below |
-| 3. The comparison | `corner_choice`, `corner_blind_offer` | The four cases of the table, as numbers |
-| 4. Playable | | The maintainer plays it in a town with the overlay |
+| 1. Count without acting | [`town_lanes.sqf`](../research/probes/watching_corner/town_lanes.sqf) | Done, above. Whether it is enough is the coordinator's decision |
+| 2. The lane | `corner.sqf`, after a sweep that failed for the line | Agrees with the count's lane on a VR house and screen. Under 1 ms, one search a frame |
+| 3. The look | `corner.sqf` | `test_corner_watch`, below |
+| 4. The comparison | `corner_choice`, `corner_blind_offer` | The four cases of the table, as numbers |
+| 5. Playable | | The maintainer plays it in a town with the overlay. The town count once more: looks, whom they show, hits taken in them |
 
 ### Tests
 
@@ -143,7 +152,6 @@ Fights in the Altis village are read for how often it happens, not for harm: no 
 
 ### What closes the idea
 
-- Step 1 finds a lane for fewer than one Altis hold in ten.
 - In the Altis fights fewer than one look in ten shows him anybody, and it costs hits.
 - The maintainer sees men bob at empty streets, and fewer looks do not cure it.
 
@@ -151,10 +159,10 @@ Not a reason to close it: no gain in whole fights, where few soldiers get to it.
 
 ## Two faults claimed in v1.30
 
-Both true by reading. Neither is repaired here. Both should be before the look is built: the first costs him the fighting corner a report would give, and the second would price the look too high as well.
+Both true, and both repaired behind the switch. Off, v1.30 stands. Each case fails without its repair.
 
-- **`bcombat_fnc_corner_threats` drops an enemy by the soldier's own old sighting** before the squad's fresh one can date him. The test is `(_knowledge select 1) >= bcombat_initiative_memory_seconds`, his own latest sight or threat. So whoever saw the enemy himself 40 s ago gets no corner against a man his squadmate sees now, while a soldier who never saw him does (age −1).
-- **`bcombat_fnc_corner_choice` lets the corner keep 0.55 of what his suppression pays,** and `bcombat_fnc_corner_blind_offer` exports that score. `bcombat_fnc_blind_offer` then sets "recover" to nought for a man calm enough to go back, and the corner's share stays: up to 5.5 points against "resume" at a suppression of 25. Where "recover" stands beside it the term is right.
+- **`bcombat_fnc_corner_threats` dropped an enemy by the soldier's own old sighting** before the squad's fresh one could date him. Whoever had seen the enemy himself 40 s ago got no corner against a man his squadmate sees now, while a soldier who never saw him did. Now the squad's date stands in when his own is 30 s old or more. `test_corner_others`, E7.
+- **`bcombat_fnc_corner_blind_offer` exported a score with 0.55 of what his suppression pays,** while `bcombat_fnc_blind_offer` sets "recover" to nought for a man calm enough to go back. The corner was up to 5.5 points too high against "resume". Now that share is taken off for him, and stays where "recover" stands beside it. `test_corner_others`, E8.
 
 ## Where this leaves the filed designs
 
@@ -174,4 +182,11 @@ The filed [build plan of the watching corner](../workpad/proposals/README.md) is
 
 ## Results and handoff
 
-**Next action** — The lane finder and its count on Altis (step 1). Nothing of the routine is written.
+| Work | Result |
+| --- | --- |
+| Whole suite on the branch with both repairs, Headless Client included | Passed, no script error |
+| Lane count, twelve fights | [Tables](../research/probes/watching_corner/README.md#how-often-is-there-a-lane-in-an-altis-town) |
+
+**Not checked:** the two repairs in whole fights. Neither has been played.
+
+**Next action** — The coordinator decides on the figures. Then the lane and the state `look` for holds refused for their line. Nothing of the routine is written.
