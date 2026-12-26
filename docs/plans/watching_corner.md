@@ -246,3 +246,22 @@ Of the seven, five were men he saw, 63 to 129 m off, two of them more than 30° 
 **Checks.** The whole suite with the Headless Client: 142 passed, no script error. `test_corner_watch` ten times: 10 of 10. An earlier ten had 9, because the test asked that every man hits. Now it asks that each fires and half of them hit.
 
 **Next action** — The maintainer plays it in a town with the overlay. Then: the lean, which Altis ground blocked in 9 of 38 turns to a lane, each costing a second start; and the way to the seat, 4 to 5 s from the lane to the look in holds that last ten.
+
+### The coordinator's review and decision, 26 December 2026
+
+Read: `lib/corner_watch.sqf`, the hooks in `lib/corner.sqf`, `lib/memory.sqf`, the init files and the command inventory. What the review looked for and found:
+
+- **Knowledge.** A lane comes from a remembered sighting and from rays past the end of his own cover. What he fires at in a look is an enemy Arma has dated as seen since he came out, at the place Arma gives him, with an open line from his eye to that place. No enemy's object is asked for its position.
+- **Commands.** None are added. A lane takes the place of an enemy in the routine, so the steps, the lean, the fire hold and the release are the routine's own. The enemy of a sighting is given to no command.
+- **Permissions.** Every guard of a turn applies to a look. A look is further barred while he sees an enemy Arma gave him, while a player's target stands, with a squadmate at the same lane, a friend in it, or an enemy he can place who would see him from the side.
+- **The switch.** With `bcombat_dev_body` off no lane is asked for, no memory is written and the killed handler does nothing. What remains without the switch is state that nothing reads, and one more parameter to the blind holder's offers.
+
+**Gate.** `master` was merged into the branch and changed no file under `addons/` or `tools/`. The builder's suite on the final mod code therefore stands as the one gate: 142 of 142 with the Headless Client, `test_hc_locality` passed, no script error (log read by the coordinator). Build check and self-test were run again on the merged tip: both pass.
+
+**Decision.** Merged into `master` behind `Dev: Body` under the standing word for dev merges. The figures say it is used and has not been shown to hurt. They cannot say that it helps: that is for play.
+
+**Left open, in order of what play is likely to show first.**
+
+1. The "mission stance" ending in `bcombat_fnc_corner_judge`: a repair of its own, bounded, with a test.
+2. `bcombat_corner_look_worth` 0.67 and two empty looks before another corner are first guesses, not measured against other values.
+3. A lean blocked by Altis ground (9 of 38 turns to a lane), and 4 to 5 s from the lane to the look.
