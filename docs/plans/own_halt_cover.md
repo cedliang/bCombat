@@ -243,3 +243,322 @@ Six missing owner request events used the comparison and charged clock check doc
 **Tests.** The scene above as a VR test: with the variable on, after two quiet minutes all four are in a hold at the wall, kneeling where a kneel sees over it, and still there at six minutes; a burst near one of them lays him down and he kneels again after the quiet time; when the leader gets a waypoint they leave within the usual time. With it off, the behaviour of today. In the towns: the panel's base against this, with the time still in the open and in a hold, hits taken in a hold per 100 s by posture, and the three harm lines.
 
 **Why it comes before the look on memory.** [That design](look_on_memory.md) needs holds that last through a quiet spell, and a posture from which a look is cheap. Today neither exists.
+
+### Implementation and test plan
+
+Starting at `9ef1cd84`. Use the same place and precision checks, relaxing
+only the age for Halt. Never give the other options a younger sighting.
+Compare shelter here like shelter a walk away. Use the existing immediate
+arrival, with the halt epoch and without spending the reactive cooldown.
+The cap is checked before the threat review in `task_rejoin`. Renew only
+after all the usual exits have had their turn. Keep the same claim, gap
+and minimum. A quiet idle hold has no running suppression clock. Its
+ordinary review must therefore ask the existing stance resolver too.
+Check the wall before deciding on the leash.
+
+**Before the town fights.** One build, Body and Cover on throughout.
+Change only `bcombat_halt_combat`. Pair slots 1, 3, 4 and 6 in Sofia,
+Neochori and Kavala, 150 seconds each. Seek fewer contact seconds
+still in the open, more in holds, more Halt hold seconds, more use
+of the knee over low cover, more looks and turns from Halt holds.
+Measure actual posture and hits during holds including quiet seconds.
+Keep the contact definition and two-metre screen of the town count.
+
+Use paired differences by fight with two-sided 95% Student intervals.
+Harm means 10 m less attacker progress, five points more sustained
+stops, 1.5 more dead on both sides together, or more than half again
+as many hits per 100 Halt hold seconds. For the last compare pooled
+rates, using the pair as the unit of uncertainty. Count any continuing
+Halt hold more than five seconds after the squad moves on as a failure
+to investigate. Distinguish a waypoint or halt break from a gap on
+a personal halt. A limit inside the interval stays unresolved. The
+short fights cannot establish what happens over minutes without fire.
+
+Take the pooled rate difference twice, once against the ordinary
+clock and once against 1.5 times that clock's rate. Use the standard
+error from leaving out one pair at a time, with the same 11 degrees
+of freedom. If any omission leaves no exposure, report that the
+rate is unresolved. A handful of hits gives only a rough interval.
+
+Read the live hold by identity about ten times a second. Time on
+the knee means actual crouch. Count Hit events by actual stance.
+For departure, watch a change of waypoint or epoch and the leader
+breaking a halt, excluding his own cover work. Also time an anchor
+gap growing by at least 5 m, including on personal halts. Count
+continuous spells, join a break to its ensuing epoch change, and
+inspect those over five seconds even under fire. A spell still open
+at the end gives only a lower bound. Count the starts of ordinary
+opening tasks and corner turns separately, and actual entries into
+the corner's `look` state.
+
+**Wall before the town measure.** Five adjoining bag fence sections,
+about 15 m. Four soldiers at 0, 3, −3 and 6 m along it. A sight at
+200 m, then a screen at the far end. In the first run the close
+hit was 1.25 m for each man. The leader stood on his slot and the
+others 2 m from theirs. Their radii were 6 and 8 m. All four were
+already inside the three-metre rule. No reservation conflicted and
+no trip was priced. At 36 s their span was 9 m. The slot did not pack
+them together, so leave the radii and travel limit as they stand.
+
+### What changed
+
+`bcombat_halt_combat` defaults to true behind Dev: Cover. No new setting.
+The old path stands with either off. Hold fire or a mission fire lock
+keeps the old admissions and clocks. A player's squad still needs both
+player cover permissions.
+
+**The date.** Leave `initiative_target` and the clocks of fire, Contact
+and voluntary positioning alone. A valid ordinary target still gets the
+full comparison. On a rejection, `halt_sweep` can now use the existing
+shelter-only comparison even without a squad date. Maintenance asks it
+also when the soldier lacks a focus. In that case try the nearest enemy
+known to a living, local, conscious, non-captive squad member, then
+the soldier's target list. This fallback goes to Halt alone.
+
+`halt_knowledge` keeps the actual date, error and place. First ask
+whether the man's own reading, including what Arma reports to him
+from his group, gives a usable estimate. Failing that, try the squad's
+readings for the same enemy. No ignored or captive target. No personal
+sighting is written. `halt_try` waives its 30 s cutoff and the age part
+of the direct commit's “threat changed” check. The ordinary geometry
+helper has a further 60 s limit. Only the defensive Halt calls may
+waive that too. Missing places, excessive error and the distance limits
+still refuse. For a report with no date, value the projected shot as
+expired. Neither travel nor the cost of the search is discounted.
+
+**Already there.** The solver's close-cover result gives a hard
+shelter option with no trip or projected shot. The free AI comparison
+can still prefer recovery, a working shot or another eligible action.
+At issue, check the epoch and the group or personal halt, occupancy,
+reservation, destination and order. The direct path for a player's
+squad keeps its stricter order checks. Give `task_set` the snapshot,
+the Halt trigger and epoch. Like Stay, it calls `cover_take_order`,
+stops once with the move claim, and calls `cover_start_hold`. An
+idle halted leader has himself to follow. Leave the reactive move
+cooldown untouched. There is no second clock or travel script.
+
+**The 74 m attacker.** An attack target alone does not say what his
+order was. With no command he can take the hold. A stationary engine
+ATTACK can still qualify the halt, centre the leash on him and admit
+a real trip. The immediate stop still refuses an ATTACK over a hidden
+order. There is no travel leg to uncover it. No pulse or attack
+handling changed. The screenshot cannot tell which case applied.
+
+**The cap.** Keep the threat while the halt stands. If the leader's
+gap has already grown 5 m when the threat goes stale, keep the old
+quiet release without waiting for covering fire. Orders, combat
+ending, squad movement, the ordinary growing gap and hard exits still
+apply. To renew at the cap, require a settled squad in the same epoch,
+an undisturbed owned STOP at the hold, a free soldier and an in-bounds
+place still screening him from a placeable threat. A leader cannot
+renew on an unfinished march. A personal halt alone is insufficient
+at the cap. Refresh the cap in the same array and the episode limits.
+Keep the anchor gap, earliest release and positioning history. No
+fresh corner or attack review.
+
+**The knee.** The existing duck comes from the choice to stay on
+incoming fire. Its short override wins in `stance_set`. A quiet
+holder does not necessarily have a running suppression clock, and
+`cover_rises` asks for a personal sight and a full firing line.
+The wall needs only the local eye line at 0.38 and 1.05 m towards
+the perceived point carried into the hold. Use the short hard rays
+out to 3 m. No posture in open ground or a rise to standing. When
+the prone eye is screened and the kneeling eye clears, require ten
+seconds since the incoming window, zero suppression (including the
+engine's), and fire permitted to kneel. Otherwise hide. A near round
+runs the existing suppression resolver immediately.
+
+An idle hold asks the same resolver on its ordinary review. It yields
+to a task, corner, look or mission stance. Suppression owns all the
+refreshes while active. Its end can pass the weak stance straight to
+the idle review. Claim replacement and release give a matching request
+back through the existing weak cleanup. Locality drops both fields
+with the claim. See [command ownership](../command_ownership.md#3-claims-that-outlive-their-task).
+
+### Wall checks
+
+The [fixture](../../tools/test_harness/bcombat_test.VR/tests/halt_combat.sqf)
+runs in `test_halt_cover_rules`. Shorten only the admission and loss
+ages and the caps to one tenth (3, 6, 12 and 30 s). No speed-up.
+Use a line formation, with engine attacks and unrelated initiative
+off. Reveal once, put the far screen up, and move the enemy 6 m
+behind it to force a visibility retest. The initial position and
+stance locks are released in the frame of admission. Three men go
+through the maintenance comparison, one through direct dispatch.
+A separate sample checks a 90 s date and a missing personal place.
+Substitute the player-led predicate to check the veto on this server.
+
+In the focused pass the same four holds stood at 12.14 and 36.20 s,
+all kneeling. All four had renewed. Their feet were 0.14 m from their
+starting spots. Feed three close passes to the incoming handler. The
+member went prone after 0.60 s and knelt again at 11.99 s, at level
+zero. Isolate hold fire from threat expiry by allowing 120 s of memory
+for this last check. A silent member and one ordered down were prone.
+A MOVE waypoint released all four within 2.80 s. The leader walked
+on and the mission's Down survived. This exercises the two cap
+crossings. It cannot say whether Arma retains a particular place for
+six real minutes.
+
+The first fixture conflated hold fire with the short threat clock
+and compared the engine's “Down” case-sensitively. The next left
+the starting pose open to danger reactions. The final setup pins it
+only until the decision. The initial failures are in `wall.rpt` and
+`stance.rpt`, the pass in `gates.rpt`, under `.hemttout/combat`.
+
+### Three towns
+
+All 24 fights passed. Both flags and the variable were read at both
+ends. All used addon digest
+`5a8e055de88bd2516a90adc201bb9c999916266074dab144f2ab27c6c1d24d72`.
+Server rates were 56.5 to 60.0 frames a second. No exclusions.
+[Runner](../research/probes/town_corners/run.py),
+[observer](../research/probes/town_corners/combat.sqf) and
+[reader](../research/probes/town_corners/combat.py).
+
+```sh
+D=docs/research/probes/town_corners
+O=.hemttout/combat/towns
+python3 "$D/run.py" fight --combat-panel --slots 1 3 4 6 --out "$O"
+python3 "$D/combat.py" "$O"
+```
+
+#### Where he spent the fight
+
+Means per fight, paired change on less off with 95% intervals.
+Shares are percentages and changes in shares are percentage points.
+Contact means the squad saw someone in 30 s or a round passed this
+man in 15 s. Still open is below 0.5 m/s outside a hold without a
+confirmed two-metre screen. The first two rows concern all soldiers
+in contact. The others concern Halt holds throughout the fight.
+
+| Measure | Off | On | Change |
+| --- | ---: | ---: | ---: |
+| Contact still open % | 46.43 | 42.52 | −3.91 [−6.51, −1.32] |
+| Contact in any hold % | 10.73 | 20.04 | +9.31 [6.29, 12.34] |
+| Halt holds | 7.83 | 17.50 | +9.67 [6.75, 12.59] |
+| Halt hold soldier-seconds | 132.25 | 479.52 | +347.26 [225.74, 468.78] |
+| Prone seconds | 34.33 | 115.67 | +81.34 [46.53, 116.15] |
+| Kneeling seconds | 71.68 | 246.58 | +174.90 [108.14, 241.66] |
+| Standing seconds | 26.24 | 117.27 | +91.02 [48.75, 133.30] |
+| Prone % | 24.42 | 24.82 | +0.40 [−9.41, 10.21] |
+| Kneeling % | 55.81 | 51.94 | −3.87 [−12.17, 4.43] |
+| Ordinary opening starts | 0.17 | 0.75 | +0.58 [−0.11, 1.27] |
+| Corner turns | 1.08 | 2.75 | +1.67 [0.30, 3.03] |
+| Lane looks reached | 0.92 | 1.33 | +0.42 [−0.90, 1.73] |
+
+Pooling the 58,303 and 57,211 contact seconds gives 46.31% and
+42.26% still open, 11.30% and 20.26% in holds. Of 94 and 210
+observed Halt holds, 94 and 182 followed Halt trips. The other 28
+with the change were one transfer and 27 holds where he stood.
+For those 27 the same soldier won Halt at the time of the logged
+stop without an arrival from a trip. The observer can miss holds
+that end between samples. The action records show 113 and 201 Halt
+trips ending in a hold, including very short stops.
+
+**More holds and turns, less time still open.** A 150 s fight cannot
+show what a squad does after several quiet minutes. There were more kneeling seconds, but
+the share spent kneeling did not clearly rise. The 2 and 9 ordinary
+openings are tasks started. Of 13 and 33 corner turns (against enemies
+or to lanes), 11 and 16 reached a lane look. The extra turns are
+clearer than either kind of extra look.
+
+**A hold is an order.** It can outlast the soldier's stay at its spot.
+The owner logged a departure during 8 of the 12 long delays below
+and 24 of the 37 with the change. Subtracting the recorded stretches
+after departure removes 352 and 1,553 soldier-seconds. This leaves
+103.0 and 350.1 s per fight, a gain of 247.1 [152.6, 341.7].
+An owner event can be missed. This check cannot certify exact time
+physically screened.
+
+#### Harm
+
+| Measure | Off | On | Paired change | Reading |
+| --- | ---: | ---: | ---: | --- |
+| Attacker progress, m | 51.71 | 48.90 | −2.81 [−8.65, 3.04] | 10 m loss excluded |
+| Sustained stops % | 30.92 | 30.92 | 0.00 [−3.51, 3.51] | Five points excluded |
+| Attackers alive of 24 | 19.58 | 20.58 | +1.00 [−0.92, 2.92] | Uncertain |
+| Dead of 48 | 10.75 | 10.00 | −0.75 [−3.36, 1.86] | 1.5 more unresolved |
+| Halt hits per 100 s | 0.126 | 0.104 | −0.022 [−0.258, 0.215] | Half again unresolved |
+| Holds with any delay over 5 s | 0.92 | 2.92 | +2.00 [0.62, 3.38] | More flagged holds |
+| Spells over 5 s after a halt break or leader start | 0.25 | 0.58 | +0.33 [−0.40, 1.07] | Delays present, change unresolved |
+| Spells over 5 s beginning with a growing gap | 0.75 | 2.50 | +1.75 [0.60, 2.90] | More flagged gaps |
+
+Pooled hit counts and rates by the stance when hit. All Halt time
+counts, including turns, travel under a buried STOP and quiet spells.
+
+| Posture | Off seconds | Hits | Per 100 s | On seconds | Hits | Per 100 s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Prone | 412 | 0 | 0 | 1,388 | 2 | 0.144 |
+| Kneeling | 860 | 1 | 0.116 | 2,959 | 3 | 0.101 |
+| Standing | 315 | 1 | 0.318 | 1,407 | 1 | 0.071 |
+| All | 1,587 | 2 | 0.126 | 5,754 | 6 | 0.104 |
+
+The rate on less 1.5 times the rate off was −0.085 [−0.407, 0.237].
+Eight hits cannot settle this risk or compare the safety of postures.
+
+**The five-second line was crossed.** There were 55 and 114 spells
+under observation. Of these, 12 and 37 ran over five seconds in
+11 and 35 distinct holds. One and six long spells were still open
+at the end. Nine and 30 started with the anchor gap. This can grow
+because the soldier left his place, even when the leader stood still.
+In the owner records, a dead leader or no safe leader to follow
+appeared during 11 and 30 of the long spells. In Neochori, slot 1,
+soldier 37 had already left his spot when his gap grew at 54.24 s.
+The claim lasted another 93.6 s until the cohesion limit.
+
+Three and five began with a changed epoch. Zero and two began with
+a live leader starting away. In Neochori, slot 6, soldier 23 stayed
+in the corner task 5.83 s past the break, including 4.19 s after the
+epoch change was observed. In Kavala, slot 6, soldier 6 stayed
+6.02 s, including 0.56 s after the epoch change. Both followed
+ordinary trips of 5 and 4 m. Both ended for squad movement. No
+renewal was logged in these fights. A live task, the wait for cover,
+and a leader who cannot yet take a follower back can span a review.
+The build keeps those rules. The wider count is a real warning about
+how often they apply. These fights do not establish that hand-back
+on a given order has slowed. Check those returns in play.
+
+### Verification on this branch
+
+- Build check and unbinarized build passed. The first check noted a
+  constant conditional in the renewal guard, since replaced by a
+  selection. Self-test passed all five stages. The wall and enemy
+  sites passed the ground check at 33 m radius against the 134
+  tests with reported positions.
+- Focused `test_halt_cover_rules` passed. It passed again in the
+  suite, with a span of 9.03 m, prone after 0.90 s, kneeling again
+  after 11.91 s and release after 1.40 s. The order returned and the
+  leader moved. The other Halt and player-squad fixtures passed.
+- The single full suite passed 140 of 142. Locality passed, no
+  skips or script errors. In `test_cover_run_interrupted` the first
+  wounded man lost the replacing move. In `test_attack_cover` the
+  stalled ATTACK in K3 was admitted to a 5 m Halt trip and timed
+  out under `moveTo` after 18 s. Each passed once alone with zero
+  script errors. See `suite.rpt`, `test_cover_run_interrupted.rpt`
+  and `test_attack_cover.rpt` under `.hemttout/combat`. Neither
+  failure was pursued beyond that.
+- The 38 existing town reader checks passed. Also checked the new
+  reader with synthetic changes of stance, a hit, a gap followed by
+  an epoch change, censoring and missing or duplicate records.
+  All 24 town headers matched the suite build, each with 900 squad
+  samples. No claim of a player-led playtest or six real minutes.
+- Only the weak stance request and restore were factored out of
+  existing suppression sites. No command was added. The new calls,
+  eligibility, hold state and timing are behavioural. No change to
+  the cover solver, corner search or attack control.
+
+### The coordinator's review of cover in combat, 26 December 2026
+
+**Merged to `master` behind `bcombat_dev_cover`** (`5d914aa4`), under the standing word for finished work behind a dev switch. Built in 38 minutes of a 90-minute budget.
+
+**Read.** The whole mod diff. With the dev switch off every new branch is closed: the admission, the hold in place, the renewal and the posture each ask `bcombat_fnc_halt_combat_allowed` or the `haltPoint` field that only it sets, and the changed signatures default to the old behaviour (the hold-in-place path of Dev: Body passes −1 where the halt epoch now goes, as before; the adoption of a Contact hold now names the quiet window and threat it used to inherit). The mechanical part, the weak stance request and its restore as two functions, is a commit of its own. Knowledge: the place is the soldier's own estimate or a squad mate's (`targetKnowledge`, `findNearestEnemy`, `targets`), of any age for shelter only; fire, Contact and voluntary positioning keep their clocks. A squad on hold fire keeps the old rules altogether.
+
+**Gate.** One suite pass by the builder after its last edit, on the code that `master` then had (no change under `addons/` or `tools/` since): 140 of 142, `test_hc_locality` passed, no script errors. `test_cover_run_interrupted` and `test_attack_cover` failed and each passed alone once; both run with the dev switch off, where this build changes nothing by the reading above, so they are written down as seen once and not pursued. `hemtt check` clean and the reader tests run by the coordinator on the merged tip.
+
+**What it does, in the builder's figures.** In 24 town fights of 150 s, both dev switches on, only `bcombat_halt_combat` changed: contact time still in the open 46.4% to 42.5% (−3.9 points [−6.5, −1.3]), contact time in a hold 10.7% to 20.0% (+9.3 [6.3, 12.3]), Halt holds per fight 7.8 to 17.5, corner turns 1.1 to 2.8 (+1.7 [0.3, 3.0]). No harm line was crossed: ground gained −2.8 m [−8.7, 3.0], sustained stops unchanged, dead −0.75 [−3.4, 1.9]. Eight hits in all Halt time cannot rank the postures. At the wall in VR four soldiers hold where they stand, kneel, stay through two renewals, go prone 0.6 to 0.9 s after rounds pass, kneel again after 12 s and leave 1.4 to 2.8 s after a waypoint.
+
+**The warning, sized.** Holds that last more than five seconds after the gap to the leader starts to grow rose from 0.9 to 2.9 a fight. There are also more than twice as many holds (94 and 210), so most of the rise is more holds under the same rule. In 30 of the 37 long spells the squad's leader was dead or there was no safe leader to follow, which is Arma's time without a leader ([study](../research/leaderless_squad.md)) and not a hold kept against an order. A living leader walked off twice and the follower came 5.8 and 6.0 s later, both from ordinary trips, neither renewed. So nothing shows a soldier held back from an order by the new rules; what it shows is that more soldiers are in a hold when the old delays apply. **To watch in play:** whether soldiers come along when the squad moves on.
+
+**Not shown by any of this:** minutes of quiet. The fights are 150 s and the VR clocks are shortened; whether Arma keeps a placeable estimate of an enemy for five real minutes, which the renewal needs, is open. The scene the maintainer photographed is the test: a squad idle in COMBAT beside a wall.
+
+**Left as it is:** the spread along the wall (the four stood within 1.25 m of it and the slot did not pack them, so the radii stay); the soldier lying still under an attack order at 74 m (an attack over a hidden order is still refused a first STOP, and the screenshot cannot say which case it was).

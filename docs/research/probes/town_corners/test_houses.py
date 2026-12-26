@@ -32,6 +32,9 @@ class Saved(unittest.TestCase):
             houses.history(lines[:4], "all", counts, margins)
 
     def test_no_frame_or_live_writes_in_private_question(self):
+        # The house observer copies a function of the unmerged corner_places branch.
+        if "bcombat_fnc_corner_place = {" not in (run.HERE.parents[3] / "addons/main/lib/corner.sqf").read_text():
+            self.skipTest("this checkout has no bcombat_fnc_corner_place")
         source = run.house_observer().decode()
         question = source[source.index("HP_corner_place = {"):source.index("HP_corner_find = {")]
         self.assertIn('[_unit, false] call bcombat_fnc_cover_blacklist_purge', question)

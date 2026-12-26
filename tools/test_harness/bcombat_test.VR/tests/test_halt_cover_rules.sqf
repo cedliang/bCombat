@@ -106,6 +106,11 @@ doStop _tSub;
 [[-1] call _tAsk, "T1: an ordinary hold should count the same threat lost"] call BCT_assertFalse;
 [([_tSub, "released"] call BCT_ownerLastEntry) param [5, ""], "threat lost", "T1: the ordinary hold should end as threat lost"] call BCT_assertEqual;
 
+// The quiet wall has its own ground and four soldiers.
+call {
+	#include "halt_combat.sqf"
+};
+
 bcombat_allow_halt_cover = _savedAllow;
 bcombat_cover_mode = _savedMode;
 bcombat_allow_smoke_grenades = _savedSmoke;
