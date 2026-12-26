@@ -129,4 +129,3 @@ Also refused as meant: a host that does not exist and one whose key is unknown, 
 **The game server on the second host:** the maintainer says it is not important at present (not public, not used while building). The squeeze during the twelve fights is recorded above and is no condition on using the host.
 
 **When a run goes there** (the coordinator's rule, told to the maintainer): this host by default; a suite or focused tests when this host's queue would make them wait; no fights or `ab` there until a width that holds the frame rate is measured, and then a whole comparison on one host; a failure is re-run alone on the host where it failed; one run at a time there; whatever calibrates this host stays here.
-
