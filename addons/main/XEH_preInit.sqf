@@ -42,6 +42,7 @@ if (isNil "bcombat_allowed_units") then { bcombat_allowed_units = []; };
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\debug.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\predicates.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\geometry.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\memory.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\weapons.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\unit.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\owner.sqf";
@@ -69,6 +70,7 @@ call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\contact.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\voluntary.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\blind_hold.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\corner.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\corner_watch.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\maintenance.sqf";
 
 // Register authoritative CBA Settings (synced across Server / HC / Clients / JIP)

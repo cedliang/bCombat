@@ -41,6 +41,11 @@ if (hasInterface && { bcombat_enable } && { bcombat_startup_hint }) then {
 	if (bcombat_action_record > 0) then { [_this select 0, "dead", ""] call bcombat_fnc_action_close; };
 	[_this select 0] call bcombat_fnc_owner_forget_origins;
 }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
+// Runs on every machine, since the soldiers who remember a man are not always where he is.
+addMissionEventHandler ["EntityKilled", {
+	params ["_dead"];
+	if (bcombat_dev_body && { _dead isKindOf "CAManBase" }) then { [_dead] call bcombat_fnc_memory_death; };
+}];
 ["CAManBase", "Local", { _this call bcombat_fnc_on_unit_local; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
 ["CAManBase", "Hit", { _this call bcombat_fnc_eh_hit; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
 ["CAManBase", "FiredMan", { _this call bcombat_fnc_eh_fired; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;

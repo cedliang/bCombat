@@ -1,0 +1,258 @@
+// Watching from a corner (lib/corner_watch.sqf). Each soldier holds behind a house and a second house, 17 m on, stands before the place
+// where his enemy was seen. Past the end of his own a lane is open 10 to 15 degrees aside of that place.
+//   W1: He is seated, looks down the lane and goes back. Nobody comes: two looks at most, no round, then he is given back. An enemy
+//       who died unseen is looked for all the same.
+//   W2: A man steps into the lane while he looks: he sees him, the corner becomes one against him in the same turn, and he fires.
+//       That goes for the man he remembers and for one he knew nothing of.
+//   W3: No look: a blank wall ahead, a sighting 40 s old, a friend in the lane, an enemy who would see him out there from the side.
+//   W4: A second man of his squad does not take the same lane from the same side. Another lane, side or squad, or a man far off, is no matter.
+//   W5: An order, hold fire or a PATH lock ends it in the middle of a look.
+//   W6: The worth of a look: once more after an empty one, not after two, and not under heavy suppression.
+//   W7: With bcombat_dev_body off nobody looks.
+//   W8: An enemy whom Arma still counts as seen behind a wall is not one he sees.
+
+private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades];
+bcombat_dev_body = true;
+bcombat_degradation_distance = -1;
+bcombat_player_positions_until = -1;
+bcombat_allow_grenades = false;
+
+private _all = [];
+private _build = {
+	params ["_cases"];
+	private _lanes = [_cases apply { [_x select 0, "corner", _x select 1, "YELLOW", 36] }, [3200, 5200, 0]] call compile preprocessFileLineNumbers "tests\corner_fixture.sqf";
+	{
+		private _lane = _x;
+		private _place = { [_lane get "origin", _lane get "mirror", _this select 0, _this select 1] call BCT_cornerAt };
+		private _ahead = if ((_x get "label") == "blank") then { ["Land_VR_Block_01_F", ASLToATL ([0, 17] call _place), 90] } else { ["Land_VR_Block_05_F", ASLToATL ([1, 22] call _place)] };
+		(_x get "things") pushBack (_ahead call BCT_cornerPut);
+		_all append ([_x get "u", _x get "e"] + (_x get "things"));
+	} forEach _lanes;
+	{ [[_x get "u", 8] call BCT_waitUnitInit, "unit init"] call BCT_assertTrue; } forEach _lanes;
+	private _ready = [{ _lanes findIf { currentCommand (_x get "u") != "STOP" || { ([_x get "u"] call bcombat_fnc_step_pose) != "Middle" } } < 0 }, 14] call BCT_waitUntil;
+	[_ready, "fixture: every soldier kneels under his STOP"] call BCT_assertTrue;
+	_lanes
+};
+private _at = { params ["_lane", "_x1", "_y1"]; [_lane get "origin", _lane get "mirror", _x1, _y1] call BCT_cornerAt };
+// The hold, with a sighting of _age seconds in his memory.
+private _begin = {
+	params ["_lane", ["_age", 3]];
+	private _u = _lane get "u";
+	private _e = _lane get "e";
+	_u reveal [_e, 4];
+	[_u, _e, (getPosASL _e) vectorAdd [0, 0, 1.4], time - _age, east] call bcombat_fnc_memory_note;
+	[_lane] call BCT_cornerHold;
+	_lane set ["looks", 0];
+	_lane set ["was", ""];
+};
+private _state = { params ["_lane"]; ([_lane] call BCT_cornerState) + format [", kind '%1', looks %2, dry %3, tried %4", (_lane get "record") getOrDefault ["kind", ""], _lane get "looks", (_lane get "record") get "dry", count ((_lane get "record") getOrDefault ["tried", []])] };
+
+private _cases = [["empty", 1], ["empty", -1], ["dead", 1], ["comes", 1], ["comes", -1], ["stranger", 1], ["stranger", -1],
+	["blank", 1], ["old", 1], ["friend", 1], ["aside", 1], ["order", 1], ["holdFire", -1], ["path", 1]];
+private _lanes = [_cases] call _build;
+BCT_watchLanes = _lanes;
+private _named = { private _name = _this; _lanes select { (_x get "label") == _name } };
+// The friend stands in the lane, and somebody he knows of looks at the corner from the side.
+// A place _far m down the lane he will find, or on another bearing from the place out.
+private _down = {
+	params ["_lane", "_far", ["_aside", 0]];
+	private _u = _lane get "u";
+	private _place = (getPosASL (_lane get "e")) vectorAdd [0, 0, 1.4];
+	private _lanes = [_u, getPosASL _u, _place] call bcombat_fnc_corner_lanes;
+	private _index = _lanes findIf { ([_u, getPosASL _u, _x] call bcombat_fnc_corner_offer) select 1 == "" };
+	[_index >= 0, "fixture: there is a lane"] call BCT_assertTrue;
+	private _out = [_lane, 0.3, -1.3] call _at;
+	private _to = _out getPos [_far, (_out getDir (_lanes select (_index max 0))) + _aside];
+	_to set [2, getTerrainHeightASL _to];
+	_to
+};
+{
+	private _to = [_x, 10] call _down;
+	private _mate = (group (_x get "u")) createUnit ["B_Soldier_F", ASLToATL _to, [], 0, "NONE"];
+	_mate setPosASL _to;
+	_mate allowDamage false;
+	_mate disableAI "ALL";
+	_all pushBack _mate;
+} forEach ("friend" call _named);
+{
+	private _to = [_x, 8, 50] call _down;
+	private _other = [east, ASLToATL _to] call BCT_spawnUnit;
+	_other allowDamage false;
+	_other disableAI "ALL";
+	_other setPosASL _to;
+	(group _other) setCombatMode "BLUE";
+	_x set ["other", _other];
+	_all pushBack _other;
+} forEach ("aside" call _named);
+{
+	private _new = [east, ASLToATL ([_x, 1, 46] call _at)] call BCT_spawnUnit;
+	_new allowDamage false;
+	{ _new disableAI _x; } forEach ["MOVE", "PATH", "TARGET", "AUTOTARGET", "FSM"];
+	(group _new) setCombatMode "BLUE";
+	_new setPosASL ([_x, 1, 46] call _at);
+	_new setVariable ["BCT_lane", _x];
+	_new addEventHandler ["HitPart", { private _lane = ((_this select 0) select 0) getVariable "BCT_lane"; _lane set ["hits", (_lane get "hits") + 1]; }];
+	_x set ["new", _new];
+	_all pushBack _new;
+} forEach ("stranger" call _named);
+sleep 1;
+
+// What happens in each look, frame by frame.
+private _acts = createHashMapFromArray [
+	["comes", { params ["_lane", "_to"]; (_lane get "e") setPosASL _to; }],
+	["stranger", { params ["_lane", "_to"]; (_lane get "new") setPosASL _to; }],
+	["order", { params ["_lane"]; private _u = _lane get "u"; _u doMove (_u getRelPos [25, 180]); }],
+	["holdFire", { params ["_lane"]; (group (_lane get "u")) setCombatMode "BLUE"; }],
+	["path", { params ["_lane"]; (_lane get "u") disableAI "PATH"; }]
+];
+private _eye = [{
+	params ["_args"];
+	_args params ["_acts", "_at"];
+	{
+		private _lane = _x;
+		if !("record" in _lane) then { continue };
+		private _r = _lane get "record";
+		private _now = _r get "state";
+		if (_now == "look" && { (_lane get "was") != "look" }) then {
+			_lane set ["looks", (_lane get "looks") + 1];
+			_lane set ["lookAt", time];
+			_lane set ["turned", abs ([getDir (_lane get "u"), (_lane get "u") getDir (_r get "laneAt")] call bcombat_fnc_step_angle)];
+		};
+		if (_now == "look" && { (_lane get "label") in _acts } && { !("actAt" in _lane) } && { time - (_lane get "lookAt") > 0.7 }) then {
+			_lane set ["actAt", time];
+			_lane set ["turnsThen", _r get "turns"];
+			[_lane, [_lane, 6.6, 24] call _at] call (_acts get (_lane get "label"));
+		};
+		if ("actAt" in _lane && { (_lane get "was") == "look" } && { _now == "fire" }) then {
+			_lane set ["met", [time - (_lane get "actAt"), _r get "kind", _r get "for", _r get "turns"]];
+		};
+		if ("actAt" in _lane && { !("left" in _lane) } && { !(_now in ["look", "out", "fire"]) }) then { _lane set ["left", [time - (_lane get "actAt"), _now, _r getOrDefault ["result", ""], _r getOrDefault ["last", ""]]]; };
+		_lane set ["was", _now];
+	} forEach BCT_watchLanes;
+}, 0, [_acts, _at]] call CBA_fnc_addPerFrameHandler;
+
+isNil {
+	{
+		if ((_x get "label") == "dead") then { (_x get "u") reveal [_x get "e", 4]; (_x get "e") allowDamage true; (_x get "e") setDamage 1; };
+		if ((_x get "label") == "aside") then { (_x get "u") reveal [_x get "other", 4]; };
+		[_x, [3, 40] select ((_x get "label") == "old")] call _begin;
+	} forEach _lanes;
+};
+[{ _lanes findIf { !("result" in (_x get "record")) && { (_x get "label") in ["empty", "dead", "comes", "stranger"] } } < 0 }, 34] call BCT_waitUntil;
+{ diag_log text ("[BCT_CORNER] watch: " + ([_x] call _state) + str [_x getOrDefault ["turned", -1], _x getOrDefault ["met", []], _x getOrDefault ["left", []]]); } forEach _lanes;
+
+{
+	private _text = "W1 " + ([_x] call _state);
+	private _looks = _x get "looks";
+	[_looks >= 1 && { _looks <= 2 }, "one look or two. " + _text] call BCT_assertTrue;
+	[(_x get "rounds") == 0, "no round. " + _text] call BCT_assertTrue;
+	[(_x getOrDefault ["turned", 99]) < 15, format ["he faces the lane, %1 degrees off. ", _x getOrDefault ["turned", 99]] + _text] call BCT_assertTrue;
+	[!("laneAt" in (_x get "record")) && { !([_x get "u"] call bcombat_fnc_corner_seated) }, "he is given back. " + _text] call BCT_assertTrue;
+} forEach (("empty" call _named) + ("dead" call _named));
+{
+	private _who = _x get (["e", "new"] select ((_x get "label") == "stranger"));
+	private _text = "W2 " + ([_x] call _state) + str (_x getOrDefault ["met", []]);
+	(_x getOrDefault ["met", [99, "", objNull, -1]]) params ["_after", "_kind", "_for", "_turns"];
+	[_after < 3 && { _kind == "fight" } && { _for == _who } && { _turns == (_x getOrDefault ["turnsThen", -2]) }, "he sees him, and the corner is his in the same turn. " + _text] call BCT_assertTrue;
+	[(_x get "rounds") >= 1, "he fires. " + _text] call BCT_assertTrue;
+} forEach (("comes" call _named) + ("stranger" call _named));
+// Whether a man at 26 m is hit within a turn or three is not his alone to say.
+private _met = ("comes" call _named) + ("stranger" call _named);
+[{ (_x get "hits") >= 1 } count _met >= 2, "W2 half of them at least hit him. " + str (_met apply { [_x] call _state })] call BCT_assertTrue;
+{
+	[(_x get "looks") == 0, "W3 no look. " + ([_x] call _state)] call BCT_assertTrue;
+} forEach (("blank" call _named) + ("old" call _named) + ("friend" call _named) + ("aside" call _named));
+{
+	(_x getOrDefault ["left", [99, "", "", ""]]) params ["_after", "", "_result", "_last"];
+	[_after < 0.5 && { _result != "" || { _last != "" } }, format ["W5 it ends at once (%1). ", _x getOrDefault ["left", []]] + ([_x] call _state)] call BCT_assertTrue;
+} forEach (("order" call _named) + ("holdFire" call _named) + ("path" call _named));
+
+// --- W4 ---
+private _u = _lanes select 0 get "u";
+private _place = (getPosASL (_lanes select 0 get "e")) vectorAdd [0, 0, 1.4];
+diag_log text format ["[BCT_CORNER] watch: ms for the lanes past his edge %1, for the corner against one %2",
+	((diag_codePerformance [{ params ["_u", "_place"]; [_u, getPosASL _u, _place] call bcombat_fnc_corner_lanes }, [_u, _place], 200]) select 0) toFixed 2,
+	((diag_codePerformance [{ params ["_u", "_place"]; [_u, getPosASL _u, _place] call bcombat_fnc_corner_offer }, [_u, _place], 200]) select 0) toFixed 2];
+private _mate = (group _u) createUnit ["B_Soldier_F", getPosATL _u, [], 0, "NONE"];
+_all pushBack _mate;
+private _taken = {
+	params ["_side", "_far", "_turn", ["_state", "hold"], ["_who", _mate]];
+	private _is = false;
+	isNil {
+		private _was = bcombat_corners;
+		private _record = _who getVariable "bcombat_corner";
+		private _here = getPosASL _u;
+		private _r = createHashMapFromArray [["unit", _who], ["state", _state], ["offer", createHashMapFromArray [["side", _side], ["anchor", _here vectorAdd [_far, 0, 0]]]], ["laneAt", (_here vectorAdd [_far, 0, 0]) getPos [21, _turn]]];
+		bcombat_corners = [_r];
+		_who setVariable ["bcombat_corner", _r];
+		_is = [_u, createHashMapFromArray [["side", "R"], ["anchor", _here]], _here getPos [21, 0]] call bcombat_fnc_corner_lane_taken;
+		_who setVariable ["bcombat_corner", _record];
+		bcombat_corners = _was;
+	};
+	_is
+};
+[[["R", 4, 10] call _taken, ["L", 4, 10] call _taken, ["R", 14, 10] call _taken, ["R", 4, 30] call _taken, ["R", 4, 10, "watch"] call _taken, ["R", 4, 10, "hold", _lanes select 1 get "u"] call _taken],
+	[true, false, false, false, false, false], "W4 the same lane, the other side, far off, another lane, not there yet, another squad"] call BCT_assertEqual;
+
+// --- W6 ---
+private _worth = { params ["_level", "_age", "_dry", "_lean"]; ([createHashMapFromArray [["kind", "watch"], ["dry", _dry], ["current", true], ["offer", createHashMapFromArray [["side", "R"], ["lean", _lean]]]], _u, [0, 0, 0], _age] call bcombat_fnc_corner_weigh) select 0 };
+private _was = [_u getVariable ["bcombat_suppression_level", 0], _u getVariable ["bcombat_disposition", 0.5]];
+private _got = [];
+isNil {
+	_got = [[0, 0, 0, true] call _worth, [0, 29, 0, true] call _worth, [0, 0, 1, false] call _worth, [0, 0, 2, false] call _worth];
+	_u setVariable ["bcombat_suppression_level", 60];
+	_got pushBack ([60, 0, 0, true] call _worth);
+	_u setVariable ["bcombat_suppression_level", _was select 0];
+};
+[_got, ["lean", "lean", "step", "wait", "wait"], "W6 at first, on a sighting 29 s old, after one empty look, after two, under heavy fire"] call BCT_assertEqual;
+[_all select { !isNull _x }] call BCT_cleanup;
+
+// --- W8 ---
+_all = [];
+private _site = [3200, 7000, 0];
+private _eyeMan = [west, _site] call BCT_spawnUnit;
+private _far = [east, _site vectorAdd [0, 85, 0]] call BCT_spawnUnit;
+_all append [_eyeMan, _far];
+// The edge of a house 0.4 m to his left. A step behind it Arma does not test his sight again at once.
+_all pushBack (["Land_VR_Block_05_F", _site vectorAdd [-2.9, 7, 0]] call BCT_cornerPut);
+_eyeMan setPosATL _site;
+{ _x allowDamage false; } forEach [_eyeMan, _far];
+{ private _man = _x; { _man disableAI _x; } forEach ["MOVE", "PATH", "COVER", "AUTOCOMBAT"]; (group _man) setCombatMode "BLUE"; _man setUnitPos "UP"; } forEach [_eyeMan, _far];
+_far setDir 0;
+_eyeMan setDir 0;
+_eyeMan reveal [_far, 4];
+private _since = time;
+[[{ ([_eyeMan, _since] call bcombat_fnc_corner_watch_sees) == _far }, 25, 0.1] call BCT_waitUntil, "W8 he sees him in the open"] call BCT_assertTrue;
+// Where the next test falls due just then he tries again.
+private _stale = [];
+for "_i" from 1 to 10 do {
+	_eyeMan setPosATL (_site vectorAdd [-0.9, 0, 0]);
+	sleep 0.3;
+	_since = time;
+	sleep 0.5;
+	_stale = [((_eyeMan targetKnowledge _far) select 2) > _since, isNull ([_eyeMan, _since] call bcombat_fnc_corner_watch_sees)];
+	if (_stale select 0) exitWith {};
+	_eyeMan setPosATL _site;
+	_since = time;
+	[{ ([_eyeMan, _since] call bcombat_fnc_corner_watch_sees) == _far }, 25, 0.1] call BCT_waitUntil;
+};
+[_stale, [true, true], "W8 behind the wall Arma still dates his sight, and he does not see him"] call BCT_assertEqual;
+[_all select { !isNull _x }] call BCT_cleanup;
+
+// --- W7 ---
+_all = [];
+_lanes = [[["empty", 1], ["empty", -1]]] call _build;
+BCT_watchLanes = _lanes;
+isNil { { [_x] call _begin; } forEach _lanes; };
+bcombat_dev_body = false;
+sleep 12;
+{ [(_x get "looks") == 0 && { !("laneAt" in (_x get "record")) }, "W7 off. " + ([_x] call _state)] call BCT_assertTrue; } forEach _lanes;
+[_eye] call CBA_fnc_removePerFrameHandler;
+[_all select { !isNull _x }] call BCT_cleanup;
+
+_saved params ["_dev", "_detail", "_initiative", "_grenades"];
+bcombat_dev_body = _dev;
+bcombat_degradation_distance = _detail;
+bcombat_allow_initiative = _initiative;
+bcombat_allow_grenades = _grenades;
+bcombat_player_positions_until = -1;

@@ -146,15 +146,18 @@ bcombat_fnc_position_observe = {
 	if (canSuspend) exitWith { [bcombat_fnc_position_observe,_this] call CBA_fnc_directCall };
 	params ["_unit", "_target", "_raw", ["_view", -1]];
 	if (!bcombat_allow_initiative || { !bcombat_allow_cover } || { isNull _target }
-		|| { !local _unit || { !local group _unit } } || { !([_unit] call bcombat_fnc_is_ai_unit) }
-		|| { [_unit] call bcombat_fnc_is_player_led }) exitWith {};
+		|| { !local _unit || { !local group _unit } } || { !([_unit] call bcombat_fnc_is_ai_unit) }) exitWith {};
+	// A soldier whom a player leads repositions on the player's word alone and needs no angle, but he remembers what he saw.
+	private _led = [_unit] call bcombat_fnc_is_player_led;
+	if (_led && { !bcombat_dev_body }) exitWith {};
 	private _fix = [_unit,_raw,time] call bcombat_fnc_sight_fix;
 	if (_fix isEqualTo [] || { _fix select 2 > 2 }) exitWith {};
 	private _old = _unit getVariable ["bcombat_position_sight",[]];
 	if ((_old param [2,-1]) >= (_fix select 0)) exitWith {};
 	if (_view < 0) then { _view = [_unit,"VIEW",_target] checkVisibility [eyePos _unit, _fix select 1]; };
 	if (_view > bcombat_visibility_threshold) then {
-		_unit setVariable ["bcombat_position_sight", [_target,group _unit] + _fix];
+		if (!_led) then { _unit setVariable ["bcombat_position_sight", [_target,group _unit] + _fix]; };
+		[_unit, _target, _fix select 1, _fix select 0, _raw select 4] call bcombat_fnc_memory_note;
 	};
 };
 
@@ -224,6 +227,7 @@ bcombat_fnc_observe_focus = {
 	if (_view < 0) then { _view = [_unit, _target] call bcombat_fnc_visibility; };
 	if (_view > bcombat_visibility_threshold) then {
 		_unit setVariable ["bcombat_last_sight", [_target, group _unit] + _fix + [false]];
+		[_unit, _target, _fix select 1, _fix select 0, _raw select 4] call bcombat_fnc_memory_note;
 	};
 };
 

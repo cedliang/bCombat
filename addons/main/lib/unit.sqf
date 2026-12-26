@@ -168,6 +168,7 @@ bcombat_fnc_on_unit_local = {
 		// without executing AL/EG unit mutations on the now-remote unit.
 		_unit setVariable ["bcombat_last_sight", nil];
 		_unit setVariable ["bcombat_position_sight", nil];
+		[_unit] call bcombat_fnc_memory_forget;
 		_unit setVariable ["bcombat_position_trip", nil];
 		_unit setVariable ["bcombat_position_next", nil];
 		_unit setVariable ["bcombat_debug_last_move", nil];
