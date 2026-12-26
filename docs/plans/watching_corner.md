@@ -302,3 +302,144 @@ Down ended the routine at once and no kneel came back beneath it.
 With Body off the control still gave up both places on a tagged Down.
 Passed alone and in the full suite, 142 of 142 including locality, no
 script errors. The four town fights were diagnostic, before the repair.
+
+### One start to a look
+
+Starting at `701fc6ce`. The maintainer saw two starts to one look on
+Altis and too much of a short hold spent getting there. Keep the offer,
+the scoring and all the orders and safety checks. Only with Body on,
+test room on the covered side at the actual seat before a lean. If it
+fails, let the existing comparison choose between stepping and waiting.
+The step still owns its stride. Count the end of the stop animation once,
+without starting its whole wait again on one last centimetre. If the pose
+alone bars a turn, ask again on the next seated review.
+
+**What took the time.** Count from each lane won (`ask` to `watch` with
+kind `watch`) to its first `look`. Include a failed lean, the way back
+and another start on that lane. Omit later looks and wins that never
+produced a look. The saved fights give 116 wins, 52 first looks and 63
+looks altogether. Slow time in the action records spans a whole turn.
+For the split within it, six more fights before the change logged the
+animation, step phase and position changes. These were slots 4 and 6
+in all three towns. Seconds below are lower quartile / median / upper
+quartile, interpolated within the sample. Columns need not add.
+
+| State | Saved, 52 | Diagnostic, 14 | Animation | Turn | Waiting |
+| --- | --- | --- | --- | --- | --- |
+| watch | .02 / .02 / .04 | .02 / .02 / .30 | 0 / 0 / 0 | 0 / 0 / .02 | .02 / .02 / .02 |
+| wait | .02 / .72 / 1.29 | .02 / .40 / 1.20 | 0 / .20 / .60 | 0 / 0 / .19 | .02 / .03 / .20 |
+| seat | 1.54 / 1.91 / 2.45 | 1.61 / 2.52 / 3.18 | .83 / 1.40 / 2.25 | .09 / .14 / .20 | .70 / .73 / .77 |
+| hold | .02 / .03 / 1.07 | .02 / .02 / .02 | 0 / 0 / 0 | 0 / 0 / 0 | .02 / .02 / .02 |
+| out | .61 / 1.34 / 1.91 | .61 / 1.65 / 1.78 | .40 / 1.00 / 1.15 | 0 / .02 / .04 | .21 / .57 / .70 |
+| back and fix | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| All | 3.67 / 4.56 / 6.16 | 3.57 / 4.37 / 5.56 | 2.05 / 2.50 / 3.55 | .17 / .28 / .55 | 1.25 / 1.49 / 1.78 |
+
+The last three columns are the diagnostic fights only. A visible stride,
+lean transition or change of stance counts as animation. A turn in place
+or the step's turn to a heading counts as turning. The rest includes
+guards, the time until a requested stride shows and the wait for the
+last movement to reach the soldier's feet. The split estimates what
+occupies him. A walking animation can play without advancing. In the
+saved seats he moved at least 0.5 m/s for a median 1.00 s and was slower
+for 0.91 s. The once-a-frame search precedes the win. The long watch
+in the diagnostic fights (4.09 s) waited on suppressive fire and firing.
+
+**The stop.** In 21 of 23 position updates after the stop showed on
+the way to a first look, his feet moved 1.3–1.8 cm. The other two moved
+about 15 cm. Waiting for that update matters. The small movement then
+restarted the entire wait, making the median settle 0.51 s per seat.
+Keep 1.3 movement intervals plus 0.04 s from the stop, and at least
+0.04 s from the last movement. Only on the walk to the seat and the
+step out, allow one shift up to a tenth of a normal jump, at most 2 cm.
+Anything larger or repeated restarts the wait. Keep the frame-by-frame
+checks, fire hold and turn rates.
+
+**The pose.** In Neochori, slot 6, soldier 21 came back from a blocked
+lean and was still kneeling down at 109.23 s. He was ready at 109.36 s.
+His next review was due at 109.43 s but `turnAt` barred him until
+109.73 s. He stepped at 109.85 s. If the pose alone bars a turn, the
+next review in 0.2 s now checks it again, without the extra half-second
+delay. No change to waiting on threats, a sighting, a friend, suppression
+or the common comparison. In VR use the empty lanes, already kneeling,
+and the saved median of 4.56 s. Check both clocks with the observed
+movements.
+
+**The blocked lean.** Ten of 76 turns to a lane. Among the 38 leans
+that was five of 22 left and five of 16 right.
+Four were within 2 m of the same coil in Neochori, three by one man.
+At the nearest quiet replay positions the median slope was 1.8° both
+on blocked leans and on the rest. Those samples are rounded to 0.1 m
+and can already show him leaning. They cannot settle his clearance.
+Nine blocked starts that reached a first look took 7.03 s at the median,
+against 4.27 s by lean and 4.31 s by step without the restart.
+
+Two failures in the diagnostic fights gave the exact places. Both
+finished the lean animation with zero movement, against about 22 cm
+right or 27 cm left when clear. At the coil (a right look) the planned
+spot passed the 1.20 m check with 1.29 m. At a slanting wall (a left
+fighting turn) it passed with 1.24 m. A metre up and 22 cm towards the
+covered side from his actual feet, straight ahead and 30° towards
+cover, the nearer hits were 1.16 and 1.14 m. Check these too. Within
+the [observed reach of a slanting face](corner_routine.md#an-engine-fact-on-the-lean)
+of 1.6 m, also distrust a face that comes more than 2 cm closer on the
+inward ray from both his middle and his shoulder. Keep the original
+fan from the anchor, the check for men and the test of actual movement.
+
+On the recorded rays these extra checks would have caught both failures
+and refused one of twelve other leans. On a rough reconstruction from
+the saved positions they would have caught five of ten blocked lane
+leans and refused three that worked. The latter count is sensitive
+to where the replay sampled him. No class of object or slope rules a
+lean out by itself.
+
+#### After the change
+
+Same three towns and both orientations, slots 4 and 6 again. The six
+before and six after used Body on, the same observer during play and
+the same 150 s window. The addon digests begin `b4bf23835264` and
+`e543292e8eaa`. All twelve fights completed. The saved builds are
+earlier ones. The first had the old sight error described above.
+
+| Fights | Blocked / turns to a lane | Of which tried a lean | Looks out | First looks / wins | Seconds to first look, middle half and median |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Saved first 12 | 1/38 (2.6%) | 20 | 34 | 29/61 | 3.53 / 4.56 / 5.73 |
+| Saved second 12 | 9/38 (23.7%) | 18 | 29 | 23/55 | 3.76 / 4.56 / 6.31 |
+| Saved together | 10/76 (13.2%) | 38 | 63 | 52/116 | 3.67 / 4.56 / 6.16 |
+| Before 6 | 1/17 (5.9%) | 7 | 16 | 14/32 | 3.57 / 4.37 / 5.56 |
+| After 6 | 1/25 (4.0%) | 10 | 23 | 18/32 | 3.17 / 4.19 / 5.33 |
+
+**The step gave back about 0.20 s per stop.** The median wait
+from the stop showing to turning in place fell from 0.51 to 0.31 s
+both on the walk to the seat and on a step out. The return is unchanged.
+From win to first look the difference in medians was 0.18 s. Different
+walks, different men and long waits for permission still matter. Mean
+server rates were 60 and 55 frames a second. Both long waits on the
+repaired build count. At 14.77 s in Neochori, 11.66 s went on `watch`
+with the reason “not permitted”. At 12.70 s in Sofia the soldier
+fought an enemy, came back under suppression and later looked down
+the lane.
+
+**One blocked lane lean in each six.** Three first steps on the repaired
+build came from seats that offered a lean and showed too little room at
+the shoulder in the trace. All three reached a look. At the coil in
+Neochori, soldier 0 stepped first and looked. Soldier 17 at the same
+coil had a man in the way of his first step. A later left lean passed
+both checks and failed at 114.33 s. His hold ended before another try.
+No first look in these six followed a blocked lean. Two right leans against
+actual enemies were blocked in Kavala. These small counts and the
+spread between the saved runs leave the size of the gain in doubt.
+
+**Fixture.** In `test_corner_watch` a second face set 1.25 m off the
+chosen spot at 30° leaves the original check clear. Body on sends the
+soldier out by step first. Body off still allows a lean there and gives
+the whole wait again on the small shift. The timing check first passed
+eight of ten missions. One observer missed the brief `watch` although
+the soldier looked twice. The other empty lane took 4.75 s once.
+The revised check dates the win by the presence of the lane point from
+that frame. It compares the two lanes' median with 4.56 s and requires
+each below the saved upper quartile of 6.16 s. Only the fixture changed.
+It passed ten of ten, the twenty first looks taking 2.52–4.05 s.
+The build and self-tests passed. The full suite passed 142 of 142
+including locality, with no script errors and no skips.
+
+**The coordinator's reading, 26 December 2026.** Both repairs are small and each asks for `bcombat_dev_body` first. The gain is modest and honestly so: a blocked lean in 1 of 25 lane turns against 10 of 76 before, on few cases; the median time to a look 4.19 s against 4.56 s. Most of those four seconds are the body's own: about 1.9 s to the seat, 1.3 s out and 0.7 s to kneel. They are not to be had from timers, and a shorter way to the look would be a change of what he does (a look from where he sits, a seat nearer the edge), not of how fast. Gate: the builder's suite on the final code, 142 of 142 with the Headless Client and no script error (log read); `master` has changed nothing under `addons/` or `tools/` since the branch was cut. Merged behind `Dev: Body` under the standing word. The extraction of the settling wait into `bcombat_fnc_step_rested` and its one exception are in one commit, since they are a few lines of one hunk.
