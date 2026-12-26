@@ -13,7 +13,7 @@ from statistics import mean, median
 from body import quartiles
 from own import interval
 from places import paired_rate, describe
-from read import action_records, require
+from read import require
 from run import ORIGINS, WALL_ARMS
 import walls
 
@@ -96,7 +96,7 @@ def read(path, arm):
         elif "[WAY] " in line:
             tag, i, *detail = json.loads(line.split("[WAY] ")[1])
             links[i][tag].append(detail)
-    stretch, = action_records.parse_lines(lines, path.name)["stretches"]
+    stretch = walls.actions(lines, path, arm)
     if arm in ("before", "after"):
         require(links["panel"]["flags"] == [[True, True, arm == "after"]] * 2, "wrong route settings")
         if arm == "before":
@@ -107,7 +107,7 @@ def read(path, arm):
         a = stretch.actions[i]
         via = walls.method(a["legs"])
         row = Trip(kind, side, via, a, links[i])
-        if arm not in ("before", "after") and not row.started:
+        if arm not in ("before", "after", "box", "surface") and not row.started:
             continue
         if not old:
             # A last order can be closed by deletion after the observer
@@ -344,6 +344,10 @@ def panel(root):
             print(town, [(k, walls.pooled(sub, k)["arrived"], walls.pooled(sub, k)["starts"])
                          for k in ("trips", "blocked", "walls", "ran")])
     require(len(builds) == 1, "different builds")
+    contrast(pair)
+
+
+def contrast(pair):
     off, on = pair
     for g in ("trips", "blocked", "clear", "walls", "wall blocked", "outside blocked", "rooms"):
         a, b = [walls.pooled(cohort_, g) for cohort_ in pair]
