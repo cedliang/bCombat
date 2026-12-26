@@ -44,8 +44,8 @@ if (isNil "bcombat_corner_pulse") then { bcombat_corner_pulse = true; };
 // not see the target Arma gave him. Off: only against the enemies he fights, by his own knowledge.
 if (isNil "bcombat_corner_ask_squad") then { bcombat_corner_ask_squad = true; };
 
-// Whether there is a routine at all on this machine.
-bcombat_fnc_corner_allowed = { bcombat_corner_routine && { bcombat_allow_driven_movement } };
+// Whether there is a routine at all on this machine. Going there and coming out are initiative of his own.
+bcombat_fnc_corner_allowed = { bcombat_corner_routine && { bcombat_allow_driven_movement } && { bcombat_allow_initiative } };
 
 // Above every ordinary fire task: an enemy he sees while he is out is what he came out for. Below cover and throws.
 bcombat_task_prio_corner = bcombat_task_prio_hit_return_fire;

@@ -12,8 +12,10 @@
 //   P7: Hidden he may fire at once at what a mission has him target that is no enemy, when an enemy he knows of looks over a low wall at
 //       him, and when he sits past the edge. He lays down no suppressive fire into the wall.
 //   P8: A walk to the corner that fails gives his kneel back.
+//   P9: With Initiative in Lulls or Driven Movement off a hold begins without the routine, and nothing of it runs. One of them switched off
+//       later ends it in any state.
 
-private _names = ["bcombat_degradation_distance", "bcombat_allow_initiative", "bcombat_allow_grenades", "bcombat_allow_halt_cover", "bcombat_allow_cover", "bcombat_fnc_is_player_led", "bcombat_fnc_step_turn", "bcombat_fnc_suppress"];
+private _names = ["bcombat_degradation_distance", "bcombat_allow_initiative", "bcombat_allow_driven_movement", "bcombat_allow_grenades", "bcombat_allow_halt_cover", "bcombat_allow_cover", "bcombat_fnc_is_player_led", "bcombat_fnc_step_turn", "bcombat_fnc_suppress"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
@@ -174,7 +176,7 @@ isNil {
 	bcombat_allow_suppressive_fire = _tell select 0;
 	bcombat_allow_fire_back = _tell select 1;
 	bcombat_suppressive_fire_distance = _tell select 2;
-	bcombat_fnc_suppress = (_saved select 7) select 1;
+	bcombat_fnc_suppress = (_saved select 8) select 1;
 };
 [{ _lanes findIf {
 	private _states = (_cases select (_lanes find _x)) select 5;
@@ -189,7 +191,7 @@ isNil {
 };
 sleep 0.3;
 [_eye] call CBA_fnc_removePerFrameHandler;
-bcombat_allow_cover = (_saved select 4) select 1;
+bcombat_allow_cover = (_saved select 5) select 1;
 { diag_log text ("[BCT_CORNER] permission: " + ([_x] call _show)); } forEach _lanes;
 
 // --- P1, P2 ---
@@ -246,6 +248,29 @@ private _red = "red" call _of;
 // --- P8 ---
 private _pushed = "pushed" call _of;
 [(_pushed getOrDefault ["given", 1e6]) <= 0.5, format ["P8 his kneel is given back after %1 s: %2", _pushed getOrDefault ["given", -1], [_pushed] call _show]] call BCT_assertTrue;
+
+// --- P9 ---
+{
+	missionNamespace setVariable [_x, false];
+	private _got = [];
+	isNil {
+		{ [_x get "u", "test"] call bcombat_fnc_corner_release; } forEach _lanes;
+		[_burst] call BCT_cornerHold;
+		_got = [isNil { (_burst get "u") getVariable "bcombat_corner" }, bcombat_corner_pfh, count bcombat_corners];
+	};
+	[_got, [true, -1, 0], "P9 no routine and no frame handler without " + _x] call BCT_assertEqual;
+	missionNamespace setVariable [_x, true];
+	private _on = createHashMap;
+	isNil {
+		[_burst] call BCT_cornerHold;
+		_on = (_burst get "u") getVariable ["bcombat_corner", createHashMap];
+	};
+	[count _on > 0 && { bcombat_corner_pfh >= 0 }, "P9 fixture, there is one with it"] call BCT_assertTrue;
+	missionNamespace setVariable [_x, false];
+	sleep 0.3;
+	[_on getOrDefault ["result", "goes on"], "switched off", "P9 it ends with " + _x] call BCT_assertEqual;
+	missionNamespace setVariable [_x, true];
+} forEach ["bcombat_allow_initiative", "bcombat_allow_driven_movement"];
 
 private _all = [];
 { _all append ([_x get "u", _x get "e"] + (_x get "things")); } forEach _lanes;
