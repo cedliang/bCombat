@@ -50,6 +50,25 @@ private _advance = {
 			private _projected = [_start,_x,_v * _dt] call _advance;
 			_tests pushBack [_tip distance2D _end,[_start,_tip] call _surface,_projected distance2D _end];
 		} forEach [_carry,_carry + _turn/2,_carry + ((_turn max -_limit) min _limit)];
+		// Additional reach check. The old observer did not retain
+		// the prior aim. Bound sensitivity to that missing direction.
+		private _origin = _start;
+		if ((_prior select 0) > (_brake select 0)) then {
+			_origin = [_origin,_prior select 7,-_dt * (_prior select 3)] call _advance;
+		};
+		private _reaches = {
+			params ["_base","_angle","_speed"];
+			private _knee = [_base,_angle,_dt * _speed] call _advance;
+			private _stride = !([objNull,_base,_knee,0.25,_cache,true] call bcombat_fnc_hop_boxes_clear);
+			private _tips = [-_limit,0,_limit] apply {
+				private _tip = [_knee,_angle + _x,0.85] call _advance;
+				_stride || { !([objNull,_knee,_tip,0.25,_cache,true] call bcombat_fnc_hop_boxes_clear) }
+			};
+			[_stride,_tips]
+		};
+		private _previous = [_origin,_carry,-_dt * _v] call _advance;
+		diag_log text ("[REACH] " + str [_key,_mesh,_turn,[_origin,_facing,_v] call _reaches,
+			[_previous,_carry,_v] call _reaches]);
 		if (_veto isNotEqualTo []) then {
 			// Only two earlier samples exist. Recover a possible origin
 			// assuming one full simulation step per change of velocity.

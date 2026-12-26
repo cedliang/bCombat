@@ -17,6 +17,7 @@ REF = "40f687544421f96606e44537bdee08ce78df87eb"
 ORIGINS = {"Sofia": (25690, 21270), "Neochori": (12465, 14335), "Kavala": (3400, 13150)}
 # Each orientation swaps the sides. One control per orientation, three observed.
 END_ARMS = ("inspect", "box", "surface")
+STRIDE_ARMS = ("velocity", "turn")
 ROUTE_ARMS = ("observe", "before", "after")
 WALL_ARMS = ("regular-off", "regular-on", "dev-off", "dev-on")
 PLACE_ARMS = ("base", "halt", "fire", "all")
@@ -187,7 +188,12 @@ def fight(town, slot, arm=None, *, places=False):
                       "bcombat_cover_corner_fire = false;\n")
         if arm == "released":
             start += "bcombat_dev_body = false; bcombat_dev_cover = false;\n"
+        elif arm in STRIDE_ARMS:
+            start += "bcombat_dev_body = true; bcombat_dev_cover = true; bcombat_route_bypass = true; "
+            start += "bcombat_hop_house_ends = true; HE_strides = true;\n"
+            start += f"bcombat_hop_stride_check = {str(arm == 'turn').lower()};\n"
         elif arm in END_ARMS:
+            start += "bcombat_hop_stride_check = false;\n"
             start += "bcombat_dev_body = true; bcombat_dev_cover = true; bcombat_route_bypass = true;\n"
             # Preserve the original inspection when replayed on the repair build.
             start += f"bcombat_hop_house_ends = {str(arm == 'surface').lower()};\n"
@@ -261,7 +267,7 @@ def nearby(directory, towns):
 def crossings(directory, towns):
     """Recast the sampled chords against terrain objects on an empty map."""
     probes = {}
-    for arm in (*END_ARMS[1:], "released"):
+    for arm in (*END_ARMS[1:], "released", *STRIDE_ARMS):
         for path in sorted((directory / arm).glob("*.rpt")):
             if path.stem.split("-")[0] not in towns:
                 continue
@@ -270,7 +276,7 @@ def crossings(directory, towns):
                     continue
                 _, hop, step, _, model, _, _, start, end, *detail = json.loads(line.split("[ENDS] ")[1])
                 # Six significant figures can collapse both ends to the same world position.
-                local = detail[1:3] if arm == "released" else []
+                local = detail[1:3] if arm == "released" or arm in STRIDE_ARMS else []
                 probes[f"{arm} {path.stem} {hop} {step} {model}"] = [model, start, end, *local]
     if probes:
         data = ",\n".join(json.dumps([k, *v], allow_nan=False) for k, v in probes.items())
@@ -279,13 +285,13 @@ def crossings(directory, towns):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["survey", "fight", "replay", "nearby", "crossings", "turns", "turn-vr"])
+    parser.add_argument("mode", choices=["survey", "fight", "replay", "nearby", "crossings", "turns", "turn-vr", "sweep"])
     parser.add_argument("--fights", type=Path)
     parser.add_argument("--box", type=Path, help="earlier box comparison for the empty-map turn replay")
     parser.add_argument("--arm", choices=list("BCD"), help="also enables activity and search observations")
     parser.add_argument("--halt-panel", action="store_true", help="four Dev Cover arms from one working build")
     parser.add_argument("--body-panel", action="store_true", help="three Body and Cover arms from one working build")
-    parser.add_argument("--ends", choices=("inspect", "compare", "released", "box"), help="observe or compare hop end clearance")
+    parser.add_argument("--ends", choices=("inspect", "compare", "released", "box", "surface", "record", "stride"), help="observe or compare hop end clearance")
     parser.add_argument("--steps", action="store_true", help="retain every position and gate in a released or box baseline")
     parser.add_argument("--routes", choices=("observe", "compare"), help="cover approach diagnosis or matched repair")
     parser.add_argument("--walls", choices=("regular", "dev"), help="compare house walls off and on")
@@ -299,12 +305,16 @@ def main():
     args = parser.parse_args()
     if args.mode == "fight" and not args.slots:
         parser.error("name the fight slots to run")
-    if args.steps and args.ends not in ("released", "box"):
-        parser.error("--steps needs --ends released or --ends box")
-    if args.ends == "box" and not args.steps:
-        parser.error("a standalone box trace needs --steps")
+    if args.steps and args.ends not in ("released", "box", "surface", "record"):
+        parser.error("--steps needs --ends released, box, surface or record")
+    if args.ends in ("box", "surface", "record") and not args.steps:
+        parser.error("recording a standalone baseline needs --steps")
     walls = tuple(a for a in WALL_ARMS if a.startswith(str(args.walls) + "-"))
     ends = END_ARMS[1:] if args.ends == "compare" else (args.ends,)
+    if args.ends == "record":
+        ends = ("released", "surface")
+    if args.ends == "stride":
+        ends = STRIDE_ARMS
     routes = ROUTE_ARMS[:1] if args.routes == "observe" else ROUTE_ARMS[1:]
     panels = [arms for flag, arms in ((args.ends, ends), (args.routes, routes), (args.walls, walls), (args.places, PLACE_ARMS), (args.body_panel, BODY_ARMS),
                                       (args.halt_panel, HALT_ARMS), (args.combat_panel, COMBAT_ARMS),
@@ -324,11 +334,16 @@ def main():
     vr = args.mode == "turn-vr"
     if vr:
         from route_probe import stride_observer
-        script = stride_observer() + (HERE / "steps.sqf").read_bytes() + (HERE / "turn_vr.sqf").read_bytes()
+        script = stride_observer(steps=True) + (HERE / "turn_vr.sqf").read_bytes()
         missions = [("turn-vr", 0, script)]
     elif args.mode == "survey":
         grid = json.dumps([[town, anchors(town)] for town in towns])
         missions = [("survey", 0, ("TC_grid = " + grid + ";\n").encode() + (HERE / "survey.sqf").read_bytes())]
+    elif args.mode == "sweep":
+        if not args.fights:
+            parser.error("sweep needs --fights")
+        from requested import sweep_mission
+        missions = [("sweep", 0, sweep_mission(args.fights))]
     elif args.mode == "turns":
         if not args.fights or not args.box or args.town:
             parser.error("turns needs --fights and --box, all towns")
@@ -355,7 +370,7 @@ def main():
     run = "town-" + uuid.uuid4().hex[:8]
     with tempfile.TemporaryDirectory(prefix="town-") as tmp:
         root = Path(tmp)
-        ref = harness.WORKTREE_REF if panel or vr or args.mode in ("crossings", "turns") else REF
+        ref = harness.WORKTREE_REF if panel or vr or args.mode in ("crossings", "turns", "sweep") else REF
         built = harness._prepare_ab_build("town", ref, root, harness.ab_checkout(), no_build=False)
         digest = hashlib.sha256((built.mod_dir / "addons/bcombat_main.pbo").read_bytes()).hexdigest()
         cfg = harness.frame_server_config(harness.SERVER_CFG_PATH, 60, root)
@@ -365,9 +380,7 @@ def main():
         tasks, metadata = [], []
         if args.ends == "released" or args.steps:
             from route_probe import stride_observer
-            observed = stride_observer()
-            if args.steps:
-                observed += (HERE / "steps.sqf").read_bytes()
+            observed = stride_observer(steps=args.steps)
         elif walls or args.routes or args.ends:
             clock = (HERE / "observe.sqf").read_text()
             observed = clock[clock.index("TC_point = {"):clock.index("// Revisit a failed sweep")].encode()

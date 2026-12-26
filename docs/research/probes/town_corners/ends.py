@@ -16,7 +16,7 @@ from places import describe, paired_rate
 
 from body import quartiles
 from read import require
-from run import ORIGINS
+from run import ORIGINS, STRIDE_ARMS
 
 GEOMETRY = {"obstacle", "blocked", "off the route", "not clear past the spot"}
 
@@ -144,7 +144,11 @@ def inspect(root, export):
 
 def count_hops(f, trips, data):
     (n,), = data["end"]
-    require(data["flags"] == [[True, True, True, f.arm == "surface"]] * 2, "wrong comparison")
+    paired_stride = f.arm in STRIDE_ARMS
+    expected = [True, True, True, f.arm == "surface"]
+    if paired_stride:
+        expected = [True, True, True, True, f.arm == "turn"]
+    require(data["flags"] == [expected] * 2, "wrong comparison")
     require([s[0] for s in data["start"]] == list(range(1, n+1)), "missing start")
     finish = {i: (samples, distance, result) for i, samples, distance, result in data["finish"]}
     require(len(finish) == len(data["finish"]) == n and set(finish) == set(range(1, n+1)), "missing brake")
@@ -167,15 +171,22 @@ def count_hops(f, trips, data):
             total["added planned"] += route
             f.checks["replay", old, route, result] += 1
             admitted.add(action)
+    if paired_stride:
+        brakes = {i: (why, turn) for i, why, turn, _ in data["brake"]}
+        require(len(brakes) == len(data["brake"]) and brakes.keys() <= finish.keys(), "bad brake log")
+        require(all(i in brakes or not result for i, (_, _, result) in finish.items()), "brake not seen")
+        total["turn brakes"] = sum(turn for _, turn in brakes.values())
+        total["braked blocked"] = sum(why == "blocked" for why, _ in brakes.values())
+        require(f.arm == "turn" or not total["turn brakes"], "turn guard on in control")
     for fields, count in data["cost"]:
         us, frames, clear, *tag = fields
-        require(f.arm == "surface" and us >= 0 and count > 0, "bad cost")
+        require((f.arm == "surface" or paired_stride) and us >= 0 and count > 0, "bad cost")
         if frames:
             total["suspended"] += count
         elif tag:
-            require(tag == ["stride"], "unknown check")
-            f.cost["stride"].extend([us/1000]*count)
-            total["stride vetoes"] += count * (not clear)
+            require(tag == ["stride"] or (paired_stride and tag == [f.arm]), "unknown check")
+            f.cost[tag[0]].extend([us/1000]*count)
+            total[tag[0] + " vetoes"] += count * (not clear)
         else:
             f.cost["check"].extend([us/1000]*count)
             if clear:
@@ -210,9 +221,9 @@ def count_hops(f, trips, data):
     f.count["outside"]["stationary men"] = len(still)
 
 
-def compare(root):
+def compare(root, stride=False):
     builds, pair = set(), []
-    for arm in ("box", "surface"):
+    for arm in (STRIDE_ARMS if stride else ("box", "surface")):
         fights = {}
         for key, path, data in logs(root, arm):
             k, build, f = walls.read(path, arm)
@@ -225,10 +236,12 @@ def compare(root):
             for hit in data["hit"]:
                 print("inspect contact", arm, key, hit)
         pair.append(fights)
+        if stride:
+            print("hit at handover", sum(f.checks["hit at handover"] for f in fights.values()))
         for group in ("trips", "blocked", "outside", "rooms", "walls", "wall blocked", "drove"):
             c = walls.pooled(fights, group)
             print(group, {k: round(v, 2) for k, v in c.items() if v})
-        for label in ("check", "accepted", "stride"):
+        for label in ("check", "accepted", "stride", *STRIDE_ARMS):
             times = sorted(t for f in fights.values() for t in f.cost[label])
             if times:
                 print(label, len(times), "ms mean / p95 / max", mean(times), times[ceil(.95*len(times))-1], max(times))
@@ -242,6 +255,18 @@ def compare(root):
     require(len(builds) == 1, "different builds")
     routes.contrast(pair)
     off, on = pair
+    if stride:
+        print("outdoor arrivals", describe(paired_rate(on, off, "outside", "arrived", "starts")))
+        print("running checks ms per fight", describe(interval([
+            sum(on[k].cost["turn"]) - sum(off[k].cost["velocity"]) for k in on])))
+        for key in ("hop arrived", "braked blocked"):
+            print(key, "per 100 hops", describe(paired_rate(on, off, "drove", key, "hops")))
+        for key in ("blocked", "braked blocked", "hop arrived"):
+            print(key, "per fight", describe(interval([on[k].count["drove"][key] - off[k].count["drove"][key]
+                                                       for k in on])))
+        for arm in pair:
+            print("by fight", [(key, f.count["trips"]["starts"], f.count["trips"]["arrived"],
+                                f.count["walls"]["starts"], f.count["walls"]["arrived"]) for key, f in arm.items()])
     for group, n, d in [("trips", "driven trips", "ordered"), ("outside", "stationary", "limits")]:
         print(n, describe(paired_rate(on, off, group, n, d)))
     for group, n in [("drove", "hops"), ("outside", "stationary"), ("outside", "stationary men")]:
@@ -254,8 +279,9 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("--objects", type=Path)
     parser.add_argument("--compare", action="store_true")
+    parser.add_argument("--stride", action="store_true")
     args = parser.parse_args()
-    if args.compare:
-        compare(args.root)
+    if args.compare or args.stride:
+        compare(args.root, args.stride)
     else:
         inspect(args.root, args.objects)

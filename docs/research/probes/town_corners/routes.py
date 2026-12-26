@@ -14,7 +14,7 @@ from body import quartiles
 from own import interval
 from places import paired_rate, describe
 from read import require
-from run import ORIGINS, WALL_ARMS
+from run import STRIDE_ARMS, ORIGINS, WALL_ARMS
 import walls
 
 
@@ -107,7 +107,7 @@ def read(path, arm):
         a = stretch.actions[i]
         via = walls.method(a["legs"])
         row = Trip(kind, side, via, a, links[i])
-        if arm not in ("before", "after", "box", "surface") and not row.started:
+        if arm not in ("before", "after", "box", "surface", *STRIDE_ARMS) and not row.started:
             continue
         if not old:
             # A last order can be closed by deletion after the observer

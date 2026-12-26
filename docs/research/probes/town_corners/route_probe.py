@@ -54,8 +54,8 @@ def instrument(source, diagnostic):
     return (text + (HERE / "route_trace.sqf").read_text()).encode()
 
 
-def stride_observer():
-    """Tap the three disabled checks in memory. Never feed a replay back into the move."""
+def stride_observer(steps=False):
+    """Tap the three checks in memory. Never feed a replay back into the move."""
     source = (HERE.parents[3] / "addons/main/lib/hop.sqf").read_text()
     passages = (HERE / "passages.sqf").read_text()
     trace = passages[:passages.index("HE_flags = {")]
@@ -78,7 +78,7 @@ def stride_observer():
         start = source.index(symbol)
         fn = source[start:source.index("\n};", start) + 3]
         fn = replace(fn, symbol, f"SR_{name} = {{")
-        guard = 'if (bcombat_dev_body && { bcombat_hop_house_ends } && {'
+        guard = 'if (bcombat_dev_body && {'
         if f'!([{args}] call bcombat_fnc_hop_stride_clear)' not in fn:
             raise ValueError(f"unexpected {name} check")
         fn = replace(fn, guard, tap.format(args=args) + "\n    " + guard)
@@ -97,4 +97,12 @@ def stride_observer():
             marker = '["", "blocked"] select _blocked'
             fn = replace(fn, marker, 'if (_blocked) then { [_hop,"ray"] call SR_block; };\n    ' + marker)
         blocks.append(fn)
+    if steps:
+        symbol = "bcombat_fnc_hop_steer = {"
+        start = source.index(symbol)
+        steer = source[start:source.index("\n};", start)+3]
+        steer = replace(steer, symbol, "ST_steer = {")
+        call = "_unit setVectorDir [sin _dir, cos _dir, 0];"
+        steer = replace(steer, call, "[_unit,_hop,_dir,_bearing] call ST_request; " + call)
+        blocks.extend([steer, (HERE / "steps.sqf").read_text()])
     return "\n".join(blocks).encode()

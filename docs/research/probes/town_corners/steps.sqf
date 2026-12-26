@@ -85,3 +85,33 @@ HE_step = {
 		["move",_record select 0,_before,[_record select 1,_record select 2] call ST_pose] call ST_log;
 	};
 };
+
+// Log the proposed bearing before the one existing facing command.
+// Compare a stop along that bearing with allowing a further turn
+// towards the current aim. Neither answer changes the order.
+ST_request = {
+	params ["_actor","_move","_heading","_aim"];
+	private _record = _move call SR_lookup;
+	if (_record isEqualTo []) exitWith {};
+	private _offset = _move get "moveOff";
+	private _requested = _heading + _offset;
+	private _course = _aim + _offset;
+	private _slide = _move get "slide";
+	private _boxes = _move get "boxes";
+	private _v = velocity _actor;
+	private _now = [_actor,_move] call ST_pose;
+	private _along = [_actor,_v,_requested,_requested,_slide,_boxes] call ST_clear;
+	private _bend = [_actor,_v,_requested,_course,_slide,_boxes] call ST_clear;
+	["request",_record select 0,_now,_requested,_course,_along,_bend,_move get "animAt",_move get "runAt"] call ST_log;
+};
+ST_init = TC_start;
+ST_stop = TC_stop;
+TC_start = {
+	_this call ST_init;
+	ST_original = bcombat_fnc_hop_steer;
+	bcombat_fnc_hop_steer = ST_steer;
+};
+TC_stop = {
+	bcombat_fnc_hop_steer = ST_original;
+	call ST_stop;
+};

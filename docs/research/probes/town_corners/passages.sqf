@@ -62,7 +62,9 @@ HE_finish = {
 	HE_live deleteAt _seq;
 };
 HE_flags = {
-	["flags",bcombat_dev_body,bcombat_dev_cover,bcombat_route_bypass,bcombat_hop_house_ends] call HE_log;
+	private _flags = ["flags",bcombat_dev_body,bcombat_dev_cover,bcombat_route_bypass,bcombat_hop_house_ends];
+	if (!isNil "HE_strides") then { _flags pushBack bcombat_hop_stride_check; };
+	_flags call HE_log;
 };
 // Retain the trip and exposure clock only. The earlier comparison's
 // extra box probes would otherwise enter the live cost measurements.
@@ -99,14 +101,31 @@ TC_start = {
 		private _heAt = diag_tickTime;
 		private _heFrame = diag_frameNo;
 		private _heOk = _this call HE_stride;
-		private _heKey = [round (1000000 * (diag_tickTime - _heAt)),diag_frameNo-_heFrame,_heOk,"stride"];
+		private _heKey = [round (1000000 * (diag_tickTime - _heAt)),diag_frameNo-_heFrame,_heOk,
+			["stride","velocity"] select (!isNil "_heWatch")];
 		HE_cost set [_heKey,1 + (HE_cost getOrDefault [_heKey,0])];
 		_heOk
+	};
+	if (!isNil "HE_strides") then {
+		HE_watch = bcombat_fnc_hop_check;
+		HE_turn = bcombat_fnc_hop_turn_clear;
+		bcombat_fnc_hop_check = {
+			private _heWatch = true;
+			_this call HE_watch
+		};
+		bcombat_fnc_hop_turn_clear = {
+			private _heAt = diag_tickTime;
+			private _heFrame = diag_frameNo;
+			private _heOk = _this call HE_turn;
+			private _heKey = [round (1000000 * (diag_tickTime - _heAt)),diag_frameNo-_heFrame,_heOk,"turn"];
+			HE_cost set [_heKey,1 + (HE_cost getOrDefault [_heKey,0])];
+			_heOk
+		};
 	};
 	// Recheck the exact request with the same points. This cannot
 	// tell us which points the other planner would have offered.
 	bcombat_fnc_hop_probe = {
-		if (!isNil "_heProbeCall") exitWith { _this call HE_probe };
+		if (!isNil "HE_strides" || { !isNil "_heProbeCall" }) exitWith { _this call HE_probe };
 		private _heProbeCall = true;
 		private _heResult = _this call HE_probe;
 		if (_heResult get "why" == "") then {
@@ -126,7 +145,7 @@ TC_start = {
 			private _heAnswer = HE_answers getOrDefault [hashValue _heMan,[]];
 			private _heWhy = if (_heAnswer isNotEqualTo [] && { (_this select 1) isEqualRef (_heAnswer select 0) }) then {
 				_heAnswer select 1
-			} else { "unmatched" };
+			} else { ["unmatched",""] select (!isNil "HE_strides") };
 			HE_seq = HE_seq + 1;
 			private _heId = (_heMan getVariable ["bcombat_action",createHashMap]) getOrDefault ["id",""];
 			private _heThin = [];
@@ -144,6 +163,13 @@ TC_start = {
 	};
 	bcombat_fnc_hop_end = {
 		private _heHop = _this select 1;
+		if (!isNil "HE_strides" && { (_heHop get "braking") == "" }) then {
+			{
+				if ((_y select 2) isEqualRef _heHop) then {
+					["brake",_x,_this select 2,_heHop getOrDefault ["turnBlocked",false],time] call HE_log;
+				};
+			} forEach HE_live;
+		};
 		private _heAnswer = _this call HE_end;
 		if (_heHop get "result" != "") then {
 			{
@@ -180,5 +206,9 @@ TC_stop = {
 	bcombat_fnc_hop_probe = HE_probe;
 	bcombat_fnc_hop_house_clear = HE_check;
 	bcombat_fnc_hop_stride_clear = HE_stride;
+	if (!isNil "HE_strides") then {
+		bcombat_fnc_hop_check = HE_watch;
+		bcombat_fnc_hop_turn_clear = HE_turn;
+	};
 	call HE_stop;
 };

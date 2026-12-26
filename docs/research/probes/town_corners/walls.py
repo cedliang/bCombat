@@ -12,7 +12,7 @@ import arms
 import own
 from places import Fight, paired_rate, describe
 from read import action_records, require
-from run import ORIGINS, PANEL, WALL_ARMS
+from run import STRIDE_ARMS, ORIGINS, PANEL, WALL_ARMS
 
 MODES = ("all", "fire", "halt", "other")
 METHODS = ("driven", "native", "driven to native", "native to driven")
@@ -34,7 +34,7 @@ def method(legs):
 
 
 def sample(f, data, actions, roster):
-    route_pair = f.arm in ("before", "after", "box", "surface")
+    route_pair = f.arm in ("before", "after", "box", "surface", *STRIDE_ARMS)
     dev = route_pair or f.arm.startswith("dev-")
     enabled = route_pair or f.arm.endswith("-on")
     require(data["settings"] == [["settings", dev, dev, enabled, True]] * 2, "wrong switches")
@@ -72,7 +72,14 @@ def sample(f, data, actions, roster):
             holds.keys() == released.keys() == set(range(1, count+1)), "missing hold")
     hits, way = Counter(), Counter()
     for _, uid, at, h, i in data["hit"]:
-        require(not (h and i), "hit on two activities")
+        if h and i:
+            # The live hold can already exist while its arrival is
+            # still closing the action. Count that hit once, in hold.
+            require(f.arm in STRIDE_ARMS and holds[h][2] == i and runs[i][0] == uid
+                    and ends[i][0] and moves[i]["close"]["time"] + .01 >= at,
+                    "hit on two activities")
+            f.checks["hit at handover"] += 1
+            i = ""
         if h:
             require(holds[h][0] == uid and holds[h][1] <= at <= released[h], "hit on wrong hold")
             hits[h] += 1
@@ -165,7 +172,7 @@ def sample(f, data, actions, roster):
 
 
 def actions(lines, path, arm):
-    if arm in ("box", "surface"):
+    if arm in ("box", "surface", *STRIDE_ARMS):
         # The paired mission closes before deleting the soldiers.
         # A hold review can still print in that frame after END.
         stop = None
