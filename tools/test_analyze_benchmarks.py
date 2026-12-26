@@ -1,5 +1,6 @@
 """Run with python3 tools/test_analyze_benchmarks.py. No game, checkout or network needed."""
 
+import argparse
 from contextlib import redirect_stdout
 import csv
 import hashlib
@@ -82,7 +83,7 @@ class Benchmarks(unittest.TestCase):
 
     def seal(self, path, *, modes=("git", "cached"), revisions=None, binaries=None,
              trials=1, seconds=10, mission="1", arma="2.22", cba="3.20", dirty=False,
-             table_sum="neumaier-v1", frame=None, config="2", forced=None, clock=None, sides=None, overridden=None):
+             table_sum="neumaier-v1", frame=None, config="2", forced=None, clock=None, sides=None, overridden=None, host=None):
         """Publish a synthetic run through the same binding used by the runner."""
         plan = json.loads((path / "plan.json").read_text())
         count = len(plan)
@@ -121,6 +122,8 @@ class Benchmarks(unittest.TestCase):
             meta["sides"] = {side: dict(settings=settings, records=records, worker_pbos=["3" * 64] * count,
                                         mission_sha256=hashlib.sha256(repr(settings).encode()).hexdigest() if settings else mission * 64)
                              for side, (settings, records) in zip(("base", "head"), sides)}
+        if host is not None:
+            meta["host"] = host
         if overridden is not None:
             meta["settings_overridden"] = overridden
         manifest.publish(path, report, meta)
@@ -330,6 +333,21 @@ class Benchmarks(unittest.TestCase):
         self.cli(capped, "--noise", capped_aa, "--report", self.md)
         self.assertIn("- frame · idle cap 60 · -limitFPS 1000 on the server", self.md.read_text(encoding="utf-8"))
 
+    def test_hosts_never_pool_or_serve_as_noise(self):
+        same = dict(revisions=("a" * 40, "a" * 40))
+        here, here_aa = self.seal(self.fixture("here", [[2]], [[3]])), self.seal(self.fixture("here_aa", [[2]], [[2]]), **same)
+        there = self.seal(self.fixture("there", [[2]], [[4]]), host="second")
+        there_aa = self.seal(self.fixture("there_aa", [[2]], [[2]]), host="second", **same)
+        self.cli(here, "--noise", here_aa)
+        self.cli(there, "--noise", there_aa, "--report", self.md)
+        self.assertIn("host · every server ran on second", self.md.read_text(encoding="utf-8"))
+        for runs in ((here, there), (here, "--noise", there_aa), (there, "--noise", here_aa)):
+            self.assertIn("incompatible host", self.cli(*runs, expected=2))
+        # A reader from before the field refuses the version instead of pooling.
+        self.assertEqual([json.loads((run / "manifest.json").read_text())["version"] for run in (here, there)], [1, 2])
+        with self.assertRaises(ValueError):
+            self.seal(self.fixture("bad", [[1]], [[1]]), host="two words")
+
     def test_forced_settings_never_pool_or_serve_as_noise(self):
         burst = "bcombat_suppressive_fire_duration_infantry"
         same = ("a" * 40, "a" * 40)
@@ -495,6 +513,11 @@ class Benchmarks(unittest.TestCase):
                  tool=self.root / "portable/tools/analyze_benchmarks.py")
         self.assertEqual(self.report, self.md.read_text())
         self.assertEqual(self.data, json.loads(self.export.read_text()))
+
+    def test_archive_names_no_machine_unasked(self):
+        run = self.seal(self.fixture("elsewhere", [[2]], [[3]]), host="second")
+        self.assertIn("an archive is public", self.archive(run, expected=2))
+        self.archive(run, "--allow-host-name")
 
     def test_archive_refuses_partial_overwrite_and_symlinks(self):
         ab = self.seal(self.fixture("ab1-good", [[1]], [[2]]))
@@ -1155,6 +1178,13 @@ class RunnerInputs(unittest.TestCase):
         # Two sides that differ in the switch alone share the mission a plain run packs.
         run, own = self.ab("--head-setting", "bcombat_dev_body=true")
         self.assertEqual(own["sides"]["base"]["worker_pbos"], meta["worker_pbos"])
+        # On another host: the same mission, and the report says where.
+        node = argparse.Namespace(host="second", capacity=self.runner.host_capacity())
+        with patch.object(self.runner.remote_node, "wanted", return_value=node):
+            run, own = self.ab("--on", "second")
+        self.assertEqual((own["host"], own["mission_sha256"], "host" in meta), ("second", meta["mission_sha256"], False))
+        self.assertIn("Host · every server ran on second", (run / "report.md").read_text())
+        self.assertIsNone(json.loads((plain / "schedule.json").read_text())["launches"][0]["host"])
         # Both forced: one mission for both sides, as ever.
         run, own = self.ab("--force-setting", "bcombat_dev_body=true")
         self.assertNotIn("sides", own)

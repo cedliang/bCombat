@@ -294,6 +294,13 @@ class TeamfightToolsTest(unittest.TestCase):
         log.write_text(meta.format(""), encoding="utf-8")
         self.assertEqual(tfa.parse_worker_log(log)["meta"]["observer"], 1)
 
+    def test_runs_of_two_hosts_are_not_pooled(self):
+        here, there = ({"run_id": name, "manifest": {"metadata": meta}} for name, meta in (("ab1-a", {}), ("ab1-b", {"host": "second"})))
+        with self.assertRaisesRegex(ValueError, "different hosts: ab1-a ran on the machine that gave the command, ab1-b ran on second"):
+            tfa.check_poolable([here, there])
+        with self.assertRaisesRegex(ValueError, "different hosts"):
+            tfa.check_poolable([here], [there])
+
     def test_runs_of_two_observers_are_not_pooled(self):
         old = make_synthetic_ab_run(self.root, "ab1-aa0000000005", repeats=1, same_build=True)
         new = make_synthetic_ab_run(self.root, "ab1-aa0000000006", repeats=1, same_build=True)

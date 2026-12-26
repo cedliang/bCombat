@@ -36,6 +36,9 @@ def validate(runs: list[Run], args: argparse.Namespace) -> str:
             raise ValueError(f"{run.name} is incomplete or inconsistent: {run.problems[run.fixture_problems]}")
         if run.fixture_problems and not args.failed_reason:
             raise ValueError(f"{run.name} failed, use --failed-reason only to preserve exceptional failed evidence")
+        if run.manifest and "host" in run.manifest["metadata"] and not args.allow_host_name:
+            raise ValueError(f"{run.name} names the machine it ran on ({run.manifest['metadata']['host']}) and an archive is public, use "
+                             "--allow-host-name if that may be read by anyone")
         if any(not (b.commit or b.mod_sha256) for b in run.builds.values()):
             raise ValueError(f"{run.name} has unknown build descriptions")
     if args.failed_reason and not any(r.fixture_problems for r in runs):
@@ -128,6 +131,7 @@ def main(argv=None) -> int:
     cli.add_argument("--purpose", required=True, type=note, help="why preserve this evidence")
     cli.add_argument("--reference", required=True, type=note, help="decision link, release or revision")
     cli.add_argument("--failed-reason", type=note, help="justify retaining complete, excluded fixture failures")
+    cli.add_argument("--allow-host-name", action="store_true", help="accept runs of `ab --on`, whose files name that machine")
     cli.add_argument("--allow-legacy", action="store_true", help="accept weaker original three-file evidence")
     try:
         target = export(cli.parse_args(argv))

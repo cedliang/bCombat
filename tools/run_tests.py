@@ -48,18 +48,20 @@ from typing import Iterable, Sequence
 
 if __package__:
     from . import benchmark_clock
+    from . import remote_node
     from . import run_conditions as conditions
     from . import warm_pool
     from .benchmark_analysis import manifest as artifacts
     from .benchmark_analysis.tables import comparison_cells, format_summary, summarize_values
-    from .harness_scheduler import Admission, Capacity, exclusive, host_capacity, resources
+    from .harness_scheduler import Admission, Cancelled, Capacity, exclusive, host_capacity, resources
 else:
     import benchmark_clock
+    import remote_node
     import run_conditions as conditions
     import warm_pool
     from benchmark_analysis import manifest as artifacts
     from benchmark_analysis.tables import comparison_cells, format_summary, summarize_values
-    from harness_scheduler import Admission, Capacity, exclusive, host_capacity, resources
+    from harness_scheduler import Admission, Cancelled, Capacity, exclusive, host_capacity, resources
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HARNESS_DIR = REPO_ROOT / "tools" / "test_harness"
@@ -362,6 +364,8 @@ class ShardResult:
     cpu_seconds: float | None = None
     # The kernel's own memory peak for the container, cached files included. Read for runs with a benchmark clock.
     peak_bytes: int | None = None
+    # The machine that ran it (run_conditions.environment), or None for this one.
+    environment: dict | None = None
 
 
 def _utc_now() -> str:
@@ -427,7 +431,13 @@ def wide_open(raw: str | int | None) -> bool:
     return str(raw or "auto").lower() == "auto"
 
 
-def resolve_jobs(raw: str | int, *, bench=False) -> int:
+def run_capacity(args) -> Capacity:
+    """The machine the servers will run on: this one, or the one --on names."""
+    node = remote_node.wanted(args)
+    return node.capacity if node else host_capacity()
+
+
+def resolve_jobs(raw: str | int, *, bench=False, host: Capacity | None = None) -> int:
     """How many missions to share the work out over. `auto` is what the machine could hold at this moment."""
     try:
         value = 0 if str(raw).lower() == "auto" else int(raw)
@@ -437,7 +447,7 @@ def resolve_jobs(raw: str | int, *, bench=False) -> int:
         raise RuntimeError("--jobs must be positive or auto")
     if value:
         return value
-    host = host_capacity()
+    host = host or host_capacity()
     return host.automatic if bench else min(host.automatic, max(1, host.cpus * 3 // 2))
 
 
@@ -1613,6 +1623,12 @@ def describe_observed(observed: dict) -> str:
     return "; ".join(parts) or "no frame measurements"
 
 
+def container_name_of(run_id: str, spec: ShardSpec, label: str | None, multi_shard: bool) -> str:
+    if label:
+        return f"bcombat-test-{run_id}-{label}"
+    return f"bcombat-test-{run_id}-s{spec.index}" if multi_shard else f"bcombat-test-{run_id}"
+
+
 def _run_single_shard(
     spec: ShardSpec,
     *,
@@ -1633,16 +1649,13 @@ def _run_single_shard(
     launch_index: int | None = None,
     limit_fps: int | None = None,
     clock: dict | None = None,
+    lifetime: int | None = None,
 ) -> ShardResult:
-    """Execute one test shard in an isolated Docker container and parse its RPT output."""
-    if label:
-        container_name = f"bcombat-test-{run_id}-{label}"
-        prefix = f"[{label}] "
-    else:
-        container_name = (
-            f"bcombat-test-{run_id}-s{spec.index}" if multi_shard else f"bcombat-test-{run_id}"
-        )
-        prefix = f"[S{spec.index}] " if multi_shard else ""
+    """Execute one test shard in an isolated Docker container and parse its RPT output.
+
+    With `lifetime` the container ends by itself after so many seconds, whatever became of this program."""
+    container_name = container_name_of(run_id, spec, label, multi_shard)
+    prefix = f"[{label}] " if label else f"[S{spec.index}] " if multi_shard else ""
     hc_count = "1" if spec.use_hc else "0"
     # Docker writes the container ID here, which locates its cgroup for CPU and memory stalls.
     cid_dir = Path(tempfile.mkdtemp(prefix="bcombat-cid-"))
@@ -1658,7 +1671,7 @@ def _run_single_shard(
         "--name",
         container_name,
         "--entrypoint",
-        "/bin/bash",
+        "timeout" if lifetime else "/bin/bash",
         "-w",
         "/arma3/server",
         *launch_env(hc_count, limit_fps),
@@ -1671,6 +1684,7 @@ def _run_single_shard(
         "-v",
         f"{pbo_path}:/arma3/server/mpmissions/{mission_mount}:ro",
         image,
+        *(["--kill-after=10", str(lifetime), "/bin/bash"] if lifetime else []),
         "-c",
         launch_script(clock),
     ]
@@ -1936,8 +1950,19 @@ def dispatch(
     world: str = "VR",
     pair_order: Sequence[tuple[int, tuple[int, int]]] | None = None,
     max_live: int | None = None,
+    cancel: threading.Event | None = None,
+    on_result=None,
+    outlive: int | None = None,
 ):
-    """Run (spec, pbo, label, mod_dir) tasks. Return in original order for reporting."""
+    """Run (spec, pbo, label, mod_dir) tasks. Return in original order for reporting.
+
+    Setting `cancel` stops the servers and the waiting, and raises Cancelled. It is also set when dispatch ends.
+    `on_result(index, result)` is called from a worker thread as each server ends, before the host's conditions are added.
+    With `outlive` each container ends by itself that many seconds after its deadline, should this program be killed."""
+    node = remote_node.wanted(args)
+    if node:
+        return remote_node.run(node, sys.modules[__name__], args, run_id, tasks, paired=paired, server_cfg=server_cfg, world=world,
+                               pair_order=pair_order, max_live=max_live, cancel=cancel, on_result=on_result)
     host = host_capacity()
     limit = min(len(tasks), host.live)
     clock = getattr(args, "clock", None)
@@ -1960,7 +1985,7 @@ def dispatch(
     gate = Admission()
     # At twice the speed a real frame over 50 ms loses mission time, so everyone starts less while such a run is up.
     gate.quiet = gate.quiet or accelerated
-    cancel = threading.Event()
+    cancel = cancel or threading.Event()
     launch_lock = threading.Lock()
     launch_counter = [0]
     shared = dict(run_id=run_id, image=args.image, volume=args.volume, verbose=args.verbose, server_cfg=server_cfg,
@@ -1988,7 +2013,10 @@ def dispatch(
                                     margin=120 if paired else 60)
             result = results[index] = _run_single_shard(
                 spec, pbo_path=pbo, label=label, mod_dir=mod_dir, timeout=timeout,
-                on_ready=lambda: gate.ready(ticket), launch_index=launch_idx, **shared)
+                on_ready=lambda: gate.ready(ticket), launch_index=launch_idx, **shared,
+                **({"lifetime": timeout + outlive} if outlive is not None else {}))
+            if on_result and not cancel.is_set():
+                on_result(index, result)
             if clock and paired:
                 lines = results[index].captured_lines
                 refusal = next((s for s in lines if "[BC_CLOCK] refused " in s), None)
@@ -2009,8 +2037,11 @@ def dispatch(
                     done, pending = wait(pending, return_when=FIRST_COMPLETED)
                     for future in done:
                         future.result()
-                tickets = gate.acquire([1 + int(tasks[i][0].use_hc) for i in group],
-                                       kind=kind(tasks[group[0]][0]), world=world)
+                try:
+                    tickets = gate.acquire([1 + int(tasks[i][0].use_hc) for i in group],
+                                           kind=kind(tasks[group[0]][0]), world=world, cancel=cancel)
+                except Cancelled:
+                    break  # If one of the missions asked for it, its own error comes first.
                 for i, ticket in zip(group, tickets):
                     with launch_lock:
                         launch_counter[0] += 1
@@ -2018,6 +2049,8 @@ def dispatch(
                     pending.add(pool.submit(execute, i, ticket, launch_idx))
             for future in pending:
                 future.result()
+            if cancel.is_set():
+                raise Cancelled("The run was stopped")
         finally:
             cancel.set()
     # Order of admission, and the host during each test.
@@ -2063,7 +2096,7 @@ def record_history(args, run_id: str, results: Sequence[ShardResult], *, repeats
                   "boot_cpu_s": res.boot_cpu_seconds, "peak_gib": res.peak_gib, "peak_cores": res.peak_cores,
                   "started_utc": res.started_utc, "shard_timed_out": res.report.timed_out,
                   "plan": getattr(args, "plan_id", "lpt"),
-                  **frame_settings(args), **env}
+                  **frame_settings(args), **(res.environment or env)}
         for test in res.tests:
             rec = {k: v for k, v in test.items() if k not in ("start_mono", "end_mono")}
             rec["time"] = round(now_wall - (now_mono - test["start_mono"]), 1)
@@ -2087,6 +2120,12 @@ def print_conditions(records: Sequence[dict]) -> None:
         print(f"  - {tag}S{rec['shard']} {rec['test']} [{rec['verdict']}{errors}]: {conditions.describe(rec)}")
 
 
+def print_host(results: Sequence[ShardResult]) -> None:
+    """Say so when the servers ran on another machine."""
+    for host in sorted({res.environment["host"] for res in results if res.environment}):
+        print(f"Host:          {host}")
+
+
 def _print_summary(
     report: TestReport,
     elapsed: float,
@@ -2098,6 +2137,7 @@ def _print_summary(
 ) -> None:
     print("\n================ bCombat Test Summary ================")
     print(f"Elapsed:       {elapsed:.1f}s")
+    print_host(shard_results or ())
     if frame is not None:
         print(f"Frame:         {describe_frame(frame)}")
         for name, with_client in (("no client", False), ("with client", True)):
@@ -2232,6 +2272,7 @@ def _run_repeats(
 
         print("\n================ bCombat Flakiness Summary ================")
         print(f"Elapsed:       {elapsed:.1f}s ({len(plan)} containers)")
+        print_host([res for _, res in results])
         print(f"Frame:         {describe_frame(frame)}; "
               f"{describe_observed(frame_observed([t for _, res in results for t in res.tests]))}")
         for rep, rep_report in reports.items():
@@ -2271,7 +2312,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     """Build mod, pack per-shard VR mission PBOs, run Docker Arma 3 servers, and evaluate logs."""
     try:
         repeat = max(1, int(getattr(args, "repeat", 1) or 1))
-        jobs = resolve_jobs(args.jobs or (1 if repeat > 1 or args.pool else "auto"))
+        host = run_capacity(args)
+        jobs = resolve_jobs(args.jobs or (1 if repeat > 1 or args.pool else "auto"), host=host)
         all_tests = parse_registered_tests(INIT_SERVER_PATH)
         selected_tests = filter_tests(all_tests, args.filter)
         weights = load_test_weights()
@@ -2287,7 +2329,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                   + (f"at most {args.max_live} at a time" if args.max_live else "as many at a time as there is room for"))
         else:
             shards = partition_tests(selected_tests, jobs, enable_hc=args.hc, weights=weights,
-                                     boot_width=resources()[0], boot_seconds=weights.get("server_boot", 0))
+                                     boot_width=host.cpus, boot_seconds=weights.get("server_boot", 0))
         frame = frame_settings(args)
 
         if args.pool:
@@ -2394,7 +2436,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         if report.is_success(require_hc=require_hc):
             measured_timings: dict[str, float] = {}
             for res in ordered_results:
-                measured_timings.update(res.timings)
+                if res.environment is None:  # Another machine's durations say nothing about this one's.
+                    measured_timings.update(res.timings)
             save_test_weights(measured_timings)
             return 0
         return 2 if report.timed_out else 1
@@ -2687,12 +2730,14 @@ def cmd_ab(args: argparse.Namespace) -> int:
         scenarios = filter_scenarios(load_bench_scenarios(selected, MISSION_SRC_DIR), args.scenario)
         selected = list(dict.fromkeys(s.bench for s in scenarios))
         repeat = max(1, int(args.repeat))
+        node = remote_node.wanted(args)
+        host = run_capacity(args)
         # Fresh missions are planned one by one, so without a number the queue alone sets how many run at once.
-        jobs = host_capacity().live if fresh_missions and wide_open(args.jobs) else resolve_jobs(args.jobs, bench=True)
+        jobs = host.live if fresh_missions and wide_open(args.jobs) else resolve_jobs(args.jobs, bench=True, host=host)
         if args.clock:
-            jobs = min(jobs, clock_width(args.clock, host_capacity()))
+            jobs = min(jobs, clock_width(args.clock, host))
         plan = plan_bench_repeats(
-            scenarios, repeat, jobs, max(1, min(jobs, resources()[0]) // 2),
+            scenarios, repeat, jobs, max(1, min(jobs, host.cpus) // 2),
             load_test_weights().get("server_boot", 0), fresh_missions=fresh_missions,
         )
         resolved_seed, pair_order = build_ab_dispatch_order(
@@ -2782,6 +2827,8 @@ def cmd_ab(args: argparse.Namespace) -> int:
             "frame": frame,
             "forced_settings": forced,
         }
+        if node:
+            metadata["host"] = node.host
         if setups:
             metadata["sides"] = {side: {**own, "worker_pbos": worker_pbos[side]} for side, own in setups.items()}
         if args.clock:
@@ -2815,6 +2862,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
                 "reps": {s.key: rep for s, rep in copies.items()},
                 "fresh_mission": len(shard) == 1,
                 "container_name": res.container_name,
+                "host": res.environment and res.environment["host"],  # None is the machine that ran the command
                 "started_utc": res.started_utc,
                 "finished_utc": res.finished_utc,
                 "boot_seconds": round(res.boot_seconds, 3) if res.boot_seconds is not None else None,
@@ -3558,7 +3606,7 @@ def _run_parser_unit_tests() -> None:
 
 def cmd_self_test(_args: argparse.Namespace) -> int:
     """Offline self-test: PBO pack + manifest injection round-trip + sharding & RPT parser unit tests."""
-    print("[self-test] 1/5 Checking CBA preset parsing...")
+    print("[self-test] 1/6 Checking CBA preset parsing...")
     workshop_ids = parse_preset_workshop_ids(CBA_PRESET_PATH)
     if workshop_ids != ["450814997"]:
         print(
@@ -3568,7 +3616,7 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
         return 1
     print("[self-test]     OK: cba_preset.html -> ['450814997']")
 
-    print("[self-test] 2/5 Packing mission PBO & verifying via HEMTT inspect + unpack...")
+    print("[self-test] 2/6 Packing mission PBO & verifying via HEMTT inspect + unpack...")
     hemtt_env = _hemtt_env()
     with tempfile.TemporaryDirectory(prefix="bcombat_pbo_selftest_") as tmp:
         tmp_path = Path(tmp)
@@ -3668,7 +3716,7 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
             f"inspected, and unpacked with byte-for-byte equality."
         )
 
-    print("[self-test] 3/5 Running sharding, filtering & RPT parser unit tests...")
+    print("[self-test] 3/6 Running sharding, filtering & RPT parser unit tests...")
     try:
         _run_parser_unit_tests()
     except AssertionError as exc:
@@ -3679,19 +3727,32 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
         return 1
     print("[self-test]     OK: All sharding, filtering, merge, and RPT parser cases passed.")
 
-    print("[self-test] 4/5 Checking that no release ships a dev feature and that the action records are off...", flush=True)
+    print("[self-test] 4/6 Checking that no release ships a dev feature and that the action records are off...", flush=True)
     for script in ("release_guard.py", "test_release_guard.py"):
         if subprocess.run([sys.executable, str(REPO_ROOT / "tools" / script)], check=False).returncode:
             print(f"[self-test] FAIL: tools/{script}", file=sys.stderr)
             return 1
 
-    print("[self-test] 5/5 Running the run queue's tests on simulated machines...", flush=True)
+    print("[self-test] 5/6 Running the run queue's tests on simulated machines...", flush=True)
     if subprocess.run([sys.executable, str(REPO_ROOT / "tools/test_harness_scheduler.py")], check=False).returncode:
         print("[self-test] FAIL: tools/test_harness_scheduler.py", file=sys.stderr)
         return 1
 
+    print("[self-test] 6/6 Running servers on another host, through a local shell...", flush=True)
+    if subprocess.run([sys.executable, str(REPO_ROOT / "tools/test_remote_node.py")], check=False).returncode:
+        print("[self-test] FAIL: tools/test_remote_node.py", file=sys.stderr)
+        return 1
+
     print("[self-test] PASS")
     return 0
+
+
+def add_host_argument(sub: argparse.ArgumentParser) -> None:
+    sub.add_argument(
+        "--on", metavar="HOST",
+        help="Run the servers on another machine, any SSH destination, in that machine's own queue. It needs Docker, Python 3 and "
+             "the same game in its volume. Logs, history and reports land here. Also $BCOMBAT_ARMA_ON.",
+    )
 
 
 def add_frame_arguments(sub: argparse.ArgumentParser) -> None:
@@ -3841,6 +3902,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Share the full suite out over -j missions by the tests' weights, as before the written plan became "
              "the default. A -k selection is always shared out this way unless --fixed-shards is given.",
     )
+    add_host_argument(p_run)
     add_frame_arguments(p_run)
     p_run.add_argument(
         "--ground-cell", type=int, default=conditions.GROUND_CELL, metavar="M",
@@ -3958,6 +4020,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=default_volume,
         help=f"Named Docker volume mounted at /arma3/server (default: {default_volume} or $BCOMBAT_ARMA3_VOLUME).",
     )
+    add_host_argument(p_ab)
     add_frame_arguments(p_ab)
     p_ab.add_argument("--time-scale", type=int, choices=(1, 2), default=1,
                       help="Mission speed (default 1). 2 is experimental screening only, never merge or release evidence.")

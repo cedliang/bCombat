@@ -6,6 +6,8 @@
     python3 tools/arma_queue.py limits [--servers N] ...    set a limit by hand for every session, or --clear it
     python3 tools/arma_queue.py run ... -- COMMAND
 
+`status`, `usage` and `limits` take `--on HOST`, any SSH destination, for the queue of another machine.
+
 `run_tests.py` and every probe that starts its servers through `run_tests.dispatch` queue themselves. They need no wrapper
 and no estimate. Use `run` for the rest:
 
@@ -17,6 +19,7 @@ and no estimate. Use `run` for the rest:
                                   room for the next ordinary run, and lets others pass at every server.
     run -- COMMAND                From a checkout older than this queue: wait for a turn, then let its harness start servers
                                   by its own rule. Start it with a current checkout's arma_queue.py, from the old one.
+    run --on HOST -- COMMAND      The servers COMMAND starts through the harness run on another machine, in its queue.
 
 The rules are in harness_scheduler.py, the reasons in docs/plans/run_queue.md. Linux only, standard library only.
 """
@@ -65,9 +68,19 @@ def cmd_run(args) -> int:
     command, age = args.command, harness_age(Path.cwd())
     if not command:
         raise RuntimeError("Say what to run: arma_queue.py run [options] -- COMMAND")
+    if args.on:
+        from remote_node import check_host
+        check_host(args.on)
+        try:
+            knows = "BCOMBAT_ARMA_ON" in (Path(sched.checkout_of(Path.cwd())) / "tools/remote_node.py").read_text(errors="replace")
+        except OSError:
+            knows = False
+        if not knows:
+            raise RuntimeError("The harness of this checkout does not know --on and would start its servers on this machine. Merge a "
+                               "current master into it")
     env = dict(os.environ)
     for key, value in (("SESSION", args.session), ("LABEL", args.label), ("QUIET", "1" if args.quiet else None),
-                       ("BACKGROUND", "1" if args.background else None)):
+                       ("BACKGROUND", "1" if args.background else None), ("ON", args.on)):
         if value:
             env[f"BCOMBAT_ARMA_{key}"] = value
     turn = not args.servers and not args.alone
@@ -394,6 +407,16 @@ def cmd_limits(args) -> int:
     return 0
 
 
+def elsewhere(args) -> int:
+    """The same command on another machine's queue."""
+    from remote_node import queue_command
+    words = [args.action]
+    for key, value in vars(args).items():
+        if key not in ("action", "func", "on") and value is not None and value is not False:
+            words += [f"--{key.replace('_', '-')}"] + ([] if value is True else [str(value)])
+    return queue_command(args.on, words)
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] in OLD_WORDS:
@@ -426,6 +449,9 @@ def main(argv=None) -> int:
     limits.add_argument("--reserve-gib", type=float, metavar="G", help="memory kept back")
     limits.add_argument("--clear", action="store_true", help="back to what the machine's measurements say")
     limits.set_defaults(func=cmd_limits)
+    for sub, what in ((run, "run the command's servers on another machine"), (status, "ask another machine's queue"),
+                      (usage, "ask another machine's queue"), (limits, "show or set another machine's limits")):
+        sub.add_argument("--on", metavar="HOST", help=f"{what}: any SSH destination")
     args = parser.parse_args(argv)
     if args.action == "run":
         args.command = args.command[1:] if args.command[:1] == ["--"] else args.command
@@ -433,8 +459,10 @@ def main(argv=None) -> int:
             parser.error("--servers takes a number from 1, and not together with --alone")
         if args.background and (args.alone or args.quiet):
             parser.error("--background gives way to others, --alone and --quiet hold them back")
+        if args.on is not None and (args.servers or args.alone):
+            parser.error("--servers and --alone hold places on this machine, --on starts the servers on another")
     try:
-        return args.func(args)
+        return elsewhere(args) if args.on is not None and args.action != "run" else args.func(args)
     except KeyboardInterrupt:
         return 130
     except (RuntimeError, OSError) as exc:

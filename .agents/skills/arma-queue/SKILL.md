@@ -21,6 +21,8 @@ Run the commands below from the root of your checkout.
 | Work that can wait: a shelf rerun, a large control, anything nobody is waiting for tonight | `python3 tools/arma_queue.py run --background -- COMMAND` |
 | A run whose timing matters | `python3 tools/arma_queue.py run --quiet -- COMMAND` |
 | A measurement of the machine itself | `python3 tools/arma_queue.py run --alone -- COMMAND` |
+| Tests, benchmarks or `ab` on another machine | The command with `--on HOST`: [another host](#another-host) |
+| A probe, a panel or a script around several runs, on another machine | `python3 tools/arma_queue.py run --on HOST -- COMMAND` |
 | A command in a checkout from before the queue (no `tools/arma_queue.py`) | From inside that checkout: `python3 <a current checkout>/tools/arma_queue.py run -- COMMAND` |
 
 Add `--label "what this is"` so that others can tell your run from the status. For a command that queues itself, `BCOMBAT_ARMA_LABEL` does the same.
@@ -57,6 +59,23 @@ python3 tools/arma_queue.py status          # --json for scripts, --watch to fol
 
 `No memory for an Arma server, and no other is up that could end` means what it says: something outside the queue has the memory.
 
+## Another host
+
+```bash
+python3 tools/run_tests.py run --hc --on HOST        # ab takes --on as well
+python3 tools/arma_queue.py status --on HOST         # usage and limits take --on as well
+```
+
+`HOST` is anything `ssh` takes: an alias, a name, `user@name`. User, port and key belong in your SSH configuration. The servers run there, in that machine's own queue with its own learned costs and limits. Building, logs, history and reports stay in your checkout. It is for work this machine has no room for. Look at both with `status` first.
+
+- **The other machine needs** Linux, Docker, Python 3, a volume seeded with the same game and CBA, the same image, and a key that logs in without a question. It needs no checkout. The installations are compared first and a difference is refused by name. Do not install or update anything there to get past that. Tell the maintainer.
+- **One command, one host.** `--on` never falls back to this machine, and both sides of an `ab` pair run on the one host. Runs of two hosts are not each other's control: the analysis tools refuse to pool them, so run the same-build control on the host of the comparison.
+- **A smaller machine may not hold a fight's frame rate.** Twelve 24 against 24 fights at once on 12 CPUs ran at 52 fps instead of 60, and took CPU time from what else the machine does. Give `ab` a smaller `-j` there and read the report's *Frame* line before the result. The suite held its rates.
+- **What a result says.** The summary, the history, `schedule.json`, the manifest and the report name `HOST` as you typed it. The repository is public: write "the second host" in anything you commit. `archive_benchmarks.py` refuses such a run unless told otherwise. Durations measured there do not enter this checkout's timings.
+- **Not with `--on`:** `--pool`, `--time-scale 2`, `--server-fps`, and commands inside `run --servers N` or `--alone`. `--quiet` and `--background` act on the other machine's queue.
+- **If the connection is lost** or you press Ctrl-C, the servers there are stopped and their places freed, within 30 seconds of silence at the latest. The command ends with an error and exit code 2 (130 for Ctrl-C), which is no test failure, and names the folder with the logs of the servers that had finished.
+- **Leave alone what is not yours there.** The machine may do other work, and `status` counts Arma servers it did not start. `python3 tools/arma_queue.py limits --on HOST --cpu-share 0.8` sets how full the queue may fill it, for every session and only when the maintainer asks.
+
 ## How much of the machine was used
 
 ```bash
@@ -74,5 +93,6 @@ CPU share, servers up on average, waits and their reasons, servers that missed t
 - Start servers through `run_tests.dispatch(...)`. It asks for each one's place, gives it back and records what it took. Pass `max_live` only if the experiment needs a ceiling.
 - Do not add a wait, a lock or a class of your own around it. If the work can wait, start it with `run --background`.
 - Never keep a server or a place while it waits for more to be granted: two such programs can wait for each other for ever. Ask for the whole number at once with `run --servers N`.
+- A runner that calls `dispatch` runs on another machine under `run --on HOST` as it is, its own launch script included. One that replaces `subprocess` or the worker function inside the harness is refused, because its changes would stay behind. A runner with a harness older than `--on` is refused too.
 - Several checkouts that work on one task can share one turn: give them the same `BCOMBAT_ARMA_SESSION`.
 - `BCOMBAT_ARMA_DIR=<a scratch folder>` gives you a queue of your own for trying out changes to the queue. It does not see the real one, so start no servers through it.

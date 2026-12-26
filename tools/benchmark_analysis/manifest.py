@@ -143,9 +143,15 @@ def side_setup(meta: dict, side: str) -> str:
     return "+".join(parts + ([f"records={own['records']}"] if own.get("records") else []))
 
 
+def run_host(meta: dict) -> str:
+    """Where the servers ran: the SSH destination of `ab --on`, or the machine that gave the command. Runs of two hosts never
+    pool and never serve as each other's control."""
+    return meta.get("host", "the machine that gave the command")
+
+
 def side_lines(meta: dict) -> list[str]:
-    """What each side ran, and the scenes that did not run it because they write the variable themselves."""
-    lines = []
+    """What each side ran and where, and the scenes that did not run it because they write the variable themselves."""
+    lines = [f"host · every server ran on {meta['host']}"] if "host" in meta else []
     if "sides" in meta:
         lines.append("each side's own setup · " + " · ".join(
             f"{side}: {side_setup(meta, side).replace('+', ', ') or 'nothing of its own'}" for side in SIDES))
@@ -212,7 +218,8 @@ def marker(data: dict) -> str:
 
 
 def manifest_version(meta: dict) -> int:
-    return 2 if "sides" in meta else 1
+    """2 has what a reader from before it would overlook and pool."""
+    return 2 if "sides" in meta or "host" in meta else 1
 
 
 def publish(path: Path, report: str, metadata: dict) -> str:
@@ -261,6 +268,8 @@ def validate_metadata(meta: dict) -> None:
             require(re.fullmatch(SHA256, build[key]), f"{side} {key}")
     for key in ("mission_sha256", "server_cfg_sha256"):
         require(re.fullmatch(SHA256, meta[key]), key)
+    if "host" in meta:
+        require(isinstance(meta["host"], str) and re.fullmatch(r"[^\s-]\S*", meta["host"]), "host")
     if "frame" in meta:
         frame = meta["frame"]
         require(isinstance(frame, dict) and set(frame) == set(FRAME_DEFAULTS), "frame settings")

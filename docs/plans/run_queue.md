@@ -4,6 +4,8 @@ Tooling · 24 December 2026 · Base `992cbd17` · Work `claude/run_queue` · Sta
 
 Second step: [background runs and room by kind](#second-step-background-runs-and-room-by-kind) · 25 December 2026 · Base `76455a41` · Work `claude/queue_classes` · Status: **built, awaits review**. Where the two differ, the second step is what the code does.
 
+Third step: [servers on another host](remote_host.md) · 26 December 2026. Each machine keeps the queue described here.
+
 ## Decision and scope
 
 Two layers stand between a command and an Arma server on dev2. An untracked shell script gives runs a lane by a class someone chose (`small`, `big`, `heavy`, `solo`). The harness's own scheduler then admits servers one by one. The script was meant for one night and has become infrastructure. Its widths were set by hand for one machine, twice.
