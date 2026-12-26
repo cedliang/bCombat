@@ -1035,6 +1035,8 @@ bcombat_fnc_suppression_end = {
 	if (local _unit && { alive _unit } && { !isPlayer _unit }) then {
 		[_unit, 0] call bcombat_fnc_suppression_apply_skills;
 		if (!([_unit] call bcombat_fnc_cover_moving) && { !([_unit] call bcombat_fnc_hop_active) } && { (_unit getVariable ["bcombat_peek_stance", ""]) == "" }) then {
+			if (bcombat_dev_cover && { bcombat_halt_combat } && { ([_unit] call bcombat_fnc_cover_halt_epoch) >= 0 }
+				&& { [_unit] call bcombat_fnc_cover_review_stance }) exitWith {};
 			[_unit] call bcombat_fnc_suppression_restore_stance;
 		};
 	};
@@ -1635,12 +1637,40 @@ bcombat_fnc_peek_clear = {
 	[{ format ["peek clear unit=%1 was=%2", _unit, _wasPeek] }, 7] call bcombat_fnc_debug;
 };
 
+// Only the local screen matters. Another wall down the lane can hide the
+// enemy without stopping the soldier from looking over his own cover.
+bcombat_fnc_halt_stance = {
+	params ["_unit", "_point"];
+	if (currentCommand _unit != "STOP" || { !([_unit] call bcombat_fnc_cover_owns_stop) }
+		|| { !([_unit] call bcombat_fnc_cover_at_hold) || { !([_unit] call bcombat_fnc_can_reposition) } }
+		|| { !bcombat_allow_cover || { behaviour _unit != "COMBAT" } }
+		|| { !(_unit checkAIFeature "SUPPRESSION") || { !(_unit checkAIFeature "COVER") } }
+		|| { !([_unit] call bcombat_fnc_is_in_detail_range) }
+		|| { vectorMagnitude velocity _unit >= 0.5 }) exitWith { "" };
+	private _hold = [_unit] call bcombat_fnc_cover_hold;
+	if (time >= (_hold select 4) || { (_hold select 8) >= 0 }) exitWith { "" };
+	private _enemy = _hold select 6;
+	private _clear = {
+		[_unit, _point, (bcombat_stance_heights get _this) select 1, _enemy, 3] call bcombat_fnc_muzzle_probe_clear
+	};
+	if ("Down" call _clear) exitWith {
+		// A slit below the screen can already give the prone man a view.
+		["Down", ""] select ([_unit, _point, 0.60, _enemy, 3] call bcombat_fnc_muzzle_probe_clear)
+	};
+	if !("Middle" call _clear) exitWith { "" };
+	if (time - (_unit getVariable ["bcombat_suppression_time", -1e6]) < bcombat_halt_quiet_seconds
+		|| { (_unit getVariable ["bcombat_suppression_level", 0]) > 0 || { getSuppression _unit > 0 } }
+		|| { !([_unit] call bcombat_fnc_halt_combat_allowed) }) exitWith { "Down" };
+	"Middle"
+};
+
 bcombat_fnc_stance_set = {
 	params [
 		["_unit", objNull, [objNull]],
 		["_timeout_min", 0, [0]],
 		["_timeout_mid", 0, [0]],
-		["_timeout_max", 0, [0]]
+		["_timeout_max", 0, [0]],
+		["_haltReview", false]
 	];
 
 	if (
@@ -1655,6 +1685,8 @@ bcombat_fnc_stance_set = {
 	private _st = "";
 	private _time = time;
 	private _peek = _unit getVariable ["bcombat_peek_stance", ""];
+	private _point = if (bcombat_dev_cover && { bcombat_halt_combat }) then { [_unit, "haltPoint", []] call bcombat_fnc_cover_field } else { [] };
+	if (_point isNotEqualTo [] && { !(toUpperANSI unitPos _unit in ["AUTO", toUpperANSI (_unit getVariable ["bcombat_stance", ""])]) }) exitWith { "" };
 	(_unit getVariable ["bcombat_evasive_cover", []]) params [
 		["_choice", ""], "_coverShooter", ["_coverASL", []], ["_coverUntil", 0], ["_duck", ""], ["_protectedDest", []], ["_duckUntil", 0]
 	];
@@ -1705,6 +1737,9 @@ bcombat_fnc_stance_set = {
 		): {
 			_st = _duck;
 		};
+
+		case (_point isNotEqualTo [] && { _st = [_unit, _point] call bcombat_fnc_halt_stance; _st != "" }): {};
+		case (_haltReview): {};
 
 		case (_time > _timeout_mid && { _speed >= 2.75 }): { // sprint
 			_st = "Up";
@@ -1773,7 +1808,7 @@ bcombat_fnc_stance_set = {
 
 	// Skip a redundant command. A different explicit posture still needs correcting while the body
 	// has not left the wanted stance yet, for example prone units already rising to a crouch.
-	if (_st == _stance && { toUpper (unitPos _unit) in [toUpper _st, "AUTO"] }) then {
+	if (!_haltReview && { _st == _stance && { toUpper (unitPos _unit) in [toUpper _st, "AUTO"] } }) then {
 		_st = "";
 	};
 

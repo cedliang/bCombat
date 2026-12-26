@@ -17,6 +17,7 @@ REF = "40f687544421f96606e44537bdee08ce78df87eb"
 ORIGINS = {"Sofia": (25690, 21270), "Neochori": (12465, 14335), "Kavala": (3400, 13150)}
 # Each orientation swaps the sides. One control per orientation, three observed.
 BODY_ARMS = ("none", "body", "all")
+COMBAT_ARMS = ("clock", "combat")
 HALT_ARMS = ("off", "date", "own", "both")
 PANEL = ("w", "e-", "e", "w", "w-", "e", "w", "e")
 SCENE = harness.MISSION_SRC_DIR / "bench/bench_teamfight_altis.sqf"
@@ -97,7 +98,7 @@ def observer(activity=False, arm=None):
     # line check. The normal weapon query warms two caches. Use private copies.
     source = "TC_optic = createHashMap; TC_range = createHashMap;\n"
     for lib, name in [("weapons", "weapon_max_range"), ("corner", "corner_threats"), ("corner", "corner_asks")]:
-        if arm in BODY_ARMS:
+        if arm in BODY_ARMS + COMBAT_ARMS:
             module = (HERE.parents[3] / "addons/main/lib" / (lib + ".sqf")).read_text()
         else:
             module = subprocess.check_output(["git", "show", f"{REF}:addons/main/lib/{lib}.sqf"], text=True)
@@ -108,7 +109,9 @@ def observer(activity=False, arm=None):
                      ("bcombat_fnc_corner_asks", "TC_asks")]:
         source = source.replace(old, new)
     extra = (HERE / "activity.sqf").read_bytes() if activity else b""
-    if arm:
+    if arm in COMBAT_ARMS:
+        extra = (HERE / "combat.sqf").read_bytes()
+    elif arm:
         if arm in BODY_ARMS:
             extra += (HERE / "funnel.sqf").read_bytes() + panel_searches()
         else:
@@ -135,6 +138,9 @@ def fight(town, slot, arm=None):
             flags = {"bcombat_dev_body": arm != "none", "bcombat_dev_cover": arm == "all",
                      "bcombat_halt_squad_date": True, "bcombat_halt_own": True}
             start += "TC_bodyPanel = true;\n" + "".join(f"{k} = {str(v).lower()};\n" for k, v in flags.items())
+        if arm in COMBAT_ARMS:
+            start += "bcombat_dev_body = true; bcombat_dev_cover = true;\n"
+            start += f"bcombat_halt_combat = {str(arm == 'combat').lower()};\n"
         if arm in HALT_ARMS:
             flags = {"bcombat_dev_cover": arm != "off", "bcombat_halt_squad_date": arm != "own",
                      "bcombat_halt_own": arm != "date"}
@@ -187,6 +193,7 @@ def main():
     parser.add_argument("--arm", choices=list("BCD"), help="also enables activity and search observations")
     parser.add_argument("--halt-panel", action="store_true", help="four Dev Cover arms from one working build")
     parser.add_argument("--body-panel", action="store_true", help="three Body and Cover arms from one working build")
+    parser.add_argument("--combat-panel", action="store_true", help="compare Halt clocks with both dev switches on")
     parser.add_argument("--activity", action="store_true", help="add the open-ground and movement observations")
     parser.add_argument("--town", choices=list(ORIGINS), action="append")
     parser.add_argument("--slots", nargs="+", type=int, choices=range(1, 9))
@@ -194,8 +201,10 @@ def main():
     args = parser.parse_args()
     if args.mode == "fight" and not args.slots:
         parser.error("name the fight slots to run")
-    panel = BODY_ARMS if args.body_panel else HALT_ARMS if args.halt_panel else ()
-    if panel and (args.arm or args.mode != "fight" or (args.halt_panel and args.body_panel)):
+    panels = [arms for flag, arms in ((args.body_panel, BODY_ARMS), (args.halt_panel, HALT_ARMS),
+                                      (args.combat_panel, COMBAT_ARMS)) if flag]
+    panel = panels[0] if panels else ()
+    if panel and (args.arm or args.mode != "fight" or len(panels) > 1):
         parser.error("select one panel for fights without --arm")
     args.activity = args.activity or bool(args.arm or panel)
     if args.activity and (args.mode != "fight" or any(PANEL[i - 1].endswith("-") for i in args.slots)):

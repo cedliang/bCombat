@@ -224,7 +224,8 @@ bcombat_fnc_task_set = {
 
 	// Only a Stay brings the decision's order snapshot. It must still stand after preemption.
 	private _here = _task == "bcombat_fnc_task_move_to_cover" && { _stayOrder isNotEqualTo [] };
-	if (_here && { !([_unit, _stayOrder] call bcombat_fnc_cover_stay_free) }) exitWith { false };
+	private _haltHere = _here && { (_args param [2, ""]) == "halt" };
+	if (_here && { !([_unit, _stayOrder, _haltHere] call bcombat_fnc_cover_stay_free) }) exitWith { false };
 	if (_task == "bcombat_fnc_task_move_to_cover" && {
 		private _pos = (_args param [0, []]) param [0, []];
 		_pos isEqualTo [] || { !local group _unit } || { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
@@ -385,9 +386,9 @@ bcombat_fnc_task_set = {
 	if (_here) exitWith {
 		_args params ["_cover", "_threat", "_trigger", "", "_order", "", "", "_pending"];
 		private _pos = _cover select 0;
-		if !([_unit, _order] call bcombat_fnc_cover_stay_free && { [_unit, _pos] call bcombat_fnc_can_move_to_cover }
+		if !([_unit, _order, _haltHere] call bcombat_fnc_cover_stay_free && { [_unit, _pos] call bcombat_fnc_can_move_to_cover }
 			&& { [_unit, _priority, "move"] call bcombat_fnc_owner_may_act }) exitWith { false };
-		[_unit, _pos, _trigger] call bcombat_fnc_cover_begin;
+		[_unit, _pos, _trigger, _args select 3] call bcombat_fnc_cover_begin;
 		([_unit, _args, group _unit call bcombat_fnc_group_get_waypoint] call bcombat_fnc_cover_take_order) params ["_anchor", "_priorMove"];
 		[_unit] call bcombat_fnc_cover_end_move;
 		if (isNull _anchor && { _priorMove isEqualTo [] }) exitWith {
@@ -395,10 +396,11 @@ bcombat_fnc_task_set = {
 			[_unit, "move"] call bcombat_fnc_owner_release;
 			false
 		};
-		_unit setVariable ["bcombat_move_to_cover_checktime", _pending select 0];
+		if (!_haltHere) then { _unit setVariable ["bcombat_move_to_cover_checktime", _pending select 0]; };
 		_unit setVariable ["bcombat_cover_retry", nil];
 		[_unit, _pos, "STOP"] call bcombat_fnc_owner_move_order;
-		[_unit, _anchor, _threat, "doStop"] call bcombat_fnc_cover_start_hold
+		private _point = if (_haltHere) then { (_cover select 3) get "threatASL" } else { [] };
+		[_unit, _anchor, _threat, "doStop", _point] call bcombat_fnc_cover_start_hold
 	};
 
 	if (_task == "bcombat_fnc_task_throw" && { (_args param [1,"frag"]) == "smoke" }) then {
@@ -1262,14 +1264,14 @@ bcombat_fnc_cover_quiet_window = {
 };
 
 bcombat_fnc_cover_start_hold = {
-	params ["_unit", "_anchor", "_threat", "_stopOutcome"];
+	params ["_unit", "_anchor", "_threat", "_stopOutcome", ["_point", []]];
 	// The hold ends on the threat, not a timer (bcombat_fnc_cover_exit_reason). The quiet window is
 	// also the minimum hold.
 	private _quiet = [_unit] call bcombat_fnc_cover_quiet_window;
 	private _maxHold = [bcombat_cover_hold_max_prior, bcombat_cover_hold_max_anchor] select (!isNull _anchor);
 	// The squad is halted anyway, so a halt hold may last longer than a cover hold.
 	if (([_unit] call bcombat_fnc_cover_halt_epoch) >= 0) then { _maxHold = bcombat_halt_hold_max select (_unit == leader _unit); };
-	if !([_unit, time + _quiet, time + _maxHold, _quiet, _threat] call bcombat_fnc_cover_hold_begin) exitWith { false };
+	if !([_unit, time + _quiet, time + _maxHold, _quiet, _threat, _point] call bcombat_fnc_cover_hold_begin) exitWith { false };
 	[_unit, "cover", "holding", _stopOutcome, format ["quiet %1 s", _quiet toFixed 1]] call bcombat_fnc_owner_log;
 	true
 };
@@ -1334,7 +1336,8 @@ bcombat_fnc_cover_exit_reason = {
 		([group _unit] call bcombat_fnc_group_halt_state) params ["_halted", "_epoch"];
 		if (_halted) then {
 			[_unit, "halt", _epoch] call bcombat_fnc_cover_adopt;
-			[_unit, _holdUntil, time + (bcombat_halt_hold_max select 0)] call bcombat_fnc_cover_hold_begin;
+			private _point = (_unit getVariable ["bcombat_cover_meta", []]) param [4, []];
+			[_unit, _holdUntil, time + (bcombat_halt_hold_max select 0), _quiet, _threat, _point] call bcombat_fnc_cover_hold_begin;
 		};
 	};
 
@@ -1377,7 +1380,7 @@ bcombat_fnc_cover_exit_reason = {
 		if (!isNull _known) then { _threat = _known; _fresh = true; };
 	};
 
-	if (_quietNow && { !_fresh }) exitWith { "threat lost" };
+	if (_quietNow && { !_fresh } && { !(_halt && { _leaderGap < 5 } && { [_unit] call bcombat_fnc_halt_combat_allowed }) }) exitWith { "threat lost" };
 	// The order is the leash of a soldier with no formation leader to return to (orders before initiative).
 	if (_quietNow && { isNull _holdAnchor } && { _priorMove isNotEqualTo [] }) exitWith { "order resumed" };
 
@@ -1631,6 +1634,8 @@ bcombat_fnc_task_rejoin = {
 	// The hold stands while every condition below is false. The first one that is true names the release in
 	// the decision log.
 	private _episode = [_unit, "episode", createHashMap] call bcombat_fnc_cover_field;
+	private _renew = time >= _maxHold && { ([_unit] call bcombat_fnc_cover_halt_epoch) >= 0 }
+		&& { [_unit] call bcombat_fnc_halt_combat_allowed };
 	private _releaseWhy = switch (true) do {
 		// An enemy grenade is near: hand back now, never hold the soldier in bCombat's STOP beside it.
 		// First, so that a cover move the grenade cut short logs the grenade, not "move ended".
@@ -1640,16 +1645,21 @@ bcombat_fnc_task_rejoin = {
 		case (!_hasBuriedStop): {
 			format ["STOP replaced by %1", [currentCommand _unit, "no command"] select (currentCommand _unit == "")]
 		};
-		case (time >= _maxHold): { "max hold reached" };
+		case (time >= _maxHold && { !_renew }): { "max hold reached" };
 		case ([_unit] call bcombat_fnc_is_player_led && { !bcombat_allow_player_group_cover }): { "player-led" };
+		case (bcombat_dev_cover && { bcombat_halt_combat && { !bcombat_allow_player_group_halt_cover } }
+			&& { ([_unit] call bcombat_fnc_cover_halt_epoch) >= 0 && { [_unit] call bcombat_fnc_is_player_led } }): { "player-led" };
 		case (!_hasAnchor && { _priorMove isEqualTo [] }): { "nothing to return to" };
 		case (!_withinAnchor): { "anchor too far" };
 		case (!_aiUnit): { "not eligible" };
 		case (!([_unit] call bcombat_fnc_can_reposition)): { "cannot reposition" };
 		case (!_hasBuriedStop && { !([_unit, _destination] call bcombat_fnc_owner_move_intact) }): { "order replaced" };
 		case (_resume): { "resume duty" };
-		case ((_episode getOrDefault ["legs", 0]) > 0 && { !([_unit, _episode] call bcombat_fnc_position_intact) }): { "duty changed" };
+		case ((_episode getOrDefault ["legs", 0]) > 0 && { !([_unit, _episode, false, _renew] call bcombat_fnc_position_intact) }): { "duty changed" };
 		default { [_unit, _handoff, _anchor] call bcombat_fnc_cover_exit_reason };
+	};
+	if (_renew && { _releaseWhy == "" } && { !([_unit, _handoff] call bcombat_fnc_halt_renew) }) then {
+		_releaseWhy = "max hold reached";
 	};
 	private _review = [_unit, "review", []] call bcombat_fnc_cover_field;
 	if (_review isNotEqualTo []) then {
@@ -1671,7 +1681,11 @@ bcombat_fnc_task_rejoin = {
 		};
 	};
 	if (bcombat_action_record > 1 && { _holdUntil >= 0 }) then { [_unit, _handoff, _releaseWhy, _anchor, _episode] call bcombat_fnc_blind_trace; };
-	if (_releaseWhy == "") exitWith {};
+	if (_releaseWhy == "") exitWith {
+		if (bcombat_dev_cover && { bcombat_halt_combat } && { ([_unit] call bcombat_fnc_cover_halt_epoch) >= 0 }) then {
+			[_unit] call bcombat_fnc_cover_review_stance;
+		};
+	};
 	// Only the quiet loss of an old threat can wait for this very
 	// sweep. Never defer orders, ATTACK, deadlines or cohesion exits.
 	if (_defer isEqualType [] && { _releaseWhy == "threat lost" && { currentCommand _unit == "STOP" } }
@@ -3318,7 +3332,7 @@ bcombat_fnc_task_move_to_cover = {
 			if (_perceivedPos isNotEqualTo [0, 0, 0]) then { _unit doWatch _perceivedPos; };
 		};
 		if (_shouldHold) then {
-			[_unit, _anchor, _threat, _stopOutcome] call bcombat_fnc_cover_start_hold;
+			[_unit, _anchor, _threat, _stopOutcome, _threatASL] call bcombat_fnc_cover_start_hold;
 		};
 	};
 	if (_arrived && { !_shouldHold }) then {
