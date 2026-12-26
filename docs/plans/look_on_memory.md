@@ -1,6 +1,6 @@
 # A look on memory
 
-[Participation from cover](../decision_roadmap.md#participation-from-cover) · [Work plan](../workpad/workplan.md) · Design by the coordinator, 26 December 2026 · Base `80326d8c` · Behind `bcombat_dev_body` · **Built on its branch, 27 December 2026, for review**
+[Participation from cover](../decision_roadmap.md#participation-from-cover) · [Work plan](../workpad/workplan.md) · Design by the coordinator, 26 December 2026 · Base `80326d8c` · Behind `bcombat_dev_body` · **On `master` behind Dev: Body since 26 December 2026, not played**
 
 ## Decision and scope
 
@@ -101,7 +101,7 @@ With a corner beside him the same enemy of memory can be the routine's lane cue 
 
 **In short.** All three parts are built and hold in VR. In fights where the enemy came back 50, 80 or 115 s after breaking off, looks on memory **happened seldom**: 13 in 36 fights, in 10 of them, against the intended one in most fights. One of the 13 showed a man; after the return it was one of four, too few to judge the closing rule by. Whether the squad sees the returning enemy sooner is **unresolved**. The clearest effect is another one: more looks on a **report**, 1.89 to 3.22 a fight, most of them round a corner. No harm line was crossed. Two stay unresolved: the hits a look, and the dead in the town fights.
 
-**Next action** — The coordinator's review. Then a playtest. If looks on memory are to be common enough to judge, the thing to change is where a look can be taken from, not its worth: no rise to the place is open three times out of four.
+**Next action** — A playtest ([review and merge](#the-coordinators-review-and-the-merge-26-december-2026)). If looks on memory are to be common enough to judge, the thing to change is where a look can be taken from, not its worth: no rise to the place is open three times out of four.
 
 ### Results in fights
 
@@ -204,3 +204,15 @@ Both things it waited for are on `master`: the repair of the lean and the slow l
 - **The rise itself refuses an old place.** `bcombat_fnc_opening_probe` (`task.sqf`) takes the place through `bcombat_fnc_anchor_from_knowledge`, which refuses any sighting older than 60 s unless the caller waives the age (only Halt does), asks `bcombat_fnc_opening_age`, and refuses when Arma's estimate has drifted from the point by more than 2 m, or `bcombat_blind_look_drift` for a look on a report. A look on memory needs its own dated place here, as the look on a report has (`bcombat_fnc_blind_dated`), and must not follow Arma's running estimate.
 - **The corner routine has one go a hold.** `bcombat_fnc_corner_consider` is called when a hold begins (`bcombat_fnc_cover_hold_begin`) and not when it is renewed. The routine ends for good after four asks without an offer ("no corner", `bcombat_corner_asks`) or three empty turns ("nobody found"). In a hold of minutes that is over in the first twenty seconds or so. Part 3 therefore needs a way back into the routine, on a new cue, in a hold that stands.
 - **What still asks the enemy's object.** `bcombat_fnc_may_look_at` and the fire task test `alive` and enmity of the man. For a look at a remembered place the death must come from the memory (`bcombat_fnc_memory_death`: only a death the squad saw), not from the object.
+
+## The coordinator's review and the merge, 26 December 2026
+
+**Merged behind Dev: Body under the standing word, for play.** Three variables, each on with the switch: `bcombat_look_again`, `bcombat_look_memory`, `bcombat_look_corner`.
+
+- **Read:** the whole change to the mod. Every new path asks for `bcombat_dev_body`. A look on memory carries its own dated place and asks nothing of the enemy's object until the soldier sees somebody himself; from then on it is an ordinary look at a man he sees. It issues no command of its own and ends with the order that ends the hold.
+- **Gate:** `master` merged in, the shard plan unchanged by that, `hemtt check` clean, self-test passed, and the suite once on the merged tip: 147 passed, none failed, no script errors, the locality test passed. The builder's suite on its own tip was 147 of 147 too.
+- **What it shows.** In VR he comes up at a place seen a minute ago by a squad blind since, sees the man there after about two seconds and fires, and does none of it under the eleven conditions that should stop him. In fights more looks are taken on a report, 1.89 to 3.22 a fight, mostly round a corner.
+- **What it does not show.** The thing it was built for: looks on memory were taken in 10 of 36 fights with an early return, 19 in all, and one showed a man. Whether the squad sees a returning enemy sooner is unresolved, −3.9 s in the mean [−15.1, +6.2] with the medians the other way. The builder's reading is that the limit is where a look can be taken from: a rise to the remembered place was open a quarter of the time. I agree, and it points at the same thing as the count at house walls: the soldier's place, not the worth of the look.
+- **Two things to watch in play.** A squad ordered on lets go of its last man 2.6 s later in the mean [+0.8, +4.3], which is within the line of 5 s and was in both late cases a turn on a fresh report that `master` lets him finish too. And the dead in the town fights, +0.8 a fight [−0.7, +2.3], is unresolved against the line of 1.5; no rise on a memory took place in those fights, so if it is anything it is the extra looks round corners.
+- **Not measured apart:** the three parts. If play or a later count speaks against the extra looks on a report, the first variable is the one to turn off.
+- **Not played.**
