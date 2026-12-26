@@ -16,6 +16,7 @@ import run_tests as harness  # noqa: E402
 REF = "40f687544421f96606e44537bdee08ce78df87eb"
 ORIGINS = {"Sofia": (25690, 21270), "Neochori": (12465, 14335), "Kavala": (3400, 13150)}
 # Each orientation swaps the sides. One control per orientation, three observed.
+END_ARMS = ("inspect", "box", "surface")
 ROUTE_ARMS = ("observe", "before", "after")
 WALL_ARMS = ("regular-off", "regular-on", "dev-off", "dev-on")
 PLACE_ARMS = ("base", "halt", "fire", "all")
@@ -184,7 +185,11 @@ def fight(town, slot, arm=None, *, places=False):
             # The older observers replay scoring. Never let a replay charge the live frame.
             start += ("bcombat_cover_corner_worth = false; bcombat_cover_end_spots = false; "
                       "bcombat_cover_corner_fire = false;\n")
-        if arm in ROUTE_ARMS:
+        if arm in END_ARMS:
+            start += "bcombat_dev_body = true; bcombat_dev_cover = true; bcombat_route_bypass = true;\n"
+            # Preserve the original inspection when replayed on the repair build.
+            start += f"bcombat_hop_house_ends = {str(arm == 'surface').lower()};\n"
+        elif arm in ROUTE_ARMS:
             dev = arm != "observe"
             start += f"bcombat_dev_body = {str(dev).lower()}; bcombat_dev_cover = {str(dev).lower()};\n"
             if dev:
@@ -251,13 +256,31 @@ def nearby(directory, towns):
             yield town, 0, ("TC_sample = " + data + ";\n").encode() + (HERE / "nearby.sqf").read_bytes()
 
 
+def crossings(directory, towns):
+    """Recast the sampled chords against terrain objects on an empty map."""
+    probes = {}
+    for arm in END_ARMS[1:]:
+        for path in sorted((directory / arm).glob("*.rpt")):
+            if path.stem.split("-")[0] not in towns:
+                continue
+            for line in path.read_text(errors="replace").splitlines():
+                if '[ENDS] ["hit",' not in line:
+                    continue
+                _, hop, step, _, model, _, _, start, end, *_ = json.loads(line.split("[ENDS] ")[1])
+                probes[f"{arm} {path.stem} {hop} {step} {model}"] = [model, start, end]
+    if probes:
+        data = ",\n".join(json.dumps([k, *v], allow_nan=False) for k, v in probes.items())
+        yield "crossings", 0, ("HE_spots = [\n" + data + "\n];\n").encode() + (HERE / "crossings.sqf").read_bytes()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["survey", "fight", "replay", "nearby"])
+    parser.add_argument("mode", choices=["survey", "fight", "replay", "nearby", "crossings"])
     parser.add_argument("--fights", type=Path)
     parser.add_argument("--arm", choices=list("BCD"), help="also enables activity and search observations")
     parser.add_argument("--halt-panel", action="store_true", help="four Dev Cover arms from one working build")
     parser.add_argument("--body-panel", action="store_true", help="three Body and Cover arms from one working build")
+    parser.add_argument("--ends", choices=("inspect", "compare"), help="observe or compare hop end clearance")
     parser.add_argument("--routes", choices=("observe", "compare"), help="cover approach diagnosis or matched repair")
     parser.add_argument("--walls", choices=("regular", "dev"), help="compare house walls off and on")
     parser.add_argument("--combat-panel", action="store_true", help="compare Halt clocks with both dev switches on")
@@ -271,8 +294,9 @@ def main():
     if args.mode == "fight" and not args.slots:
         parser.error("name the fight slots to run")
     walls = tuple(a for a in WALL_ARMS if a.startswith(str(args.walls) + "-"))
+    ends = END_ARMS[:1] if args.ends == "inspect" else END_ARMS[1:]
     routes = ROUTE_ARMS[:1] if args.routes == "observe" else ROUTE_ARMS[1:]
-    panels = [arms for flag, arms in ((args.routes, routes), (args.walls, walls), (args.places, PLACE_ARMS), (args.body_panel, BODY_ARMS),
+    panels = [arms for flag, arms in ((args.ends, ends), (args.routes, routes), (args.walls, walls), (args.places, PLACE_ARMS), (args.body_panel, BODY_ARMS),
                                       (args.halt_panel, HALT_ARMS), (args.combat_panel, COMBAT_ARMS),
                                       (args.houses, (args.houses,))) if flag]
     panel = panels[0] if panels else ()
@@ -280,9 +304,9 @@ def main():
         parser.error("select one panel for fights without --arm")
     places = bool(args.places or args.houses)
     allowed_slots = {1, 3} if args.houses == "all" else {1, 3, 4, 6}
-    if (places or walls or args.routes) and (args.activity or not set(args.slots) <= allowed_slots):
+    if (places or walls or args.routes or args.ends) and (args.activity or not set(args.slots) <= allowed_slots):
         parser.error(f"this study uses its own observer and slots {sorted(allowed_slots)}")
-    args.activity = args.activity or bool(args.arm or (panel and not (places or walls or args.routes)))
+    args.activity = args.activity or bool(args.arm or (panel and not (places or walls or args.routes or args.ends)))
     if args.activity and (args.mode != "fight" or any(PANEL[i - 1].endswith("-") for i in args.slots)):
         parser.error("--activity requires observed fight slots")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -290,10 +314,11 @@ def main():
     if args.mode == "survey":
         grid = json.dumps([[town, anchors(town)] for town in towns])
         missions = [("survey", 0, ("TC_grid = " + grid + ";\n").encode() + (HERE / "survey.sqf").read_bytes())]
-    elif args.mode in ("replay", "nearby"):
+    elif args.mode in ("replay", "nearby", "crossings"):
         if not args.fights:
             parser.error("supply --fights DIR to replay the recorded events")
-        missions = list((nearby if args.mode == "nearby" else replay)(args.fights, towns))
+        load = {"nearby": nearby, "replay": replay, "crossings": crossings}[args.mode]
+        missions = list(load(args.fights, towns))
         if not missions:
             parser.error("no events to replay")
     else:
@@ -310,19 +335,22 @@ def main():
     run = "town-" + uuid.uuid4().hex[:8]
     with tempfile.TemporaryDirectory(prefix="town-") as tmp:
         root = Path(tmp)
-        ref = harness.WORKTREE_REF if panel else REF
+        ref = harness.WORKTREE_REF if panel or args.mode == "crossings" else REF
         built = harness._prepare_ab_build("town", ref, root, harness.ab_checkout(), no_build=False)
         digest = hashlib.sha256((built.mod_dir / "addons/bcombat_main.pbo").read_bytes()).hexdigest()
         cfg = harness.frame_server_config(harness.SERVER_CFG_PATH, 60, root)
         cfg.write_bytes(cfg.read_bytes().replace(b"bcombat_test.VR", b"bcombat_test.Altis"))
         tasks, metadata = [], []
-        if walls or args.routes:
+        if walls or args.routes or args.ends:
             clock = (HERE / "observe.sqf").read_text()
             observed = clock[clock.index("TC_point = {"):clock.index("// Revisit a failed sweep")].encode()
             observed += (HERE / "walls.sqf").read_bytes()
-            if args.routes:
+            if args.routes or args.ends:
                 from route_probe import instrument
                 observed = instrument(observed, args.routes == "observe")
+                if args.ends:
+                    mode = "inspect" if args.ends == "inspect" else "passages"
+                    observed += (HERE / f"{mode}.sqf").read_bytes()
         elif args.houses:
             observed = house_observer()
         elif args.places:

@@ -34,7 +34,7 @@ def method(legs):
 
 
 def sample(f, data, actions, roster):
-    route_pair = f.arm in ("before", "after")
+    route_pair = f.arm in ("before", "after", "box", "surface")
     dev = route_pair or f.arm.startswith("dev-")
     enabled = route_pair or f.arm.endswith("-on")
     require(data["settings"] == [["settings", dev, dev, enabled, True]] * 2, "wrong switches")
@@ -164,6 +164,45 @@ def sample(f, data, actions, roster):
         f.checks["stalled soldiers", reason] += 1
 
 
+def actions(lines, path, arm):
+    if arm in ("box", "surface"):
+        # The paired mission closes before deleting the soldiers.
+        # A hold review can still print in that frame after END.
+        stop = None
+        bounded = []
+        held, duplicate = {}, {}
+        for line in lines:
+            if '[WALL] ["hold",' in line:
+                held[json.loads(line.split("[WALL] ")[1])[-1]] = None
+            if "[BC_ACT] " in line:
+                row = json.loads(line.split("[BC_ACT] ", 1)[1])
+                # action_flush walks a snapshot. A real arrival during
+                # the loop can be closed again as open at end. Require
+                # the independent hold, identical body and exact surplus.
+                if row[0] == "CLOSE" and row[1] in held:
+                    first = held[row[1]]
+                    if row[3:5] == ["arrived", "holding"]:
+                        held[row[1]] = row
+                    elif (first and row[3:5] == ["open at end", ""] and row[5:] == first[5:]
+                          and 0 <= row[2] - first[2] <= action_records.FLUSH_SPAN and row[1] not in duplicate):
+                        duplicate[row[1]] = row[2]
+                        continue
+                if row[0] == "END":
+                    stop = row[2]
+                    if duplicate:
+                        require(row[4] == row[3] + len(duplicate) and
+                                all(0 <= stop - t <= action_records.FLUSH_SPAN for t in duplicate.values()),
+                                "unexplained close count")
+                        row[4] -= len(duplicate)
+                        line = line.split("[BC_ACT] ")[0] + "[BC_ACT] " + json.dumps(row)
+                elif stop is not None and row[0] in ("HTRY", "HOLD") and 0 <= row[2] - stop <= action_records.FLUSH_SPAN:
+                    continue
+            bounded.append(line)
+        lines = bounded
+    stretch, = action_records.parse_lines(lines, path.name)["stretches"]
+    return stretch
+
+
 def read(path, arm):
     lines = path.read_text(errors="replace").splitlines()
     meta = json.loads(lines[0])
@@ -183,7 +222,7 @@ def read(path, arm):
     bench, = [dict(re.findall(r'(\w+)=([^\s"]+)', s)) for s in lines if "[BCOMBAT_BENCH]" in s]
     require(bench["scenario"] == scenario and len(roster) == 48 and layout[:6] ==
             [scenario, "Altis", scenario[-1], "full", 150, list(ORIGINS[meta["town"]])], "wrong scene")
-    stretch, = action_records.parse_lines(lines, path.name)["stretches"]
+    stretch = actions(lines, path, arm)
     require(stretch.level == 2 and stretch.label == scenario, "action window missing")
     _, alive, dead = arms.bench(lines, records["begin"][0][2])
     f = Fight(arm, dict(alive=alive, dead=dead, gain=float(bench["aFwdM"]), stops=100*float(bench["aSustStp"]),

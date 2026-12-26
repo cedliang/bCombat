@@ -507,3 +507,86 @@ perceived point at intervals of about 0.1 s. Count exposure for all
 sampled starts, including those that fail. The separate arrival clock
 runs from 0.5 m of progress to an arrival. The original wall observer
 supplies hits per ordered trip and distinct men with long stops.
+
+### A hop end inside a rectangle
+
+[Evidence, decision and results](../../../plans/hop_ends.md). The
+observation was made on the original route build with both dev
+switches and the checked detour on. The paired fights keep those
+settings and change only `bcombat_hop_house_ends`. Use an empty
+output directory and set the queue session and label.
+
+```sh
+D=docs/research/probes/town_corners
+O=.hemttout/ends/towns
+python3 "$D/run.py" fight --ends inspect --slots 1 3 4 6 --out "$O"
+python3 "$D/ends.py" "$O" --objects .hemttout/ends/objects.csv
+python3 "$D/run.py" fight --ends compare --slots 1 3 4 6 --out "$O"
+python3 "$D/ends.py" "$O" --compare
+python3 "$D/run.py" crossings --fights "$O" --out .hemttout/ends/recast
+python3 "$D/test_ends.py"
+```
+
+The inspection wraps the real probe and watch. Record the outermost
+probe once even if it internally tries another gait. Each refusal or
+live block has a sequence number within that mission. Recollect the
+objects near the endpoints. The optional export has one row per
+overlap, including refusals for reasons unrelated to the box. Classify
+unclassed map objects by mesh. In the export, `size` is the Geometry
+box in model axes and `depth` the nearest widened side in metres.
+`fits` is crouched then upright against the ordinary GEOM capsule
+without the box veto. `cross` counts short hits along and across at
+four heights in both directions, in GEOM, FIRE and VIEW order.
+`near` gives the closest radial return from the same object in each
+layer, with 99 for no return within 3.5 m. A roof or raised floor
+can rule out a place which has shoulder room.
+
+For the pair, the earlier route clock supplies travel time and exposure.
+Read the cover deadline in the native outdoor loop. The closing speed
+after hand-back is not a substitute for a missing sample. Rooms get
+their own arrival count. The long-stop clock is the one in the house
+wall comparison. At each successful dry probe, replay that request
+with the new exception returning false and the extra carried-stride
+veto removed. This is a local call to the dry probe, without changing
+the settings. Match the plan by
+identity on actual launch. A refusal then means the same request,
+with the same route points if any, could not launch on the rectangle
+rule. Changing the rule can itself change planning, so this count
+cannot cover every indirect effect.
+
+Follow each running hop to its final release, including braking.
+Test every observed displacement over 1 mm for centre crossings in
+both directions in GEOM, FIRE and VIEW at 0.30, 0.8, 1.3 and 1.7 m.
+Exclude soldier bodies. A separate weapon object can still return a
+hit in FIRE. Also check traversal of the middle
+plane of a thin footprint within its length at body height. Record
+one hit per object, layer and hop with the sample index, mesh and
+chord. A sight ray alone can touch non-solid leaves. Inspect every
+flag before calling it a passage. Cost is wall time inside the live
+helper, including quick refusals. Count calls spanning frames separately
+because those durations include suspension.
+
+
+`crossings` runs without combat. Use the same two arms in the source
+directory. Preload both Geometry and FireGeometry for terrain objects
+near each logged chord. The replay lists local coordinates against
+nearby matching boxes and recasts the chord in both directions at
+five heights. A single mesh can occur more than once nearby. The live
+trace is primary. Its world coordinates are rounded, while the final
+comparison also logs the less rounded model coordinates. Off-map
+weapon objects cannot be replayed.
+
+In the saved work the first comparison in `.hemttout/ends/towns`
+failed on a fence. The safety correction has its own full pair in
+`.hemttout/ends/final`. Analyse those directories separately. The
+probe's local action reader leaves out only hold reviews and samples
+in the half second after the end of the observation. The generic
+reader rejects those lines. No cover movement or hit is removed.
+
+One surface-arm arrival also closed again at the end of observation.
+The local reader keeps a witnessed arrival only if the independent
+hold exists, the duplicate has identical body fields, the two closes
+and end are within the flush interval and the surplus in the end
+count agrees. This does not edit any log. See the handoff in the
+plan for the individual records. The final velocity guard is timed
+separately and can include a nested house check.

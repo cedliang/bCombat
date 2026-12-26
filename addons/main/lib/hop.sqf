@@ -17,6 +17,9 @@
 // Everything the hop does, its own time limit included, runs in its per-frame handler. So whoever waits for the result
 // also asks bcombat_fnc_hop_silent and ends the hop himself if it stays away.
 
+// Dev: Body. Check the surface at an end inside a known house's enclosing box.
+bcombat_hop_house_ends = true;
+
 // Length a hop may cover, in metres (both legs of a corner hop together).
 bcombat_hop_min_dist = 1.5;
 bcombat_hop_max_dist = 12.0;
@@ -182,13 +185,104 @@ bcombat_fnc_hop_boxes_collect = {
 	_boxes
 };
 
+// Only the outside strip of an intact house can give back ground.
+// A line through the middle, even through open doors, keeps the box.
+// _enter and _leave clip the line to the widened footprint.
+bcombat_fnc_hop_house_clear = {
+	params ["_unit", "_obj", "_lo", "_hi", "_a", "_b", "_from", "_to", "_enter", "_leave", "_route"];
+
+	if (!(_obj isKindOf "House") || { !alive _obj }) exitWith { false };
+	private _model = toLowerANSI ((getModelInfo _obj) param [0, ""]);
+	if (["i_house_small_", "u_house_small_", "i_house_big_", "u_house_big_", "i_shop_", "u_shop_", "i_stone_house"] findIf {
+		_model find _x == 0
+	} < 0 || { ((_obj buildingPos 0) select 0) == 0 }) exitWith { false };
+	if ([0, 1] findIf {
+		((_a select _x) max (_b select _x)) <= (_lo select _x) + 2.25
+			|| { ((_a select _x) min (_b select _x)) >= (_hi select _x) - 2.25 }
+	} < 0) exitWith { false };
+
+	private _start = vectorLinearConversion [0, 1, _enter, _from, _to];
+	private _end = vectorLinearConversion [0, 1, _leave, _from, _to];
+	private _length = _start distance2D _end;
+	if (_length < 0.01 || { _length > 8 }) exitWith { false };
+	private _dir = _start getDir _end;
+	private _right = [cos _dir, -sin _dir, 0];
+	// Full legs use the upright probe's solid clearance. The route
+	// probe and its live watch see only the next strides. Allow the
+	// full measured upright stop there, including a turn at the end.
+	private _segment = _length;
+	if (_leave == 1) then {
+		private _past = [0.4, 1.3] select _route;
+		_end = _end vectorAdd [_past * sin _dir, _past * cos _dir, 0];
+		_length = _length + _past;
+	};
+	private _heights = (bcombat_hop_gaits get "upright") select 2;
+	// The caller still tests every other box. Empty here asks just for
+	// the terrain-following, two-sided GEOM capsule without recursing.
+	if !([_unit, _start, _end, _heights, [], true, false] call bcombat_fnc_hop_capsule_clear) exitWith { false };
+
+	// Along a wall a ray parallel to it can pass entirely inside it.
+	// Sweep across the shoulders too, and refuse roofs, lintels and steps.
+	private _side = _right vectorMultiply 0.4;
+	private _samples = ceil (_segment / 0.35);
+	private _extra = ceil ((_length - _segment) / 0.35);
+	private _clear = true;
+	for "_i" from 0 to _samples + _extra do {
+		private _along = if (_i <= _samples) then { _segment * _i / _samples } else {
+			_segment + (_length - _segment) * (_i - _samples) / _extra
+		};
+		private _p = vectorLinearConversion [0, _length, _along, _start, _end];
+		_p set [2, getTerrainHeightASL _p];
+		// Outside the requested line an eave several metres up
+		// is harmless. Still require the full height of the body.
+		private _height = [24, 1.9] select (_i > _samples);
+		if ([-0.25, 0, 0.25] findIf {
+			private _foot = _p vectorAdd (_right vectorMultiply _x);
+			_foot set [2, getTerrainHeightASL _foot];
+			private _hits = lineIntersectsSurfaces [_foot vectorAdd [0,0,_height], _foot vectorAdd [0,0,0.35], _unit, objNull, true, 4, "GEOM", "FIRE"];
+			_hits findIf { _obj in (_x select [2,2]) } >= 0
+		} >= 0) exitWith { _clear = false; };
+		if (_heights findIf {
+			private _at = _p vectorAdd [0,0,_x];
+			[_at vectorDiff _side, _at vectorAdd _side, _unit, false] call bcombat_fnc_hop_ray_blocked
+		} >= 0) exitWith { _clear = false; };
+	};
+	if (!_clear) exitWith { false };
+
+	// Some recesses return a face in FIRE and VIEW but none in GEOM.
+	// Cast from both ends as a face may be one-sided.
+	private _lines = [];
+	{
+		private _s = _start vectorAdd (_right vectorMultiply _x);
+		private _e = _end vectorAdd (_right vectorMultiply _x);
+		_lines pushBack [_s, _e];
+	} forEach [-0.3, 0, 0.3];
+	{ _lines pushBack [_x vectorDiff _side, _x vectorAdd _side]; } forEach [_start, _end];
+	_lines findIf {
+		_x params ["_s", "_e"];
+		_s set [2, getTerrainHeightASL _s];
+		_e set [2, getTerrainHeightASL _e];
+		_heights findIf {
+			private _z = [0,0,_x];
+			private _p = _s vectorAdd _z;
+			private _q = _e vectorAdd _z;
+			[[_p, _q], [_q, _p]] findIf {
+				private _line = _x;
+				["FIRE", "VIEW"] findIf {
+					(lineIntersectsSurfaces (_line + [_unit, objNull, true, 4, _x, "NONE"])) findIf { _obj in (_x select [2,2]) } >= 0
+				} >= 0
+			} >= 0
+		} >= 0
+	} < 0
+};
+
 // True when an object's Geometry footprint, widened by _halfWidth, lies across the segment at body height. Rays alone
 // are not enough: across a concrete wall's long faces (Land_CncWall4_F) GEOM, FIRE and VIEW rays at 0.8 m all pass
 // through except over a 0.5 m strip, while its ends stop them, and a corner hop ran through its end (VR probe,
-// December 2026). A footprint over-approximates (a building's whole box), which only refuses more hops. Men are
+// December 2026). Only surveyed house ends can use the surface check instead. Men are
 // checked from their positions (bcombat_fnc_hop_man_in_lane); thin things a box test misses, rays catch.
 bcombat_fnc_hop_boxes_clear = {
-	params ["_unit", "_fromASL", "_toASL", ["_halfWidth", 0.4], ["_boxes", []], ["_hasBoxes", false]];
+	params ["_unit", "_fromASL", "_toASL", ["_halfWidth", 0.4], ["_boxes", []], ["_hasBoxes", false], ["_routeStride", false]];
 
 	private _len = _fromASL distance2D _toASL;
 	if (!_hasBoxes) then {
@@ -229,9 +323,32 @@ bcombat_fnc_hop_boxes_clear = {
 				[-_dx, (_a select 0) - _x0], [_dx, _x1 - (_a select 0)],
 				[-_dy, (_a select 1) - _y0], [_dy, _y1 - (_a select 1)]
 			];
+			// Only cached hop lanes. The step, a route's extra turning
+			// room and a crossing between two outside points keep the box.
+			if (_hit && { _hasBoxes } && { bcombat_dev_body && { bcombat_hop_house_ends } }
+				&& { _halfWidth in [0.25, 0.4] } && { _t0 == 0 || { _t1 == 1 } }) then {
+				_hit = !([_unit, _o, _mn, _mx, _a, _b, _fromASL, _toASL, _t0, _t1, _routeStride] call bcombat_fnc_hop_house_clear);
+			};
 			_hit
 		};
 	}) < 0
+};
+
+// The heading he has just taken can clear the end of a fence while
+// the stride he brought into the turn still carries him through it.
+// Allow four 0.2 s steps (reaction, blend and stop), bounded at the
+// destination by the usual solid margin. Use the same full leg
+// test here too: the turn at a house can carry him into its wall.
+bcombat_fnc_hop_stride_clear = {
+	params ["_unit", "_spot", "_boxes", "_velocity"];
+
+	_velocity = [_velocity select 0, _velocity select 1, 0];
+	private _speed = vectorMagnitude _velocity;
+	if (_speed < bcombat_hop_moving_speed) exitWith { true };
+	private _from = getPosASL _unit;
+	private _reach = (_speed * 0.8) min ((_from distance2D _spot) + 0.4);
+	private _ahead = _from vectorAdd (_velocity vectorMultiply (_reach / _speed));
+	[_unit, _from, _ahead, 0.4, _boxes, true] call bcombat_fnc_hop_boxes_clear
 };
 
 // True when a GEOM surface crosses the segment, cast both ways: a ray finds only faces turned towards it. Without _men
@@ -693,7 +810,7 @@ bcombat_fnc_hop_probe = {
 			private _aim = _start get "aim";
 			private _near = _fromASL vectorAdd ((_fromASL vectorFromTo _aim) vectorMultiply ((_fromASL distance2D _aim) min (_slide + 1)));
 			if ([_unit, _fromASL, _near] call bcombat_fnc_hop_man_in_lane) exitWith { "man in the way" };
-			["obstacle", ""] select ([_unit, _fromASL, _near, 0.25, _boxes, true] call bcombat_fnc_hop_boxes_clear)
+			["obstacle", ""] select ([_unit, _fromASL, _near, 0.25, _boxes, true, true] call bcombat_fnc_hop_boxes_clear)
 		} else {
 			[_unit, _toASL, _heights, _fromASL, true, _boxes, true] call bcombat_fnc_hop_path_clear
 		};
@@ -707,6 +824,9 @@ bcombat_fnc_hop_probe = {
 			};
 		};
 		if (_geo != "") exitWith { _geo };
+		if (bcombat_dev_body && { bcombat_hop_house_ends } && {
+			!([_unit, _toASL, _boxes, velocity _unit] call bcombat_fnc_hop_stride_clear)
+		}) exitWith { "obstacle" };
 		// Men, steps and water are looked for as far as his longest stop goes, solid things not: most cover has one half a
 		// metre behind the spot. One stop in a hundred goes farther than 0.4 m, as with the crouched hop, which looks for
 		// nothing there. To brake earlier for it kept him so far from his cover that he was hit three times as often.
@@ -1028,6 +1148,9 @@ bcombat_fnc_hop_start = {
 		["no room to blend", ""] select ([_unit, _path select 0, _moveOff] call bcombat_fnc_hop_can_join)
 	};
 	if (_whyNot != "") exitWith { createHashMapFromArray [["result", _whyNot]] };
+	if (bcombat_dev_body && { bcombat_hop_house_ends } && {
+		!([_unit, _plan get "dest", _plan get "boxes", velocity _unit] call bcombat_fnc_hop_stride_clear)
+	}) exitWith { createHashMapFromArray [["result", "obstacle"]] };
 	if (_onStart isNotEqualTo [] && { !((_onStart select 1) call (_onStart select 0)) }) exitWith {
 		createHashMapFromArray [["result", "launch veto"]]
 	};
@@ -1315,6 +1438,9 @@ bcombat_fnc_hop_check = {
 	// After the question for an order: one that came in the same moment is kept only by a run that ends for it.
 	if (isForcedWalk _unit) exitWith { "forced walk" };
 	if (_now >= (_hop get "deadline")) exitWith { "timeout" };
+	if (bcombat_dev_body && { bcombat_hop_house_ends } && {
+		!([_unit, _hop get "dest", _hop get "boxes", velocity _unit] call bcombat_fnc_hop_stride_clear)
+	}) exitWith { "blocked" };
 	private _arrive = _hop get "arrive";
 	if (_last && { _arrive isNotEqualTo [] } && { (_hop get "animAt") >= 0 } && {
 		_arrive params ["_arriveCode", ["_arriveArgs", []]];
@@ -1384,7 +1510,7 @@ bcombat_fnc_hop_check = {
 	if (surfaceIsWater _ahead || { abs (_aheadTZ - _curTZ) > 0.45 * (_look max 1) }) exitWith { "terrain" };
 	if ([_unit, _from, _ahead] call bcombat_fnc_hop_man_in_lane) exitWith { "blocked" };
 	// Reuse the probe's collected Geometry boxes (zero extra spatial query) with body half-width (0.25 m).
-	if !([_unit, _from, _ahead, 0.25, _hop get "boxes", true] call bcombat_fnc_hop_boxes_clear) exitWith { "blocked" };
+	if !([_unit, _from, _ahead, 0.25, _hop get "boxes", true, "route" in _hop] call bcombat_fnc_hop_boxes_clear) exitWith { "blocked" };
 	private _blocked = false;
 	{
 		private _s = _from vectorAdd (_right vectorMultiply _x);
