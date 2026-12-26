@@ -2765,11 +2765,22 @@ bcombat_fnc_task_move_to_cover = {
 		if ((_hop get "result") == "") then { [_unit, "cannot reposition"] call bcombat_fnc_hop_stop; };
 		[_hop get "result", ""]
 	};
+	// Keep the original slot, even when a leader has already moved towards cover.
+	private _haltArea = if (_trigger == "halt" && { bcombat_dev_body && { bcombat_route_bypass } }) then {
+		[_unit, "hold"] call bcombat_fnc_leash_area
+	} else { [] };
+	private _askRoute = {
+		if (bcombat_dev_body && { bcombat_route_bypass && { bcombat_allow_driven_movement } } && { !_position && { !_contact } }
+			&& { _cover select 2 == 2 } && { _trigger != "halt" || { _haltArea isNotEqualTo [] } }) exitWith {
+			[_unit, _pos, [_threatASL, _threat, _haltArea]] call bcombat_fnc_route_request
+		};
+		[_unit, _pos] call bcombat_fnc_route_request
+	};
 	private _routePlan = {
 		private _request = createHashMap;
 		private _until = time + bcombat_route_answer_time;
 		waitUntil {
-			_request = [_unit, _pos] call bcombat_fnc_route_request;
+			_request = call _askRoute;
 			(_request get "points") isNotEqualTo [] || { (_request get "why") != "" } || { time >= _until }
 		};
 		private _plan = [_unit, _pos, "", -1, true, false, _request] call bcombat_fnc_hop_probe;
@@ -3159,7 +3170,7 @@ bcombat_fnc_task_move_to_cover = {
 					private _held = time - _progT;
 					// Ask a little ahead: the route takes a moment.
 					if (_held < _wait - 0.4) exitWith {};
-					private _request = [_unit, _pos] call bcombat_fnc_route_request;
+					private _request = call _askRoute;
 					if (_held < _wait || { (_request get "points") isEqualTo [] }) exitWith {};
 					if (_position && { ((_request get "points") findIf { [(_claim select 5) select 3, _pos, ASLToATL _x] call bcombat_fnc_position_diverted }) >= 0 }) exitWith { _routeTries = 0; };
 					private _plan = [_unit, _pos, "", -1, true, false, _request] call bcombat_fnc_hop_probe;

@@ -17,6 +17,8 @@
 // asked, "points" the way from there (ASL) once known, "why" the reason there is none, "boxes" the footprints near it
 // (bcombat_fnc_hop_boxes_collect), "planner" the agent planning it, null once he is gone.
 
+// Dev: Body. Try a checked way round a footprint crossed by a planned leg.
+bcombat_route_bypass = true;
 bcombat_route_min_dist = 2;
 bcombat_route_max_dist = 60;
 // A route may be this much longer than the straight line. The engine keeps longer ones, and the task's deadline.
@@ -102,6 +104,99 @@ bcombat_fnc_route_shorten = {
 	_route
 };
 
+// Consecutive points from the planner can go through the footprint
+// that the hop's live watch will brake for. Try a wider line past one
+// or two corners of that object. Empty leaves the native answer intact.
+bcombat_fnc_route_bypass = {
+	params ["_unit", "_route", "_boxes", "_context"];
+	_context params ["_point", "_enemy", "_area"];
+	private _from = _route select 0;
+	private _to = _route select -1;
+	private _box = [];
+	for "_i" from 1 to ((count _route - 1) min 6) do {
+		private _a = _route select (_i - 1);
+		private _b = _route select _i;
+		if !([_unit, _a, _b, 0.25, _boxes, true] call bcombat_fnc_hop_boxes_clear) exitWith {
+			private _k = _boxes findIf { !([_unit, _a, _b, 0.25, [_x], true] call bcombat_fnc_hop_boxes_clear) };
+			if (_k >= 0) then { _box = _boxes select _k; };
+		};
+	};
+	if (_box isEqualTo []) exitWith { [] };
+	_box params ["_obj", "_lo", "_hi"];
+	if (isNull _obj || { !([_unit, ASLToAGL _to] call bcombat_fnc_can_move_to_cover) }) exitWith { [] };
+
+	// Stand clear of the arc of a turn, not merely the width of the body.
+	private _room = 2;
+	private _z = ((_lo select 2) + (_hi select 2)) / 2;
+	private _corners = [[0,0],[0,1],[1,1],[1,0]] apply {
+		_x params ["_ix","_iy"];
+		private _p = _obj modelToWorldWorld [
+			[(_lo select 0) - _room, (_hi select 0) + _room] select _ix,
+			[(_lo select 1) - _room, (_hi select 1) + _room] select _iy, _z
+		];
+		_p set [2, getTerrainHeightASL _p];
+		_p
+	};
+	// Keep the detour inside the ground covered by the route's box query.
+	private _mid = (_from vectorAdd _to) vectorMultiply 0.5;
+	private _radius = (_from distance2D _to) / 2 + 8;
+	private _valid = _corners apply {
+		private _p = ASLToAGL _x;
+		_mid distance2D _x < _radius && { _area isEqualTo [] || { _p inArea _area } } && { [_unit, _p] call bcombat_fnc_can_move_to_cover }
+	};
+	private _ways = [];
+	bcombat_route_stretch params ["_factor", "_extra"];
+	private _limit = bcombat_route_max_dist min (_factor * (_from distance2D _to) + _extra);
+	private _enter = [];
+	private _leave = [];
+	{
+		if !(_valid select _forEachIndex) then { continue };
+		if ([_unit, _from, _x, 0.4, _boxes, true] call bcombat_fnc_hop_boxes_clear) then { _enter pushBack _forEachIndex; };
+		if ([_unit, _x, _to, 0.4, _boxes, true] call bcombat_fnc_hop_boxes_clear) then { _leave pushBack _forEachIndex; };
+	} forEach _corners;
+	{
+		private _i = _x;
+		private _a = _corners select _i;
+		{
+			if (abs (_i - _x) == 2) then { continue };
+			private _b = _corners select _x;
+			private _len = (_from distance2D _a) + (_a distance2D _b) + (_b distance2D _to);
+			if (_len <= _limit) then { _ways pushBack [_len, _i, _x]; };
+		} forEach _leave;
+	} forEach _enter;
+	_ways sort true;
+	private _best = 1e9;
+	private _result = [];
+	private _heights = (bcombat_hop_gaits get "upright") select 2;
+	{
+		_x params ["_len", "_first", "_last"];
+		private _path = [_from, _corners select _first];
+		if (_first != _last) then { _path pushBack (_corners select _last); };
+		_path pushBack _to;
+		private _clear = true;
+		private _cost = _len;
+		for "_i" from 1 to (count _path - 1) do {
+			private _a = _path select (_i - 1);
+			private _b = _path select _i;
+			private _final = _i == count _path - 1;
+			if (([_unit, _b, _heights, _a, _final, _boxes, true] call bcombat_fnc_hop_path_clear) != "") exitWith { _clear = false; };
+			if (!_final) then {
+				private _c = _path select (_i + 1);
+				private _cut = bcombat_hop_corner_switch min ((_a distance2D _b) / 2) min ((_b distance2D _c) / 2);
+				private _before = _b vectorAdd ((_b vectorFromTo _a) vectorMultiply _cut);
+				private _after = _b vectorAdd ((_b vectorFromTo _c) vectorMultiply _cut);
+				_clear = [_unit, _before, _after, _heights, _boxes, true] call bcombat_fnc_hop_capsule_clear;
+			};
+			if (!_clear) exitWith {};
+			if (_point isNotEqualTo []) then {
+				_cost = _cost - (([_a, _b, _point, _unit, _enemy, true] call bcombat_fnc_cover_path_term) select 0);
+			};
+		};
+		if (_clear && { _cost < _best }) then { _result = _path; _best = _cost; };
+	} forEach (_ways select [0, 3]);
+	_result
+};
+
 bcombat_fnc_route_on_path = {
 	params ["_agent", "_path"];
 
@@ -120,6 +215,10 @@ bcombat_fnc_route_on_path = {
 	{ _points pushBack [_x select 0, _x select 1, getTerrainHeightASL _x]; } forEach (_path select [_skip, count _path - 1 - _skip]);
 	_points pushBack _goal;
 	private _route = [_unit, _points, _request get "boxes"] call bcombat_fnc_route_shorten;
+	if (bcombat_dev_body && { bcombat_route_bypass } && { "bypass" in _request } && { local _unit && { alive _unit } }) then {
+		private _way = [_unit, _route, _request get "boxes", _request get "bypass"] call bcombat_fnc_route_bypass;
+		if (_way isNotEqualTo []) then { _route = _way; };
+	};
 	private _length = 0;
 	for "_i" from 1 to count _route - 1 do { _length = _length + ((_route select (_i - 1)) distance2D (_route select _i)); };
 	bcombat_route_stretch params ["_factor", "_extra"];
@@ -131,12 +230,12 @@ bcombat_fnc_route_on_path = {
 // at once for a clear line and a few frames later otherwise. For the same place a request still being planned stands, and
 // a recent answer is used again.
 bcombat_fnc_route_request = {
-	params ["_unit", "_pos"];
+	params ["_unit", "_pos", ["_context", []]];
 
 	private _from = getPosASL _unit;
 	private _old = _unit getVariable "bcombat_route";
 	if (
-		!isNil "_old" && { (_old get "pos") isEqualTo _pos } && { (_old get "from") distance2D _from < 1 }
+		!isNil "_old" && { (_old get "pos") isEqualTo _pos } && { (_old getOrDefault ["bypass", []]) isEqualTo _context } && { (_old get "from") distance2D _from < 1 }
 		&& {
 			if ((_old get "points") isEqualTo [] && { (_old get "why") == "" }) then { !isNull (_old get "planner") } else { time - (_old get "at") < 3 }
 		}
@@ -146,6 +245,7 @@ bcombat_fnc_route_request = {
 	private _to = AGLToASL _pos;
 	private _dist = _from distance2D _to;
 	private _request = createHashMapFromArray [["pos", _pos], ["from", _from], ["at", time], ["points", []], ["why", ""], ["boxes", []], ["planner", objNull]];
+	if (_context isNotEqualTo []) then { _request set ["bypass", _context]; };
 	_unit setVariable ["bcombat_route", _request];
 	if (_dist < bcombat_route_min_dist || { _dist > bcombat_route_max_dist }) exitWith { _request set ["why", "distance"]; _request };
 	if !([_unit, _from] call bcombat_fnc_route_on_ground && { [_unit, _to] call bcombat_fnc_route_on_ground }) exitWith { _request set ["why", "off terrain"]; _request };
