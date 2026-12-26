@@ -158,7 +158,7 @@ Both true by reading. Neither is repaired here. Both should be before the look i
 
 ## Where this leaves the filed designs
 
-[The build plan](../workpad/proposals/watching_corner_plan_gemini.md) is followed in the edge finding, the two latest cues, the hand-over in place, no `doWatch`, and the two probes first. Otherwise:
+The filed [build plan of the watching corner](../workpad/proposals/README.md) is followed in the edge finding, the two latest cues, the hand-over in place, no `doWatch`, and the two probes first. Otherwise:
 
 | Filed | Here | Why |
 | --- | --- | --- |
@@ -167,7 +167,7 @@ Both true by reading. Neither is repaired here. Both should be before the look i
 | Looks of 2 to 3.5 s | 4 s, more while a sight is not yet knowledge | At 75 m a look of 2 s ended between sight and knowledge in 9 of 55 |
 | Sleeping at the corner until a report comes | Given back to `watch` | While seated he weighs nothing else, his duty included |
 | A 120 s sight log in `geometry.sqf` | `memory.sqf`, 180 s, one store for both designs | Decided |
-| Memory copied to each man ([memory](../workpad/proposals/memory_gemini.md)) | One entry on the squad | One write, and it outlives the man who saw as well |
+| Memory copied to each man (the filed memory design) | One entry on the squad | One write, and it outlives the man who saw as well |
 | Uncertainty radius, confidence, miss count, heard shots | Place for 30 s, then direction | Nobody reads them yet |
 | Halt memory to 120 s | Not touched | Changes how long squads stand |
 | 48 fights by coin, then 40 pairs | One set of whole fights | A count, one scene and the maintainer's eye come first |
