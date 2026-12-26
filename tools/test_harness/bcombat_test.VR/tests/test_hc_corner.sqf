@@ -3,6 +3,8 @@
 //       here. Nothing of the routine is left on either machine.
 //   K2: the same in the middle of a step.
 //   K3: a soldier of the headless client is seated there, comes out and goes back. At the end of the hold everything is returned.
+//   K4: a soldier who leans on the headless client is taken by a player (remoteControl, as Zeus does it, and selectPlayer) and given
+//       back 4 s later. While he is taken no command is given on him. Then he comes out of the lean.
 if !([{ !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 } }, 10, 0.2] call BCT_waitUntil) exitWith {
 	["HC1 not connected"] call BCT_skip;
 };
@@ -112,6 +114,44 @@ if (!isNil "BCT_hcCornerReply") then {
 	[_ready && { _hushed } && { _seats >= 1 } && { _turns >= 1 }, "K3 seated, hidden and out on the client. " + _state] call BCT_assertTrue;
 	[_after, [[], "", false, false], "K3 with the hold everything is returned. " + _state] call BCT_assertEqual;
 };
+
+BCT_hcCornerTaken = nil;
+{
+	call compile preprocessFileLineNumbers "tests\helpers.sqf";
+	private _me = player;
+	private _rows = [];
+	{
+		private _way = _x;
+		private _u = (createGroup [west, true]) createUnit ["B_Soldier_F", [345 + 20 * _forEachIndex, 3100, 0], [], 0, "CAN_COLLIDE"];
+		_u allowDamage false;
+		(group _u) setCombatMode "BLUE";
+		[{ _u getVariable ["bcombat_init_done", false] }, 10] call BCT_waitUntil;
+		doStop _u;
+		_u setUnitPos "MIDDLE";
+		[{ ([_u] call bcombat_fnc_step_pose) == "Middle" }, 12] call BCT_waitUntil;
+		// The lean as the corner routine hands it over: the pose, its record and nobody else's claim.
+		_u playMoveNow "AadjPknlMstpSrasWrflDleft";
+		private _leans = { (animationState _u) find "aadjpknl" == 0 };
+		private _leant = [_leans, 5, 0.02] call BCT_waitUntil;
+		isNil {
+			if (_way == "control") then { _me remoteControl _u; } else { selectPlayer _u; };
+			_u setVariable ["bcombat_lean", ["LeanL", time, clientOwner], true];
+			[_u, "corner"] call bcombat_fnc_lean_exit;
+		};
+		sleep 4;
+		private _kept = call _leans && { (_u getVariable ["bcombat_lean", []]) isNotEqualTo [] };
+		if (_way == "control") then { objNull remoteControl _u; } else { selectPlayer _me; };
+		private _free = [{ !(call _leans) && { (_u getVariable ["bcombat_lean", []]) isEqualTo [] } }, 10, 0.05] call BCT_waitUntil;
+		_rows pushBack [_way, _leant, _kept, _free];
+		deleteVehicle _u;
+	} forEach ["control", "player"];
+	BCT_hcCornerTaken = _rows;
+	publicVariableServer "BCT_hcCornerTaken";
+} remoteExec ["spawn", owner HC1];
+[{ !isNil "BCT_hcCornerTaken" }, 90, 0.1] call BCT_waitUntil;
+[missionNamespace getVariable ["BCT_hcCornerTaken", []], [["control", true, true, true], ["player", true, true, true]],
+	"K4 how he was taken, he leaned, the lean waited while he was taken, he is out of it afterwards"] call BCT_assertEqual;
+BCT_hcCornerTaken = nil;
 BCT_hcCornerReply = nil;
 BCT_hcCornerSaid = nil;
 BCT_hcCornerSay = nil;
