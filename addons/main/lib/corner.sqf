@@ -1550,7 +1550,8 @@ bcombat_fnc_corner_tick_hold = {
 		{ _r set _x; } forEach [["kind", "watch"], ["cueAt", time + 1], ["cue", [_enemy, _point, time - (_seen max 0)]]];
 	};
 	if (_barred != "") exitWith {
-		_r set ["turnAt", time + 0.5];
+		// The pose may finish between two reviews. Ask again at the next one, still behind cover.
+		if (!bcombat_dev_body || { _barred != "pose" }) then { _r set ["turnAt", time + 0.5]; };
 		[_r, _unit, _barred] call bcombat_fnc_corner_note_barred;
 	};
 	([_r, _unit, _point, _seen] call bcombat_fnc_corner_weigh) params ["_method", "_options"];
@@ -1567,8 +1568,25 @@ bcombat_fnc_corner_tick_hold = {
 	[_r, _unit, _method, _point, _options] call bcombat_fnc_corner_turn;
 };
 
-// Has a lean its room at his spot, with nobody in it? The men are looked for from where he is, the things from the spot itself: he
-// stands a hand's breadth beside it, and from there the same wall can come out a little too near.
+// A slanting face can stop the lean's sideways movement even 1.6 m off. From where he actually stands, check the
+// shoulder still behind cover. Compare 30 degrees in to straight ahead at shoulder and centre. Allow the 2 cm
+// precision of the edge when judging the slant, never when judging the space he needs.
+bcombat_fnc_corner_lean_room = {
+	params ["_unit", "_fwd", "_inside"];
+	private _middle = (getPosASL _unit) vectorAdd [0, 0, 1];
+	private _shoulder = _middle vectorAdd (_inside vectorMultiply 0.22);
+	private _in = (_fwd vectorMultiply (cos 30)) vectorAdd (_inside vectorMultiply (sin 30));
+	private _room = {
+		params ["_from", "_dir"];
+		([_from, _from vectorAdd (_dir vectorMultiply 1.6), _unit, "GEOM", "FIRE"] call bcombat_fnc_corner_ray) param [2, 1.6]
+	};
+	private _ahead = [_shoulder, _fwd] call _room;
+	private _across = [_shoulder, _in] call _room;
+	(_ahead min _across) >= bcombat_corner_lean_free
+		&& { _across + 0.02 >= _ahead || { ([_middle, _in] call _room) + 0.02 >= ([_middle, _fwd] call _room) } }
+};
+
+// Keep the check at the planned spot and the check for men along the actual movement.
 bcombat_fnc_corner_lean_free_now = {
 	params ["_r", "_unit", "_point"];
 	private _at = (_r get "offer") get "anchor";
@@ -1577,6 +1595,7 @@ bcombat_fnc_corner_lean_free_now = {
 	private _side = [-1, 1] select (((_r get "offer") get "side") == "R");
 	([_at, _fwd, _right, _unit] call bcombat_fnc_corner_ahead) >= bcombat_corner_lean_free
 		&& { !([_unit, getPosASL _unit, (getPosASL _unit) vectorAdd (_right vectorMultiply (0.6 * _side)), 0.5] call bcombat_fnc_hop_man_in_lane) }
+		&& { !bcombat_dev_body || { [_unit, _fwd, _right vectorMultiply (-_side)] call bcombat_fnc_corner_lean_room } }
 };
 
 // One turn: out, fire, back.

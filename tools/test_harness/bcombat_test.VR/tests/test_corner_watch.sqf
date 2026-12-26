@@ -10,6 +10,8 @@
 //   W6: The worth of a look: once more after an empty one, not after two, and not under heavy suppression.
 //   W7: With bcombat_dev_body off nobody looks.
 //   W8: An enemy whom Arma still counts as seen behind a wall is not one he sees.
+//   W9: A slanting face beside the seat keeps the lean from moving him. He steps on the first try. Time to his first look.
+//   W10: A single small shift after the stop shows, against a full jump or a second one.
 
 private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades];
 bcombat_dev_body = true;
@@ -52,6 +54,11 @@ private _cases = [["empty", 1], ["empty", -1], ["dead", 1], ["comes", 1], ["come
 private _lanes = [_cases] call _build;
 BCT_watchLanes = _lanes;
 private _named = { private _name = _this; _lanes select { (_x get "label") == _name } };
+// W9 adds the face after the offer so the same corner is judged under both rules.
+private _slant = ("empty" call _named) select 0;
+private _wall = ["Land_VR_Block_05_F", (_slant get "origin") vectorAdd [0, -10, 0]] call BCT_cornerPut;
+_slant set ["wall", _wall];
+_all pushBack _wall;
 // The friend stands in the lane, and somebody he knows of looks at the corner from the side.
 // A place _far m down the lane he will find, or on another bearing from the place out.
 private _down = {
@@ -113,7 +120,28 @@ private _eye = [{
 		if !("record" in _lane) then { continue };
 		private _r = _lane get "record";
 		private _now = _r get "state";
+		// A blind holder can leave watch in the frame he wins the lane. The point is set at the win and stays with him.
+		if ("laneAt" in _r && { !("won" in _lane) }) then { _lane set ["won", time]; };
+		if ("wall" in _lane && { _now == "seat" } && { !("before" in _lane) }) then {
+			// The new face is 1.25 m off the spot, 30 degrees in to his left. Its end stays inside the edge.
+			_lane set ["before", [_r, _lane get "u", _r get "laneAt"] call bcombat_fnc_corner_lean_free_now];
+			private _anchor = (_r get "offer") get "anchor";
+			private _dir = (_anchor getDir (_r get "laneAt")) - 30;
+			private _centre = (_anchor getPos [5 + 1.25, _dir]) getPos [2.1, _dir - 90];
+			_centre set [2, 0];
+			(_lane get "wall") setDir _dir;
+			(_lane get "wall") setPosATL _centre;
+		};
+		if ("wall" in _lane && { _now == "hold" } && { !("room" in _lane) }) then {
+			private _check = [_r, _lane get "u", _r get "laneAt"];
+			bcombat_dev_body = false;
+			private _old = _check call bcombat_fnc_corner_lean_free_now;
+			bcombat_dev_body = true;
+			_lane set ["room", [(_r get "offer") get "lean", _old, _check call bcombat_fnc_corner_lean_free_now]];
+		};
+		if (_now == "out" && { !("first" in _lane) }) then { _lane set ["first", _r get "method"]; };
 		if (_now == "look" && { (_lane get "was") != "look" }) then {
+			if ((_lane get "looks") == 0 && { "won" in _lane }) then { _lane set ["elapsed", time - (_lane get "won")]; };
 			_lane set ["looks", (_lane get "looks") + 1];
 			_lane set ["lookAt", time];
 			_lane set ["turned", abs ([getDir (_lane get "u"), (_lane get "u") getDir (_r get "laneAt")] call bcombat_fnc_step_angle)];
@@ -149,6 +177,14 @@ isNil {
 	[(_x getOrDefault ["turned", 99]) < 15, format ["he faces the lane, %1 degrees off. ", _x getOrDefault ["turned", 99]] + _text] call BCT_assertTrue;
 	[!("laneAt" in (_x get "record")) && { !([_x get "u"] call bcombat_fnc_corner_seated) }, "he is given back. " + _text] call BCT_assertTrue;
 } forEach (("empty" call _named) + ("dead" call _named));
+[_slant getOrDefault ["before", false], "W9 Body on allows the lean with room"] call BCT_assertTrue;
+[_slant getOrDefault ["room", []], [true, true, false], "W9 the offer and Body off allow the lean, Body on sees the slant"] call BCT_assertEqual;
+[_slant getOrDefault ["first", ""], "step", "W9 a step on the first start"] call BCT_assertEqual;
+// An occasional second stride to correct his landing takes longer. Check the two lanes against the same town distribution.
+private _times = ("empty" call _named) apply { _x getOrDefault ["elapsed", -1] };
+diag_log text format ["[BCT_CORNER] first looks in the empty lanes after %1 s", _times];
+[selectMin _times > 0 && { selectMax _times < 6.16 }, format ["W9 both first looks before the town upper quartile, took %1 s", _times]] call BCT_assertTrue;
+[((_times select 0) + (_times select 1)) / 2 < 4.56, format ["W9 already kneeling, median before the town median, took %1 s", _times]] call BCT_assertTrue;
 {
 	private _who = _x get (["e", "new"] select ((_x get "label") == "stranger"));
 	private _text = "W2 " + ([_x] call _state) + str (_x getOrDefault ["met", []]);
@@ -205,6 +241,28 @@ isNil {
 	_u setVariable ["bcombat_suppression_level", _was select 0];
 };
 [_got, ["lean", "lean", "step", "wait", "wait"], "W6 at first, on a sighting 29 s old, after one empty look, after two, under heavy fire"] call BCT_assertEqual;
+
+// --- W10: at 0.2 s between jumps the full wait is 0.30 s. The last shift came 0.20 s after the stop. ---
+isNil {
+	private _step = createHashMapFromArray [["stopBy", "move"], ["interval", 0.2], ["restJumps", 4], ["jumps", 5], ["jump", 0.015],
+		["restAt", time - 0.32], ["stillAt", time - 0.12]];
+	private _rested = { [_step, 0.91] call bcombat_fnc_step_rested };
+	bcombat_dev_body = false;
+	[call _rested, "W10 Body off waits the full time again"] call BCT_assertFalse;
+	bcombat_dev_body = true;
+	[call _rested, "W10 one small shift has settled"] call BCT_assertTrue;
+	_step set ["restAt", time - 0.28];
+	[call _rested, "W10 wait for the stop"] call BCT_assertFalse;
+	_step set ["restAt", time - 0.32];
+	_step set ["stillAt", time - 0.02];
+	[call _rested, "W10 the last shift still needs its margin"] call BCT_assertFalse;
+	_step set ["stillAt", time - 0.12];
+	_step set ["jump", 0.15];
+	[call _rested, "W10 a full jump restarts the wait"] call BCT_assertFalse;
+	_step set ["jump", 0.015];
+	_step set ["jumps", 6];
+	[call _rested, "W10 still moving"] call BCT_assertFalse;
+};
 [_all select { !isNull _x }] call BCT_cleanup;
 
 // --- W8 ---

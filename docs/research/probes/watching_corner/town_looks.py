@@ -30,7 +30,7 @@ def fight():
     observer, mission = town.observer, town.fight
     town.REF = town.subprocess.check_output(["git", "rev-parse", args.build], text=True, cwd=HERE).strip()
     town.observer = lambda *a: observer(*a) + b"\n" + (HERE / "town_looks.sqf").read_bytes()
-    town.fight = lambda place, slot: b"bcombat_dev_body = true;\n" + mission(place, slot)
+    town.fight = lambda place, slot, arm=None: b"bcombat_dev_body = true;\n" + mission(place, slot, arm)
     sys.argv = [sys.argv[0], "fight", *rest]
     return town.main()
 
