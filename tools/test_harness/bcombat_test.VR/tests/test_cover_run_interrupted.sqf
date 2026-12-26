@@ -6,6 +6,7 @@
 //   cover off the mission takes his cover from him while the run brakes for the order
 //   stopped: grenade, seized, other task   the order is a STOP, and the run brakes for it. Then a grenade lands, he is made captive
 //             for a moment, or another task takes over. He stays under the mission's STOP.
+//   stopped: walked  the STOP comes together with forceWalk, which ends a run too. The run brakes for the order. Then he is made captive.
 //   other task the order is a Move and another task takes over
 //   attack    an ATTACK shows while the run brakes for the order (behind only, by itself)
 //   get out   control: a grenade and no order. He is let go to the engine and does not go on to his cover.
@@ -31,7 +32,7 @@ private _lanes = [];
 		{ _x setDir 0; _x setUnitPos "UP"; _x allowFleeing 0; } forEach [_u, _p];
 		_men append [_u, _p];
 		_lanes pushBack [_u, _p, _kind, _x, _base, format ["%1, %2", _kind, _x]];
-	} forEach (["grenade", "wound", "cover off", "get out", "other task", "stopped: grenade", "stopped: seized", "stopped: other task"]
+	} forEach (["grenade", "wound", "cover off", "get out", "other task", "stopped: grenade", "stopped: seized", "stopped: walked", "stopped: other task"]
 		+ ([[], ["attack"]] select (_kind == "behind")));
 } forEach ["behind", "first"];
 { [[_x] call BCT_waitUnitInit, "unit ready"] call BCT_assertTrue; } forEach _men;
@@ -69,14 +70,16 @@ private _run = {
 		sleep 0.3;
 		isNil {
 			if (_case != "get out") then { if (_stopped) then { doStop _p; } else { _p doMove _away; }; };
+			if (_case == "stopped: walked") then { _p forceWalk true; };
 			if (_case == "wound") then { _p setHitPointDamage ["HitLegs", 0.7]; };
 		};
 		if !(_case in ["wound", "get out"]) then {
-			[[{ (_hop get "braking") == "order" }, 1, 0.01] call BCT_waitUntil, _label + ": the run brakes for the order"] call BCT_assertTrue;
+			[{ (_hop get "braking") != "" }, 1, 0.01] call BCT_waitUntil;
+			[_hop get "braking", "order", _label + ": the run brakes for the order"] call BCT_assertEqual;
 		};
 		isNil {
 			if (_case == "cover off") exitWith { _p disableAI "COVER"; };
-			if (_case == "stopped: seized") exitWith { _p setCaptive true; };
+			if (_case in ["stopped: seized", "stopped: walked"]) exitWith { _p setCaptive true; };
 			if (_case in ["other task", "stopped: other task"]) exitWith { [_p] call bcombat_fnc_task_clear; };
 			// No ATTACK can be had for a chosen moment, so for this one his MOVE passes for one.
 			if (_case == "attack") exitWith { bcombat_engine_attack_commands = BCT_criAttack + ["MOVE"]; };
@@ -93,7 +96,7 @@ private _run = {
 		private _left = _p distance2D _away;
 		if (_stopped) exitWith {
 			sleep 0.5;
-			if (_case == "stopped: seized") then { _p setCaptive false; [_p] call bcombat_fnc_task_rejoin; };
+			if (_case in ["stopped: seized", "stopped: walked"]) then { _p setCaptive false; [_p] call bcombat_fnc_task_rejoin; };
 			sleep 1;
 			[currentCommand _p == "STOP" && { !([_p, "move"] call bcombat_fnc_owner_holds) }, format ["%1: the STOP stands (%2, %3)", _label, currentCommand _p, expectedDestination _p]] call BCT_assertTrue;
 		};
