@@ -317,5 +317,82 @@ class Arms(unittest.TestCase):
         self.assertEqual(arms.compare(pairs, "turns"), (2, 3))
 
 
+class OwnHalt(unittest.TestCase):
+    def test_switches_and_alignment(self):
+        row = ["haltGate", 4, 8, "candidate", True, True, False]
+        r = arms.Result("both")
+        arms.halt_snapshots(r, {(4, 8)}, [row])
+        self.assertEqual(r.gates["halt"], {"candidate": 1})
+        self.assertEqual(r.n["dated candidate"], 1)
+        self.assertEqual(r.n["own candidate"], 1)
+        for arm in ("date", "own", "off"):
+            with self.assertRaises(ValueError):
+                arms.halt_snapshots(arms.Result(arm), {(4, 8)}, [row])
+        with self.assertRaises(ValueError):
+            arms.halt_snapshots(r, {(4, 8)}, [row, row])
+        with self.assertRaises(ValueError):
+            arms.halt_snapshots(r, {(4, 8)}, [])
+
+    def test_paired_interval_uses_matching_fights(self):
+        import own
+        a = {i: arms.Result("off", figures={"gain": i}) for i in range(12)}
+        b = {i: arms.Result("both", figures={"gain": i - 10}) for i in reversed(range(12))}
+        self.assertEqual(own.interval(own.changes(b, a, "gain")), (-10, -10, -10))
+        self.assertAlmostEqual(own.interval([-1, 1] * 6)[2], 2.201 / 11 ** 0.5)
+        with self.assertRaises(ValueError):
+            own.interval([0] * 11)
+
+    def test_harm_requires_the_whole_interval(self):
+        import own
+        self.assertEqual(own.harm("gain", [-11] * 12), "established")
+        self.assertEqual(own.harm("gain", [-10] * 12), "unresolved")
+        self.assertEqual(own.harm("stops", [4, 8] * 6), "unresolved")
+        self.assertEqual(own.harm("dead", [1] * 12), "excluded")
+
+    def test_end_clock_can_lose_the_group_label(self):
+        lines = Path(__file__).with_name("sample_arms.txt").read_text().splitlines()
+        clocks = [["clocks", 1, 8, "B Alpha 1-2:1", 0.5, [-1, -1, -1]],
+                  ["clocks", 150, 8, "body", 0.5, [15.5, -1, -1]]]
+        r = arms.Result("off")
+        arms.attempts(r, lines, clocks, [[], list(range(5))], {(3, 8)})
+        self.assertEqual(r.attempts["halt"], {"issued": 1})
+
+    def test_date_and_personal_overlap_counts_one_trip(self):
+        lines = Path(__file__).with_name("sample_arms.txt").read_text().splitlines()
+        comparison = lines[4].replace("source=personal", "source=squad")
+        notice = ' "3.5 [bcombat v1.30] Frame:2 L4: halt personal unit=B Alpha 1-2:1 epoch=1"'
+        r = arms.Result("both")
+        arms.attempts(r, [notice, comparison], list(read.records(lines))[3:4], [[], list(range(5))], {(3, 8)})
+        self.assertEqual(r.halt_sources, {(8, 3.5): "both"})
+        self.assertEqual(r.n["date issued"], 1)
+        self.assertEqual(r.n["own issued"], 1)
+
+    def test_release_before_another_request_and_movement_after(self):
+        import own
+        r = arms.Result("own")
+        r.personal_holds = [(1, 1.0, 0), (2, 2.0, 0)]
+        lines = []
+        for uid, phase, t in ((1, "released", 3), (2, "requested", 4), (2, "released", 8)):
+            row = [t, "own", uid, ["cover", phase, "halt", "leader moved off"]]
+            lines.append("[BTF_EVT] " + json.dumps(row))
+        for t in (2, 9, 14):
+            lines.append("[BTF_LEAD] " + json.dumps([t, t, 0, 0, 1, []]))
+            lines.append("[BTF_TICK] " + json.dumps([t, 0, [[1, t, 0] + [0] * 8 + [1]]]))
+        own.handbacks(r, lines)
+        self.assertEqual(r.losses["return"], {"leader moved off": 1, "next request or other policy": 1})
+        self.assertEqual(r.n["follow moved"], 1)
+        self.assertEqual(r.n["follow observed"], 1)
+
+    def test_one_override_per_feature(self):
+        import run
+        for arm in run.HALT_ARMS:
+            mission = run.fight("Kavala", 3, arm)
+            self.assertIn(b"TC_haltPanel = true", mission)
+            self.assertEqual(b"bcombat_halt_own = true" in mission, arm != "date")
+            self.assertEqual(b"bcombat_halt_squad_date = true" in mission, arm != "own")
+            self.assertEqual(b"bcombat_dev_cover = true" in mission, arm != "off")
+            self.assertNotIn(b"bcombat_halt_radius =", mission)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -251,6 +251,8 @@ def read(path, audit=None):
     require(Counter(who for who, _ in landings) + extra_holds == by_soldier,
             f"{path}: holding actions and observed starts disagree per soldier")
     for (_, trigger, answer, winner), (n, *_) in stretch.wins.items():
+        if data["haltSettings"] and trigger == "corner offer" and answer == "won":
+            result.extra["offers"] += n
         if trigger == "corner hold" and answer != "not looked":
             result.extra["closed holds asked"] += n
             result.extra["closed holds offered"] += n * (answer != "no corner")

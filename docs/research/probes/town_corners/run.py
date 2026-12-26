@@ -16,6 +16,7 @@ import run_tests as harness  # noqa: E402
 REF = "40f687544421f96606e44537bdee08ce78df87eb"
 ORIGINS = {"Sofia": (25690, 21270), "Neochori": (12465, 14335), "Kavala": (3400, 13150)}
 # Each orientation swaps the sides. One control per orientation, three observed.
+HALT_ARMS = ("off", "date", "own", "both")
 PANEL = ("w", "e-", "e", "w", "w-", "e", "w", "e")
 SCENE = harness.MISSION_SRC_DIR / "bench/bench_teamfight_altis.sqf"
 POINT = re.compile(r"\[(25\d{3}), (21\d{3}), 0\]")
@@ -100,6 +101,10 @@ def fight(town, slot, arm=None):
             start += 'bcombat_allow_contact_cover = true;\n'
         if arm in ("C", "D"):
             start += 'bcombat_halt_radius = [20,20]; bcombat_halt_max_travel = 20;\n'
+        if arm in HALT_ARMS:
+            flags = {"bcombat_dev_cover": arm != "off", "bcombat_halt_squad_date": arm != "own",
+                     "bcombat_halt_own": arm != "date"}
+            start += "TC_haltPanel = true;\n" + "".join(f"{k} = {str(v).lower()};\n" for k, v in flags.items())
     if not variant.endswith("-"):
         start += 'BCT_actionRecordsAsked = 2;\ncall compile preprocessFileLineNumbers "observe.sqf";\n'
         marker = "\t[createHashMapFromArray [\n"
@@ -146,6 +151,7 @@ def main():
     parser.add_argument("mode", choices=["survey", "fight", "replay", "nearby"])
     parser.add_argument("--fights", type=Path)
     parser.add_argument("--arm", choices=list("BCD"), help="also enables activity and search observations")
+    parser.add_argument("--halt-panel", action="store_true", help="four Dev Cover arms from one working build")
     parser.add_argument("--activity", action="store_true", help="add the open-ground and movement observations")
     parser.add_argument("--town", choices=list(ORIGINS), action="append")
     parser.add_argument("--slots", nargs="+", type=int, choices=range(1, 9))
@@ -153,7 +159,9 @@ def main():
     args = parser.parse_args()
     if args.mode == "fight" and not args.slots:
         parser.error("name the fight slots to run")
-    args.activity = args.activity or bool(args.arm)
+    if args.halt_panel and (args.arm or args.mode != "fight"):
+        parser.error("--halt-panel needs fights without --arm")
+    args.activity = args.activity or bool(args.arm) or args.halt_panel
     if args.activity and (args.mode != "fight" or any(PANEL[i - 1].endswith("-") for i in args.slots)):
         parser.error("--activity requires observed fight slots")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -168,33 +176,40 @@ def main():
         if not missions:
             parser.error("no events to replay")
     else:
-        missions = [(town, i, fight(town, i, args.arm)) for i in args.slots for town in towns]
-    logs = [args.out / f"{town}-{i}.rpt" for town, i, _ in missions]
+        arms = HALT_ARMS if args.halt_panel else (args.arm,)
+        missions = [(town, i, fight(town, i, arm)) for i in args.slots for town in towns for arm in arms]
+    labels = list(HALT_ARMS) * (len(missions) // 4) if args.halt_panel else [args.arm] * len(missions)
+    logs = [(args.out / arm if args.halt_panel else args.out) / f"{town}-{i}.rpt"
+            for (town, i, _), arm in zip(missions, labels)]
+    for path in logs:
+        path.parent.mkdir(exist_ok=True)
     if len(set(logs)) != len(logs) or any(log.exists() for log in logs):
         parser.error("duplicate mission or existing output")
     harness.check_docker_available()
     run = "town-" + uuid.uuid4().hex[:8]
     with tempfile.TemporaryDirectory(prefix="town-") as tmp:
         root = Path(tmp)
-        built = harness._prepare_ab_build("town", REF, root, harness.ab_checkout(), no_build=False)
+        ref = harness.WORKTREE_REF if args.halt_panel else REF
+        built = harness._prepare_ab_build("town", ref, root, harness.ab_checkout(), no_build=False)
         digest = hashlib.sha256((built.mod_dir / "addons/bcombat_main.pbo").read_bytes()).hexdigest()
         cfg = harness.frame_server_config(harness.SERVER_CFG_PATH, 60, root)
         cfg.write_bytes(cfg.read_bytes().replace(b"bcombat_test.VR", b"bcombat_test.Altis"))
         tasks, metadata = [], []
+        observed = observer(args.activity, labels[0]) if args.mode == "fight" else None
         for n, (town, slot, script) in enumerate(missions, 1):
             files = {"initServer.sqf": (HERE / "server.sqf").read_bytes(), "town.sqf": script,
                      "mission.sqm": (harness.HARNESS_DIR / "worlds/Altis/mission.sqm").read_bytes(),
                      "cba_settings.sqf": b""}
             if slot and not PANEL[slot - 1].endswith("-"):
-                files["observe.sqf"] = observer(args.activity, args.arm)
+                files["observe.sqf"] = observed
             pbo = root / str(n) / "probe.Altis.pbo"
             packed = harness.pack_pbo(harness.MISSION_SRC_DIR, pbo, overrides=files)
             tasks.append((harness.ShardSpec(n, ["test_probe"], False, 240), pbo, f"t{n}", built.mod_dir))
             metadata.append(dict(run=run, build=built.revision, mod=digest, mission=packed, town=town,
-                                 slot=slot, variant=PANEL[slot - 1] if slot else "", fps=60, activity=args.activity, arm=args.arm))
+                                 slot=slot, variant=PANEL[slot - 1] if slot else "", fps=60, activity=args.activity, arm=labels[n - 1]))
         ns = argparse.Namespace(image=harness.DEFAULT_IMAGE, volume=harness.DEFAULT_VOLUME, verbose=False,
                                 timeout=600, jobs="auto")
-        results = harness.dispatch(ns, run, tasks, world="Altis", server_cfg=cfg, max_live=12 if args.arm else None)
+        results = harness.dispatch(ns, run, tasks, world="Altis", server_cfg=cfg, max_live=12 if args.arm or args.halt_panel else None)
         for path, result, meta in zip(logs, results, metadata):
             report = harness.merge_reports([result], expected_tests=["test_probe"])
             meta["ok"] = report.is_success() and report.passed == ["test_probe"]
