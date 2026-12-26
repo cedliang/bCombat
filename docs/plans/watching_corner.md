@@ -265,3 +265,40 @@ Read: `lib/corner_watch.sqf`, the hooks in `lib/corner.sqf`, `lib/memory.sqf`, t
 1. The "mission stance" ending in `bcombat_fnc_corner_judge`: a repair of its own, bounded, with a test.
 2. `bcombat_corner_look_worth` 0.67 and two empty looks before another corner are first guesses, not measured against other values.
 3. A lean blocked by Altis ground (9 of 38 turns to a lane), and 4 to 5 s from the lane to the look.
+
+### When the kneel changes under him
+
+In the 36 town fights, “mission stance” occurs 46 times. Fourteen are
+seven refused hops logged twice. The rest describe eight corner endings
+in the state records, two in `wait`, four in `seat`, one in `out` and one
+in `look`. Six also appear in the action close, the owner log and two
+squad counts apiece. The records give neither the writer nor the tag.
+
+Four further fights at `b0742847` (Sofia and Neochori, slots 1 and 3)
+logged weak requests and changes in `unitPos` and the tag. From `wait`
+through the return, the trace shows 11 kneels by the routine, four by
+suppression and two releases by suppression. Both failures were in
+Neochori, Down over a Middle tag, still crouched. In slot 1 the routine
+had taken the kneel from suppression at 49.081 s.
+At 52.488 s in `out`, weak AUTO cleared the Down immediately. In slot 3
+suppression had asked for Middle at 43.673 s. At 45.132 s in `seat` he
+read Down, then Auto at 46.285 s with the same tag. No Down request
+from bCombat intervened. This looks like an engine change. Which part
+of the engine and how many of the earlier eight remain unknown.
+
+With Body on, after the movement checks, ask for the existing weak
+kneel if the conflicting stance matches bCombat's tag or if its Middle
+has become Down. Only an immediate readback of Middle lets him go on.
+A strong order stands and the routine withdraws its weak request
+beneath it. Without a tag he gives way. An external *weak* Down over
+the same Middle tag is indistinguishable from the change observed.
+The [resolver](corner_routine.md#the-kneel-and-the-rule-that-lays-a-holder-down)
+already chooses Middle throughout these states. The checks for
+suppression, the physical pose and the step stand as before.
+
+In `test_corner_claims`, Down under the Down tag and under the Middle
+tag both kept the soldier kneeling with both places reserved. Strong
+Down ended the routine at once and no kneel came back beneath it.
+With Body off the control still gave up both places on a tagged Down.
+Passed alone and in the full suite, 142 of 142 including locality, no
+script errors. The four town fights were diagnostic, before the repair.

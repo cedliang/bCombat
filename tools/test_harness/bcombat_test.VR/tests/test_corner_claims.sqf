@@ -5,7 +5,8 @@
 //   moved     He joins another squad while he sits there. His claims were made in the first.
 //   stopped   The hold could not end because the leader was stopped. He may still use it until its cap with Body on.
 //   player    A player-led soldier takes the corner with Body on, then obeys a new order.
-//   control   Nothing happens: the claims stand.
+//   stance    A tagged Down and a displaced weak kneel keep the claims. The same Down ordered by the player ends them.
+//   control   The claims stand until a tagged Down with Body off.
 //   again     Something interrupts him there and he may go back to it: the claims stand meanwhile.
 //   too late  The same, and until he may go back the enemy has come round.
 //   aside     The same, and it has left him farther from the corner than he would go to one, though still at his cover.
@@ -101,7 +102,24 @@ private _seated = [{
 				case "move": { _u doMove (_u getRelPos [15, 180]); };
 				case "regroup": { _u doFollow (leader _u); };
 				case "hold fire": { _u setUnitCombatMode "GREEN"; };
-				case "stance": { _u setUnitPos "DOWN"; };
+				case "stance": {
+					// Same unitPos three times. Judge before another frame can change his stance or start a turn.
+					{
+						_u setUnitPosWeak "Down";
+						_u setVariable ["bcombat_stance", _x];
+						[toUpperANSI (unitPos _u), "DOWN", "Weak Down reached the soldier"] call BCT_assertEqual;
+						[_r, _u, "hold"] call bcombat_fnc_corner_judge;
+						[[_r get "state", [_lane] call _claims, toUpperANSI (unitPos _u), _u getVariable ["bcombat_stance", ""]],
+							["hold", 2, "MIDDLE", "Middle"], "Keeps his corner after weak Down under " + _x] call BCT_assertEqual;
+					} forEach ["Down", "Middle"];
+					_u setUnitPos "DOWN";
+					[_r, _u, "hold"] call bcombat_fnc_corner_judge;
+					[_r getOrDefault ["result", ""], "mission stance", "Strong Down ends the routine at once"] call BCT_assertEqual;
+					[toUpperANSI (unitPos _u), "DOWN", "The strong order stands"] call BCT_assertEqual;
+					_u setUnitPos "AUTO";
+					[toUpperANSI (unitPos _u), "AUTO", "No weak kneel left beneath the order"] call BCT_assertEqual;
+					_u setUnitPos "DOWN";
+				};
 				case "target": { _u doTarget (_stopped get "e"); };
 				case "given up": { _u setVariable ["BCT_ccOpen", true]; };
 				case "deleted": { deleteVehicle _u; };
@@ -124,6 +142,21 @@ private _left = [{
 [_lanes apply { [_x] call _claims }, _lanes apply { [0, 2] select ((_x get "label") == "control") }, "only the control keeps its corner"] call BCT_assertEqual;
 [_left, "within six seconds"] call BCT_assertTrue;
 [_kept, [2], "they stand while he may still go back"] call BCT_assertEqual;
+
+isNil {
+	private _control = _lanes select 3;
+	private _u = _control get "u";
+	private _r = _control get "record";
+	bcombat_dev_body = false;
+	_u setUnitPosWeak "Down";
+	_u setVariable ["bcombat_stance", "Down"];
+	_r call bcombat_fnc_corner_tick;
+	bcombat_dev_body = true;
+	[_r getOrDefault ["result", ""], "mission stance", "Body off still ends on a tagged Down"] call BCT_assertEqual;
+	[[_control] call _claims, 0, "Body off releases both places"] call BCT_assertEqual;
+	_u setUnitPosWeak "AUTO";
+	_u setVariable ["bcombat_stance", nil];
+};
 
 {
 	private _u = _x get "u";
