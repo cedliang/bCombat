@@ -1,6 +1,6 @@
 # Arma servers on another host over SSH
 
-Tooling · 26 December 2026 · Base `625ab0d1` · Work `claude/remote_host` · Status: **built and measured, awaits review**
+Tooling · 26 December 2026 · Base `625ab0d1` · Work `claude/remote_host` · Status: **on `master` (`9ec7413b`)**
 
 Third step of [one queue for every Arma run on a host](run_queue.md). [How to use it](../../.agents/skills/arma-queue/SKILL.md#another-host).
 
@@ -120,4 +120,13 @@ Also refused as meant: a host that does not exist and one whose key is unknown, 
 - **Work sent on by itself** when there is no room here was left out on purpose. It needs `dispatch()` split by group, a request that asks once instead of waiting, and a list of hosts kept outside the repository. The suite is ready for it by these results, fights are not.
 - `test_hc_locality` on the second host: watch whether it fails there again.
 
-**Next action** — Review and the decision to merge. No behaviour of the mod changed.
+**Next action** — None for the tool. Before a benchmark goes to the second host, measure the width at which a 24v24 fight holds its frame rate there.
+
+## The coordinator's review and the merge, 26 December 2026
+
+**Merged on the maintainer's word** (`9ec7413b`). Read: the helper on both sides, the harness seams, the queue command, the tools that name the host. What runs on the other machine stays within its own cache folder and containers its own job named. Nothing in the files or the commit messages names a host, a path or a user. **Gate:** master merged into the branch, `hemtt check`, the self-test with its 23 helper tests, and the suite once on the merged tip: 142 of 142, `test_hc_locality` passed, no script errors. The builder's two suites on the branch each failed one different test that passed alone.
+
+**The game server on the second host:** the maintainer says it is not important at present (not public, not used while building). The squeeze during the twelve fights is recorded above and is no condition on using the host.
+
+**When a run goes there** (the coordinator's rule, told to the maintainer): this host by default; a suite or focused tests when this host's queue would make them wait; no fights or `ab` there until a width that holds the frame rate is measured, and then a whole comparison on one host; a failure is re-run alone on the host where it failed; one run at a time there; whatever calibrates this host stays here.
+
