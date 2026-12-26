@@ -366,3 +366,6 @@ per fight. At this spread 160 pairs would give about ±1 round precision.
 - **Open, and to be watched in the next measure in the towns:** on Altis fewer offered corners were sat down at with the switch on, and rounds from corners fell by 2.40 a fight over 30 pairs (−4.77 to −0.03). The soldiers who stayed are not the ones who lost the rounds (65 of 71 came from men who never took a stay), so the hold where he stands is not shown to take corners away, and what else does is not known.
 - **Merged behind `bcombat_dev_body`** under the maintainer's standing word for finished work behind a dev switch. With the switch off nothing changes. Not played.
 
+### Played by the maintainer, 26 December 2026
+
+`master` at `8556bae2` with Dev: Body on, in a town on Altis, his own squad included: it feels good overall, no order of his was ignored, and he noticed no soldier left behind or held where there was no cover. Corners are used a little more than in v1.30 by his impression, not much.
