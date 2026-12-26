@@ -4,7 +4,7 @@
 
 ## Where we are
 
-- **27 December: master holds the body line as the mod's own, the leader rule loosened, the stuck-dash repair, and the corner routine, step tool and blind hold behind `bcombat_dev_body` and `bcombat_dev_cover`** (`26279745`, suite 136 of 136 with a Headless Client). No builder is running and no branch waits for review. **The maintainer plays both lines together next;** nothing is expanded before that ([order of work](#the-order-of-work-from-26-december)). The entries below this one describe the state of 24 December.
+- **27 December: master holds the body line as the mod's own, the leader rule loosened, the stuck-dash repair, and the corner routine, step tool and blind hold behind `bcombat_dev_body` and `bcombat_dev_cover`** (`26279745`, suite 136 of 136 with a Headless Client). No builder is running and no branch waits for review. **Played by the maintainer on 27 December: no faults, the corner routine looks good, and it is rare.** Both dev features are being adopted for a release, and [the next round is proposed](#the-next-round-proposed-27-december). The entries below this one describe the state of 24 December.
 - **Master is played and accepted** by the maintainer on 24 December, as it stood: v1.29.1 and the COMBAT hand-back.
 - **Master was verified on 24 December before the word to start,** at `ed0f7b56`. `hemtt check`, the build and the self-test pass. The full suite with a Headless Client passed once and failed once: `test_cover_intents` and `test_fallback_scope`, no script errors, the locality test passed. Both pass 12 of 12 when repeated alone. The host had 14 GiB in swap at the time. *A contributor who meets a red suite repeats the failed test alone before reading it as his change.*
 - **The last three days were fixes, research and tooling.** Five prototypes closed negative, all on one question: getting a squad forward under contact by something said to single soldiers.
@@ -512,6 +512,83 @@ Why: both lines change the same files behind one switch and have never run toget
 
 Beside it, since they touch neither line: the tools' leftovers and the count of orders already carried out (Q5 and Q6) were delivered on `claude/tools_leftovers` and merged on the maintainer's word on 26 December (`9c78f521`). The plan of the exposure term (Q2) waits for the baseline.
 
+## The next round, proposed 27 December
+
+**A proposal for the maintainer to correct. Nothing in it is started but the release.**
+
+### What the maintainer said after playing both lines
+
+Played on 27 December with `bcombat_dev_body` and `bcombat_dev_cover` on: **no faults seen, and the corner routine looks good.** The state is a checkpoint: adopt what is in dev and release. The remark that sets the next round: **the routine is good and rare.** Three ideas came with it, and one aim.
+
+1. **A soldier near a corner who is not in a hold makes no use of it:** one released from a hold, or one who happens to stand there. With more and better routines, soldiers may prefer them even over ordinary idle conditions.
+2. **A soldier at a corner whose suppression is low could come out briefly by himself to look,** to regain information that has gone stale. A memory of where enemies may be, over two to three minutes, could inform how willing he is.
+3. **A soldier in a safe hold who is out of the fight could seek a place near him that has a routine,** weighing what the squad knows, his memory and how exposed the way there is. This can come out of cover reassessment done well.
+
+**The aim, in the maintainer's words:** for a squad in urban combat there is no reason why most of its soldiers should not be finding their own corner to fight from, if the situation is right. The execution work is validated; its continuation is more quality, more sense and more frequency in fighting around such places.
+
+### The coordinator's reading
+
+**The aim fits the charter as long as it comes out of each soldier's own choice.** Both rooms of a corner are reserved for the man who has it, so a second man finds the next corner and nobody assigns them.
+
+**Why it is rare today, by what is measured.**
+
+- **It exists only inside a cover hold,** and a hold begins with fire, a halt or a voluntary move. There are some 49 holds in a fight of 24 against 24, 13.5 s long by the median.
+- **One hold in five has a corner** in the VR village. The cover choice does not look for one: the run aimed at the corner was switched off after it cost men, and the cause was the place (two thirds of the extra hits came from enemies the choice knew nothing of).
+- **On a real map places are scarcer.** In the dry runs of the [holds research](../research/holds_and_places.md) an edge to fight from lay within 2.5 m at 49% and 52% of hold starts on the VR scenes and at **11% in an Altis village.** Everything built so far has been seen in VR only.
+- **Behind a low top he lies prone without a line** 59% of the time ([Q9](#queued-not-started)), and that kind of place has no routine yet.
+- **A hold without a leader has no routine,** and a man who lays down fire is not seated.
+
+**On the three ideas.**
+
+1. **Idle near a corner.** Agreed as an aim, with one change of shape: *a hold may begin for more reasons,* not *a routine without a hold.* The hold is what answers to orders, the formation and locks, and a routine with no owner would break the rule of one controller. And a corner has a direction only toward a threat: with no enemy known or remembered there is nothing to be a corner toward, and the mission owns the soldier. So this is [B4](#b4-in-a-few-lines) seen from a soldier in formation: the group is free, an enemy is known or remembered, and a place near him is better to fight from than where he stands.
+2. **The look for information.** The strongest of the three, and the nearest. The pieces exist: the look on a squadmate's sighting, the test whether the place he would come out to shows a given point, and the hold of his fire. Three facts shape it:
+   - **Arma already remembers for six minutes.** A squad's knowledge of an enemy is dropped 360 s after the last sight renewal ([holds research](../research/holds_and_places.md)); the ten seconds are the mod's own rules. So the memory needs no new store, only a use of what he knows that weighs its age.
+   - **What one man sees his squad knows in the same moment.** One look serves every squadmate's next look on a report, so looks multiply.
+   - **Beyond 50 m Arma tests sight on a schedule that movement shortens** ([study](../research/sight_retest.md)). A step out counts toward a new test and a lean hardly does. *To be probed:* whether a look by a step sees sooner than one by a lean.
+   It must not become a bob on a timer: he looks because the place he remembers can be seen from where he would come out, nobody is known to have him in view, and nobody in his squad has looked that way lately.
+3. **From a safe hold to a place with a routine.** This is the trip that B2 left resting, with a better kind of destination. It is the hardest of the three: five prototypes of moving men forward under contact closed negative, and on Altis 72% of blind holds had nothing within a few metres. It needs the worth of a place first (what he is open to there, and what a routine there would give), and staying has to remain one of the choices.
+
+**Frequency is not the goal by itself.** A corner taken against one enemy and open to two others cost men when it was tried. What lets the frequency rise safely is the exposure term, which is why it stands early in the order below.
+
+### The streams, continued
+
+**First: the release.** Both dev features dissolved into the mod on `claude/dev_adopt` (the corner's builder, started 27 December on the maintainer's word), with a bound for a lost frame handler in the step tool and the corner routine, a panel of master against the branch, and a baseline of how often the routines are used. Then the release, by version on the maintainer's word.
+
+| | Work | From | Why, and what is in hand | First step |
+| --- | --- | --- | --- | --- |
+| A7 | **Routines on real ground** | Q10, the aim | The recogniser and the driven steps have met VR objects only. Altis has slopes, rubble, fences and broken walls, and a tenth of its hold starts had an edge | A count and a mission to watch, no mod code: the corner found and stepped at Altis's wall and house classes |
+| A8 | **The low top: the second routine,** the stance that just clears it and down again, with the posture of a man who stays in low cover | A5, Q9 | Prone without a line 59% of the time. In open country this kind of place is more common than a corner | A plan, since it changes every hold |
+| A9 | **The corner routine in a hold without a leader** | The order of 26 December | One gate and a list of commands; holds without a leader are long | Build, small |
+| B5 | **What he remembers.** One dated picture of where enemies were, from his own sight, his squad's and heard fire, used for two to three minutes with an error that grows with age | Idea 2, B2 | Arma keeps it 360 s; the mod's ten-second rules discard it. It feeds B6, B7, B8 and how long a hold lives | A plan: every rule that reads "ten seconds" today, and what each becomes |
+| B6 | **The look for information** from a place with a routine | Idea 2 | The look on a report as it stands: about two a fight, 22% end in a sighting, all beyond 50 m | Build on B5, behind a dev feature, with its funnel |
+| B7 | **The worth of a place:** what he is open to there, from every enemy he and his squad can place and from what is not known, and what a routine there would give. Used when cover is chosen, so that more holds begin where he can fight | Q2, decision 14 | Two designs filed unread in [proposals](proposals/README.md) | A plan from the two designs, then the build |
+| B8 | **From a blind hold to a place with a routine** | Idea 3, B2's trip | Needs B5 and B7 | After them |
+| B4 | **Cover to cover with no order,** including the soldier who is in no hold (idea 1) | The stream's goal | Grows out of B7 and B8 | After B8 |
+| C5 | **"How often" as a standing figure:** the routines' funnel a fight in the panel's report, and a scene on a real map in the panel | The maintainer's remark | The baseline comes with the adoption | With A7 |
+| C6 | **A steady suite:** `test_moving_start` (one suite in thirty), the tool test that reads the machine's swap, the cause of the lost frame handlers | Open since 26 December | The watch for silent frames is on master | Small, any time |
+| C7 | **Orders that can still be lost,** sized first: the last 3 m of a run (Q12), a follower refused because his leader left first, the two interruption faults the walk shares, what Codex confirmed of Gemini's reading of the run to cover (an attached soldier, whose stance it is, incoming fire read from the shooter's actual place), Q11 | Reviews of 26 December | One [proposal](proposals/interrupted_run_repairs.md) filed | A sizing pass, then repairs by size |
+
+**A suggested order.** After the release, three sessions that touch different modules: A7 with C5 (research and tools), B5 then B6 (the hold and the corner, one writer), and the plan of B7 (the cover score). Then A8, B8 and A9. B4 last. C6 and C7 beside them when a session is free.
+
+### Deferred items, back in the pool
+
+Asked for by the maintainer on 27 December as a refresher. Deferring again is a valid answer for each.
+
+| Item | What it is | Since | The coordinator's suggestion |
+| --- | --- | --- | --- |
+| **The parked body ideas** (Q7) | An upright start when the cover lies ahead; driving him round a corner on a direct run; 0.4 m of free ground past the spot in place of 1.3 m | 26 December, "worth it", to be raised once the line was watched | Take the third as a count on real ground with A7. The second belongs with going round a corner a slice at a time, after A8 |
+| **A routine for a man with a launcher** (Q8) | Out from the corner, launch, back | 26 December, "for the future" | Keep deferred until two routines exist |
+| **Short rushes under a move order** (Q4, B3) | Option B: up to 25 m ahead where a squadmate sees the spot, 15 m where none does, shrinking toward the waypoint | 26 December | After B8; its measurement (how far apart screened spots lie on real ground) fits A7 |
+| **A hosted evening with Zeus and ACE** | The [checklist](../research/framework_compatibility.md#checklist-for-a-server-with-the-frameworks); nothing driven has run with a real Zeus or a framework | 24 December | **More pressing now:** the release ships driven steps and a fire hold to everyone |
+| **`claude/handback_keeps_order`** | A mission's order given during an attack survives the end of a hold | 24 December | Take master and play it, or fold it into C7 |
+| **Commit history: host names and paths** | Due before a Workshop publication, with six branches | 24 December | Stays deferred unless this release goes to the Workshop |
+| **Stand and fight when the odds allow** (B1) | Answer Close Fire | Set aside 24 December | Reopen only if the ambush at 80 m is still lost after the release; the panel of the adoption says |
+| **The ambush bCombat's squad loses** | At 200 m it kills 1.9 of three ambushers a minute where Arma's soldiers kill 2.7 | 24 December | Measure again on the release; A8 and B6 both act on it |
+| **Whether a player sees the bolt of a held weapon** | The corner holds his fire by keeping the weapon as it is after a shot | 26 December | Closed if the maintainer saw nothing odd in play; a word is enough |
+| **B4 in a few lines** | Whether the [statement](#b4-in-a-few-lines) says what is wanted, above all YELLOW against RED | 24 December | Needed before B8 is planned |
+| **A standing word for merges behind a dev switch** | Reported each time, not asked each time | 26 December | The next round runs behind dev features again; an answer saves a question a branch |
+| **The second version of the position comparison; distant and silenced fire; the stalled advance; missions for ground-sensitive tests; wording for the charter** | See [Not now](#not-now) | 24 December | Stay deferred. The charter's wording follows B5 and B6 |
+
 ## Queued, not started
 
 Work the maintainer has asked for or agreed to, with nobody on it yet. Each is small enough for one session. None starts without the maintainer's word; the order is the coordinator's suggestion.
@@ -662,6 +739,7 @@ Work the maintainer has asked for or agreed to, with nobody on it yet. Each is s
 | 24 | Should a target order that arrives during a blind look end it? | **No, left as built** (26 December). A leader's assignment and a mission's cannot be told apart, and the look is bounded at about 12 s, after which he takes up the assigned target. Codex's narrower version (remember the assignment present at the start, end on any change) is the thing to try if this is revisited |
 | 25 | The leader rule's default, after the deciding set | **On** (27 December). The maintainer accepts it with the rule on: a follower runs to cover although his leader goes too. To watch in play: defending squads at first contact |
 | 26 | `claude/body_corner` | **Merged to master behind its two dev switches** (27 December), to be played by the maintainer together with the body line |
+| 27 | The two lines after the maintainer's playtest | **No faults seen; adopt what is in dev and release** (27 December). The corner routine looks good and is not used often in ordinary combat: the next round is about how often, how well and how sensibly soldiers fight from such places ([proposal](#the-next-round-proposed-27-december)) |
 
 **Open, for the maintainer.**
 
@@ -739,3 +817,4 @@ Each with where it stands: the [second version of the position comparison](body_
 - **26 December 2026, `claude/leader_rule` `525d5524` ready but for the default.** "duoCover" was the test's race (forced, 10 of 10) and is steady: 0 failures of the case in 240 missions, rule on and off. The mod's code is unchanged since `0d7d5ec2`. The refusals "new order before launch" in fights were 12 on the branch against 25 on master in the deciding set, 28 against 33 over all sets, so the earlier 16 against 8 did not hold. A gap written down and not repaired, on master too: a follower given his task between his leader's wait and his leader's start can be refused, 5 of 13,677 cover moves. The coordinator's suite on the tip: 123 of 123 with a Headless Client, no script error. `test_moving_start` fails about one suite in thirty on master as on the branch (77 of 80 alone) and needs its own look. Waits for the maintainer's choice of default.
 - **27 December 2026, both branches on master, on the maintainer's word.** The four test containers left by finished builders stopped. **`claude/leader_rule` `525d5524` merged with the rule on (`56a3403b`):** mod and tools equal to the tip the coordinator's suite passed, 123 of 123. **`claude/body_corner` `7f483a20` merged (`26279745`):** brought together with the new master in `tmp/corner_integ`, the generated shard plan the only conflict and regenerated, nothing in the corner's code calling what the leader rule changed; build and self-test pass, suite 136 of 136 with a Headless Client, no script error, locality passed. **Next, by the agreed order: the maintainer plays the body line and the corner routine together,** with `bcombat_dev_body` and `bcombat_dev_cover` on. Open after it: the lost frame handler's cause; the same exposure in the step tool and the corner routine; `test_moving_start` and `tools/test_harness_scheduler.py` unsteady on master; Q12.
 - **27 December 2026, the overlay shows routines, merged on the maintainer's word.** Asked for by the maintainer before the playtest and built by the coordinator on `claude/overlay_routines` (`5e6edd60`): a routine registers itself once (`bcombat_fnc_routine_register`, a name and a function that returns the step a soldier is at and the routine's places), and Developer Visual Overlays writes name and step over his head in violet and marks the places, joined to him. The corner routine and the look on a squadmate's sighting are the first two; a later routine needs only its registration. `test_overlay_routines` new; suite 137 of 137 with a Headless Client, no script error. Not seen on a screen: colour, text size and whether the two lines of text stand clear of each other are for the maintainer's eye.
+- **27 December 2026, the playtest and the next round.** The maintainer played both lines with the dev switches on: no faults, the corner routine looks good, and it is used too seldom. On their word the adoption of both dev features started on `claude/dev_adopt` with the corner's builder, for a release to follow. The next round is written as a proposal with the maintainer's three ideas, the coordinator's reading, the streams continued and the deferred items back in the pool.
