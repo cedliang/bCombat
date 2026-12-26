@@ -154,8 +154,11 @@ class Fight:
         self.cpu, self.peak = cost / frames, peak
         require(world.lower() == "altis" and self.meta["variant"] == config[3] and march == self.march == config[-1],
                 "wrong scenario")
+        keep = self.meta.get("keep", False)
         require([r[1:] for r in data["flags"]] ==
-                [[True, True, self.arm == "on", [300, 120], 10, 180, 30, -1, True, True]] * 2, "switch mismatch")
+                [[True, True, keep or self.arm == "on", [300, 120], 10, 180, 30, -1, True, True]] * 2, "switch mismatch")
+        if keep:
+            require([r[1:] for r in data["keep"]] == [[self.arm == "on", True]] * 2, "keep mismatch")
         require(self.n == (210 if march else 300) and samples == 8 * self.n and
                 self.n - .01 <= self.after - self.lull < self.n + .5, "short scene")
         require(not data["lostLog"], "owner log lost entries")
@@ -271,7 +274,8 @@ class Fight:
 
 def panel(root, partial=False):
     fights = [Fight(p) for p in sorted(root.glob("*/*.rpt"))]
-    require(len({(f.meta["mod"], f.meta["revision"]) for f in fights}) == 1, "missing or mixed builds")
+    require(len({(f.meta["mod"], f.meta["revision"], f.meta.get("keep", False)) for f in fights}) == 1,
+            "missing or mixed builds")
     index = unique(fights, lambda f: (f.town, f.slot, f.arm))
     if not partial:
         require(set(index) == {(t, s, a) for t in SITES for s in (1, 3, 4) for a in ARMS}, "incomplete panel")

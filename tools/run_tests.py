@@ -232,6 +232,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_evade_posture": 12.0,
     "test_grenade_evade": 15.0,
     "test_halt_cover_rules": 11.5,
+    "test_halt_keep": 65.0,
     "test_cover_intents": 11.0,
     "test_cover_path": 3.0,
     "test_steady_travel": 45.0,

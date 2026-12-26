@@ -1349,6 +1349,7 @@ bcombat_fnc_cover_exit_reason = {
 
 	private _haltEpoch = [_unit] call bcombat_fnc_cover_halt_epoch;
 	private _halt = _haltEpoch >= 0;
+	if (_halt && { bcombat_dev_cover && { bcombat_halt_combat } } && { !([_unit] call bcombat_fnc_cover_at_hold) }) exitWith { "left halt cover" };
 	if (
 		_halt
 		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
@@ -1474,34 +1475,61 @@ bcombat_fnc_cover_attack_choice = {
 	[_plan, _target]
 };
 
-// One callback chain on the original local hold. Watch cheaply until
-// ATTACK, sample for up to four seconds and spend at most one pause.
-// An old callback can never release a successor's speed snapshot.
+// One callback chain on the original local hold. The four-second choice
+// and single speed pause can be spent while a Halt still needs its watch.
+// Renewal changes the cap on this same array, never starts another watch.
 bcombat_fnc_cover_attack_check = {
-	params ["_unit", "_hold", "_position", "_duty", "_checkUntil", "_until", "_focus"];
+	params ["_unit", "_hold", "_position", "_duty", "_checkUntil", "_until", "_focus", ["_spent", false], ["_pulseAt", -1]];
 	if (!local _unit || { !(([_unit] call bcombat_fnc_cover_hold) isEqualRef _hold) }) exitWith {};
 	private _active = _until >= 0;
-	if !([_unit] call bcombat_fnc_cover_at_hold) exitWith { [_unit] call bcombat_fnc_cover_note_departure; };
+	private _epoch = if (bcombat_dev_cover && { bcombat_halt_combat }) then { [_unit] call bcombat_fnc_cover_halt_epoch } else { -1 };
+	if !([_unit] call bcombat_fnc_cover_at_hold) exitWith {
+		[_unit] call bcombat_fnc_cover_note_departure;
+		if (_epoch >= 0 && { !([_unit] call bcombat_fnc_cover_moving) }) then { [_unit] call bcombat_fnc_task_rejoin; };
+	};
+	private _watch = {
+		[bcombat_fnc_cover_attack_check, [_unit, _hold, _position, _duty, -1, -1, objNull, _spent, _pulseAt], 0.5] call CBA_fnc_waitAndExecute;
+	};
 	// The corner routine has its own answer to an ATTACK. The watch goes on, for when it lets go of him.
 	if ([_unit] call bcombat_fnc_corner_seated) exitWith {
 		[_unit, "corner"] call bcombat_fnc_cover_unpause;
-		[bcombat_fnc_cover_attack_check, [_unit, _hold, _position, _duty, -1, -1, objNull], 0.5] call CBA_fnc_waitAndExecute;
+		call _watch;
 	};
+	if (_epoch >= 0 && { !_active && { [_unit] call bcombat_fnc_in_engine_attack } }
+		&& { [_unit, _hold, _duty, _epoch] call bcombat_fnc_halt_may_keep }) exitWith {
+		if (time - _pulseAt < 0.5) exitWith { call _watch; };
+		_pulseAt = time;
+		[_unit, "cover", "pulsed", "setUnitCombatMode", "quiet halt"] call bcombat_fnc_owner_log;
+		private _below = [_unit] call bcombat_fnc_attack_pulse;
+		// CommandChanged can release the claim inside the pulse.
+		if (!local _unit || { !(([_unit] call bcombat_fnc_cover_hold) isEqualRef _hold) }) exitWith {};
+		if !(_below in (call bcombat_fnc_corner_commands)) exitWith {
+			[_unit, "cover", "released", "none", "order under attack"] call bcombat_fnc_owner_log;
+			[_unit, "move"] call bcombat_fnc_owner_release;
+			[_unit] call bcombat_fnc_cover_blacklist_release;
+		};
+		call _watch;
+	};
+	private _done = {
+		if (_epoch >= 0) then { _spent = true; call _watch; };
+	};
+	if (_spent) exitWith { call _done; };
 	if (time >= (_hold select 4) || { (_hold select 8) >= 0 } || { _unit distance2D _position > 1.5 }
 		|| { _active && { time >= _until || { getForcedSpeed _unit != bcombat_cover_pause_speed }
 			|| { isNil { _unit getVariable "bcombat_cover_pause" } } } }
 		|| { !_active && { getForcedSpeed _unit >= 0 } }
 		|| { !([_unit, _duty] call bcombat_fnc_can_pause_attack) }) exitWith {
 		[_unit, "ended or interrupted"] call bcombat_fnc_cover_unpause;
+		call _done;
 	};
 	private _attack = [_unit] call bcombat_fnc_in_engine_attack;
-	if (!_attack && { _active || { _checkUntil >= 0 } }) exitWith { [_unit, "attack ended"] call bcombat_fnc_cover_unpause; };
+	if (!_attack && { _active || { _checkUntil >= 0 } }) exitWith { [_unit, "attack ended"] call bcombat_fnc_cover_unpause; call _done; };
 	if (_attack && { _checkUntil < 0 }) then { _checkUntil = time + 4; };
-	if (!_active && { _checkUntil >= 0 && { time >= _checkUntil } }) exitWith {};
+	if (!_active && { _checkUntil >= 0 && { time >= _checkUntil } }) exitWith { call _done; };
 	private _still = vectorMagnitude velocity _unit < 0.5;
 	private _choice = if (_attack && { _still }) then { [_unit, _hold] call bcombat_fnc_cover_attack_choice } else { ["resume", objNull] };
 	_choice params ["_plan", "_target"];
-	if (_active && { _target != _focus || { _plan == "resume" } }) exitWith { [_unit, "opportunity lost"] call bcombat_fnc_cover_unpause; };
+	if (_active && { _target != _focus || { _plan == "resume" } }) exitWith { [_unit, "opportunity lost"] call bcombat_fnc_cover_unpause; call _done; };
 	if (!_active && { _plan != "resume" }) then {
 		_focus = _target;
 		_until = (time + 3) min (_hold select 4);
@@ -1512,7 +1540,7 @@ bcombat_fnc_cover_attack_check = {
 	};
 	private _delay = [0.5, 0.2] select _attack;
 	if (_until >= 0) then { _delay = _delay min (_until - time); };
-	[bcombat_fnc_cover_attack_check, [_unit, _hold, _position, _duty, _checkUntil, _until, _focus], _delay] call CBA_fnc_waitAndExecute;
+	[bcombat_fnc_cover_attack_check, [_unit, _hold, _position, _duty, _checkUntil, _until, _focus, false, _pulseAt], _delay] call CBA_fnc_waitAndExecute;
 };
 
 // Check one perceived bearing. A fresh danger clock can support shelter.
@@ -1580,6 +1608,8 @@ bcombat_fnc_task_rejoin = {
 	params ["_unit", ["_resume", false], ["_defer",false]];
 
 	private _handoff = [_unit] call bcombat_fnc_cover_hold;
+	private _left = _handoff isEqualTo [];
+	if (_left) then { _handoff = [_unit, "handback", []] call bcombat_fnc_cover_field; };
 	if (_handoff isEqualTo []) exitWith {};
 	_handoff params ["_anchor", "_destination", "_priorMove", ["_holdUntil", -1], ["_maxHold", -1]];
 
@@ -1589,8 +1619,18 @@ bcombat_fnc_task_rejoin = {
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 	};
 
+	// A leaderless hold can still be under a speed lock with no real
+	// STOP. Let the lock's own review release it without a hand-back.
+	if (bcombat_dev_cover && { bcombat_halt_combat } && { _holdUntil >= 0 }
+		&& { [_unit] call bcombat_fnc_cover_locked } && { ([_unit] call bcombat_fnc_cover_halt_epoch) >= 0 }
+		&& { !([_unit] call bcombat_fnc_cover_at_hold) }) exitWith { [_unit] call bcombat_fnc_cover_lock_review; };
 	if (_holdUntil >= 0 && { !([_unit] call bcombat_fnc_cover_at_hold) }) then {
 		[_unit] call bcombat_fnc_cover_note_departure;
+		if (bcombat_dev_cover && { bcombat_halt_combat } && { ([_unit] call bcombat_fnc_cover_halt_epoch) >= 0 }
+			&& { !([_unit] call bcombat_fnc_cover_moving) }) then {
+			[_unit, _handoff] call bcombat_fnc_cover_leave_halt;
+			_left = true;
+		};
 	};
 
 	// If the recorded formation leader died or changed groups mid-cover, fall back to a surviving squadmate
@@ -1640,6 +1680,7 @@ bcombat_fnc_task_rejoin = {
 		// An enemy grenade is near: hand back now, never hold the soldier in bCombat's STOP beside it.
 		// First, so that a cover move the grenade cut short logs the grenade, not "move ended".
 		case ([_unit] call bcombat_fnc_grenade_evading): { "grenade" };
+		case (_left): { "left halt cover" };
 		case (_holdUntil < 0): { "move ended" };
 		case (!_inScope): { "out of scope" };
 		case (!_hasBuriedStop): {
@@ -1695,6 +1736,12 @@ bcombat_fnc_task_rejoin = {
 		&& { [_unit,_episode] call bcombat_fnc_position_intact }
 		&& { ((_episode get "duty") select 6) select 3 }) exitWith { _defer pushBack _releaseWhy; };
 
+	// After departure an ATTACK cannot be pulsed to inspect the order under
+	// it. A blind doFollow would erase a mission Move. Wait for it to show.
+	if (_left && { _inScope && { _releaseWhy != "grenade" } } && { [_unit] call bcombat_fnc_in_engine_attack }) exitWith {
+		[_unit, "order hidden"] call bcombat_fnc_cover_log_retained;
+	};
+
 	// Retain the cover hold while we still own STOP but cannot issue a rejoin yet
 	// (e.g., dead-leader radio promotion delay, temporary PATH/MOVE/speed lock, unconscious/revive,
 	// captive/fleeing, Zeus takeover or vehicle mount). maintenance_tick -> task_rejoin releases STOP
@@ -1719,7 +1766,7 @@ bcombat_fnc_task_rejoin = {
 	private _moveTo = [];
 	private _nobodyToFollow = false;
 	if (
-		(_holdUntil < 0 || { _hasBuriedStop })
+		(_holdUntil < 0 && { !_left } || { _hasBuriedStop })
 		&& { _aiUnit }
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { _hasBuriedStop || { [_unit, _destination] call bcombat_fnc_owner_move_intact } }

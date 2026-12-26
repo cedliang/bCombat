@@ -119,6 +119,31 @@ isNil {
 	_none set [6,[0,0,0]];
 	private _mate = [_sub,_foe,_none,time] call bcombat_fnc_halt_knowledge;
 	[_mate select 3,(_lead targetKnowledge _foe) select 6,"C1 an absent estimate uses a squad place"] call BCT_assertEqual;
+	// C1m. Nobody offers a usable estimate. Give only the ordinary memory
+	// reader the squad's old sighting, with the other sources isolated.
+	private _eyes = bcombat_fnc_squad_eyes;
+	private _body = bcombat_dev_body;
+	private _memory = bcombat_halt_memory;
+	private _savedRaw = +_raw;
+	bcombat_fnc_squad_eyes = { [_this select 0] };
+	bcombat_dev_body = true;
+	_raw set [5,1000];
+	[_lead,_foe,+(_raw select 6),time - 45,east] call bcombat_fnc_memory_note;
+	bcombat_halt_memory = false;
+	[call _try,"C1m the failed estimate alone cannot admit a hold"] call BCT_assertFalse;
+	bcombat_halt_memory = true;
+	[call _try,"C1m memory supplies shelter against the old bearing"] call BCT_assertTrue;
+	[([_sub] call bcombat_fnc_memory_known) select 0 select 3,[],"C1m other readers still get only a bearing"] call BCT_assertEqual;
+	[([_sub,[_sub,_foe,_raw,time] call bcombat_fnc_halt_knowledge,true] call bcombat_fnc_anchor_from_knowledge) select 0,
+		"C1m renewal gains no estimate"] call BCT_assertFalse;
+	bcombat_dev_body = false;
+	[call _try,"C1m no memory without Body"] call BCT_assertFalse;
+	_squad setVariable ["bcombat_memory",nil];
+	_lead setVariable ["bcombat_memory",nil];
+	_raw = _savedRaw;
+	bcombat_halt_memory = _memory;
+	bcombat_dev_body = _body;
+	bcombat_fnc_squad_eyes = _eyes;
 	_raw set [7,true];
 	[call _try,"C1 an ignored target gives no direction"] call BCT_assertFalse;
 	// One direct call exercises the dispatch that rechecks the date. Give
