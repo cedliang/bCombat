@@ -33,8 +33,7 @@ bcombat_corner_routine = false;
 ([[7563, 3212, 0], true, "Land_HBarrier_3_F", [0, 0, -0.23], [0, -2.84, 0]] call _make) params ["_v", "_other", "_second", "_more"];
 _objects append _more;
 [_v] joinSilent group _u;
-deleteVehicle _other;
-_second setPosATL [7575, 3500, 0];
+{ deleteVehicle _x; } forEach [_other, _second];
 private _squad = group _u;
 _squad selectLeader _mate;
 private _place = getPosASL _e;
@@ -317,8 +316,9 @@ isNil {
 };
 
 // M11: he remembers the dead one, and another man walks there.
-_second setPosATL (ASLToATL _place);
-_second enableAI "ALL";
+_second = [east, ASLToATL _place] call BCT_spawnUnit;
+_second allowDamage false;
+removeAllWeapons _second;
 { _second disableAI _x; } forEach ["TARGET", "AUTOTARGET", "AUTOCOMBAT", "FSM", "WEAPONAIM"];
 _second setBehaviour "CARELESS";
 _second forceWalk true;

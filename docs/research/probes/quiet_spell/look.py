@@ -9,7 +9,7 @@ from read import Fight, require, unique
 from tables import table
 
 Look = namedtuple("Look", "uid way basis age begin end found hits quiet foe alive miss")
-CENSOR = 100
+CENSOR = 120
 FOLLOWS = 30
 
 
@@ -56,7 +56,7 @@ def outcome(f):
     else:
         cut = lambda t: CENSOR if t is None else min(CENSOR, t - f.after)
         r.update(see=cut(see), shot=cut(shot), line=cut(line), lag=None if line is None or see is None else see - line,
-                 hits=len(f.hits(f.after)), hits100=sum(f.after <= h[0] < f.stop for h in f.data["hit"]),
+                 hits=len(f.hits(f.after)), hitsAll=sum(f.after <= h[0] < f.stop for h in f.data["hit"]),
                  dead=sum(f.after <= t < f.stop and i < 8 for t, i in f.data["death"]),
                  foes=sum(f.after <= t < f.stop and i >= 8 for t, i in f.data["death"]))
     return r
@@ -100,7 +100,7 @@ def load(root):
 def report(pairs):
     done = [(k, outcome(a), outcome(b)) for k, a, b in pairs]
     rows = [[*k, arm, r["contact"], r["memory"], r["found"], r["back"], r["backFound"], r["report"], r["follow"], show(60 * r["all"] / r["held"] if r["held"] else None),
-             show(r.get("line")), show(r.get("see")), r.get("hits100", "–"), r.get("dead", "–"), r.get("foes", "–")]
+             show(r.get("line")), show(r.get("see")), r.get("hitsAll", "–"), r.get("dead", "–"), r.get("foes", "–")]
             for k, *both in done for arm, r in zip(("off", "on"), both)]
     table("Town;Slot;Quiet;Repeat;Looks;Contact;Memory;Showed a man;After return;Showed;Report;Followed;Looks per holder-minute;Line s;Seen s;Hits;Dead;Foes dead", rows)
 
@@ -120,7 +120,7 @@ def report(pairs):
         ("Seen within 30 s, share", back, lambda g: mean(r["see"] <= 30 for r in g)),
         ("Holder-seconds a fight", back, lambda g: mean(r["held"] for r in g)),
         ("Looks a holder-minute", every, ratio("all", "held", 60)),
-        ("Hits after the return", back, lambda g: mean(r["hits100"] for r in g)),
+        ("Hits after the return", back, lambda g: mean(r["hitsAll"] for r in g)),
         ("Defenders dead after the return", back, lambda g: mean(r["dead"] for r in g)),
         ("Attackers dead after the return", back, lambda g: mean(r["foes"] for r in g)),
         ("Both sides dead after the return", back, lambda g: mean(r["dead"] + r["foes"] for r in g)),

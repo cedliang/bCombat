@@ -288,8 +288,8 @@ bcombat_fnc_blind_look = {
 	_best
 };
 
-// The latest memories he asks for a look, and how far to each side of the place, of the error, he tries when no rise shows the place.
-bcombat_look_memory_cues = 2;
+// The latest memories he asks for a look, and how far from the place, of the error, he tries to every side when no rise shows the place.
+bcombat_look_memory_cues = 3;
 bcombat_look_memory_aside = 0.5;
 // The best look at where an enemy was seen longer ago than a report lasts, when no report is worth one: the form of bcombat_fnc_blind_look
 // and the share of a report's worth it has. The refusals of bcombat_fnc_blind_look hold for it, which has run before.
@@ -310,10 +310,11 @@ bcombat_fnc_blind_recall = {
 		if (_age < bcombat_initiative_memory_seconds || { _unit distance2D _place > _range }) then { continue };
 		private _sighting = time - _age;
 		if (!([_unit, _enemy, _sighting] call bcombat_fnc_may_look_memory) || { [_unit, _enemy, _sighting, true] call bcombat_fnc_look_spent }) then { _said pushBack "memory spent"; continue };
+		private _share = [_unit, _age] call bcombat_fnc_memory_worth;
+		if (_share <= 0) then { _said pushBack "squad has just looked"; continue };
 		_asked = _asked + 1;
 		private _aside = bcombat_look_memory_aside * (_age call bcombat_fnc_memory_error);
 		private _bearing = _from getDir _place;
-		private _share = [_unit, _age] call bcombat_fnc_memory_worth;
 		private _found = false;
 		{
 			_x params ["_metres", "_turn"];
@@ -333,7 +334,7 @@ bcombat_fnc_blind_recall = {
 				_best = [_pose select 1, _enemy, _at, _pose select 0, _sighting, _may, _share];
 			};
 			break;
-		} forEach ([[0, 0]] + ([[], [[_aside, 90], [_aside, -90]]] select (_aside > 2)));
+		} forEach ([[0, 0]] + ([[], [[_aside, 90], [_aside, -90], [_aside, 180], [_aside, 0]]] select (_aside > 2)));
 		_said pushBack (["no rise to a memory", "memory"] select _found);
 	} forEach ([_unit, _from, true] call bcombat_fnc_memory_known);
 	_best

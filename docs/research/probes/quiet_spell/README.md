@@ -37,7 +37,8 @@ the fatal Hit when available, otherwise the Killed stance and the
 last frame's hold. It resamples whole pairs for the interval tables.
 
 For [looks on memory](../../../plans/look_on_memory.md) the enemy comes back 50, 80
-or 115 s after he broke off, and the MOVE follows after 120 s. Both dev switches are
+or 115 s after he broke off, on foot from where he hid, and is followed for 120 s.
+The MOVE follows after 120 s. Both dev switches are
 on, with their variables as built. The three variables of the looks differ together.
 `observe.sqf` then logs each look from a hold: what it was chosen on, how old the
 sighting was, how it ended, whether it showed a man, and how far the enemy

@@ -68,7 +68,7 @@ def copies():
     return "QS_range = createHashMap; QS_optic = createHashMap;\n" + src
 
 
-def mission(place, slot, on, keep=False, quiet=None):
+def mission(place, slot, on, keep=False, quiet=None, trace=False):
     locations = town.anchors(place)
     assert len(locations) == 11
     _, _, a, _, d, _, _, _, goal, _, _ = locations
@@ -89,6 +89,8 @@ bcombat_halt_keep = {str(on).lower()};
     if quiet is not None:
         # The looks are the part under test. Everything else is as both dev switches have it.
         prefix += f"QS_quiet = {quiet};\n" + "".join(f"{v} = {str(on).lower()};\n" for v in LOOKS)
+    if trace:
+        prefix += '[2, "looks"] call bcombat_fnc_action_set;\n'
     return (prefix + (HERE / "scene.sqf").read_text()).encode()
 
 
@@ -100,6 +102,7 @@ def main():
     parser.add_argument("--arm", choices=["off", "on"])
     parser.add_argument("--keep", action="store_true", help="vary quiet attack control with combat cover on")
     parser.add_argument("--look", action="store_true", help="vary the looks on memory, with an early return")
+    parser.add_argument("--trace", action="store_true", help="with --look, also trace every comparison of a holder")
     parser.add_argument("--repeat", type=int, nargs="+", default=[1], help="numbers of the repeats, with --look")
     parser.add_argument("--resume", action="store_true", help="skip completed matching missions")
     args = parser.parse_args()
@@ -130,7 +133,7 @@ def main():
             for place in args.town:
                 for arm in ([args.arm] if args.arm else ["off", "on"]):
                     path = args.out / arm / (f"{place}-{slot}" + (f"-{quiet}-{repeat}" if quiet else "") + ".rpt")
-                    source = mission(place, slot, arm == "on", args.keep, quiet)
+                    source = mission(place, slot, arm == "on", args.keep, quiet, args.trace)
                     key = dict(town=place, slot=slot, arm=arm, revision=ref, mod=digest,
                                keep=args.keep,
                                **(dict(look=True, quiet=quiet, repeat=repeat) if quiet else {}),

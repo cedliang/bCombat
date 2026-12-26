@@ -72,7 +72,7 @@ With a corner beside him the same enemy of memory can be the routine's lane cue 
 
 **Two measures,** both with Dev: Body and Dev: Cover on in both arms.
 
-1. **An early return** ([quiet-spell probe](../research/probes/quiet_spell/README.md), `--look`): eight men at a town post, a column that breaks off contact, is out of sight and comes back 50, 80 or 115 s after breaking off, from the places it left. Three towns, both sides, matched pairs, the three variables off against on. For the end of a hold, the same scene with a MOVE order to the post after 120 s and no return.
+1. **An early return** ([quiet-spell probe](../research/probes/quiet_spell/README.md), `--look`): eight men at a town post, a column that breaks off contact, is out of sight and comes back on foot from where it hid 50, 80 or 115 s after breaking off. Three towns, both sides, matched pairs, the three variables off against on. For the end of a hold, the same scene with a MOVE order to the post after 120 s and no return.
 2. **Town fights, 24 against 24,** 150 s, `master` against the branch, for the three fight lines. No lull is arranged there. What it can show is harm.
 
 **Intended:**
