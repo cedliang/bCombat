@@ -217,3 +217,27 @@ Six missing owner request events used the comparison and charged clock check doc
 **Reading of the town figures.** The build does what it was asked: about five more Halt arrivals a fight, and the share of contact time in a hold from 10.3% to 11.9%. It does not move the large figure: time still and in the open is 46.9% without it and 45.9% with both parts. No harm of the stated sizes is established, and a cost of up to two deaths a fight is not excluded for the date. **The more useful finding is what the new holds are worth: 1,703 seconds of hold with almost no corner offered,** because the place Halt Cover picks has no end to fight from, or no line past it. Dev: Body was off in these fights, so neither the lane nor the lifted "squad stopped" bar had a part.
 
 **Decision.** Merged into `master` behind `Dev: Cover`, off, under the standing word for dev merges. It is a first step and is not asked of the maintainer to play alone. Next in this stream, in this order: the same panel with both dev switches on, which is how it would be played; then the choice of a place that has an end to fight from within reach, which is what these holds lack.
+
+## Cover for as long as the squad is in combat: design, 26 December 2026
+
+**Seen in play by the maintainer** (Dev: Body on, open country near Neochori): a squad that has been in combat at one place for more than five minutes stands and lies by a low stone wall, behaviour COMBAT, no command, no task, no suppression. One man is at the wall. Two are bunched behind its end. "They do that when fire is incoming. But when no fire, I would imagine they still like to take cover like that when idle."
+
+**Why they are idle, from the code at `77ab2191`.** Every way to cover asks for a threat that is fresh, and a quiet spell outlasts all of them while Arma keeps the squad in COMBAT for minutes:
+
+- A hold taken under fire ends as "threat lost" once he has neither seen an enemy nor been endangered by one for 10 s, a halt hold after 60 s (`bcombat_cover_threat_lost_age`, `bcombat_halt_threat_memory` in `bcombat_fnc_cover_exit_reason`), unless a squad mate has contact. He then walks back to his slot.
+- Halt Cover sends him to cover again only against an enemy he saw or was endangered by in the last 30 s (`bcombat_halt_threat_fresh`), or with Dev: Cover one his squad saw in the last 30 s.
+- A halt hold ends at 300 s in any case, and he walks out to his slot (`bcombat_halt_hold_max`).
+- A soldier who has hard cover within 3 m between him and the enemy's place counts as in cover and is not moved (`bcombat_fnc_unit_in_cover`), which may be why the two at the wall's end stay bunched. *Not confirmed for this scene.*
+- A member takes cover within 8 m of his formation slot and walks at most 10 m (`bcombat_halt_radius`, `bcombat_halt_max_travel`), so a squad whose slots lie together uses one end of a long wall.
+
+**The change, behind `bcombat_dev_cover`, one script variable (`bcombat_halt_combat`):** while the squad is halted and his behaviour is COMBAT, a soldier's place is at cover.
+
+1. **Admission.** Halt Cover no longer asks for a fresh date. It asks that he can place an enemy at all: his own knowledge at any age Arma keeps it, else his squad's. The direction is what matters. The other rules of admission stay: the squad halted (or a halt of his own), not player-led unless the setting allows, no task, not moving, not under fire, orders and the leash.
+2. **The hold.** A halt hold does not end as "threat lost" while he is in COMBAT and the squad's halt stands; "combat over" and "squad moving" end it as now. At its cap it is renewed where he is if he would be admitted again, and he does not walk out to his slot and back.
+3. **Along the wall, measured before it is changed.** In a scene like the one played (four men halted in COMBAT by one wall of 15 m, the enemy seen once and then hidden for two minutes): how many stand at the wall, how far apart, and which rule kept the others away. If it is the 3 m rule, a man counts as in cover only within 1.5 m of it when he is not under fire. If it is the slot, the radius and the travel for a halt in COMBAT with no fire grow to 15 m, as the maintainer allowed on 26 December ("up to even 20m?").
+
+**What it must not do.** Hold a squad that has been ordered on (the halt's epoch and the leader's gap release him as now). Move a soldier of a player's squad without the setting. Move anyone under hold fire differently from today (he hides, as now). Send him against a place nobody in the squad ever had.
+
+**Tests.** The scene above as a VR test: with the variable on, after two quiet minutes all four are at the wall, at least 2 m apart, and still there at six minutes; when the leader gets a waypoint they leave within the usual time. With it off, the behaviour of today. In the towns: the panel's base against this, with the time still in the open and in a hold, and the three harm lines.
+
+**Why it comes before the look on memory.** [That design](look_on_memory.md) needs holds that last through a quiet spell. Today they do not.
