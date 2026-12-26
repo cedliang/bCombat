@@ -109,3 +109,52 @@ Before a grid search, query terrain objects within 50 m and read their FireGeome
 Each `near` reply gives slot, second, soldier, fingerprint, nearest distance passing the room check, nearest before checking room, nearest using the alternative `bcombat_fnc_cover_pos_clear` and the repeated forward band. The alternative is a read-only pair of GEOM rays across the spot, 0.45 m to each side at 0.60 m height. It checks a different shape. Both distances are horizontal, from his recorded feet to the alternative feet, and 99 means no such place through 20 m. The sampled fraction without a point can differ from that in the whole row.
 
 The additional comparison after five ticks starts with the sixth consecutive open tick. Only the current tick must have no bCombat task, no shot in the last five seconds and suppression at most 25. It uses past and present observations only. The check is exploratory and does not ask whether a soldier may leave his orders, what he is aiming at or whether the trip is worth making.
+
+## How the three voluntary ways to cover fare
+
+The four arms use the twelve activity slots above. A is the saved activity panel. Each of B, C and D starts twelve new servers. Reuse A only for the same mod digest, sites and directions. Pairing matches the fixture, with no control of the engine's random choices.
+
+```sh
+export BCOMBAT_ARMA_SESSION=town_count
+D=docs/research/probes/town_corners
+O=.hemttout/town-followup
+python3 "$D/run.py" fight --arm B --slots 1 3 4 6 --out "$O/arms/B"
+python3 "$D/run.py" fight --arm C --slots 1 3 4 6 --out "$O/arms/C"
+python3 "$D/run.py" fight --arm D --slots 1 3 4 6 --out "$O/arms/D"
+python3 "$D/arms.py" "$O/activity" "$O/arms"
+python3 "$D/test_read.py"
+```
+
+`--arm` includes the activity observer. The additional mission overrides run after CBA settings have settled. `arms.py` checks the readbacks on both sides of the fight.
+
+| Setting | A | B | C | D |
+| --- | --- | --- | --- | --- |
+| `bcombat_allow_contact_cover` | false | true | false | true |
+| `bcombat_halt_radius` in metres, follower and leader | 8, 6 | 8, 6 | 20, 20 | 20, 20 |
+| `bcombat_halt_max_travel` in metres | 10 | 10 | 20 | 20 |
+
+The two Halt values are script constants in `halt.sqf`, overridden only in the temporary mission. The Contact switch is a CBA setting. The unchanged `bcombat_cover_radius` is 40 m for objects and 25 m for buildings. Shortening it to 20 m would also affect the reactive and positioning searches. The fixture sets detail and danger distances to −1. Halt Cover, Initiative in Lulls and cover for all units remain on. B through D enable debug levels 4 and 30 alongside 0 for trace evidence.
+
+- Halt requires a free soldier within the leash. The area is centred on the leader himself, a follower's slot or the follower himself under an engine attack. The centre search for objects and buildings extends to the smaller of travel cap and slot distance plus leash, then adds 5 m and respects the global limits. The chosen destination still has to fit the leash and travel limits.
+- Contact uses the same leash and cap. Its centre search uses the travel cap plus 5 m. The soldier must be a formation follower with a moving leader. His own distance from the slot has no separate gate. His destination must protect his current pose and offer a firing lane. A stale or imprecise perceived fix fails earlier.
+- Free positioning keeps its own area based on the global radii, here 40 m. It needs a settled halt without an active waypoint, an empty command, usable sight evidence and no working view. The free path runs before the ordinary lull delay. All three retain the 3 m minimum travel and 15 m minimum threat distance. A transfer from an existing hold belongs outside the still-open population.
+
+### What was measured
+
+`funnel.sqf` gives three independent first failures for every still-open second. Start at `maintenance.sqf` and the shared `initiative_try` in `voluntary.sqf`. Apply the setting first. Use the soldier's attack target or nearest known enemy, its own knowledge date and a valid defensive anchor. A squad sight that counts the second need not satisfy that test. Then follow `halt_try`, `contact_valid` and `contact_bounds`, or `initiative_busy` through `voluntary_free` and `position_free`. Independent halted and attack flags include men already stopped by an earlier guard. “Not halted” reads the mod's actual group clock, including the 3 s settle, leader readiness, movement claims, speed and waypoint changes. It can include a clock the mod has yet to start.
+
+The first B fight in Sofia combined the undated, ignored, unknown and over-age failures into one row and grouped MOVE with other busy commands. Later logs split those. In D the private Contact pool also reports how far rejected spots got, checking the number of finalists before and after the pose and travel filters. Pool these finer reasons to compare against B.
+
+The sample asks what would be eligible at this tick. Maintenance runs on its own cadence. The observer does not roll for a grenade, simulate a just-completed hand-back, refresh sight memory, start the halt clock or predict the utility winner. It uses existing sight evidence and a midpoint disposition if none exists yet. Search the live map only at the end of each surviving branch. A candidate means it could enter the comparison. A failed geometry check says nothing about all possible spots on the map.
+
+The additional mod queries read state or build local values. In particular the knowledge, visibility and permission predicates, `cover_held`, slot evaluators, lane, path and stance probes consume snapshots or write caller-owned arrays. The negative detail distance avoids the cached distance query. The observer reads the grenade clock and task, scout, hop and movement claims directly. It never calls the committing routines. `run.py` extracts pinned copies of the group halt calculation, blacklist filter, collection, destination search, Contact situation, pool and choice, and positioning scan. It removes group writes, replaces the owner check already made by the observer, reads disposition without drawing it, isolates scan counters and suppresses duplicate search logging. Searches supply private reservations. No live function is wrapped or replaced.
+
+### Real attempts and journeys
+
+Count a try when `voluntary_commit` charges a new work deadline, including a search with no option. The observer reads all three deadlines once per living soldier per second and once more at the end. Subtract 12 s for Halt, 5 s for Contact or 4 s minus disposition for free positioning. Only a new value counts. Attribute it to the last tick before the decision if that tick was still open. The shortest retry exceeds the sampling interval. Death, a cleared clock, immediate reclassification or a same-frame timestamp can still lose or misassign an attempt. This cannot count a function entry that returned before charging work.
+
+The shared comparison count includes all level 30 position decisions following a still-open sample, including those without a charged search. A comparison can run for a holder or a reaction between ticks. It gives context for the work clocks. Match the comparison and Halt diagnostic by soldier label and mission time within 3 ms. A failed Halt search reports whether the soldier already had cover. A returned spot that did not enter the comparison failed the travel or destination check. For Contact and free positioning the comparison only establishes whether an option survived. The sampled gate counts give the finer split. Missing or ambiguous comparisons remain unmatched. The saved A logs lack both clocks and traces. They support actual journeys and a subset of order and task checks.
+
+For all arms join an action OPEN to its roster number. Use the matching issued decision date when available because OPEN rounds to hundredths. When a clock and sample have the same mission date, use the prior tick. A free positioning trip takes Halt's trigger in `voluntary_commit`. Recover it by the word `position` in the matching requested cover intent within 30 ms of OPEN, adding `BTF_t0` to the relative owner event time. When the owner event is missing, require a unique new work clock and issued comparison for the same soldier within 10 ms of OPEN. Reject disagreement. An explicit `position` trigger is a held transfer. Report an issued leg, physical progress of 0.5 m towards the destination and arrival separately. Join a holding CLOSE to the same soldier's observed hold start within 100 ms to count its sampled contact, corner and turn time. Require an unambiguous match. In the new arms the reader also checks the number of decisions issued by mechanism against action OPENs. A Halt closed as “no reason given” can still have led to a hold. Count that hold separately only when its recorded start matches the same soldier within 10 ms, a subsequent sample names that hold and no holding CLOSE explains it. Preserve the recorded result.
+
+The four main shares partition contact seconds. Offered means unseated, seated means waiting, and turn includes the subset with fire. Action counts include unsampled turns. Attackers alive and total dead come from the 48 final unit summaries. Gain and sustained stops are the benchmark's attacker figures `aFwdM` and `aSustStp`. The latter counts samples from 4 s into a stop below 0.3 m/s. For each arm the reader compares slots 1 with 4 and 3 with 6 in each town. It also prints changes from A by exact slot. Pooled time shares weight by seconds, paired changes weight by fight.

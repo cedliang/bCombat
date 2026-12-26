@@ -1,0 +1,8 @@
+ 7:12:02 [TC] ["gate",2,8,"not halted","attack","working view",false,true]
+ 7:12:03 [TC] ["gate",3,8,"candidate","leader still","no sight",true,false]
+ 7:12:05 [TC] ["gate",5,8,"cooldown","cooldown","no firing lane",true,false]
+ 7:12:05 [TC] ["clocks",4.2,8,"B Alpha 1-2:1",0.5,[15.5,-1,-1]]
+ 7:12:05 "3.5 [bcombat v1.30] Frame:2 L30: position unit=B Alpha 1-2:1 source=personal age=1 offers=[[""continue"",1],[""recover"",0],[""halt"",5]] winner=halt actual=halt"
+ 7:12:06 [TC] ["clocks",5.2,8,"B Alpha 1-2:1",0.5,[15.5,9.5,-1]]
+ 7:12:07 [TC] ["clocks",6.2,8,"B Alpha 1-2:1",0.5,[15.5,9.5,9]]
+ 7:12:07 "5.5 [bcombat v1.30] Frame:4 L30: position unit=B Alpha 1-2:1 source=sample age=7 offers=[[""continue"",2],[""recover"",0]] winner=continue actual="
