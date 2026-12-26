@@ -6,6 +6,7 @@
 //   G2: The second is a vehicle, a car or a tank: the same. Behind a wall it changes nothing. Nobody goes to a corner for a vehicle.
 //   G3: The second is a man 6 or 9 m away, too near for a corner to be of use against him. Those of G1 are 11 m away.
 //   G4: In no frame of all this is his fire held for longer than that while an enemy he can place has a line to him.
+//   G5: An enemy beyond the reach of his weapon is nobody to go to a corner for, but still somebody who sees him.
 
 private _saved = [bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades];
 bcombat_degradation_distance = -1;
@@ -137,6 +138,22 @@ private _behind = (["behind"] call _named) select 0;
 [(_behind getOrDefault ["freeIn", "fire"]) == "fire", "G2 a car behind the house changes nothing. " + ([_behind] call _line)] call BCT_assertTrue;
 [_lanes select { "atVehicle" in _x } apply { _x get "label" }, [], "G2 no turn is about a vehicle"] call BCT_assertEqual;
 [((_only get "record") get "seats") == 0 && { [_only get "u", [_only get "second"], 1, true] call bcombat_fnc_corner_threats isNotEqualTo [] }, "G2 nobody goes to a corner for a vehicle, though he can place it. " + ([_only] call _line)] call BCT_assertTrue;
+private _range = bcombat_fnc_weapon_max_range;
+private _far = (["back"] call _named) select 0;
+private _asked = {
+	private _u = _far get "u";
+	private _second = _far get "second";
+	[[_u, [_second]] call bcombat_fnc_corner_threats, [_u, [_second], 1, true] call bcombat_fnc_corner_threats, [_u, getPosASL _u] call bcombat_fnc_corner_viewers]
+		apply { (_x findIf { (_x select 0) == _second }) >= 0 }
+};
+isNil {
+	(_far get "u") reveal [_far get "second", 4];
+	private _within = call _asked;
+	bcombat_fnc_weapon_max_range = { 5 };
+	private _beyond = call _asked;
+	bcombat_fnc_weapon_max_range = _range;
+	[[_within, _beyond], [[true, true, true], [false, true, true]], "G5 to go for, to place, who sees him: within reach and beyond it"] call BCT_assertEqual;
+};
 [_all select { !isNull _x }] call BCT_cleanup;
 _saved params ["_detail", "_initiative", "_grenades"];
 bcombat_degradation_distance = _detail;

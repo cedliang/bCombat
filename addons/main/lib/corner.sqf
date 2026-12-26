@@ -370,7 +370,7 @@ bcombat_fnc_corner_offer = {
 
 // The enemies of the list that he places well enough, in its order, _most of them: [enemy, ASL at aim height, seconds since he saw
 // him himself or -1]. A report without a sighting of his own will do: the lanes hit on the first turn. For whom a corner is no
-// answer, a vehicle or a man within 10 m, counts only with _any.
+// answer, a vehicle, a man within 10 m or one beyond the reach of his weapon, counts only with _any.
 bcombat_corner_nearest = 10;
 bcombat_fnc_corner_threats = {
 	params ["_unit", ["_enemies", []], ["_most", 1], ["_any", false]];
@@ -387,7 +387,7 @@ bcombat_fnc_corner_threats = {
 		if (!_valid || { (_knowledge select 1) >= bcombat_initiative_memory_seconds }) then { continue };
 		([_unit, _x, _raw, _anchor] call bcombat_fnc_position_evidence) params ["_seen", "_point", "", "_source"];
 		private _far = _unit distance2D _point;
-		if (_far < _near || { _source != "sample" && { _error > (2 max (0.2 * _far)) } } || { _far > _range }) then { continue };
+		if (_far < _near || { _source != "sample" && { _error > (2 max (0.2 * _far)) } } || { !_any && { _far > _range } }) then { continue };
 		_placed pushBack [_x, _point, _seen];
 	} forEach (_enemies arrayIntersect _enemies);
 	_placed
