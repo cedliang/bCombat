@@ -177,6 +177,8 @@ When cover captures the still-planned personal point, its existing movement clai
 
 `has_task` is false during each of these, yet bCombat still holds engine state. Every module that might act on the soldier has to recognise each one.
 
+[A halt of his own](plans/own_halt_cover.md) uses the same movement task, group epoch, anchor and release. Under Dev: Cover, `halt_watch` stores `bcombat_halt_still` locally. This observation owns no command. A CBA condition can only invalidate its own sample. `owner_clear` forgets it on locality loss. Only the maintenance comparison can dispatch a personal halt.
+
 [Halt Cover for Player Squads](plans/player_squad_halt_cover.md) uses the ordinary cover claim. When enabled, maintenance can offer Halt to a player-led subordinate after checking existing holds. It skips that offer on a tick that just handed movement back. A new order still goes through the group's `CommandChanged` handler.
 
 | Claim | Engine state held | Record | Released by | Read by |

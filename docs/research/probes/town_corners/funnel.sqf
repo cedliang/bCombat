@@ -1,6 +1,9 @@
 // Logged separately from the one-second census. Only voluntary_commit charges
 // these clocks in the AI squads. No writes to a soldier, group or mod cache.
 TC_settings = {
+	if (!isNil "TC_haltPanel") then {
+		["haltSettings",bcombat_dev_cover,bcombat_halt_squad_date,bcombat_halt_own,bcombat_halt_own_seconds,bcombat_dev_body] call TC_log;
+	};
 	["settings",bcombat_allow_halt_cover,bcombat_allow_contact_cover,bcombat_allow_initiative,
 		bcombat_halt_radius,bcombat_halt_max_travel,bcombat_halt_min_travel,bcombat_cover_radius,
 		bcombat_degradation_distance,bcombat_debug_enable,bcombat_debug_levels] call TC_log;
@@ -25,7 +28,7 @@ TC_haltCheck = {
 	if (_level > 25) exitWith { "suppressed" };
 	if (_recent) exitWith { "recent fire in" };
 	if (_u != _ldr && { bcombat_cover_mode != 1 || { _cmd != "" && { !_formation && { !_attack } } } }) exitWith { "command" };
-	if (!_halted) exitWith { "not halted" };
+	if (!_halted && { !_own }) exitWith { "not halted" };
 	if (!_move) exitWith { "movement locked" };
 	if ((_knowledge select 1) >= bcombat_halt_threat_fresh) exitWith { "stale" };
 	if (_d < bcombat_halt_min_distance) exitWith { "enemy close" };
@@ -141,7 +144,7 @@ TC_freeCheck = {
 	if (time < (_u getVariable ["bcombat_position_next",-1])) exitWith { "cooldown" };
 	if !([_u,_target,_stamp] call bcombat_fnc_position_fresh) exitWith { "spent sight" };
 	if (_busy) exitWith { "owner" };
-	if (!_halted) exitWith { "not halted" };
+	if (!_halted && { !_own }) exitWith { "not halted" };
 	private _bounds = [_u] call bcombat_fnc_position_area;
 	if !(_u inArea _bounds) exitWith { "beyond area" };
 	private _episode = createHashMapFromArray [["area",_bounds],["history",[]]];
@@ -160,8 +163,21 @@ TC_funnel = {
 	private _attack = [_u] call bcombat_fnc_in_engine_attack;
 	private _halted = ([group _u] call TC_group_halt_state) select 0;
 	private _raw = [];
-	private _target = [_u,_u findNearestEnemy _u,_raw] call bcombat_fnc_initiative_target;
+	private _enemy = _u findNearestEnemy _u;
+	private _target = [_u,_enemy,_raw] call bcombat_fnc_initiative_target;
+	private _panel = !isNil "TC_haltPanel";
+	private _own = _panel && { !_halted } && { [_u] call bcombat_fnc_halt_own_ready };
+	private _report = false;
 	private _knowledge = if (_raw isEqualTo []) then { [] } else { [_raw,time] call bcombat_fnc_knowledge_from_raw };
+	if (_panel && { isNull _target } && { _raw isNotEqualTo [] } && { bcombat_dev_cover && { bcombat_halt_squad_date } }) then {
+		private _focus = getAttackTarget _u;
+		if (isNull _focus || { !alive _focus } || { !([_u,_focus] call bcombat_fnc_is_enemy) }) then { _focus = _enemy; };
+		_knowledge = [_u,_focus,_raw,time] call bcombat_fnc_halt_knowledge;
+		if ((_knowledge select 1) >= 0 && { (_knowledge select 1) < bcombat_halt_threat_fresh }) then {
+			_target = _focus;
+			_report = true;
+		};
+	};
 	private _anchor = if (isNull _target) then { [false] } else { [_u,_knowledge] call bcombat_fnc_anchor_from_knowledge };
 	private _shared = switch (true) do {
 		case !([_u] call bcombat_fnc_is_ai_unit): { "AI" };
@@ -186,6 +202,7 @@ TC_funnel = {
 	private _p = _shared;
 	if (_shared == "") then {
 		([_u,_target,_raw,_anchor select 1] call bcombat_fnc_position_evidence) params ["_seen","_point","_stamp"];
+		if (_report) then { _point = _anchor select 1; };
 		private _d = _u distance2D _point;
 		private _range = [_u] call TC_weapon;
 		private _level = _u getVariable ["bcombat_suppression_level",0];
@@ -200,8 +217,9 @@ TC_funnel = {
 		private _area = [_u,"hold"] call bcombat_fnc_leash_area;
 		_h = call TC_haltCheck;
 		if (bcombat_allow_contact_cover) then { _c = call TC_contactCheck; };
-		_p = call TC_freeCheck;
+		if (!_panel) then { _p = call TC_freeCheck; };
 	};
+	if (_panel) exitWith { ["haltGate",_sec,_who,_h,_report,_own,_halted] call TC_log; };
 	if (!bcombat_allow_contact_cover) then { _c = "off"; };
 	["gate",_sec,_who,_h,_c,_p,_halted,_attack] call TC_log;
 };

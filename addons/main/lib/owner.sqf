@@ -328,6 +328,7 @@ bcombat_fnc_owner_release = {
 bcombat_fnc_owner_clear = {
 	params ["_unit"];
 	_unit setVariable ["bcombat_owner", nil];
+	_unit setVariable ["bcombat_halt_still", nil];
 	_unit setVariable ["bcombat_owner_log", nil];
 	_unit setVariable ["bcombat_search_move", nil];
 };

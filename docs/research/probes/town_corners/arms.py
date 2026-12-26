@@ -26,6 +26,8 @@ class Result:
     build: tuple = ()
     n: Counter = field(default_factory=Counter)
     figures: dict = field(default_factory=dict)
+    halt_sources: dict = field(default_factory=dict)
+    personal_holds: list = field(default_factory=list)
     gates: dict = field(default_factory=lambda: defaultdict(Counter))
     attempts: dict = field(default_factory=lambda: defaultdict(Counter))
     losses: dict = field(default_factory=lambda: defaultdict(Counter))
@@ -93,8 +95,17 @@ def journeys(r, f, actions, roster, requests, times, keys, issued):
         r.n[kind, "open request"] += from_open
         admitted = any(x["method"] not in read.action_records.NOT_ADMITTING for x in a["legs"])
         r.n[kind, "admitted"] += admitted
-        r.n[kind, "start"] += admitted and isinstance(c["body"]["near05"], (float, int))
+        started = admitted and isinstance(c["body"]["near05"], (float, int))
+        r.n[kind, "start"] += started
         r.n[kind, "arrived"] += c["result"] == "arrived"
+        source = None
+        if kind == "halt" and r.halt_sources:
+            hits = [v for (who, t), v in r.halt_sources.items() if who == uid and abs(t - o["time"]) < .01]
+            require(len(hits) == 1, "ambiguous Halt source")
+            source, = hits
+            r.n[source, "request"] += 1
+            r.n[source, "start"] += started
+            r.n[source, "arrived"] += c["result"] == "arrived"
         if kind == "halt" and o["state"]["distance"] > 10:
             r.n["long"] += 1
             r.n["long arrivals"] += c["result"] == "arrived"
@@ -103,16 +114,25 @@ def journeys(r, f, actions, roster, requests, times, keys, issued):
             matched = [i for i, e in f.events.items() if e["kind"] == "hold" and uid == e["who"]
                        and abs(c["time"] - e["at"]) < .10]
             require(len(matched) == 1 and matched[0] not in destinations, "ambiguous landing")
-            destinations[matched[0]] = (kind, from_open)
+            destinations[matched[0]] = (kind, from_open, source)
+            if source in ("own", "both"):
+                r.personal_holds.append((uid, c["time"] - f.done[-1], o["time"] - f.done[-1]))
             r.n[kind, "landed"] += 1
             r.n[kind, "open landed"] += from_open
         else:
             r.losses[kind][c["reason"]] += 1
     for row in f.samples.values():
         if row[7] in destinations and (row[3] or row[4]):
-            kind, from_open = destinations[row[7]]
+            kind, from_open, source = destinations[row[7]]
             turn = row[8] in ("out", "fire", "back", "fix")
             offered = turn or row[8] in ("watch", "wait", "seat", "away", "hold")
+            if source:
+                r.n[source, "hold seconds"] += 1
+                r.n[source, "offered seconds"] += offered
+                r.n[source, "turn seconds"] += turn
+                if source != "ordinary":
+                    reason = "offered" if offered else read.classify(row, {})
+                    r.gates["new holds"][reason] += 1
             for prefix in (("", "open ") if from_open else ("",)):
                 r.n[kind, prefix + "hold seconds"] += 1
                 r.n[kind, prefix + "turn seconds"] += turn
@@ -133,6 +153,22 @@ def snapshots(r, keys, rows):
         r.n["attack"] += attack
         r.n["both"] += not halted and attack
     require(seen == keys, "missing gate")
+
+
+def halt_snapshots(r, keys, rows):
+    seen = set()
+    for _, sec, uid, reason, report, own, settled in rows:
+        key = sec, uid
+        require(reason and key in keys and key not in seen, "bad Halt sample")
+        seen.add(key)
+        require(not report or r.arm in ("date", "both"), "unexpected squad date")
+        require(not own or (not settled and r.arm in ("own", "both")), "unexpected personal halt")
+        r.gates["halt"][reason] += 1
+        r.n["dated"] += report
+        r.n["own"] += own
+        r.n["own candidate"] += own and reason == "candidate"
+        r.n["dated candidate"] += report and reason == "candidate"
+    require(seen == keys, "missing Halt gate")
 
 
 def charges(rows):
@@ -176,7 +212,16 @@ def observe(path, arm):
             r.n["waypoint"] += bool(d[5])
             r.n["free order"] += not (d[11] or d[12] or d[5])
             r.n["halt order"] += not d[11] and (d[12] != "MOVE" or d[14])
-        if arm != "A":
+        if data["haltSettings"]:
+            setting = ["settings", True, False, True, [8, 6], 10, 3, [40, 25], -1, True, [0, 4, 30]]
+            flags = ["haltSettings", arm != "off", arm != "own", arm != "date", 5, False]
+            require(data["settings"] == [setting] * 2 and data["haltSettings"] == [flags] * 2, f"wrong switches in {path}")
+            halt_snapshots(r, keys, data["haltGate"])
+            r.n["offers"] = f.extra["offers"]
+            r.n["seats"] = sum(a["open"]["trigger"] == "corner seat" and a["close"]["result"] == "arrived"
+                               for a in actions)
+            issued = attempts(r, lines, data["clocks"], times, keys)
+        elif arm != "A":
             wide = arm in ("C", "D")
             setting = ["settings", True, arm != "C", True, [20, 20] if wide else [8, 6],
                        20 if wide else 10, 3, [40, 25], -1, True, [0, 4, 30]]
@@ -197,6 +242,12 @@ def observe(path, arm):
         else:
             r.gates["contact"]["off"] = len(keys)
         journeys(r, f, actions, roster, requests, times, keys, issued)
+        if data["haltSettings"]:
+            require(len(r.halt_sources) == r.n["halt", "request"], "unmatched Halt request")
+            for flag in ("date", "own"):
+                observed = r.n[flag, "request"] + r.n["both", "request"]
+                require(observed == r.n[flag + " issued"] and (not observed or arm in (flag, "both")),
+                        f"inconsistent {flag} dispatch")
         if arm != "A":
             for kind in KINDS:
                 count = r.n[kind, "request"] + (r.n["held", "request"] if kind == "position" else 0)
@@ -208,11 +259,13 @@ def observe(path, arm):
 
 
 DECISION = re.compile(r'"([\d.]+) \[bcombat .*? L30: position unit=(.*?) source=.*? offers=(.*?) winner=(\S+) actual=([^"]*)')
+PERSONAL = re.compile(r'"([\d.]+) \[bcombat .*? L4: halt personal unit=(.*?) epoch=')
 NO_MOVE = re.compile(r'"([\d.]+) \[bcombat .*? L4: halt no move unit=(.*?) threat=.*? close=\[(true|false)')
 
 
 def attempts(r, lines, clocks, times, keys):
     choices, failed = defaultdict(list), {}
+    dated, personal = set(), set()
     for line in lines:
         if " L30: position unit=" in line:
             match = DECISION.search(line)
@@ -221,8 +274,16 @@ def attempts(r, lines, clocks, times, keys):
                 options = offered.replace('""', '"')
                 choices[name].append((float(at), options, winner, actual))
                 r.n["contact offers"] += '["contact",' in options
+                if " source=squad " in line:
+                    dated.add((name, float(at)))
+                    r.n["date tries"] += 1
+                    r.n["date issued"] += actual == "halt"
                 if actual in KINDS:
                     r.n[actual, "issued trace"] += 1
+        if " L4: halt personal unit=" in line:
+            stamp, unit = PERSONAL.search(line).groups()
+            personal.add((unit, float(stamp)))
+            r.n["own issued"] += 1
         if " L4: halt no move unit=" in line:
             match = NO_MOVE.search(line)
             if match:
@@ -234,20 +295,29 @@ def attempts(r, lines, clocks, times, keys):
     owners = defaultdict(set)
     for _, _, uid, name, _, _ in clocks:
         owners[name].add(uid)
+    by_uid = defaultdict(list)
     for name, decisions in choices.items():
         if len(owners[name]) != 1:
             r.n["unmatched comparison"] += len(decisions)
             continue
         uid, = owners[name]
+        by_uid[uid].extend((name, *decision) for decision in decisions)
+        if r.arm in ("off", "date", "own", "both"):
+            for when, _, _, actual in decisions:
+                if actual == "halt":
+                    mask = int((name, when) in dated) + 2 * int((name, when) in personal)
+                    r.halt_sources[uid, when] = ("ordinary", "date", "own", "both")[mask]
         r.n["comparisons"] += sum(previous(times, uid, row[0]) in keys for row in decisions)
     issued = defaultdict(list)
-    for uid, name, at, kind in charges(clocks):
+    for uid, _, at, kind in charges(clocks):
         r.n[kind, "charged"] += 1
-        choices_here = [row for row in choices[name] if abs(row[0] - at) <= .003]
+        # A soldier who died before his next tick can have an object
+        # description in the final clock read instead of his group label.
+        choices_here = [row for row in by_uid[uid] if abs(row[1] - at) <= .003]
         if len(choices_here) != 1:
             result = "unmatched"
         else:
-            t, offered, winner, actual = choices_here[0]
+            name, t, offered, winner, actual = choices_here[0]
             if actual == kind:
                 result = "issued"
                 issued[uid].append((t, kind))

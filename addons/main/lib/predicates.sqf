@@ -583,6 +583,21 @@ bcombat_fnc_raise_in_cover_free = {
 		&& { toUpper unitPos _unit in ["AUTO", toUpper (_unit getVariable ["bcombat_stance", ""])] }
 };
 
+// Only borrow a free soldier. A private MOVE or a mission area stays
+// with its issuer. An engine attack keeps Halt's normal slot and orders.
+bcombat_fnc_own_halt_free = {
+	params ["_unit"];
+	bcombat_dev_cover && { bcombat_halt_own && { bcombat_allow_halt_cover } }
+		&& { [_unit] call bcombat_fnc_is_ai_unit && { behaviour _unit == "COMBAT" } }
+		&& { local group _unit && { !([_unit] call bcombat_fnc_is_player_led) } }
+		&& { alive leader _unit && { local leader _unit } && { [leader _unit] call bcombat_fnc_cover_duty_ai } }
+		&& { vectorMagnitude velocity _unit < 0.5 && { !([_unit] call bcombat_fnc_has_task) } }
+		&& { currentCommand _unit == "" || { [_unit] call bcombat_fnc_in_formation } || { [_unit] call bcombat_fnc_in_engine_attack } }
+		&& { ((group _unit call bcombat_fnc_group_get_waypoint) select 2) in ["", "MOVE"] }
+		&& { getForcedSpeed _unit < 0 && { [_unit] call bcombat_fnc_can_move_to_cover } }
+		&& { [_unit] call bcombat_fnc_is_in_detail_range }
+};
+
 // A low-level walk cannot rely on unitReady. An owned STOP is
 // unready even at rest. Require a settled Halt without a movement duty.
 bcombat_fnc_edge_permitted = {
