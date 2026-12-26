@@ -264,3 +264,138 @@ with no pick can only contribute to the latter two. For alternatives to a real c
 both the shortest horizontal distance between destinations and the shortest new trip minus
 the chosen trip. These can use different alternatives. The latter can be negative. Use
 inclusive quartiles. These distances say nothing about an actual route.
+
+## Pricing a place beside an end
+
+[Build and results](../../../plans/corner_places.md#results-and-handoff).
+Run from the study build with a fresh output directory, the shared queue session
+and a plain-language label set. Use the same addon and test mission for the
+whole panel.
+
+```sh
+D=docs/research/probes/town_corners
+O=.hemttout/places/towns
+python3 "$D/run.py" fight --places --slots 1 3 4 6 --out "$O"
+python3 "$D/places.py" "$O"
+python3 -m unittest discover -s "$D" -p 'test_*.py'
+```
+
+The 48 fights interleave base, halt, fire and all within each town and
+slot. Both dev switches stay on. Halt enables the extra end places and
+the two looks at a halt. Fire enables one look under fire. All enables
+both. Base disables all three parts. Aimed runs stay off. The reader
+checks the switches before and after each fight, the two admissions to
+Halt, the budgets, the fixture and a single addon digest. The logs digest
+is over the files in the above arm order and file name order within each.
+
+[The observer](places.sqf) runs only in this temporary mission. It times
+the real calls and makes no extra solver or recognition calls. For the
+duration of the fight it saves the original functions, forwards each
+call once and returns the original result. The original bodies still
+run on the original schedule. It logs no input to the mod. The timing
+wrappers and log traffic themselves cost time.
+
+- A Halt solve times the destination request including collection and
+  the close-cover veto. A reactive search times the common comparison
+  including competing responses when a pool was actually requested.
+  The reactive intent `fight` can get a corner bonus. Hits, close passes,
+  heavy suppression and unplaced fire normally give `evade`. Contact
+  Cover is off. The column for a single look measures a complete
+  `corner_place` call including guards and any lane work. Use the
+  nearest-rank 95th percentile. A short call can measure zero at the
+  resolution of the clock.
+- A solver winner need not go forward. On movement OPEN read the
+  actual voluntary winner while it is in scope, separating a free
+  positioning trip from Halt. For reactive moves read the winning option
+  from the action comparison. Count an end only for the additional
+  finalist. The original best can already be beside an end. Count a
+  start on 0.5 m of progress. Integrate horizontal movement once a
+  frame from the first order through CLOSE, including detours and
+  unsuccessful attempts. Report metres per ordered trip.
+- The first call to consider a corner identifies a new hold by its
+  actual array, including a hold begun where he stands. Link its
+  current movement action before the owner closes it. A stay can
+  have none. A new hold, release, death or end of recording stops
+  exposure. Loss of the hold is observed on the next frame at latest.
+  Measure all these seconds, including time out of contact. Read
+  routine state changes directly. Count an offer on entering watch,
+  a seat on an arrived seat action, a turn on its OPEN and a look
+  on entering look. A look is a subset of turns. A first-round leg
+  credits a turn with fire. Count a hold only once per stage.
+  Active time includes seat, hold, out, look, fire, back and fix.
+- A Hit over 0.01 is read on entry to the event handler, before
+  retaliation can replace the current action. Include lethal events
+  while the corresponding hold or ordered movement is still present.
+  A hit can already have lost that link. Hits count events, including
+  repeated injury, without attributing them to a particular enemy.
+  Under-fire holds include incoming rounds, hits and reconsiderations.
+  Split off stays in place to show the subset reached by travel.
+
+For a pooled rate, leave the same town and slot out of both arms in
+turn. The standard error of the change is the sample standard deviation
+of the twelve estimates times 11 divided by the square root of 12.
+Multiply by 2.201 for the interval half-width. For the hold-hit harm
+test subtract 1.5 times the base rate instead of the base rate at
+each step. An interval spanning zero leaves the specified harm unresolved.
+The ordinary fight measures and counts per fight use the earlier
+twelve-pair calculation.
+
+## Refused ends and the outside of enterable houses
+
+[Count and interpretation](../../town_corners.md#refused-ends-and-the-outside-of-enterable-houses).
+Use the unmerged build at `7ae17654` with this probe and an empty output
+directory. Keep the earlier four-arm logs separate. From the repository
+root, with a queue session and a plain-language label already set, run
+
+```sh
+D=docs/research/probes/town_corners
+O=.hemttout/end-study
+python3 "$D/run.py" fight --houses all --slots 1 3 --out "$O"
+python3 "$D/run.py" fight --houses base --slots 1 3 4 6 --out "$O"
+python3 "$D/houses.py" .hemttout/places/towns "$O"
+python3 -m unittest discover -s "$D" -p 'test*.py'
+```
+
+`houses.py` reads the saved 48 fights, six live refusal fights and
+twelve house fights. It checks settings, layout, slots, addon identity,
+look budgets, results per house and completed search identities. Each
+arm's digest uses file-name order. The first Sofia slot of each new arm
+was a pilot. It has the primary measurements. Subsequent slots also
+have the `supplement` mark, the rechecked bracket at lean distance and
+the answers for house samples dropped in cheap selection. A fresh run
+includes these extra fields in every fight.
+
+**Live observation.** As in the place panel, temporary mission wrappers
+call each original once and pass its result back unchanged. Keep references
+to the collector inputs, pool and selected tuple. During pricing capture
+the actual first `corner_find` list, before any lane calls, and the
+challenger and its gap to the leader. Identify a winner by tuple identity.
+The observed reply wins over any reason. When blank, report the first
+side in the returned order, resolving the silent reach, bounds and
+occupancy checks in the order used by `corner_place`. A refusal before
+any sweep is grouped as permission unless the place itself failed.
+No extra call to the live pricing, detail cache, reservation maintenance
+or frame charge. No order, reveal or write to the soldier or the group.
+
+**Extra geometry.** At most one search a frame, in order. Run it as soon
+as the solver returns if that frame is free. The base, anchor, area,
+radii, movement context and any collected reservations come from that
+search. Positions of other men, current permissions and buildings can
+change while queued. The old six-place question uses the private offer
+and cheap line check from the preceding panel. Rank the same options by
+score less the actual corner term, retaining enumeration order for ties.
+Deduplicate positions before taking six. This removes the credit, leaving
+the live path and stance budgets intact.
+
+For the house count, the runner extracts `corner_place` without the
+shared frame guard and charge. Retain all other checks, including the
+read-only occupancy snapshot. Check existing legal finalists to first
+success. Within the outdoor object radius take every living House with
+a first building position as defined by the collector. Ask
+`cover_eval_outdoor` directly as a hard source, with ends enabled,
+on private arguments. This only returns candidate data. Keep hard
+results within the travel and order limits. A separate copy of the
+point generator exposes the samples before the cheap score. Count the
+first failure in order of ground, area, travel, orders, reservation,
+occupancy, clearance and protection. Reuse each returned answer in the
+supplementary count. Never send a man to any of the extra places.

@@ -375,6 +375,20 @@ bcombat_fnc_steps_tick = {
 	{ _x call bcombat_fnc_step_tick; } forEach ([] + bcombat_steps);
 };
 
+// His place can follow the stop animation by one jump. Always wait the full interval and margin for it.
+// On the way to a corner or out, a single last shift of a centimetre or two need not start that wait again.
+bcombat_fnc_step_rested = {
+	params ["_step", "_speed"];
+	private _interval = _step get "interval";
+	private _wait = [1.3 * _interval + 0.04, 0] select ((_step get "stopBy") == "switch");
+	private _rest = _step get "restAt";
+	private _last = _step get "stillAt";
+	if (time - (_last max _rest) >= _wait) exitWith { true };
+	bcombat_dev_body && { time - _rest >= _wait } && { time - _last >= 0.04 }
+		&& { "restJumps" in _step } && { (_step get "jumps") == (_step get "restJumps") + 1 }
+		&& { (_step get "jump") <= (0.02 min (0.1 * _interval * _speed)) }
+};
+
 // One frame of one step: turn at rest, wait for the stride to show, walk, stop, turn back.
 bcombat_fnc_step_tick = {
 	private _step = _this;
@@ -482,10 +496,13 @@ bcombat_fnc_step_tick = {
 				if (time - _stopAt > 3) exitWith { [_unit, "no stop"] call bcombat_fnc_step_stop; };
 				if (time - _stopAt > 0.45 * (_step get "stops") && { (_step get "stops") < 4 }) then { [_unit, _step, _pos] call bcombat_fnc_step_ask_stop; };
 			};
-			if !("restAt" in _step) then { _step set ["restAt", time]; };
-			// His place follows his animation by one jump. He is at rest once he has stood for more than an interval since.
-			private _wait = [1.3 * (_step get "interval") + 0.04, 0] select ((_step get "stopBy") == "switch");
-			if (time - ((_step get "stillAt") max (_step get "restAt")) < _wait) exitWith {};
+			if !("restAt" in _step) then {
+				_step set ["restAt", time];
+				if (bcombat_dev_body && { ([_unit] call bcombat_fnc_corner_state) in ["seat", "out"] }) then {
+					_step set ["restJumps", _step get "jumps"];
+				};
+			};
+			if !([_step, _speed] call bcombat_fnc_step_rested) exitWith {};
 			_step set ["state", "face"];
 			_step set ["turnAt", time];
 		};
@@ -498,6 +515,7 @@ bcombat_fnc_step_tick = {
 				_step set ["plan", _next];
 				_step set ["laneAt", time];
 				_step deleteAt "restAt";
+				_step deleteAt "restJumps";
 				{ _step set _x; } forEach [["state", "turn"], ["stopAt", -1], ["stops", 0], ["orders", 0], ["orderAt", -1], ["shownAt", -1], ["jump", 0], ["onJump", false], ["turnAt", time], ["steerAt", time]];
 			};
 			if ([_unit, _step, _plan get "facing"] call bcombat_fnc_step_turn) then {

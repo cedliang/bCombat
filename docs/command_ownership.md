@@ -179,6 +179,10 @@ When cover captures the still-planned personal point, its existing movement clai
 
 [A halt of his own](plans/own_halt_cover.md) uses the same movement task, group epoch, anchor and release. Under Dev: Cover, `halt_watch` stores `bcombat_halt_still` locally. This observation owns no command. A CBA condition can only invalidate its own sample. `owner_clear` forgets it on locality loss. Only the maintenance comparison can dispatch a personal halt.
 
+[Cover in combat](plans/own_halt_cover.md#cover-for-as-long-as-the-squad-is-in-combat-design-26-december-2026) can also begin at a close screen. With Dev: Cover and `bcombat_halt_combat`, `halt_here` supplies the order snapshot and epoch to `task_set`. The same immediate arrival as Stay takes the movement claim through `cover_take_order`, issues one `doStop` through `owner_move_order` and calls `cover_start_hold`. The leader returns to himself. A live ATTACK cannot supply a safe first STOP here. No travel order, travel override or reactive cooldown. At the cap `task_rejoin` can renew the same array and the episode's cap, keeping the original minimum, gap, epoch and release rules.
+
+The cover record keeps `haltPoint` for the local eye check. The hold review asks `stance_set` while suppression is idle. It uses the suppression refresh's `setUnitPosWeak` and tag, recording `haltPose` only for its own request. During suppression its existing clock owns the stance, with the same resolver. The corner, an active look and a mission stance have precedence. A new move claim or release drops both fields and returns a matching weak request to AUTO through suppression's cleanup, unless another activity owns it. Locality loss forgets both with the claim and keeps the usual weak tag restoration on return.
+
 [Halt Cover for Player Squads](plans/player_squad_halt_cover.md) uses the ordinary cover claim. When enabled, maintenance can offer Halt to a player-led subordinate after checking existing holds. It skips that offer on a tick that just handed movement back. A new order still goes through the group's `CommandChanged` handler.
 
 | Claim | Engine state held | Record | Released by | Read by |

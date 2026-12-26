@@ -30,6 +30,8 @@
 //            "halt"       the group's halt epoch when the halt posture asked for the move
 //                         (bcombat_fnc_group_halt_state); kept and dropped with "trigger". Its hold ends once the
 //                         epoch has moved on
+//            "haltPoint"  perceived point at admission or renewal, for the local eye-height check
+//            "haltPose"   weak stance requested by the idle hold review, until another owner takes it
 //            "edge"       spent the one walk inside this hold (no new movement claim or deadline)
 //            "leans"      native leans entered on this hold; each restore leaves a sideways residual (lib/lean.sqf)
 //            "heldPolicy" release rules of a prior hold while its replacement is still pending
@@ -294,6 +296,7 @@ bcombat_fnc_owner_release = {
 		[_unit, "release"] call bcombat_fnc_cover_unpause;
 		[_unit] call bcombat_fnc_corner_release;
 		private _cover = _record get "cover";
+		if ("haltPoint" in _cover) then { _cover deleteAt "haltPoint"; [_unit, _cover] call bcombat_fnc_cover_drop_stance; };
 		// Without its snapshot cover_unpause leaves a lock on record, and a later one would then cap nothing. For a soldier
 		// this machine has just lost it stays: bcombat_fnc_cover_lock_forget still has to read it (unit.sqf).
 		if (local _unit) then {
@@ -1015,6 +1018,7 @@ bcombat_fnc_cover_claim_move = {
 	private _record = [_unit] call bcombat_fnc_owner_record;
 	(_record get "claims") set ["move", ["cover", time, [], -1]];
 	private _cover = _record get "cover";
+	if ("haltPoint" in _cover) then { _cover deleteAt "haltPoint"; [_unit, _cover] call bcombat_fnc_cover_drop_stance; };
 	_cover deleteAt "review";
 	if (_duty isNotEqualTo [] && { !("hold" in _cover) } && { _cover get "trigger" == "incoming fire" }
 		&& { (_duty select 3) == _sharedRoute && { (_duty select 2) isEqualTo _anchor } }
@@ -1111,7 +1115,7 @@ bcombat_fnc_cover_note_hop = {
 // that release cannot land between the check and the update.
 bcombat_fnc_cover_hold_begin = {
 	if (canSuspend) exitWith { [bcombat_fnc_cover_hold_begin, _this] call CBA_fnc_directCall };
-	params ["_unit", "_holdUntil", "_maxHold", ["_quiet", -1], "_threat"];
+	params ["_unit", "_holdUntil", "_maxHold", ["_quiet", -1], "_threat", ["_point", []]];
 
 	private _hold = [_unit] call bcombat_fnc_cover_hold;
 	if (_hold isEqualTo [] || { !([_unit, "move"] call bcombat_fnc_owner_holds) }) exitWith { false };
@@ -1123,6 +1127,15 @@ bcombat_fnc_cover_hold_begin = {
 	_hold set [4, _maxHold];
 	_hold set [5, _quiet];
 	_hold set [6, _threat];
+	if (bcombat_dev_cover && { _point isNotEqualTo [] } && { ([_unit] call bcombat_fnc_cover_halt_epoch) >= 0 }
+		&& { [_unit] call bcombat_fnc_halt_combat_allowed }) then {
+		private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
+		_cover set ["haltPoint", _point];
+		private _episode = _cover get "episode";
+		if (!isNil "_episode" && { "limits" in _episode } && { count _hold >= 8 }) then {
+			(_episode get "limits") set [1, _maxHold];
+		};
+	};
 	if (count _hold < 8) then {
 		_hold set [7, [-1, _unit distance2D _anchor] select (!isNull _anchor && { _anchor != _unit })];
 		_hold set [8, -1];
@@ -1158,6 +1171,41 @@ bcombat_fnc_cover_hold_begin = {
 		[_unit] call bcombat_fnc_corner_consider;
 	};
 	true
+};
+
+// Suppression has its own refresh and cleanup. Between spells of fire
+// ask the same resolver on the ordinary hold review, without a new clock.
+bcombat_fnc_cover_review_stance = {
+	params ["_unit"];
+	if ([_unit] call bcombat_fnc_suppression_is_active || { [_unit] call bcombat_fnc_has_task }
+		|| { [_unit] call bcombat_fnc_corner_seated } || { [_unit] call bcombat_fnc_cover_moving }
+		|| { (_unit getVariable ["bcombat_peek_stance", ""]) != "" }) exitWith { false };
+	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
+	if !("haltPoint" in _cover) exitWith { false };
+	private _pose = [_unit, 0, 0, 0, true] call bcombat_fnc_stance_set;
+	if (_pose == "") exitWith {
+		[_unit, _cover] call bcombat_fnc_cover_drop_stance;
+		false
+	};
+	if (toUpperANSI unitPos _unit != toUpperANSI _pose) then {
+		[_unit, _pose] call bcombat_fnc_suppression_request_stance;
+	};
+	if ((_unit getVariable ["bcombat_stance", ""]) == _pose) then { _cover set ["haltPose", _pose]; };
+	true
+};
+
+bcombat_fnc_cover_drop_stance = {
+	params ["_unit", "_cover"];
+	private _pose = _cover deleteAt "haltPose";
+	if (isNil "_pose" || { !local _unit || { !alive _unit } || { isPlayer _unit } }
+		|| { [_unit] call bcombat_fnc_suppression_is_active }
+		|| { (_unit getVariable ["bcombat_peek_stance", ""]) != "" }
+		|| { (_unit getVariable ["bcombat_stance", ""]) != _pose }) exitWith {};
+	if (toUpperANSI unitPos _unit in ["AUTO", toUpperANSI _pose]) then {
+		[_unit] call bcombat_fnc_suppression_restore_stance;
+	} else {
+		_unit setVariable ["bcombat_stance", nil];
+	};
 };
 
 // Lets a hold that has just begun watch for an engine ATTACK (bcombat_fnc_cover_attack_check).

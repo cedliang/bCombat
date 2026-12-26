@@ -83,10 +83,10 @@ bcombat_fnc_get_threat_anchor = {
 };
 
 bcombat_fnc_anchor_from_knowledge = {
-	params ["_unit", "_knowledge"];
+	params ["_unit", "_knowledge", ["_anyAge", false]];
 	_knowledge params ["_known", "_age", "_error", "_posASL"];
 	if (!_known || { _posASL isEqualTo [] } || { _posASL isEqualTo [0, 0, 0] }) exitWith { [false, [], 1000] };
-	if (_age > 60) exitWith { [false, [], _error] };
+	if (_age > 60 && { !_anyAge }) exitWith { [false, [], _error] };
 
 	private _unitASL = getPosASL _unit;
 	private _dist2D = _unitASL distance2D _posASL;
