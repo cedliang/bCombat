@@ -1,4 +1,4 @@
-# bCombat v1.29.1
+# bCombat v1.30
 
 bCombat gives individual AI soldiers in Arma 3 more say in how they carry out their orders. A rifleman under fire can duck behind a low wall, rise to fire over it and catch up when the squad moves on. Another soldier crossing the same ground may see a better chance of reaching safety by pressing on.
 
@@ -12,14 +12,14 @@ You'll need **Arma 3 2.22 or later** and **CBA_A3**. bCombat works in single-pla
 
 1. Extract the release ZIP. Keep the `@bcombat` folder intact. If you're upgrading, replace the previous folder so that an old `bcombat.pbo` can't load alongside `addons/bcombat_main.pbo`.
 2. Add `@bcombat` as a local mod in the Arma 3 Launcher. Enable both CBA_A3 and bCombat.
-3. Start a mission. Look for the **bcombat v1.29.1 started** hint or open **Addon Options** and look for **bCombat** and **bCombat Advanced**. No editor module or mission script is required.
+3. Start a mission. Look for the **bcombat v1.30 started** hint or open **Addon Options** and look for **bCombat** and **bCombat Advanced**. No editor module or mission script is required.
 
 **Multiplayer.** Load the same versions on the server, headless clients and players' machines. Include both mods in your server and headless client startup parameters. For example, use `"-mod=@CBA_A3;@bcombat"` if those are your folder names. Restart each instance after updating.
 
 Search the Arma log (RPT) on each machine for `[bcombat] role=`. On a dedicated server with the defaults, look for this entry.
 
 ```text
-[bcombat] role=DEDICATED version=1.29.1 config=CBA enable=true detector=native
+[bcombat] role=DEDICATED version=1.30 config=CBA enable=true detector=native
 ```
 
 A headless client reports `role=HC`. The same line lists the local logging and chat settings.
@@ -28,12 +28,14 @@ A headless client reports `role=HC`. The same line lists the local logging and c
 
 Play a familiar mission with the defaults. Watch a squad come under fire near a wall. Soldiers weigh smoke alongside nearby cover. You may see a short dash to shelter, a pause until the threat eases, then a return to the squad's route. If a patrol investigates a shot, watch where it searches after the shooter moves away.
 
-**v1.29.1 repairs faults and adds no behaviour of its own.** A soldier gets his full aim and spotting distance back after suppression, which soldiers on a Headless Client almost never did. A soldier bCombat told to shoot obeys a later hold fire. Soldiers bCombat leaves alone, such as those you exclude or switch it off for, now act as plain Arma's. Planning a run to cover no longer stalls the game in a town or sets off **Civilian present** triggers. The [changelog](changelog.txt) lists the rest.
+**v1.30 is about getting to cover and fighting from it.** A soldier runs to cover more as a player would, he fights from the corner of a house or the end of a wall, and in cover he goes by what his own squad has seen. A squad that bCombat put into COMBAT is given back after contact, and an order ends the pause a soldier makes to fire. The [changelog](changelog.txt) lists the rest, and the faults repaired in v1.29.1.
 
-**New since v1.29:**
+**New in v1.30:**
 
 - **[Fighting from a corner](docs/plans/corner_routine.md).** Put a squad behind houses or walls with an enemy along the street. A soldier who holds cover beside the corner of a house or the end of a wall kneels just inside the edge, comes out by a lean or one step, fires a burst and goes back, again and again. Watch whether he comes out at sensible moments, and whether he gives way at once to an order or a grenade. It is not frequent: about one soldier in five who holds cover finds such a corner. It belongs to **Driven Movement**.
 - **[A look on a squad mate's word](docs/plans/blind_hold_return.md).** A soldier in cover who sees no enemy goes by what his own squad has seen. He may rise to look at the place where a squad mate has just seen someone, and he turns his weapon there only once he has seen the enemy himself. He holds his cover while the squad has contact and goes back once waiting no longer pays. It belongs to **Initiative in Lulls**.
+- **[Running to cover](docs/plans/body_adoption.md).** Ambush a squad on the march and watch the first two seconds. A soldier who is running is turned and sent to his cover in one go, a wounded soldier with sound legs dashes, a soldier who stands runs upright over a short straight way and kneels at the cover, and a walk to cover ends behind it and not beside it. Watch for a soldier who brushes a wall, and for anyone who misses a new order during the run. It belongs to **Driven Movement**, which was **Direct Cover Hops**.
+- **[Give COMBAT back after contact](docs/plans/combat_handback.md).** Give a squad a Move waypoint, let it trade fire with a few enemies, then kill them or let them withdraw far away. About a minute after the last shot the squad should stand up and walk on at its AWARE pace instead of creeping forward in COMBAT. While it still knows a living enemy nearby, Arma keeps it in COMBAT by itself. Turn **Give COMBAT Back After Contact** off to compare. While rounds still hit or pass close to its soldiers, from any range, it should stay in COMBAT. Watch for a squad that relaxes under fire all the same, and for how it copes with a second ambush.
 
 **New in v1.29:**
 
@@ -41,7 +43,6 @@ Play a familiar mission with the defaults. Watch a squad come under fire near a 
 - **[Long strides in combat](docs/plans/long_strides.md).** On a Move waypoint in COMBAT, soldiers in AI-led squads walk longer stretches instead of stopping at every piece of cover. Try a squad through a dense town, then move its waypoint while it is under way. Squads spread out more, and nothing changes during contact. With **Long Strides in Combat** off, eligible followers can still [advance through a leader's pause](docs/plans/movement_fluidity.md).
 - **A longer stay in cover.** An AI-led soldier reaching the usual cover time limit after taking fire may [stay up to ten more seconds](docs/plans/cover_reassessment.md) to recover or use a screened opening. A leader staying put can also delay the squad.
 - **[Keep Moving Under Fire](docs/plans/steady_travel.md).** Start a firefight with an enemy your squad has not seen and watch the soldiers who are caught in the open. They should run the whole way to cover, also round a wall, instead of standing still for a few seconds. Turn the setting off to compare. Watch for a soldier brushing a wall or a squadmate, and for anyone who misses a new order during the run.
-- **[Give COMBAT back after contact](docs/plans/combat_handback.md).** Give a squad a Move waypoint, let it trade fire with a few enemies, then kill them or let them withdraw far away. About a minute after the last shot the squad should stand up and walk on at its AWARE pace instead of creeping forward in COMBAT. While it still knows a living enemy nearby, Arma keeps it in COMBAT by itself. Turn **Give COMBAT Back After Contact** off to compare. While rounds still hit or pass close to its soldiers, from any range, it should stay in COMBAT. Watch for a squad that relaxes under fire all the same, and for how it copes with a second ambush.
 
 When a soldier stays behind a wall, watch what happens as the pressure eases. An AI-led soldier who loses sight may rise to check a remembered position. If the view stays blocked, the soldier can try again when an opening appears. At a halt with no outstanding movement order, a crouched rifleman who cannot see over the wall may try one short walk to its right edge. This can expose the shoulder and draws return fire. These actions use **Initiative in Lulls**, enabled by default.
 
