@@ -592,6 +592,41 @@ bcombat_fnc_building_position = {
 	_eval select 0
 };
 
+// Rooms and outside walls compete separately. The switch is for comparisons.
+bcombat_cover_house_walls = true;
+
+bcombat_fnc_cover_house_roof = {
+	params ["_unit", "_foot"];
+	private _hits = lineIntersectsSurfaces [_foot vectorAdd [0, 0, 0.35], _foot vectorAdd [0, 0, 32], _unit, objNull, true, 4, "GEOM", "FIRE"];
+	(_hits findIf { (_x select 2) isKindOf "House" || { (_x select 3) isKindOf "House" } }) >= 0
+};
+
+// The box gives the side to try. Cast square to it so a ray into an
+// opening cannot catch the jamb and put him in the doorway.
+bcombat_fnc_cover_house_spot = {
+	params ["_unit", "_house", "_sample", "_out"];
+	private _a = _sample vectorAdd [0, 0, 0.9];
+	private _hits = lineIntersectsSurfaces [_a, _a vectorDiff (_out vectorMultiply 2.5), _unit, objNull, true, 1, "GEOM", "FIRE"];
+	if (_hits isEqualTo []) exitWith { [] };
+	(_hits select 0) params ["_face", "_normal", "_obj", "_parent", ["_names", []]];
+	if (_house != _obj && { _house != _parent }) exitWith { [] };
+	if (_normal vectorDotProduct _out < 0.7 || { _names findIf { (toLowerANSI _x) find "door" >= 0 } >= 0 }) exitWith { [] };
+	_normal = vectorNormalized [_normal select 0, _normal select 1, 0];
+	private _foot = _face vectorAdd (_normal vectorMultiply 0.85);
+	_foot set [2, getTerrainHeightASL _foot];
+
+	// At the corrected height there must still be wall, not a gap
+	// through which the ray found something farther inside the building.
+	_a = _foot vectorAdd [0, 0, 0.60];
+	_hits = lineIntersectsSurfaces [_a, _a vectorDiff _normal, _unit, objNull, true, 1, "FIRE", "GEOM"];
+	if (_hits isEqualTo [] || { !(_house in ((_hits select 0) select [2, 2])) }) exitWith { [] };
+	if ([_unit, _foot] call bcombat_fnc_cover_house_roof) exitWith { [] };
+	// Grounding a box sample on terrain can bury his feet in steps.
+	_hits = lineIntersectsSurfaces [_foot vectorAdd [0, 0, 1.8], _foot vectorAdd [0, 0, 0.35], _unit, objNull, true, 4, "GEOM", "FIRE"];
+	if (_hits findIf { !((_x select 2) isKindOf "CAManBase") } >= 0) exitWith { [] };
+	_foot
+};
+
 // Evaluates one outdoor obstacle candidate and returns nil or [_posAGL, _obj, 2, _meta, _score].
 bcombat_fnc_cover_eval_outdoor = {
 	params [
@@ -606,7 +641,7 @@ bcombat_fnc_cover_eval_outdoor = {
 		"_grp",
 		"_reservations",
 		["_maxTravel", 0],
-		["_ctx", []], ["_slots", false]
+		["_ctx", []], ["_slots", false], ["_wall", false]
 	];
 
 	if (isNull _obj) exitWith { nil };
@@ -765,7 +800,7 @@ bcombat_fnc_cover_eval_outdoor = {
 			} else {
 				if (_lx > 0.001) then { _hx / _lx } else { _hy / (_ly max 0.001) }
 			};
-			_boxExit = (_boxExit max 0.25) min 8.0;
+			if (!_wall) then { _boxExit = (_boxExit max 0.25) min 8.0; };
 
 			private _ptASL = _objCenterASL vectorAdd (_dir2D vectorMultiply (_boxExit + 0.85));
 			_ptASL set [2, getTerrainHeightASL _ptASL];
@@ -778,12 +813,27 @@ bcombat_fnc_cover_eval_outdoor = {
 
 	{
 		private _candASL = _x;
+		if (_wall) then {
+			private _local = _obj worldToModel (ASLToAGL _candASL);
+			private _xSide = ((_local select 0) - _cx) / _hx;
+			private _ySide = ((_local select 1) - _cy) / _hy;
+			private _side = if (abs _xSide > abs _ySide) then {
+				[[-1, 1] select (_xSide > 0), 0, 0]
+			} else {
+				[0, [-1, 1] select (_ySide > 0), 0]
+			};
+			private _out = _obj vectorModelToWorld _side;
+			_out set [2, 0];
+			_candASL = [_unit, _obj, _candASL, vectorNormalized _out] call bcombat_fnc_cover_house_spot;
+			if (_candASL isEqualTo []) then { continue };
+		};
 		if (surfaceIsWater _candASL) then { continue; };
 		if (((surfaceNormal _candASL) select 2) < 0.70) then { continue; };
 
 		private _candAGL = ASLToAGL _candASL;
 		if (_area isNotEqualTo [] && { !(_candAGL inArea _area) }) then { continue; };
 		if (_unitASL distance2D _candASL < 1.2 || { _maxTravel > 0 && { _unitASL distance _candASL > _maxTravel } }) then { continue; };
+		if (_wall && { !([_unit, _candAGL] call bcombat_fnc_can_move_to_cover) }) then { continue };
 		// A voluntary trip has its own time and exposure model. Preserve
 		// alternate slots before the reactive score can discard the object.
 		if (_slots isEqualType []) then {
@@ -813,7 +863,7 @@ bcombat_fnc_cover_eval_outdoor = {
 					};
 				};
 			} else {
-				if (_maxTravel > 0) then { continue; };
+				if (_maxTravel > 0 || { _wall }) then { continue; };
 				private _viewHits = lineIntersectsSurfaces [_candASL vectorAdd [0, 0, 0.60], _threatASL, _unit, _enemy, true, 1, "VIEW", "NONE"];
 				if (_viewHits isNotEqualTo []) then {
 					_class = "soft";
@@ -1045,14 +1095,18 @@ bcombat_fnc_cover_collect = {
 	if (_r1 > 0) then {
 		// Deduplicate by true object identity (pushBackUnique), never hashValue (which collides for netId 0:0 / SP objects).
 		private _hardObjs = [];
+		private _walls = [];
 
 		{
 			if (damage _x < 1) then { _hardObjs pushBackUnique _x; };
 		} forEach (nearestTerrainObjects [_p, ["ROCK", "ROCKS", "WALL", "FENCE", "TREE", "SMALL TREE", "HIDE"], _r1, true]);
 
 		{
-			if (alive _x && { !(_x isKindOf "House") || { ((_x buildingPos 0) select 0) == 0 } }) then {
+			if (!alive _x) then { continue };
+			if (!(_x isKindOf "House") || { ((_x buildingPos 0) select 0) == 0 }) then {
 				_hardObjs pushBackUnique _x;
+			} else {
+				if (bcombat_cover_house_walls) then { _walls pushBack [_unitASL distanceSqr (getPosASL _x), _x]; };
 			};
 		} forEach (_p nearObjects ["Static", _r1]);
 
@@ -1117,6 +1171,17 @@ bcombat_fnc_cover_collect = {
 					_bestScore = _defilade select 4;
 				};
 			};
+		};
+
+		// Append after the old fallbacks so a house displaces neither an
+		// obstacle nor a terrain sample. Leave a soldier under a roof inside.
+		if (_walls isNotEqualTo [] && { [_unit] call bcombat_fnc_can_move_to_cover }
+			&& { !([_unit, _unitASL] call bcombat_fnc_cover_house_roof) }) then {
+			_walls sort true;
+			{
+				private _eval = [_x select 1, true, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach, _ctx, _slots, true] call bcombat_fnc_cover_eval_outdoor;
+				if (!isNil "_eval") then { _finalists pushBack [_eval select 4, _eval select [0, 4]]; };
+			} forEach (_walls select [0, 4]);
 		};
 	};
 

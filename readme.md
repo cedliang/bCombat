@@ -68,6 +68,8 @@ Open **Addon Options → bCombat** for feature switches. **bCombat Advanced** ho
 
 A soldier already attacking from cover can pause briefly to recover under fire or use a clear firing angle, including over a low wall. Watch whether they move on when the view closes or the fire dies away. Both changes are active by default for AI-led squads only.
 
+A soldier looking for cover can shelter against the outside wall of a house as well as go inside. The search checks for solid wall and clear ground, avoiding doorways, porches and raised steps. This works with **Driven Movement** on or off.
+
 A soldier who reaches cover can now hold it up to 80 m from the squadmate they will rejoin. This also applies to player-led squads. They can still leave earlier when the leader moves on, the threat passes or a new order arrives. The cover search radius is unchanged.
 
 When an AI-led squad halts, watch the ends of walls. A soldier who can still see the enemy with their torso screened may pass up a short trip into deeper cover. That leaves the soldier free to act without a new stop order.
