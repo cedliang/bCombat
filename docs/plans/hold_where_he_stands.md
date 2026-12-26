@@ -285,3 +285,84 @@ claim without clearing STOP. In `suppression.sqf`, `peek_clear` forgets
 the weak stance when a player takes over. Whether the stance survives
 on return to AI is unverified. Both latter cases are in the
 [previous review](dev_adoption.md#a-second-outside-reading).
+
+### Follow-up · Did Stay cost the next corner in Sofia?
+
+Set after the first comparison and before reading the probe. **Two fewer
+corner rounds per 150 s** (a quarter of the off rate) matter. The paired
+95% interval must lie below −2 to establish that cost or above to rule it out.
+
+**Count starts.** The earlier 1,427 → 1,493 are HOLD sequences. Repeated
+release decisions can split a retained hold and successive holds can
+share a sequence. Joining `cover/holding` to `CLOSE arrived holding` by
+soldier and clock gives 1,158 → 1,210 starts (57.9 → 60.5 a fight).
+All 96 without travel had a Stay option within 25 ms. The hold clock
+confirms 93. Two men died and one fight ended before review. A very
+short Stay could escape both samples.
+
+**WIN names the squad.** Offers can repeat. Bound each row separately
+by matching wins to holds in that squad and window, one per hold by its
+first bid or seat attempt. Count “not seated” endings separately from
+attempts. For direct counts, `ab1-bb190325950e` used the same PBO at
+`c3e9b79f` with a temporary mission observer logging corner records and
+offers by reference, slot and time. Five pairs each way, order seed 13027,
+20/20 missions passed. All 78 → 77 wins matched, on 76 → 75 holds. Fired
+uses the first-round event even in interrupted turns. Rounds use CLOSE.
+
+| Scene and pairs | Body and start | Holds | Offered | Sat | Began a turn | Fired | Turns out / rounds |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sofia 20 | Off arrival | 1,158 | 125–133 | 75 | 54 | 42 | 71 / 161 |
+| | On arrival | 1,114 | 111–131 | 54 | 43 | 25 | 44 / 85 |
+| | On Stay | 96 | 6–23 | 5 | 5 | 1 | 8 / 5 |
+| Sofia probe 10 | Off arrival | 585 | 76 | 39 | 30 | 22 | 39 / 83 |
+| | On arrival | 543 | 59 | 24 | 23 | 10 | 30 / 53 |
+| | On Stay | 61 | 16 | 5 | 5 | 5 | 9 / 29 |
+| VR village 20 | On arrival | 687 | 398–434 | 209 | 168 | 90 | 187 / 295 |
+| | On Stay | 155 | 95–123 | 40 | 37 | 24 | 43 / 84 |
+| Broken ground 20 | On arrival | 1,358 | 645–810 | 309 | 259 | 156 | 349 / 639 |
+| | On Stay | 277 | 81–202 | 56 | 47 | 36 | 66 / 127 |
+
+**Same slot and seconds.** In Sofia 17 counterparts were dead, 21 travelling
+and 12 holding. Only 27 of 79 living men were within 10 m. During those
+Stays the 79 began 24 trips, reached 15 holds, got 0–3 offers and never
+sat. In 77 full ten-second windows from Stay (the cooldown), trips fell
+18 → 2 with no seats either way. In the probe, one of ten trips during
+Stays yielded fire, four rounds from a trip begun 29.8 s later.
+
+Over whole original fights the 81 slots with a Stay went from 29 rounds
+to 23, the rest from 132 to 67. In the 19 pairs with a Stay, turns closed
+**before the first Stay** already gave 32 rounds off and zero on. The
+Body-on fight selects the slots and times. Positions and threats diverge.
+
+**Travel and release in the original Sofia fights.** Count each first
+travel leg once. Reactive cover runs fell from 87.9 to 86.9 a fight,
+with 6.43–7.45% → 5.75–7.36% leading to a corner offer. Including halt
+and voluntary moves gives 99.80 → 98.25, with 6.26–6.66% → 5.65–6.67%.
+One Body-on arrival had no leg. Arrival holds fell 57.9 → 55.7, a change
+of −2.2 [−9.23, +4.83]. Time runs until release, next trip or hold,
+death or recording end. Duty includes resuming an order.
+
+| Body on | Median / mean s | Duty | Cap | Replaced | Threat lost | Died | Other | Still open |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stay | 12.0 / 14.4 | 37 | 17 | 9 | 6 | 8 | 14 | 5 |
+| Arrival | 9.3 / 12.7 | 227 | 94 | 265 | 190 | 23 | 233 | 82 |
+
+**Undecided.** At the off rate, 44 fewer arrivals would cost only six
+rounds. Fewer offered arrivals sat in both samples (56–60% → 41–49%,
+then 51% → 41%). The probe's Stays made up 29 of 30 missing arrival
+rounds. Its total change was −0.10 [−4.33, +4.13] a fight. Pooling all
+30 pairs for context gives −2.40 [−4.77, −0.03]. Both intervals cross
+−2. There is little direct evidence that Stay displaced a firing corner.
+Next, randomise only Stay admission across fresh Sofia pairs, keeping
+both other permissions fixed. Mark the first eligible man in each fight
+before the decision. Compare his next ten seconds and total corner rounds
+per fight. At this spread 160 pairs would give about ±1 round precision.
+
+## The coordinator's gate and decision, 26 December 2026
+
+- **Read:** the whole diff of the mod. The extraction of `bcombat_fnc_cover_take_order` and `bcombat_fnc_cover_start_hold` is a commit of its own (`183dbf17`), the behaviour another (`81ef52c7`).
+- **Suite, once, on the branch merged with `master`:** 139 of 140 with a Headless Client, no script error, `test_hc_locality` passed. `test_cover_run_interrupted` failed once there ("first, wound") and passed alone. Seen once, written down, not chased. The builder's own pass had `test_screened_stop` and `test_c3_hop_extensions` fail once each and pass alone.
+- **The comparison is not harm.** The record's line of "any higher mean" is crossed by chance in half of all scenes. Dead a fight changed by −1.95 (−3.35 to −0.55), +0.70 (−0.75 to +2.15) and +0.70 (−1.33 to +2.73). No scene shows more dead beyond its interval.
+- **Open, and to be watched in the next measure in the towns:** on Altis fewer offered corners were sat down at with the switch on, and rounds from corners fell by 2.40 a fight over 30 pairs (−4.77 to −0.03). The soldiers who stayed are not the ones who lost the rounds (65 of 71 came from men who never took a stay), so the hold where he stands is not shown to take corners away, and what else does is not known.
+- **Merged behind `bcombat_dev_body`** under the maintainer's standing word for finished work behind a dev switch. With the switch off nothing changes. Not played.
+
