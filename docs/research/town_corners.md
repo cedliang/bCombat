@@ -135,3 +135,198 @@ No gross clock change in the pairs. The fighting varied enough to hide an effect
 [Commands and log format](probes/town_corners/README.md). The runner uses the shared queue. All 24 fights completed with zero harness script diagnostics, 16 observed and five controls retained plus the three at the rejected site. Raw RPTs include the harness-allowlisted Linux pre-init content notice. The measured build's PBO SHA-256 was `e9e2685c0db0d64988202badc352fab5c51da71595d2383ea3f37a173a69b1fc`. Run IDs were `town-9e9e3bba`, `town-589ba01e`, `town-ef1fe055`, `town-175019cf`, `town-c3711cdb`. Final geometry replay `town-df678d75` passed all three missions. Logs remain ignored under `.hemttout/town/` in `fights`, `short` (rejected), and `replay`. Survey evidence is in `verified` and `north`.
 
 HEMTT checks and unbinarised build, harness self-test, existing action reader tests and the probe reader tests passed. This is an opt-in research fixture. No addon, standard harness or production reader changed. No stock HC suite, multiplayer or human verification is claimed. Repeat matched fights on a quiet machine before judging small changes to turn or fire rates.
+
+## What soldiers in the open were doing
+
+**Start with soldiers who have stopped for several seconds without shooting.** The mod had no running task in 79.1% of still-open seconds and no cover decision on record in this contact in 50.1%. In only 2.4% did the last recorded search run and offer no spot. An ATTACK order was visible in 49.5%. It need not be what kept the soldier there.
+
+**A possible first experiment.** From the sixth consecutive still-open sample, count a soldier with no current bCombat task, no shot in five seconds and suppression at most 25. That leaves 8,341 seconds, 31.1% of the row. Of these, 5,620 had no decision on record and 3,872 had ATTACK. A screened spot was within 5 m in 337 of 717 sampled seconds in this group, subject to the geometry limits below. Test a short voluntary cover comparison there, including staying put, with the existing order, permission and fire checks. Count actual starts, arrivals and firing from shelter, loss of open stretches over ten seconds, and any cost in shots, progress or survival. The sample does not establish a right to move or a causal benefit.
+
+### Population
+
+Twelve additional fights, four per final site, two attacks by each side. One second per soldier, with the same row definitions as Table 1. The first logs can answer the duration question. They lack the perceived point, the full decision note and the exact body and command at the same tick. The new observer adds fields to each of the two rows and records impacts. [Method, commands and log format](probes/town_corners/README.md#activity-on-open-ground).
+
+| Measure | Sofia | Neochori | Kavala | All |
+| --- | ---: | ---: | ---: | ---: |
+| Fights | 4 | 4 | 4 | 12 |
+| Contact seconds | 20,665 | 19,302 | 17,597 | 57,564 |
+| Still, open | 8,869 | 8,882 | 9,046 | 26,797 |
+| Moving | 7,263 | 6,731 | 5,560 | 19,554 |
+| Stretches | 1,627 | 1,574 | 1,281 | 4,482 |
+| Median / upper quartile, s | 3 / 7 | 4 / 7 | 4 / 8 | 4 / 7 |
+| Seconds in stretches over 10 s | 3,455 (39.0%) | 3,695 (41.6%) | 5,094 (56.3%) | 12,244 (45.7%) |
+| Seconds in stretches over 30 s | 1,008 (11.4%) | 942 (10.6%) | 2,254 (24.9%) | 4,204 (15.7%) |
+
+Still and open took 46.6% of contact, moving 34.0%. In the original 16 fights these were 48.2% and 34.0%. The original 37,164 open seconds formed 5,979 stretches with median 4 s, upper quartile 8 s, 46.1% of seconds in stretches over 10 s and 16.8% over 30 s. Kavala stands out in both sets. Its new over-30 share was 24.9%, against 11.4% in Sofia and 10.6% in Neochori. Within Kavala alone the over-10 share ranged from 48.2% to 67.7% across fights.
+
+### Who and what they were doing
+
+Each split below has all still-open seconds in its column as denominator. An active waypoint was always MOVE. For the squad split, moving means at least a quarter of the squad on foot at 0.5 m/s or faster at that tick. Requiring half instead reduces that row from 12,289 to 3,522 seconds. A waypoint is firmer evidence than an instantaneous judgement of the squad's pace.
+
+| Measure | Sofia | Neochori | Kavala | All |
+| --- | ---: | ---: | ---: | ---: |
+| attacking | 4,961 (55.9%) | 5,411 (60.9%) | 4,711 (52.1%) | 15,083 (56.3%) |
+| defending | 3,908 (44.1%) | 3,471 (39.1%) | 4,335 (47.9%) | 11,714 (43.7%) |
+| leader | 1,262 (14.2%) | 1,330 (15.0%) | 1,377 (15.2%) | 3,969 (14.8%) |
+| follower | 7,607 (85.8%) | 7,552 (85.0%) | 7,669 (84.8%) | 22,828 (85.2%) |
+| MOVE, squad moving | 4,441 (50.1%) | 4,328 (48.7%) | 3,520 (38.9%) | 12,289 (45.9%) |
+| MOVE, squad halted | 1,781 (20.1%) | 1,423 (16.0%) | 1,697 (18.8%) | 4,901 (18.3%) |
+| no waypoint | 2,647 (29.8%) | 3,131 (35.3%) | 3,829 (42.3%) | 9,607 (35.9%) |
+| All on MOVE | 6,222 (70.2%) | 5,751 (64.7%) | 5,217 (57.7%) | 17,190 (64.1%) |
+| PRONE | 3,024 (34.1%) | 2,675 (30.1%) | 2,969 (32.8%) | 8,668 (32.3%) |
+| CROUCH | 3,645 (41.1%) | 3,911 (44.0%) | 3,819 (42.2%) | 11,375 (42.4%) |
+| STAND | 2,200 (24.8%) | 2,296 (25.9%) | 2,258 (25.0%) | 6,754 (25.2%) |
+| Fired within 5 s | 1,689 (19.0%) | 1,836 (20.7%) | 1,030 (11.4%) | 4,555 (17.0%) |
+| No shot within 5 s | 7,180 (81.0%) | 7,046 (79.3%) | 8,016 (88.6%) | 22,242 (83.0%) |
+| Suppression zero | 7,266 (81.9%) | 6,844 (77.1%) | 7,513 (83.1%) | 21,623 (80.7%) |
+| Suppression 1–25 | 1,156 (13.0%) | 1,504 (16.9%) | 1,002 (11.1%) | 3,662 (13.7%) |
+| Suppression above 25 | 447 (5.0%) | 534 (6.0%) | 531 (5.9%) | 1,512 (5.6%) |
+
+### Task and native command
+
+Task names omit `bcombat_fnc_task_`. The command split starts at ATTACK, which was the only engine attack command observed. No task and no recent shot coincided in 17,914 seconds (66.9%). Of those, 11,232 also had no cover decision on record in this contact. A soldier can still be aiming, watching or following an order.
+
+| Measure | Sofia | Neochori | Kavala | All |
+| --- | ---: | ---: | ---: | ---: |
+| No task | 7,118 (80.3%) | 6,924 (78.0%) | 7,152 (79.1%) | 21,194 (79.1%) |
+| Move to cover | 1,280 (14.4%) | 1,465 (16.5%) | 1,547 (17.1%) | 4,292 (16.0%) |
+| Fire | 467 (5.3%) | 471 (5.3%) | 342 (3.8%) | 1,280 (4.8%) |
+| Throw | 1 (0.0%) | 22 (0.2%) | 5 (0.1%) | 28 (0.1%) |
+| Peek | 3 (0.0%) | 0 (0.0%) | 0 (0.0%) | 3 (0.0%) |
+| ATTACK | 5,006 (56.4%) | 3,960 (44.6%) | 4,295 (47.5%) | 13,261 (49.5%) |
+| MOVE | 2,937 (33.1%) | 3,878 (43.7%) | 2,527 (27.9%) | 9,342 (34.9%) |
+| empty | 828 (9.3%) | 836 (9.4%) | 1,896 (21.0%) | 3,560 (13.3%) |
+| STOP | 35 (0.4%) | 124 (1.4%) | 186 (2.1%) | 345 (1.3%) |
+| SUPPORT | 32 (0.4%) | 43 (0.5%) | 88 (1.0%) | 163 (0.6%) |
+| HEAL SOLDIER | 13 (0.1%) | 39 (0.4%) | 43 (0.5%) | 95 (0.4%) |
+| HEAL SELF | 17 (0.2%) | 0 (0.0%) | 10 (0.1%) | 27 (0.1%) |
+| JOIN | 1 (0.0%) | 2 (0.0%) | 1 (0.0%) | 4 (0.0%) |
+
+### Last decision during this contact
+
+These are seconds carrying the last result, so a single answer may count for a long time. Take the last cover note, or a newer voluntary cover action if one started. A covered move can end while its note stays. Of 5,528 seconds whose last request returned early because a trip was already running, 3,385 no longer had a current cover trip. No note does not establish that no decision was ever attempted. Early refusals and overwrites, and voluntary proposals which never left an action, limit what can be recovered. Contact begins after the previous non-contact tick, uncertain by up to a sample.
+
+| Measure | Sofia | Neochori | Kavala | All |
+| --- | ---: | ---: | ---: | ---: |
+| No record | 4,427 (49.9%) | 3,988 (44.9%) | 5,008 (55.4%) | 13,423 (50.1%) |
+| Early exit | 2,097 (23.6%) | 2,443 (27.5%) | 1,913 (21.1%) | 6,453 (24.1%) |
+| cover | 1,248 (14.1%) | 1,794 (20.2%) | 1,689 (18.7%) | 4,731 (17.7%) |
+| stay | 629 (7.1%) | 301 (3.4%) | 379 (4.2%) | 1,309 (4.9%) |
+| continue | 0 (0.0%) | 18 (0.2%) | 1 (0.0%) | 19 (0.1%) |
+| press | 468 (5.3%) | 338 (3.8%) | 56 (0.6%) | 862 (3.2%) |
+| smoke | 0 (0.0%) | 0 (0.0%) | 0 (0.0%) | 0 (0.0%) |
+| Age through 5 s | 1,357 (15.3%) | 1,333 (15.0%) | 1,043 (11.5%) | 3,733 (13.9%) |
+| Age over 5 through 15 s | 907 (10.2%) | 1,119 (12.6%) | 807 (8.9%) | 2,833 (10.6%) |
+| Age over 15 through 30 s | 912 (10.3%) | 1,052 (11.8%) | 855 (9.5%) | 2,819 (10.5%) |
+| Age over 30 s | 1,266 (14.3%) | 1,390 (15.6%) | 1,333 (14.7%) | 3,989 (14.9%) |
+| Request from incoming fire | 4,056 (45.7%) | 4,154 (46.8%) | 2,977 (32.9%) | 11,187 (41.7%) |
+| Request from hit | 95 (1.1%) | 289 (3.3%) | 96 (1.1%) | 480 (1.8%) |
+| Halt move | 279 (3.1%) | 449 (5.1%) | 965 (10.7%) | 1,693 (6.3%) |
+| Position move | 12 (0.1%) | 2 (0.0%) | 0 (0.0%) | 14 (0.1%) |
+
+Age and request source each omit the same no-record row. Cover comprises 3,024 seconds carrying a queued choice and 1,707 carrying a voluntary move. A request can also be answered from cache or return an existing move. The next table partitions all still-open seconds by the search or reason for exiting. The last two rows are subsets showing which throttled and locked requests ended before comparison.
+
+| Measure | Sofia | Neochori | Kavala | All |
+| --- | ---: | ---: | ---: | ---: |
+| No record | 4,427 (49.9%) | 3,988 (44.9%) | 5,008 (55.4%) | 13,423 (50.1%) |
+| Search offered a spot | 1,286 (14.5%) | 1,572 (17.7%) | 824 (9.1%) | 3,682 (13.7%) |
+| Search offered none | 358 (4.0%) | 253 (2.8%) | 30 (0.3%) | 641 (2.4%) |
+| voluntary halt | 279 (3.1%) | 449 (5.1%) | 965 (10.7%) | 1,693 (6.3%) |
+| voluntary position | 12 (0.1%) | 2 (0.0%) | 0 (0.0%) | 14 (0.1%) |
+| Already running to cover | 1,780 (20.1%) | 1,991 (22.4%) | 1,757 (19.4%) | 5,528 (20.6%) |
+| throttled | 319 (3.6%) | 308 (3.5%) | 158 (1.7%) | 785 (2.9%) |
+| locked | 0 (0.0%) | 4 (0.0%) | 47 (0.5%) | 51 (0.2%) |
+| Move could not beat a held option | 296 (3.3%) | 127 (1.4%) | 213 (2.4%) | 636 (2.4%) |
+| protected cache | 78 (0.9%) | 105 (1.2%) | 0 (0.0%) | 183 (0.7%) |
+| press cache | 0 (0.0%) | 13 (0.1%) | 0 (0.0%) | 13 (0.0%) |
+| unavailable | 0 (0.0%) | 64 (0.7%) | 44 (0.5%) | 108 (0.4%) |
+| Explicit order | 33 (0.4%) | 0 (0.0%) | 0 (0.0%) | 33 (0.1%) |
+| no anchor | 1 (0.0%) | 6 (0.1%) | 0 (0.0%) | 7 (0.0%) |
+| Of throttled, early exit | 205 (2.3%) | 260 (2.9%) | 89 (1.0%) | 554 (2.1%) |
+| Of locked, early exit | 0 (0.0%) | 4 (0.0%) | 23 (0.3%) | 27 (0.1%) |
+
+In the 6,453 seconds carrying an early exit, 5,528 had returned an existing move, 183 reused a protected position, 13 reused press, 33 preserved an explicit order and 696 returned no choice. The last group comprised 554 seconds throttled, 108 unavailable, 27 locked and 7 without an anchor. A scored press can also leave the soldier where he is when no spot was available. No smoke winner appeared.
+
+### Where the nearest screen was
+
+The first distance is along the ray from his current position to his perceived threat, at 0.60 m. Within 2 m is zero by definition. For a separate question, the second distance is how far he would have to shift in **any direction** to a place with its own screen within 2 m towards that same point.
+
+| Measure | Sofia | Neochori | Kavala | All |
+| --- | ---: | ---: | ---: | ---: |
+| ≤2 m | 0 (0.0%) | 0 (0.0%) | 0 (0.0%) | 0 (0.0%) |
+| 2–5 m | 1,123 (12.7%) | 1,048 (11.8%) | 1,816 (20.1%) | 3,987 (14.9%) |
+| 5–10 m | 927 (10.5%) | 828 (9.3%) | 838 (9.3%) | 2,593 (9.7%) |
+| 10–20 m | 2,174 (24.5%) | 1,859 (20.9%) | 1,647 (18.2%) | 5,680 (21.2%) |
+| None within 20 m | 4,611 (52.0%) | 5,103 (57.5%) | 4,410 (48.8%) | 14,124 (52.7%) |
+| No point | 34 (0.4%) | 44 (0.5%) | 335 (3.7%) | 413 (1.5%) |
+
+The next denominator is the one-in-twelve sample of still-open seconds, selected by a fixed hash of the observation key, including unknowns. Search a one-metre grid for a dry spot with body clearance and a hard screen. This is a possible place. It can be inaccessible, inside a building or outside the soldier's orders. Narrow or elevated places can be missed.
+
+| Measure | Sofia | Neochori | Kavala | All |
+| --- | ---: | ---: | ---: | ---: |
+| Sample | 771 | 736 | 753 | 2,260 |
+| ≤2 m | 146 (18.9%) | 124 (16.8%) | 128 (17.0%) | 398 (17.6%) |
+| 2–5 m | 199 (25.8%) | 295 (40.1%) | 213 (28.3%) | 707 (31.3%) |
+| 5–10 m | 215 (27.9%) | 250 (34.0%) | 243 (32.3%) | 708 (31.3%) |
+| 10–20 m | 190 (24.6%) | 58 (7.9%) | 140 (18.6%) | 388 (17.2%) |
+| >20 m | 17 (2.2%) | 1 (0.1%) | 0 (0.0%) | 18 (0.8%) |
+| unknown | 2 (0.3%) | 2 (0.3%) | 25 (3.3%) | 29 (1.3%) |
+| disagreement | 2 (0.3%) | 6 (0.8%) | 4 (0.5%) | 12 (0.5%) |
+
+With the stated clearance check, 1,105 of 2,260 sampled seconds (48.9%) had a screened place within 5 m. Using the mod's two shorter-height crossbars in place of the vertical and lateral room check gives 1,545 (68.4% of the sample). The choice of body test matters. No path or permission was tested.
+
+**Calibration finding.** On a fresh server a bare grid replay reproduced the original forward distance band in only 1,483 of 2,231 checkable samples. It missed 732 screens outright. Querying nearby terrain objects and their FireGeometry boxes before casting recovered 2,219 agreements. The 12 remaining disagreements are excluded from the distance bins. The engine mechanism behind this difference is unknown. The earlier [corner replay](probes/town_corners/replay.sqf) in `TC_measure` queries local model boxes, but does not check the entire downrange ray against a live observation. Its sensitivity to unloaded obstructions is unknown. Table 2 and its replay are unchanged.
+
+### How much the original screen test misses
+
+Each check uses the same open seconds and the same perceived point. The count is how many gain a screen. The 413 seconds without a point remain unknown. The actual stance test uses the mod's nominal body height for that pose.
+
+| Measure | Sofia | Neochori | Kavala | All |
+| --- | ---: | ---: | ---: | ---: |
+| 0.60 m, within 4 m | 885 (9.98%) | 732 (8.24%) | 1,160 (12.82%) | 2,777 (10.36%) |
+| Own pose, within 2 m | 41 (0.46%) | 53 (0.60%) | 12 (0.13%) | 106 (0.40%) |
+| Own pose, within 4 m | 705 (7.95%) | 732 (8.24%) | 1,067 (11.80%) | 2,504 (9.34%) |
+
+Among 8,668 prone seconds, lowering the ray at the original 2 m recovered **62** (0.23% of the whole open row). Twelve were terrain, none identified as wall or fence, 50 other solids. At 4 m and prone height 781 seconds had a screen, including 37 behind terrain and 118 behind a mapped wall or fence. Only 102 of the 781 needed the lower ray when both reached 4 m, including 25 terrain and four wall or fence. Most of the gain came from distance. A wall hit alone cannot tell its height.
+
+### What ended a stretch
+
+Take the next observed transition. A death or hit in the final interval takes priority, then a new hold, then the next sample. A hit followed by another still-open sample leaves the stretch intact. The first column below counts stretches. The second weights each ending by the length of that stretch. A transition alone cannot establish the cause of a stop.
+
+| Next observation | Stretches / 4,482 | Seconds / 26,797 |
+| --- | ---: | ---: |
+| moves on attack | 1,611 (35.9%) | 9,431 (35.2%) |
+| moves to cover | 1,178 (26.3%) | 6,385 (23.8%) |
+| moves with squad | 958 (21.4%) | 4,947 (18.5%) |
+| fight ends | 181 (4.0%) | 2,302 (8.6%) |
+| moves otherwise | 165 (3.7%) | 916 (3.4%) |
+| close screen | 157 (3.5%) | 1,016 (3.8%) |
+| contact lapses | 101 (2.3%) | 1,284 (4.8%) |
+| dies | 60 (1.3%) | 323 (1.2%) |
+| hold | 41 (0.9%) | 74 (0.3%) |
+| hit | 30 (0.7%) | 119 (0.4%) |
+
+### Moving
+
+The denominator changes to moving seconds. A mod cover trip wins overlaps. Otherwise count ATTACK, formation, MOVE with waypoint and leader planning, then the remainder. The order and task can outlast the actual step or be replaced while it continues.
+
+| Measure | Sofia | Neochori | Kavala | All |
+| --- | ---: | ---: | ---: | ---: |
+| Seconds | 7,263 | 6,731 | 5,560 | 19,554 |
+| cover hop | 708 (9.7%) | 419 (6.2%) | 232 (4.2%) | 1,359 (6.9%) |
+| other cover travel | 1,163 (16.0%) | 1,583 (23.5%) | 1,147 (20.6%) | 3,893 (19.9%) |
+| attack | 3,389 (46.7%) | 2,673 (39.7%) | 2,517 (45.3%) | 8,579 (43.9%) |
+| formation | 1,033 (14.2%) | 1,153 (17.1%) | 1,109 (19.9%) | 3,295 (16.9%) |
+| waypoint | 614 (8.5%) | 523 (7.8%) | 399 (7.2%) | 1,536 (7.9%) |
+| other | 356 (4.9%) | 380 (5.6%) | 156 (2.8%) | 892 (4.6%) |
+| hold in 5 s | 715 (9.8%) | 613 (9.1%) | 309 (5.6%) | 1,637 (8.4%) |
+| No hold in next 5 s | 6,320 (87.0%) | 5,912 (87.8%) | 5,052 (90.9%) | 17,284 (88.4%) |
+| Fight ended before 5 s | 228 (3.1%) | 206 (3.1%) | 199 (3.6%) | 633 (3.2%) |
+
+An attack order was visible in 10,864 moving seconds (55.6%), including 2,285 assigned to bCombat cover travel above. A hold started within 5 s for 1,637 seconds. Of these, 1,548 were already on a mod cover trip. The five-second window uses mission time and the same soldier, with ties resolved by log order. The final 633 incomplete windows without an observed hold are shown separately.
+
+### Checks and limits
+
+All twelve dedicated-server fights passed the harness with zero script diagnostics. Same v1.30 PBO, sites, 150 s, orders and settings as the first count. They ran at 53.8–59.5 frames/s with rounded mission time / wall time 1.00. The queue was shared. The new fights averaged 47.85 m of attacker gain and 31.6% sustained stops against 47.7 m and 31.6% in the original observed fights. These are unpaired runs with a different town mix. They cannot rule out an observer effect. The new frame handler took 1.50 to 3.31 s over a fight, up to 35 ms in one frame. Same-frame records matter. Two soldiers died just after a tick at its exact mission timestamp.
+
+Run IDs `town-78de13c2`, `town-3ac8f867`, `town-490d992a`. The new fight logs are in `.hemttout/town/activity`. Use the validated `town-dad1fa40` under `.hemttout/town/loaded` for the nearby distances. Discard the earlier `nearby`, `groundcheck` and `raycheck` calibration outputs for that purpose. The only changes are to the opt-in probe and this report. No gameplay change or human playtest.

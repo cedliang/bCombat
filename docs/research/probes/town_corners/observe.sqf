@@ -207,6 +207,8 @@ TC_batch = {
 		TC_seen set [_sq,_seen];
 	};
 	private _ids = [];
+	private _detail = !isNil "TC_activity";
+	private _walking = if (_detail) then { { private _v = velocity _x; vectorMagnitude [_v select 0,_v select 1,0] >= 0.5 } count _live } else { 0 };
 	{
 		private _man = _x;
 		private _who = _man getVariable "BTF_uid";
@@ -238,7 +240,16 @@ TC_batch = {
 				_edge = _track get "edge";
 			};
 		} else {
-			if (_contact && { !_moving }) then { _screen = [_man,[_man,_h] call TC_point] call TC_screen; };
+			if (_contact) then {
+				private _point = [];
+				if (!_moving) then {
+					_point = [_man,_h] call TC_point;
+					_screen = [_man,_point] call TC_screen;
+				};
+				if (_detail && { _screen != 1 }) then {
+					[_man,_who,_sec,_moving,_point,_walking,count _live] call TC_activity;
+				};
+			};
 		};
 		["second",_sec,_who,time - _seen <= 30,time - _hit <= 15,_moving,_screen,_id,_state,_why,_edge,_act,_gate] call TC_log;
 	} forEach _live;
@@ -261,6 +272,7 @@ TC_frame = {
 TC_start = {
 	params ["_roster"];
 	TC_men = +_roster;
+	if (!isNil "TC_activityStart") then { call TC_activityStart; };
 	TC_open = createHashMap;
 	TC_moves = TC_men apply { ["unknown",[],[]] };
 	TC_pending = TC_men apply { [-1] };
@@ -291,6 +303,7 @@ TC_start = {
 
 TC_stop = {
 	removeMissionEventHandler ["EachFrame",TC_handler];
+	if (!isNil "TC_activityStop") then { call TC_activityStop; };
 	["bcombat_actionLine",TC_tap] call CBA_fnc_removeEventHandler;
 	{ _x removeEventHandler ["Suppressed",TC_handlers select _forEachIndex]; } forEach TC_men;
 	["done",TC_next,TC_count,TC_missed,TC_unplaced,TC_reopened,TC_ms,TC_peak,BTF_t0] call TC_log;
