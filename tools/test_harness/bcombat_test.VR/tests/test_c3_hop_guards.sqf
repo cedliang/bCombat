@@ -4,7 +4,7 @@
 //       busy or missing animations, thin obstacles, an occupied spot) and picks the gait from the mission's stance.
 //   G3: A new mission lock stops even a fresh plan. A stale one must clear the route again.
 //   G4: Every way out of a running hop inside a cover move (bcombat_enable = false, unconscious, captive, death,
-//       a leg wound) ends the hop and gives MOVE, PATH, speed and the task's AI features back.
+//       a leg wound, an order to walk) ends the hop and gives MOVE, PATH, speed and the task's AI features back.
 //   G5: With no arrival test a hop stops on the spot; a caller's arrival test ends it there instead.
 //   G6: A snap's ownMoveDest lets the underlying doMove finish planning without tripping "order", while a different doMove does.
 //   G7: A crouched hop arriving under active suppression holds crouch (no transient prone drop in AUTO).
@@ -108,6 +108,12 @@ _u setHitPointDamage ["HitLegs", 0.6];
 [[_u, _clear] call _why, "wounded", format ["G2 wounded legs (%1)", _u getHitPointDamage "HitLegs"]] call BCT_assertEqual;
 _u setHitPointDamage ["HitLegs", 0];
 _u allowDamage false;
+
+// A mission's forceWalk: Arma walks him, whatever his stance, and so does bCombat.
+_u forceWalk true;
+[[_u, _clear] call _why, "forced walk", "G2 a mission's order to walk"] call BCT_assertEqual;
+_u forceWalk false;
+[[_u, _clear] call _why, "", "G2 the order to walk is lifted"] call BCT_assertEqual;
 
 // An action owns the body.
 _u switchMove "AinvPknlMstpSlayWrflDnon_medic";
@@ -225,7 +231,8 @@ private _cases = [
 	["unconscious", { params ["_v"]; _v setUnconscious true; }, { params ["_v"]; _v setUnconscious false; [{ lifeState _v != "INCAPACITATED" }, 3, 0.05] call BCT_waitUntil; }],
 	["captive", { params ["_v"]; _v setCaptive true; }, { params ["_v"]; _v setCaptive false; }],
 	["dead", { params ["_v"]; _v setDamage 1; }, {}],
-	["wounded", { params ["_v"]; _v allowDamage true; _v setHitPointDamage ["HitLegs", 0.7]; }, {}]
+	["wounded", { params ["_v"]; _v allowDamage true; _v setHitPointDamage ["HitLegs", 0.7]; }, {}],
+	["forced walk", { params ["_v"]; _v forceWalk true; }, { params ["_v"]; _v forceWalk false; }]
 ];
 private _subjects = [];
 {
@@ -263,17 +270,22 @@ private _subjects = [];
 		// scope may reach the hop through the maintenance loop's release first.
 		private _expect = [
 			["not eligible", "cannot reposition", "cover ended"], ["not eligible", "cannot reposition"],
-			["not eligible", "cannot reposition"], ["dead", "cannot reposition"], ["wounded"]
+			["not eligible", "cannot reposition"], ["dead", "cannot reposition"], ["wounded"], ["forced walk"]
 		] select _i;
 		[(_hop get "result") in _expect, format ["G4 %1: the hop's result should be one of %2 (was %3)", _label, _expect, _hop get "result"]] call BCT_assertTrue;
 		[isNil { _s getVariable "bcombat_hop" } && { isNil { _s getVariable "bcombat_hop_ai_state" } }, format ["G4 %1: the hop must leave no state behind", _label]] call BCT_assertTrue;
 		if (_label == "unconscious") then {
 			[[_s] call bcombat_fnc_hop_may_brake, "G4 unconscious: no stop animation over the medical one"] call BCT_assertFalse;
 		};
-		if (_label == "wounded") then {
-			// The engine takes the limp on from where the hop stopped.
-			private _fallback = [{ (([_s] call BCT_ownerEntries) findIf { (_x select 4) == "doMove" && { "after hop (wounded)" in (_x select 5) } }) >= 0 }, 2, 0.05] call BCT_waitUntil;
-			[_fallback, format ["G4 wounded: the move should go on as a doMove (log=%1)", _s getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
+		if (_label in ["wounded", "forced walk"]) then {
+			// The engine takes the limp or the walk on from where the hop stopped.
+			private _fallback = [{ (([_s] call BCT_ownerEntries) findIf { (_x select 4) == "doMove" && { format ["after hop (%1)", _label] in (_x select 5) } }) >= 0 }, 2, 0.05] call BCT_waitUntil;
+			[_fallback, format ["G4 %1: the move should go on as a doMove (log=%2)", _label, _s getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
+			if (_label == "forced walk") then {
+				private _fastest = 0;
+				for "_i" from 1 to 20 do { sleep 0.05; if (_i > 8) then { _fastest = _fastest max vectorMagnitude (velocity _s); }; };
+				[_fastest < 3, format ["G4 forced walk: he walks on (%1 m/s)", _fastest toFixed 1]] call BCT_assertTrue;
+			};
 			[_s] call bcombat_fnc_task_clear;
 		};
 		[[{ !([_s] call bcombat_fnc_has_task) }, 4, 0.05] call BCT_waitUntil, format ["G4 %1: the cover task should end", _label]] call BCT_assertTrue;
@@ -282,14 +294,14 @@ private _subjects = [];
 		if (alive _s) then {
 			[_s checkAIFeature "MOVE" && { _s checkAIFeature "PATH" } && { _s checkAIFeature "TARGET" } && { _s checkAIFeature "AUTOTARGET" }, format ["G4 %1: MOVE, PATH, TARGET and AUTOTARGET must be back", _label]] call BCT_assertTrue;
 			[getForcedSpeed _s, -1, format ["G4 %1: the speed must be back to -1", _label]] call BCT_assertEqual;
-			// The wounded soldier's doMove was preempted above, which stops him on purpose.
-			if (_label != "wounded") then {
+			// Their doMove was preempted above, which stops them on purpose.
+			if !(_label in ["wounded", "forced walk"]) then {
 				[currentCommand _s != "STOP", format ["G4 %1: no stranded STOP (cmd=%2)", _label, currentCommand _s]] call BCT_assertTrue;
 			};
 			[_s getVariable ["bcombat_stance", ""], "", format ["G4 %1: the hop's stance must be released", _label]] call BCT_assertEqual;
 		};
 	};
-} forEach [1, 2, 3, 4, 0];
+} forEach [1, 2, 3, 4, 5, 0];
 
 // ============================================================================
 // G5: where a hop stops

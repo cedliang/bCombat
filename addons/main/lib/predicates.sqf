@@ -602,6 +602,8 @@ bcombat_fnc_hop_eligibility = {
 	if !(_unit checkAIFeature "ANIM") exitWith { ["animation locked"] };
 	if !([_unit] call bcombat_fnc_can_reposition) exitWith { ["cannot reposition"] };
 	if ([_unit] call bcombat_fnc_hop_wounded) exitWith { ["wounded"] };
+	// Arma walks him upright and crouched. A driven run would not.
+	if (isForcedWalk _unit) exitWith { ["forced walk"] };
 
 	private _stance = toUpper (unitPos _unit);
 	if (_stance == toUpper (_unit getVariable ["bcombat_stance", ""])) then { _stance = "AUTO"; };

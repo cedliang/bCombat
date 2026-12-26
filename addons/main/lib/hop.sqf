@@ -1303,6 +1303,7 @@ bcombat_fnc_hop_check = {
 	if (!isNull objectParent _unit) exitWith { "vehicle" };
 	// A hit to the legs mid-run hands the limp back to the engine instead of running on at full speed.
 	if ([_unit] call bcombat_fnc_hop_wounded) exitWith { "wounded" };
+	if (isForcedWalk _unit) exitWith { "forced walk" };
 	if (currentWeapon _unit != (_hop get "weapon")) exitWith { "weapon" };
 	if !(_unit checkAIFeature "PATH") exitWith { "cannot reposition" };
 	// The run of a man who was taken over is free from where he was expected to stand. Here he stands.
