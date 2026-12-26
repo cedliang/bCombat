@@ -16,3 +16,6 @@ When one is taken up, the builder's own record in `docs/plans/` says what of it 
 | [Cover to cover with no order](cover_to_cover_no_order_gemini.md) | Gemini, 26 December 2026 | Where he stops, and going there | Filed, summary read |
 | [Routines on real ground, and how often as a standing figure](real_ground_plan_gemini.md) | Gemini, 26 December 2026 | Real ground and the figure | Filed, summary read |
 | [A corner that watches where the enemy would appear](watching_corner_gemini.md) | Gemini, 26 December 2026 | The watching corner, the largest lever in the Altis figures | Filed, summary read |
+| [The look for information from a place with a routine](look_for_information_gemini.md) | Gemini, 26 December 2026 | The look for information, with the watching corner | Filed, summary read |
+| [Shipping the routines to everyone](ship_risk_gemini.md) | Gemini, 26 December 2026 | The release of v1.30 and the hosted evening | Filed, summary read |
+| [Places to take cover on real ground](cover_candidates_gemini.md) | Gemini, 26 December 2026 | Candidates: the outside corners of houses and the ends of walls | Filed, summary read |
