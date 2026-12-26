@@ -1011,3 +1011,12 @@ tests, with no skips or script errors. The crouched 135° turn in
 `test_moving_start` exceeded the 0.30 m limit (printed as 0.30 m).
 It passed once alone at 0.04 m. See `.hemttout/review/suite.rpt`
 and `.hemttout/review/moving-alone.rpt`.
+
+### The coordinator's review of the repairs, 26 December 2026
+
+**Merged under the standing word.** Each repair sits behind the dev switch its code was already behind; the one line outside a switch is the description of the building radius setting.
+
+- **Where they came from:** three outside reviews of the day's merges, [checked claim by claim](../workpad/proposals/day_reviews_check_codex.md). Five of twenty claims were true or true in a narrower form, caused by the day's work and likely to be met in play. The rest is queued in the [work plan](../workpad/workplan.md#queued-not-started).
+- **Read:** the whole change. Every repair makes the mod yield sooner: to a waypoint, to a mission's area, to a mission's stance, to a death. None adds a command.
+- **Gate:** `master` merged in (the look on memory had arrived meanwhile), `hemtt check` clean, self-test passed, the suite once on the merged tip: 146 of 147, no script errors, the locality test passed. `test_look_memory` failed its cases of a first look and a look that goes on, in a shard with a frame of 343 ms, and passed alone once on the same tip. It is a test of the look on memory, merged the same day, and passed in both suites before this one. Written down as sensitive to load, not repeated.
+- **No fights.** A leader who goes on with his march sooner can change ground gained. That is the mod yielding to the mission's waypoint, which needs no comparison to be right; it is one more thing the next town panel of the cover line will show.
