@@ -11,9 +11,12 @@
 //   W7: With bcombat_dev_body off nobody looks.
 //   W8: An enemy whom Arma still counts as seen behind a wall is not one he sees.
 //   W9: A slanting face beside the seat keeps the lean from moving him. He steps on the first try. Time to his first look.
+//   W11: With bcombat_look_corner a sighting a minute old gives a lane too, and he looks. Not when a squadmate has just looked, nor after
+//       three looks that showed nobody. In a hold that lasts he looks for a corner again, for a new sighting or an old one worth it.
 //   W10: A single small shift after the stop shows, against a full jump or a second one.
 
-private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades];
+private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades, bcombat_look_corner];
+bcombat_look_corner = false;
 bcombat_dev_body = true;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
@@ -305,10 +308,64 @@ isNil { { [_x] call _begin; } forEach _lanes; };
 bcombat_dev_body = false;
 sleep 12;
 { [(_x get "looks") == 0 && { !("laneAt" in (_x get "record")) }, "W7 off. " + ([_x] call _state)] call BCT_assertTrue; } forEach _lanes;
+[_all select { !isNull _x }] call BCT_cleanup;
+bcombat_dev_body = true;
+
+// --- W11 ---
+_all = [];
+bcombat_look_corner = true;
+_lanes = [[["empty", 1], ["empty", -1], ["late", 1], ["mate", 1], ["spent", 1], ["back", 1]]] call _build;
+BCT_watchLanes = _lanes;
+private _eyes = { params ["_lane", "_view", "_look"]; (group (_lane get "u")) setVariable ["bcombat_squad_eyes", [time - _view, time - _look]]; };
+private _kept = { ((((_this get "u") getVariable "bcombat_owner") get "cover")) };
+isNil {
+	{
+		switch (_x get "label") do {
+			case "late": { [_x, 150] call _begin; };
+			// His hold began with nothing to look for, and his routine is over.
+			case "back": {
+				[_x, 80] call _begin;
+				[(_x get "u") getVariable "bcombat_corner", "no corner"] call bcombat_fnc_corner_end;
+			};
+			default { [_x, 60] call _begin; };
+		};
+	} forEach _lanes;
+	[("mate" call _named) select 0, 60, 5] call _eyes;
+	((("spent" call _named) select 0) call _kept) set ["empties", [3, time - 50]];
+	private _back = ("back" call _named) select 0;
+	private _u = _back get "u";
+	private _has = { !isNil { _u getVariable "bcombat_corner" } };
+	private _got = [];
+	[_u] call bcombat_fnc_corner_return;
+	_got pushBack (call _has);
+	(_back call _kept) set ["cornerAt", time - 61];
+	bcombat_look_corner = false;
+	[_u] call bcombat_fnc_corner_return;
+	_got pushBack (call _has);
+	bcombat_look_corner = true;
+	[_back, 60, 5] call _eyes;
+	[_u] call bcombat_fnc_corner_return;
+	_got pushBack (call _has);
+	[_back, 60, 60] call _eyes;
+	[_u] call bcombat_fnc_corner_return;
+	_got pushBack (call _has);
+	[_got, [false, false, false, true], "W11 back to the routine: not within a minute, not with the part off, not when a mate has just looked, then he does"] call BCT_assertEqual;
+	[time - ([_u, "cornerAt", 0] call bcombat_fnc_cover_field) < 1, "W11 and the minute begins again"] call BCT_assertTrue;
+	_back set ["record", _u getVariable ["bcombat_corner", createHashMap]];
+};
+[{ _lanes findIf { (_x get "looks") == 0 && { (_x get "label") in ["empty", "back"] } } < 0 }, 20] call BCT_waitUntil;
+sleep 6;
+{ diag_log text ("[BCT_CORNER] watch on memory: " + ([_x] call _state) + str [_x getOrDefault ["turned", -1], ((_x call _kept) getOrDefault ["empties", []])]); } forEach _lanes;
+{
+	[(_x get "looks") == 1 && { (_x get "rounds") == 0 }, "W11 one look at where he was a while ago. " + ([_x] call _state)] call BCT_assertTrue;
+	[((_x call _kept) getOrDefault ["empties", [0]]) select 0, 1, "W11 it counts as one that showed nobody. " + ([_x] call _state)] call BCT_assertEqual;
+} forEach (("empty" call _named) + ("back" call _named));
+{ [(_x get "looks") == 0, "W11 no look. " + ([_x] call _state)] call BCT_assertTrue; } forEach (("late" call _named) + ("mate" call _named) + ("spent" call _named));
 [_eye] call CBA_fnc_removePerFrameHandler;
 [_all select { !isNull _x }] call BCT_cleanup;
 
-_saved params ["_dev", "_detail", "_initiative", "_grenades"];
+_saved params ["_dev", "_detail", "_initiative", "_grenades", "_lookCorner"];
+bcombat_look_corner = _lookCorner;
 bcombat_dev_body = _dev;
 bcombat_degradation_distance = _detail;
 bcombat_allow_initiative = _initiative;

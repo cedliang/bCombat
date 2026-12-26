@@ -14,6 +14,14 @@
 //   "laneAt"  the point in the lane, ASL, "cue" the sighting that gave it: [enemy, place, time]
 // and one state more, "look": out, facing the lane, free to fire. When he sees an enemy from there the corner becomes one against that
 // enemy, in place, and goes on as "fire". The enemy of the cue is the name of a memory. He is asked nothing and given to no command.
+//
+// With bcombat_look_corner a sighting gives a lane for as long as it is remembered (docs/plans/look_on_memory.md), at the worth of a look
+// on memory (bcombat_fnc_memory_worth). And in a hold that lasts he may look for a corner again (bcombat_fnc_corner_return).
+if (isNil "bcombat_look_corner") then { bcombat_look_corner = true; };
+bcombat_fnc_look_corner_on = { bcombat_look_corner && { call bcombat_fnc_look_memory_on } };
+// Seconds from one time he looked for a corner to the next in the same hold, and the least a memory must be worth for it.
+bcombat_corner_return_every = 60;
+bcombat_corner_return_worth = 0.5;
 
 bcombat_corner_look_seconds = 4;
 // Of what a turn against an enemy gains: ten points of fifteen. One more look after an empty one is worth it to a calm man, a third is not.
@@ -44,8 +52,34 @@ bcombat_fnc_corner_cues = {
 		if (_place isEqualTo [] || { _from distance2D _place < bcombat_corner_nearest }) then { continue };
 		_place set [2, (_place select 2) max ((getTerrainHeightASL _place) + 1.2)];
 		_cues pushBack [_enemy, _place, time - _age];
-	} forEach ([_unit, _from] call bcombat_fnc_memory_known);
+	} forEach ([_unit, _from, call bcombat_fnc_look_corner_on] call bcombat_fnc_memory_known);
 	_cues
+};
+// Is the sighting his lane is about older than a report lasts?
+bcombat_fnc_corner_cue_old = {
+	params ["_r"];
+	private _cue = _r getOrDefault ["cue", []];
+	_cue isNotEqualTo [] && { time - (_cue select 2) >= bcombat_initiative_memory_seconds }
+};
+
+// A hold that lasts outlives the routine, which gives up after a few tries. Once a minute, while he has nothing to do, he looks for a
+// corner again: for a sighting his squad has had since the last time, or because a look at an old one has become worth taking.
+bcombat_fnc_corner_return = {
+	params ["_unit"];
+	if (!(call bcombat_fnc_look_corner_on) || { time - ([_unit, "cornerAt", 1e9] call bcombat_fnc_cover_field) < bcombat_corner_return_every }) exitWith {};
+	if ([_unit] call bcombat_fnc_has_task || { !([_unit] call bcombat_fnc_cover_at_hold) } || { !([_unit] call bcombat_fnc_cover_owns_stop) }) exitWith {};
+	private _r = _unit getVariable "bcombat_corner";
+	if (!isNil "_r" && { (_r get "state") != "ask" || { (_r get "queue") isNotEqualTo [] } || { (_r getOrDefault ["lanes", []]) isNotEqualTo [] } }) exitWith {};
+	private _asked = [_unit, "cornerAt", 1e9] call bcombat_fnc_cover_field;
+	private _cues = ([_unit, getPosASL _unit] call bcombat_fnc_corner_cues) select [0, bcombat_corner_lane_cues];
+	private _worth = _cues findIf {
+		_x params ["_enemy", "", "_at"];
+		_at > _asked || {
+			time - _at >= bcombat_initiative_memory_seconds && { [_unit, time - _at] call bcombat_fnc_memory_worth >= bcombat_corner_return_worth }
+				&& { !([_unit, _enemy, _at, true] call bcombat_fnc_look_spent) }
+		}
+	};
+	if (_worth >= 0) then { [_unit] call bcombat_fnc_corner_consider; };
 };
 // Has he looked for a lane towards this one during this hold?
 bcombat_fnc_corner_cue_key = { params ["_enemy", "_place"]; [_enemy, round ((_place select 0) / 5), round ((_place select 1) / 5)] };
@@ -156,7 +190,7 @@ bcombat_fnc_corner_watch_about = {
 		_r set ["cueAt", time + 1];
 		private _offer = _r get "offer";
 		private _anchor = _offer get "anchor";
-		private _enemies = ([_unit, _r get "hold"] call bcombat_fnc_corner_enemies) + ([_unit, _anchor] call bcombat_fnc_corner_cues select [0, bcombat_corner_lane_cues] apply { _x select 0 });
+		private _enemies = ([_unit, _r get "hold"] call bcombat_fnc_corner_enemies) + (([_unit, _anchor] call bcombat_fnc_corner_cues select [0, bcombat_corner_lane_cues]) select { time - (_x select 2) < bcombat_initiative_memory_seconds } apply { _x select 0 });
 		private _threats = [_unit, _enemies, 3] call bcombat_fnc_corner_threats;
 		private _index = _threats findIf { [_anchor, _x select 1, _unit] call bcombat_fnc_corner_covered && { [_offer get "out", _x select 1, _unit] call bcombat_fnc_corner_line_open } };
 		if (_index >= 0) exitWith { [_r, _threats select _index select 0] call bcombat_fnc_corner_watch_fight; };
@@ -212,6 +246,8 @@ bcombat_fnc_corner_watch_barred = {
 	params ["_r", "_unit"];
 	private _offer = _r get "offer";
 	private _at = _r get "laneAt";
+	private _cue = _r getOrDefault ["cue", []];
+	if ([_r] call bcombat_fnc_corner_cue_old && { [_unit, _cue select 0, _cue select 2, true] call bcombat_fnc_look_spent }) exitWith { "looked lately" };
 	if ([_unit, _offer, _at] call bcombat_fnc_corner_lane_taken) exitWith { "lane watched by another" };
 	private _out = _offer get "out";
 	private _bearing = _out getDir _at;
@@ -263,6 +299,7 @@ bcombat_fnc_corner_tick_look = {
 		_enemy = [_unit, _r get "outAt"] call bcombat_fnc_corner_watch_sees;
 	};
 	if (!isNull _enemy) exitWith {
+		[_unit, true] call bcombat_fnc_cover_note_seen;
 		[_r, _enemy] call bcombat_fnc_corner_watch_fight;
 		[_r, _unit, _enemy] call bcombat_fnc_corner_face;
 		_r set ["point", (_unit targetKnowledge _enemy) select 6];
@@ -270,7 +307,10 @@ bcombat_fnc_corner_tick_look = {
 	};
 	// He fires at something: that is a turn as any other.
 	if ((_r get "rounds") > 0) exitWith { [_r, _unit] call bcombat_fnc_corner_watch_fire; };
-	if (time - (_r get "fireAt") > bcombat_corner_look_seconds) then { [_r, _unit, "nobody"] call bcombat_fnc_corner_back; };
+	if (time - (_r get "fireAt") > bcombat_corner_look_seconds) then {
+		[_unit, false] call bcombat_fnc_cover_note_seen;
+		[_r, _unit, "nobody"] call bcombat_fnc_corner_back;
+	};
 };
 bcombat_fnc_corner_watch_fire = {
 	params ["_r", "_unit"];

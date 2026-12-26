@@ -188,7 +188,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_blind_hold_trace": 12.0,
     "test_blind_hold": 53.0,
     "test_sight_memory": 40.0,
-    "test_corner_watch": 60.0,
+    "test_corner_watch": 90.0,
     "test_look_memory": 90.0,
     "test_blind_rise": 85.0,
     "test_hc_skill_baseline": 42.0,

@@ -17,6 +17,12 @@ spec.loader.exec_module(town)
 h = town.harness
 
 
+LOOKS = ("bcombat_look_again", "bcombat_look_memory", "bcombat_look_corner")
+# Seconds of quiet after the ten to settle, so the enemy is back 50, 80 and 115 s after he broke contact.
+QUIET = (40, 70, 105)
+QUIET_MARCH = 110
+
+
 def function(lib, name):
     text = (LIB / (lib + ".sqf")).read_text()
     start = text.index(f"bcombat_fnc_{name} = {{")
@@ -49,7 +55,7 @@ def copies():
         ('_grp setVariable ["bcombat_halt", [_since, _epoch, _wpNow, _stood]];', ""),
         ('_evade set [2, time];', ""),
         ('if (!_active) then { _unit setVariable ["bcombat_grenade_evade", nil]; };', ""),
-        ("[+_place, []] select _old", "+_place"),
+        ("[+_place, []] select (_old && { !_placed })", "+_place"),
         ("[_unit, _raw] call bcombat_fnc_opening_age", "0"),
     ):
         if old not in src:
@@ -62,14 +68,14 @@ def copies():
     return "QS_range = createHashMap; QS_optic = createHashMap;\n" + src
 
 
-def mission(place, slot, on, keep=False):
+def mission(place, slot, on, keep=False, quiet=None):
     locations = town.anchors(place)
     assert len(locations) == 11
     _, _, a, _, d, _, _, _, goal, _, _ = locations
     prefix = f"""
 bcombat_dev_body = true;
 bcombat_dev_cover = true;
-bcombat_halt_combat = {str(keep or on).lower()};
+bcombat_halt_combat = {str(keep or on or quiet is not None).lower()};
 bcombat_degradation_distance = -1;
 bcombat_danger_max_distance = -1;
 bcombat_allowed_sides = [west,east];
@@ -80,6 +86,9 @@ QS_config = [{a},{d},{goal},"{town.PANEL[slot - 1]}",{90 if place == "Kavala" el
 bcombat_halt_memory = true;
 bcombat_halt_keep = {str(on).lower()};
 """
+    if quiet is not None:
+        # The looks are the part under test. Everything else is as both dev switches have it.
+        prefix += f"QS_quiet = {quiet};\n" + "".join(f"{v} = {str(on).lower()};\n" for v in LOOKS)
     return (prefix + (HERE / "scene.sqf").read_text()).encode()
 
 
@@ -90,10 +99,14 @@ def main():
     parser.add_argument("--slots", nargs="+", type=int, choices=[1, 3, 4], default=[1, 3, 4])
     parser.add_argument("--arm", choices=["off", "on"])
     parser.add_argument("--keep", action="store_true", help="vary quiet attack control with combat cover on")
+    parser.add_argument("--look", action="store_true", help="vary the looks on memory, with an early return")
+    parser.add_argument("--repeat", type=int, nargs="+", default=[1], help="numbers of the repeats, with --look")
     parser.add_argument("--resume", action="store_true", help="skip completed matching missions")
     args = parser.parse_args()
+    if args.look and args.keep:
+        parser.error("one comparison at a time")
     ref = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    if args.keep:
+    if args.keep or args.look:
         patch = subprocess.check_output(["git", "diff", "HEAD", "--", "addons"], cwd=ROOT)
         if patch:
             ref += "+" + hashlib.sha256(patch).hexdigest()[:12]
@@ -109,13 +122,18 @@ def main():
         cfg = h.frame_server_config(h.SERVER_CFG_PATH, 60, root)
         cfg.write_bytes(cfg.read_bytes().replace(b"bcombat_test.VR", b"bcombat_test.Altis"))
         tasks, reports = [], []
-        for slot in args.slots:
+        cases = [(slot, None, 1) for slot in args.slots]
+        if args.look:
+            cases = [(slot, quiet, n) for n in args.repeat for slot in args.slots
+                     for quiet in ([QUIET_MARCH] if slot == 4 else QUIET)]
+        for slot, quiet, repeat in cases:
             for place in args.town:
                 for arm in ([args.arm] if args.arm else ["off", "on"]):
-                    path = args.out / arm / f"{place}-{slot}.rpt"
-                    source = mission(place, slot, arm == "on", args.keep)
+                    path = args.out / arm / (f"{place}-{slot}" + (f"-{quiet}-{repeat}" if quiet else "") + ".rpt")
+                    source = mission(place, slot, arm == "on", args.keep, quiet)
                     key = dict(town=place, slot=slot, arm=arm, revision=ref, mod=digest,
                                keep=args.keep,
+                               **(dict(look=True, quiet=quiet, repeat=repeat) if quiet else {}),
                                variant=town.PANEL[slot - 1], fixture=hashlib.sha256(source + obs).hexdigest())
                     if path.exists():
                         with path.open() as f:
@@ -136,7 +154,7 @@ def main():
         if not tasks:
             return 0
         ns = argparse.Namespace(image=h.DEFAULT_IMAGE, volume=h.DEFAULT_VOLUME, verbose=False, timeout=950, jobs="auto")
-        results = h.dispatch(ns, run, tasks, world="Altis", server_cfg=cfg, max_live=12)
+        results = h.dispatch(ns, run, tasks, world="Altis", server_cfg=cfg, max_live=None if args.look else 12)
         for (path, meta), result in zip(reports, results, strict=True):
             verdict = h.merge_reports([result], expected_tests=["test_probe"])
             meta["ok"] = verdict.is_success() and verdict.passed == ["test_probe"]

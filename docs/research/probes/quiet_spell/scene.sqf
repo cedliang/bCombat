@@ -71,7 +71,7 @@ isNil {
 } forEach _return;
 private _rest = time + 10;
 waitUntil { sleep 0.02; time >= _rest };
-private _length = [300,210] select _march;
+private _length = if (isNil "QS_quiet") then { [300,210] select _march } else { QS_quiet };
 isNil {
 	QS_lull = time;
 	QS_length = _length;
