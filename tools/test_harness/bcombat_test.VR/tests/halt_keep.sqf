@@ -2,6 +2,7 @@
 // Q1 one real ATTACK without the pulse, Q2 keep the original spot for
 // thirty seconds, Q3 a private Move under ATTACK, Q4 squad sight and
 // the ordinary pause, Q5 the waypoint. Q6 checks the other vetoes.
+// Q7 a pending STOP as a follow target. Q8 the last attack check.
 private _saved = [bcombat_dev_cover, bcombat_halt_combat, bcombat_halt_keep, bcombat_allow_halt_cover,
 	bcombat_allow_grenades, bcombat_cover_mode, bcombat_allowed_sides];
 bcombat_dev_cover = true;
@@ -116,6 +117,31 @@ private _left = [{ _off distance2D _origin > 3 && { ([_off] call bcombat_fnc_cov
 [_left && { _off call _pulses == 0 } && { ([_off,"ended"] call BCT_ownerLastEntry) param [5,""] == "left halt cover" },
 	format ["Q1 off leaves and ends the hold %1 %2", _off distance2D _origin, [_off] call BCT_ownerEntries]] call BCT_assertTrue;
 diag_log text format ["[BCOMBAT_TEST] INFO quiet off %1 m %2",_off distance2D _origin,call _trace];
+// Q7. A third man must skip this anchor. Give the leader the
+// same pending claim without issuing another command to the squad.
+private _mate = objNull;
+isNil {
+	private _lead = leader _off;
+	_mate = (group _off) createUnit ["B_Soldier_F",_post vectorAdd [-24,-4,0],[],0,"CAN_COLLIDE"];
+	_objects pushBack _mate;
+	_mate call _disarm;
+	_mate disableAI "PATH";
+	_mate disableAI "FIREWEAPON";
+	_mate setVariable ["bcombat_halt_next",time + 300];
+	[[_off] call bcombat_fnc_cover_owns_stop && { [_off] call bcombat_fnc_in_engine_attack },
+		"Q7 the departed anchor has a buried STOP"] call BCT_assertTrue;
+	[[_mate,_off] call bcombat_fnc_cover_handback_target,_lead,"Q7 skip the departed anchor"] call BCT_assertEqual;
+	private _at = getPosATL _lead;
+	[_lead,_at,"halt",0] call bcombat_fnc_cover_begin;
+	[[_mate] call bcombat_fnc_cover_handback_target,_lead,"Q7 the walking leader stays a target"] call BCT_assertEqual;
+	[_lead,_lead,_at,[]] call bcombat_fnc_cover_claim_move;
+	[_lead] call bcombat_fnc_cover_end_move;
+	[_lead,"move",["STOP",_at]] call bcombat_fnc_owner_note_issued;
+	[_lead,[_lead] call bcombat_fnc_cover_hold] call bcombat_fnc_cover_leave_halt;
+	[[_mate] call bcombat_fnc_cover_handback_target,objNull,"Q7 no follow onto a pending leader"] call BCT_assertEqual;
+	[[_lead] call bcombat_fnc_cover_handback_target,_lead,"Q7 a leader returns to himself"] call BCT_assertEqual;
+	[_lead,"move"] call bcombat_fnc_owner_release;
+};
 // The buried STOP is still ours until it can be handed back. End the
 // attack and leave this pair on hold fire for the rest of the case.
 (group _off) enableAttack false;
@@ -214,6 +240,31 @@ private _sample = time;
 [_view call _pulses == 0 && { count ([_view,"paused"] call BCT_ownerEntries) <= 1 },
 	format ["Q4 ordinary pause only %1",[_view] call BCT_ownerEntries]] call BCT_assertTrue;
 
+// Q8. Capture the callback scheduled by one spent check without
+// replacing the scheduler. The positive control uses the very same hold.
+isNil {
+	bcombat_halt_keep = false;
+	private _p = getPosATL _mate;
+	[_mate,_p,"halt",0] call bcombat_fnc_cover_begin;
+	[_mate,leader _mate,_p,[]] call bcombat_fnc_cover_claim_move;
+	[_mate] call bcombat_fnc_cover_end_move;
+	[_mate,_p,"STOP"] call bcombat_fnc_owner_move_order;
+	[_mate,time+5,time+20,5,_foe] call bcombat_fnc_cover_hold_begin;
+	private _h = [_mate] call bcombat_fnc_cover_hold;
+	private _check = bcombat_fnc_cover_attack_check;
+	bcombat_fnc_cover_attack_check = { (_this select 0) setVariable ["BCT_liveWatch",true]; };
+	[_mate,_h,_p,[],-1,-1,objNull,true] call _check;
+	_mate allowDamage true;
+	_mate setDamage 1;
+	[!alive _mate && { local _mate && { ([_mate] call bcombat_fnc_cover_hold) isEqualRef _h } },
+		"Q8 the dead soldier still has the same record"] call BCT_assertTrue;
+	bcombat_fnc_cover_attack_check = { (_this select 0) setVariable ["BCT_deadWatch",true]; };
+	[_mate,_h,_p,[],-1,-1,objNull,true] call _check;
+	bcombat_fnc_cover_attack_check = _check;
+};
+private _live = [{ _mate getVariable ["BCT_liveWatch",false] },2] call BCT_waitUntil;
+[_live,"Q8 the living holder gets another check"] call BCT_assertTrue;
+[_mate getVariable ["BCT_deadWatch",false],"Q8 no check scheduled after death"] call BCT_assertFalse;
 [_objects] call BCT_cleanup;
 bcombat_allowed_sides = _saved select 6;
 bcombat_cover_mode = _saved select 5;

@@ -406,7 +406,7 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_cover_radius_building",
 	"SLIDER",
-	["Cover Building Search Radius (m)", "Maximum search radius for buildings used as cover (set to 0 to disable building cover)."],
+	["Cover Building Search Radius (m)", "Maximum search radius for indoor cover. Set to 0 to disable indoor cover. Outside walls of houses use the object search radius."],
 	_catCoverAdv,
 	[0, 200, 25, 0],
 	1,

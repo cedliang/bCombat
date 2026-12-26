@@ -967,3 +967,56 @@ safety when the enemy comes back. Keep this behind the dev switch.
 - **The return.** 19 hits and 4 dead without the stay, 19 and 5 with it, against 23 and 42 returning enemies. Of the 19 hits with the stay, 17 were on standing soldiers outside a hold. The earlier warning is neither confirmed nor cleared.
 
 **Kept on, to be played.** The decision was the maintainer's on the count's evidence, the stay costs little where it acts, and the fights of the measure are too unequal to rank the arms. **To watch in play:** a squad in a quiet spell ordered on: do the men at cover come along promptly.
+
+## Order and cleanup review, 27 December 2026
+
+At `016e02a2` the quiet wall and attack cases reproduced four faults.
+All four corrections use the existing owners. [Command inventory](../command_ownership.md).
+
+- **Give back the march.** The leader's own STOP can make the squad
+  look settled. The renewal check for an unfinished MOVE, SAD or DESTROY
+  now also bars an immediate Halt here and restores the ordinary quiet
+  release after a trip. In [the wall test](../../tools/test_harness/bcombat_test.VR/tests/halt_combat.sqf)
+  C5 supplies each waypoint reading without changing the group's epoch.
+  Before, all three admitted the stop and returned no exit. After, each
+  refuses the stop and returns `threat lost`. The free leader and the
+  follower keep their holds.
+- **A STOP awaiting hand-back.** In [the attack test](../../tools/test_harness/bcombat_test.VR/tests/halt_keep.sqf)
+  Q7 the old choice returned the departed anchor still under a real
+  ATTACK, and the leader given the same pending claim. The hand-back
+  and unstuck scan now share the veto on an owned STOP. The walking
+  leader and self-return still pass. Only Dev Cover's `cover_leave_halt`
+  removes the hold while retaining this claim. The check follows the
+  claim even if the setting changes before the hand-back.
+- **Return the weak stance.** C6 saw the old kneel resurface after
+  mission DOWN. A strong MIDDLE matching the previous tag also left
+  a refused Down on record and it surfaced on AUTO. The review now
+  checks the readback. Rejection and release withdraw the weak request
+  through suppression's existing cleanup. Both now leave AUTO when
+  the mission lets go. A live suppression or peek still takes precedence.
+- **Death ends the watch.** Q8 captured the next callback on the same
+  spent hold before and after death. Both ran before the change. With
+  Dev Cover the watch now checks life before any branch can reschedule.
+  Only the living control runs again.
+
+Both wall fixtures failed on the original addon and passed 10/10
+each on the repair. The marching cases isolate the waypoint reading,
+not the time taken to resume walking. Q7 tests selection rather than
+forcing a follower to inherit a STOP.
+
+The [area repair](wall_route.md#a-change-of-area-27-december-2026)
+shares this build. Static checks, build and harness self-test passed.
+The full suite passed 145/146 including locality and all three changed
+tests, with no skips or script errors. The crouched 135° turn in
+`test_moving_start` exceeded the 0.30 m limit (printed as 0.30 m).
+It passed once alone at 0.04 m. See `.hemttout/review/suite.rpt`
+and `.hemttout/review/moving-alone.rpt`.
+
+### The coordinator's review of the repairs, 26 December 2026
+
+**Merged under the standing word.** Each repair sits behind the dev switch its code was already behind; the one line outside a switch is the description of the building radius setting.
+
+- **Where they came from:** three outside reviews of the day's merges, [checked claim by claim](../workpad/proposals/day_reviews_check_codex.md). Five of twenty claims were true or true in a narrower form, caused by the day's work and likely to be met in play. The rest is queued in the [work plan](../workpad/workplan.md#queued-not-started).
+- **Read:** the whole change. Every repair makes the mod yield sooner: to a waypoint, to a mission's area, to a mission's stance, to a death. None adds a command.
+- **Gate:** `master` merged in (the look on memory had arrived meanwhile), `hemtt check` clean, self-test passed, the suite once on the merged tip: 146 of 147, no script errors, the locality test passed. `test_look_memory` failed its cases of a first look and a look that goes on, in a shard with a frame of 343 ms, and passed alone once on the same tip. It is a test of the look on memory, merged the same day, and passed in both suites before this one. Written down as sensitive to load, not repeated.
+- **No fights.** A leader who goes on with his march sooner can change ground gained. That is the mod yielding to the mission's waypoint, which needs no comparison to be right; it is one more thing the next town panel of the cover line will show.

@@ -1,6 +1,7 @@
 // Crossing a footprint in a reply, then three real requests with the
 // original boxes. Repeat the first lane with surface clearance. The
-// house sits 10 cm up as in the house wall test.
+// house sits 10 cm up as in the house wall test. In the area
+// case the destination stays legal while the second bend goes out of bounds.
 private _saved = [bcombat_dev_body, bcombat_route_bypass, bcombat_allow_driven_movement,
 	bcombat_allow_steady_travel, bcombat_degradation_distance, bcombat_danger_max_distance,
 	bcombat_allow_smoke_grenades, bcombat_allow_halt_cover, bcombat_allow_initiative, bcombat_hop_house_ends];
@@ -39,7 +40,26 @@ removeAllWeapons _enemy;
 	_u allowFleeing 0;
 	(group _u) setCombatMode "BLUE";
 	(group _u) setBehaviour "COMBAT";
+	private _areaWP = [];
+	if (_case == "area") then {
+		_areaWP = (group _u) addWaypoint [_start,0];
+		_areaWP setWaypointPosition [AGLToASL _start,-1];
+		_areaWP setWaypointType "HOLD";
+		_areaWP setWaypointCompletionRadius 30;
+		(group _u) setCurrentWaypoint _areaWP;
+	};
 	[[_u,8] call BCT_waitUnitInit, _case + " ready"] call BCT_assertTrue;
+	if (_case == "area") then {
+		// Begin under an owned STOP. A new waypoint otherwise gives
+		// him a MOVE during the first stride and the order wins first.
+		isNil {
+			[_u,_goal,"incoming fire"] call bcombat_fnc_cover_begin;
+			[_u,_u,_start,[]] call bcombat_fnc_cover_claim_move;
+			[_u,_start,"STOP"] call bcombat_fnc_owner_move_order;
+		};
+		[{ currentCommand _u == "STOP" && { vectorMagnitude velocity _u < 0.1 } },3,0.02] call BCT_waitUntil;
+		[currentCommand _u,"STOP","stable order before the route"] call BCT_assertEqual;
+	};
 	_u reveal [_enemy,4];
 	private _anchor = [_u,_enemy] call bcombat_fnc_get_threat_anchor;
 	[_anchor select 0, _case + " threat known"] call BCT_assertTrue;
@@ -51,12 +71,14 @@ removeAllWeapons _enemy;
 
 	// A known bad pair of consecutive native points. Test the request
 	// handler independently of which cells this run's planner picks.
+	private _answered = createHashMap;
 	private _answer = {
 		private _agent = createVehicleLocal ["Land_HelipadEmpty_F", _mid, [], 0, "CAN_COLLIDE"];
 		private _req = createHashMapFromArray [["pos", _goal], ["from", _fromASL], ["points", []],
 			["boxes", _boxes], ["bypass", [_point,_enemy,[]]]];
 		_agent setVariable ["bcombat_route_for", [_u,_req]];
 		[_agent, [_start,_goal]] call bcombat_fnc_route_on_path;
+		_answered = _req;
 		_req get "points"
 	};
 	private _bad = [_fromASL,_toASL];
@@ -67,6 +89,48 @@ removeAllWeapons _enemy;
 	for "_i" from 1 to (count _way - 1) do {
 		[[_u,_way select (_i-1),_way select _i,0.4,_boxes,true] call bcombat_fnc_hop_boxes_clear,
 			_case + " clear leg"] call BCT_assertTrue;
+	};
+	if (_case == "area") then {
+		private _wp = _areaWP;
+		private _hop = createHashMap;
+		isNil {
+			private _ask = { [_u,_goal,[_point,_enemy,[]]] call bcombat_fnc_route_request };
+			_answered set ["at",time];
+			_answered set ["planner",objNull];
+			_u setVariable ["bcombat_route",_answered];
+			[(call _ask) isEqualRef _answered,"reuse while the bends fit"] call BCT_assertTrue;
+			private _plan = [_u,_goal,"",-1,true,false,_answered] call bcombat_fnc_hop_probe;
+			[_plan get "why","","the original route is runnable"] call BCT_assertEqual;
+			_wp setWaypointCompletionRadius 11.5;
+			[[_u,_goal] call bcombat_fnc_can_move_to_cover,"the goal still fits"] call BCT_assertTrue;
+			[[_u,ASLToAGL (_way select 2)] call bcombat_fnc_can_move_to_cover,"the second bend is outside"] call BCT_assertFalse;
+			private _replacement = call _ask;
+			[_replacement isEqualRef _answered,"discard cached bends after the area shrinks"] call BCT_assertFalse;
+			deleteVehicle (_replacement get "planner");
+			_u setVariable ["bcombat_route",nil];
+			// An answer already taken by the task must be refused before
+			// launch can claim the order, even on a retry from a walk.
+			private _asked = false;
+			private _onStart = [{ _asked = true; false },[]];
+			[_u,_plan,[],_goal,[],_onStart] call bcombat_fnc_hop_start;
+			[_asked,"reject the old route before the launch callback"] call BCT_assertFalse;
+			_wp setWaypointCompletionRadius 30;
+			_hop = [_u,_plan] call bcombat_fnc_hop_start;
+		};
+		["start" in _hop,format ["wide area admits the run %1",_hop get "result"]] call BCT_assertTrue;
+		if ("start" in _hop) then {
+			private _moving = [{ _u distance2D _start > 0.5 },3,0.01] call BCT_waitUntil;
+			[_moving && { (_hop get "leg") == 0 },"moving towards the first bend"] call BCT_assertTrue;
+			_wp setWaypointCompletionRadius 11.5;
+			[{ (_hop get "result") != "" },2,0.02] call BCT_waitUntil;
+			[_hop get "result","outside waypoint","brake for a bend that left the area"] call BCT_assertEqual;
+			[_u checkAIFeature "MOVE","the brake gives movement back"] call BCT_assertTrue;
+			[_u] call bcombat_fnc_hop_stop;
+		};
+		[_u] call bcombat_fnc_cover_end_move;
+		[_u,"move"] call bcombat_fnc_owner_release;
+		[[_u,_object]] call BCT_cleanup;
+		continue
 	};
 	private _startMove = {
 		private _meta = createHashMapFromArray [["class","hard"],["height","full"],["threatASL",_point]];
@@ -170,7 +234,8 @@ removeAllWeapons _enemy;
 	["one",[-9,-3,0],[-2,5,0],1],
 	["two",[-2,-6,0],[-2,5,0],2],
 	["fence",[-1,-11,0],[-1,2,0],1],
-	["free end",[-9,-3,0],[-2,5,0],1]
+	["free end",[-9,-3,0],[-2,5,0],1],
+	["area",[-2,-6,0],[-2,5,0],2]
 ];
 
 [[_enemy]] call BCT_cleanup;

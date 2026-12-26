@@ -308,8 +308,7 @@ bcombat_fnc_halt_renew = {
 		|| { (_hold select 8) >= 0 || { (_hold select 2) isNotEqualTo [] } }
 		|| { ([group _unit] call bcombat_fnc_group_halt_state) isNotEqualTo [true, _epoch] }
 		|| { !([_unit, getPosATL _unit] call bcombat_fnc_can_move_to_cover) }) exitWith { false };
-	// His own STOP makes the leader look settled. It cannot extend an unfinished march.
-	if (_unit == leader _unit && { ((group _unit call bcombat_fnc_group_get_waypoint) select 2) in ["MOVE", "SAD", "DESTROY"] }) exitWith { false };
+	if ([_unit] call bcombat_fnc_halt_on_march) exitWith { false };
 	private _area = [_unit, "hold"] call bcombat_fnc_leash_area;
 	if (_area isEqualTo [] || { !(_unit inArea _area) }) exitWith { false };
 	private _enemy = _hold select 6;

@@ -1,4 +1,4 @@
-// The quiet wall under a native attack. The six cases in halt_keep
+// The quiet wall under a native attack. The cases in halt_keep
 // use the same permissions as the combat wall in test_halt_cover_rules.
 // Keep the thirty-second watch on its own mission clock.
 private _limits = [bcombat_degradation_distance,bcombat_danger_max_distance,bcombat_allow_smoke_grenades,bcombat_allow_initiative];

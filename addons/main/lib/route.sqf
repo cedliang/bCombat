@@ -217,13 +217,25 @@ bcombat_fnc_route_on_path = {
 	private _route = [_unit, _points, _request get "boxes"] call bcombat_fnc_route_shorten;
 	if (bcombat_dev_body && { bcombat_route_bypass } && { "bypass" in _request } && { local _unit && { alive _unit } }) then {
 		private _way = [_unit, _route, _request get "boxes", _request get "bypass"] call bcombat_fnc_route_bypass;
-		if (_way isNotEqualTo []) then { _route = _way; };
+		if (_way isNotEqualTo []) then {
+			_route = _way;
+			_request set ["bends", _way select [1, count _way - 2]];
+		};
 	};
 	private _length = 0;
 	for "_i" from 1 to count _route - 1 do { _length = _length + ((_route select (_i - 1)) distance2D (_route select _i)); };
 	bcombat_route_stretch params ["_factor", "_extra"];
 	if (_length > _factor * ((_request get "from") distance2D _goal) + _extra) exitWith { _request set ["why", "long way round"]; };
 	_request set ["points", _route];
+};
+
+// Only the bypass supplies bends. Leg zero leads to the first one.
+// A waypoint edit can leave the destination legal but exclude a turn.
+bcombat_fnc_route_bends_free = {
+	params ["_unit", "_bends", ["_leg", 0]];
+	if (_leg >= count _bends) exitWith { true };
+	private _wp = group _unit call bcombat_fnc_group_get_waypoint;
+	((_bends select [_leg]) findIf { !([_unit, ASLToAGL _x, _wp] call bcombat_fnc_can_move_to_cover) }) < 0
 };
 
 // Asks for the way from where _unit stands to _pos (AGL). The answer is in the returned record's "points" or "why",
@@ -239,6 +251,7 @@ bcombat_fnc_route_request = {
 		&& {
 			if ((_old get "points") isEqualTo [] && { (_old get "why") == "" }) then { !isNull (_old get "planner") } else { time - (_old get "at") < 3 }
 		}
+		&& { !("bends" in _old) || { [_unit, _old get "bends"] call bcombat_fnc_route_bends_free } }
 	) exitWith { _old };
 	// Nobody reads the answer about a place he no longer asks for.
 	if (!isNil "_old") then { deleteVehicle (_old get "planner"); };
