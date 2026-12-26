@@ -1,6 +1,7 @@
 // All clocks are mission time. Read-only: all arrays we edit belong to this mission.
 QS_log = { diag_log text ("[QS] " + str _this); };
 QS_flags = {
+	if (!isNil "bcombat_halt_keep") then { ["keep",time,bcombat_halt_keep,bcombat_halt_memory] call QS_log; };
 	["flags",time,bcombat_dev_body,bcombat_dev_cover,bcombat_halt_combat,bcombat_halt_hold_max,
 		bcombat_halt_quiet_seconds,bcombat_memory_seconds,bcombat_initiative_memory_seconds,
 		bcombat_degradation_distance,bcombat_allow_halt_cover,bcombat_allow_initiative] call QS_log;
@@ -55,6 +56,7 @@ QS_follow = {
 			if (_activity != "cover") then { continue };
 			["owner",_at,_i,_phase,_trigger,_command,_why] call QS_log;
 			switch (_phase) do {
+				case "ended": { _reason = _why; };
 				case "requested": { _state set ["trip",true]; };
 				case "abandoned";
 				case "arrived";
@@ -315,7 +317,14 @@ QS_start = {
 			params ["_u","_weapon"];
 			if (_weapon == primaryWeapon _u) then { ["shot",time,QS_all find _u] call QS_log; };
 		}];
-		_x addEventHandler ["Killed",{ ["death",time,QS_all find (_this select 0)] call QS_log; }];
+		_x addEventHandler ["Killed",{
+			private _u = _this select 0;
+			private _i = QS_all find _u;
+			["death",time,_i] call QS_log;
+			if (_i < 8) then {
+				["fatal",time,_i,stance _u,(QS_tracks select _i) get "id"] call QS_log;
+			};
+		}];
 	} forEach QS_all;
 	{
 		_x addEventHandler ["Suppressed",{

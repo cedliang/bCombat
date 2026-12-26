@@ -584,3 +584,386 @@ on a given order has slowed. Check those returns in play.
 2. **Repair inside the build, whatever is decided on 1:** a hold whose soldier has left the spot ends at once, so that the record and the man agree and he can be admitted again where he stops.
 
 A third, smaller: admission by the remembered place where Arma's estimate has gone.
+
+## Staying at cover through a quiet spell, 27 December 2026
+
+### Decision and test before the fights
+
+At `a4e8fa33` one cover watcher looks for an ATTACK and retires when
+its first opportunity ends. The ordinary pause borrows speed. The
+seated corner already has a different answer, a pulse of the soldier's
+combat mode. For a Halt hold with combat cover and `bcombat_halt_keep`
+on, let the same watcher use the corner's pulse in quiet. Require the
+same squad, halt, waypoint and owner, a free body at the hold, an
+unexpired interval and no view in the squad for ten seconds. The
+seated corner keeps priority. Give way without a movement command
+when a different order surfaces. A sight returns the watcher to the
+ordinary rule, with at most one ordinary pause.
+
+With combat cover on in either arm, retire a departed hold on the
+first observation. There is a constraint on release. Following a stopped
+leader can strand a soldier, and following under ATTACK can wipe out
+a mission's buried Move ([hand-back](../command_ownership.md), sections
+4.8 and 4.9). Leave only the obligation to clear our STOP if a safe
+hand-back is not yet possible. Never renew a lost position. Check real
+ATTACK, a buried Move, squad sight, hold fire, player leadership,
+departure and a waypoint in VR.
+
+One addon, both dev switches and combat cover on. Compare keep off and
+on in the [lull](../research/quiet_spell.md), six return pairs and
+three MOVE pairs. Intended are more living seconds at a held spot
+(12.1% in the count), more survivors there at five minutes (six of
+43), fewer hold-seconds away (4,938) and few pulses per holder-minute.
+Count the quiet watcher's pulses only. Compare matched towns and
+slots and keep failed contact in the tables.
+
+Harm is over one second more in median MOVE to movement, anyone still
+held at ten seconds, over half as many again Hit events or deaths
+of defenders in the first 30 seconds after return, over two seconds
+added from a possible eye line to the squad's first sight, or over
+20 pulses per holder-minute. Also count the first 30 seconds from
+the line for comparison with the earlier warning. Show strength,
+posture and hold at impact. Use paired resampling of fights within
+each scene type for uncertainty, keeping the soldiers of a squad
+together. Separate an observed crossing from an interval beyond the
+line. A small set of fights cannot establish safety.
+
+### Build and the limits of its decisions
+
+- `bcombat_halt_keep` defaults to true. The effective switch also needs
+  Dev Cover, combat cover and the existing permission to hold. The
+  original attack watcher carries its ordinary pause state, a flag
+  when that chance is spent and the time it last pulsed. It follows
+  the same hold across a renewal. The seated corner still handles
+  its own ATTACK. A task, a prior personal move, a waypoint, a duty
+  or epoch change, five extra metres to the anchor, the cap or a
+  pending return prevent the quiet pulse. The ordinary pause's and
+  the corner's guards both have to pass. A player leader or a lock
+  vetoes the pulse. No change to closing in RED.
+- Only on an otherwise eligible attack, check the living squad eyes.
+  Recent position and focus stamps in this squad last through loss
+  of the line for `bcombat_halt_quiet_seconds` (10 s). Also veto on the
+  blind holder's current view of any known enemy. A personal date in the last ten seconds
+  vetoes even without the line now. A sound can set the date, so
+  this can spare an attack after hearing a shot. No new store. The check uses no enemy position from the
+  world. It cannot know of every brief sight between observations.
+- `cover_attack_check` logs `pulsed` and uses `attack_pulse` at most
+  twice per mission second. Only the individual mode goes to BLUE
+  and back inside the call. If another order surfaces, CommandChanged
+  or the watcher's check on the same claim ends it without a command.
+  There is no group mode write, speed cap or new command site.
+- Both arms end a departed combat Halt, reason `left halt cover`.
+  The owner discards the spot, hold, stance, episode, epoch and
+  reservation. During an unresolved ATTACK or with nobody safe to
+  follow, the move claim still protects hand-back of the old STOP.
+  Only the original anchor, destination and prior order are needed
+  for that return. The soldier can walk under ATTACK. He gets no new
+  discretionary movement while this obligation remains. On an exposed
+  replacement he keeps that order. On STOP he returns through the
+  ordinary hand-back when permitted. This distinction matters for
+  reading the drop in hold time away from the spot.
+- `bcombat_halt_memory` defaults to true in both arms. Only when the
+  own and squad estimates fail the shelter check, admission can use
+  a sighting accepted by `memory_known` under Dev Body. For an old
+  bearing the cover search needs an endpoint, so the Halt reader
+  traces it to the recorded place of the same observer, enemy and
+  date. It uses no invented range. It rechecks the memory at commit.
+  Neither target knowledge nor the other memory readers acquire
+  this point. No use in renewal or permission for fire. A forgotten
+  or ignored target still fails the memory reader. An absent enemy
+  identity cannot start a search. This will not recover every idle
+  second without an estimate. The comparison isolates keep and cannot
+  price the memory fallback or the departure repair separately.
+
+### The wall
+
+The new test runs separately from the four-man wall because together
+they exceeded two minutes. Four pairs of soldiers face one harmless
+rifleman. Each follower gets the real cover claim, STOP and hold at
+the low wall. He sees the enemy once before a block hides him. Each
+pair is free to get a native attack when its turn comes. No shortened
+hold or quiet clocks in this test.
+
+In the final isolated check the off follower left and lost the hold at
+3.02 m, no pulse. His return cleared the STOP when the attack ended.
+With keep, one pulse, the original hold and 0.03 m displacement after
+30.07 s. A different follower went within 3.79 m of the mission Move
+19 m away, issued under ATTACK. A screened holder whose leader saw
+the rifleman had no pulse. A waypoint ended the kept hold in 2.83 s.
+By 6.29 s the leader was over nine metres from the follower's start
+and the follower over two. That is a displacement check, later than
+first movement. The player case substitutes the player-led predicate.
+Hold fire, player leadership, targeting lock, expiry and the switch
+off were permission checks. No human player took part.
+
+The original four-man wall also passed with the extra memory case.
+With an unusable estimate and the other reports isolated, a 45 s
+old squad sighting admitted shelter. The other readers got only
+a bearing. No admission without Body or with memory off. The four
+original holds spanned 8.97 m. The burst laid the man down in 0.53 s,
+he knelt again at 11.90 s and the waypoint released all four in
+2.56 s. As before, this wall shortens the hold caps.
+
+### A missed sight between observations
+
+The first build (addon digest `6fa0dad865ea`) used a personal date
+without a recorded stamp only while the line stayed open. Three of
+66 pulses in its 18 scenes came too soon. At quiet second 135.8 in
+Sofia-1, man 5 pulsed 0.74 s after man 3 saw enemy 7. The line had
+shut, and a personal date was still there. In Neochori-3 men 2 and
+7 pulsed at 241.6 s, 8.35 s after man 6 saw enemy 5. The opponent was
+no longer in view in either case, but ten seconds had not passed.
+
+The correction above uses that date as a veto even if no sight stamp
+was saved. The wall test now shuts the squad mate's line between
+the sight and the check and withholds both focus stamps. The
+comparison for the corrected build uses fresh pairs, under the same
+harm lines. Keep the failed build separate. It gave 17.2% against
+50.4% at the spot, six of 45 against 26 of 45 after five minutes,
+1,091 against 167 seconds away and 0.42 pulses per holder-minute on.
+Movement began at 3.5 and 3.6 s in the median. Nobody held at ten.
+Four pairs had sight lags in both fights, 3.9 and 0.5 s in the median.
+There were 17 against 23 hits and three against seven deaths in the
+first 30 s, 27 against 34 returning opponents. The mortality warning
+stands, though the interval for on less 1.5 times off was −4 to +9
+deaths. No death came during a hold.
+
+### Towns on the corrected build
+
+Addon digest
+`12805993cbd0232681c1ff5886b9f02eb2922f46cb8d20d14597d7f62e8cd95a`.
+All 18 scenes completed on the same build as the isolated checks.
+Use [the replay](../research/probes/quiet_spell/README.md) with
+`--keep`. Both dev switches, combat cover and memory on throughout.
+Only `bcombat_halt_keep` differs. Both sides get the switch. The
+observer follows the cover log every frame and the eight places in
+the defending roster at staggered one-second intervals. No changes
+to the opposition, timing or spawns from [the count](../research/quiet_spell.md).
+Mission time matched elapsed time to three decimals, 62.0–62.2 frames
+a second on average. No nearby bullet event in any of 4,860 quiet
+seconds. Defenders could still see and shoot. The on column never
+made opening contact in either Kavala return. Keep both pairs.
+
+**Where they stood.** Across the nine pairs the share of living
+seconds at a held spot rose from 22.0% to 30.3%, above the earlier
+12.1% in both arms. The difference has a wide interval. The MOVE
+scenes account for the increase. In the six return pairs alone the
+share fell by 4.7 points. Two of the on squads had no enemy to hold
+against in the lull. In Sofia and Neochori's four return pairs,
+1,841 of 8,400 seconds off and 3,021 of 8,700 on were at the spot
+(21.9% and 34.7%). That split is after seeing the data. The primary
+comparison keeps all six.
+
+| Fight | Live | Held | At spot | Share | Away | Past cap | Hidden order | Pulses | Per hold min | At 300 s |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sofia-1-off | 2100 | 892 | 292 | 13.9% | 600 | 601 | 1188 | 0 | 0.0 | 1/7 |
+| Sofia-1-on | 1800 | 791 | 608 | 33.8% | 183 | 166 | 293 | 2 | 0.2 | 2/6 |
+| Sofia-3-off | 2100 | 325 | 319 | 15.2% | 6 | 1 | 1299 | 0 | 0.0 | 1/7 |
+| Sofia-3-on | 2400 | 510 | 510 | 21.2% | 0 | 2 | 1199 | 5 | 0.6 | 2/8 |
+| Neochori-1-off | 2100 | 624 | 326 | 15.5% | 298 | 286 | 17 | 0 | 0.0 | 1/7 |
+| Neochori-1-on | 2400 | 967 | 967 | 40.3% | 0 | 0 | 581 | 4 | 0.2 | 5/8 |
+| Neochori-3-off | 2100 | 905 | 904 | 43.0% | 1 | 4 | 292 | 0 | 0.0 | 2/7 |
+| Neochori-3-on | 2100 | 1236 | 936 | 44.6% | 300 | 580 | 255 | 0 | 0.0 | 3/7 |
+| Kavala-1-off | 2400 | 1131 | 1131 | 47.1% | 0 | 4 | 874 | 0 | 0.0 | 4/8 |
+| Kavala-1-on | 2400 | 0 | 0 | 0.0% | 0 | 0 | 0 | 0 | – | 0/8 |
+| Kavala-3-off | 2400 | 602 | 602 | 25.1% | 0 | 1 | 431 | 0 | 0.0 | 1/8 |
+| Kavala-3-on | 2400 | 0 | 0 | 0.0% | 0 | 0 | 0 | 0 | – | 0/8 |
+| Sofia-4-off | 1470 | 346 | 335 | 22.8% | 11 | 11 | 697 | 0 | 0.0 | – |
+| Sofia-4-on | 1260 | 775 | 775 | 61.5% | 0 | 2 | 83 | 12 | 0.9 | – |
+| Neochori-4-off | 1680 | 42 | 42 | 2.5% | 0 | 0 | 405 | 0 | 0.0 | – |
+| Neochori-4-on | 1680 | 767 | 767 | 45.7% | 0 | 203 | 189 | 6 | 0.5 | – |
+| Kavala-4-off | 1680 | 23 | 23 | 1.4% | 0 | 0 | 607 | 0 | 0.0 | – |
+| Kavala-4-on | 1260 | 805 | 805 | 63.9% | 0 | 2 | 0 | 6 | 0.4 | – |
+| off | 18030 | 4890 | 3974 | 22.0% | 916 | 908 | 5810 | 0 | 0.0 | 10/44 |
+| on | 17700 | 5851 | 5368 | 30.3% | 483 | 955 | 2600 | 35 | 0.4 | 12/45 |
+
+Live, held, at spot, away, past cap and hidden order are living
+soldier-seconds. At spot requires an active hold and the owner's
+three-metre check. Hidden order counts time *outside* a hold with
+a pending return last marked `order hidden`. No pulse or renewed
+hold is possible there. This can last minutes and delays a fresh
+admission. At 300 s counts men at a held spot among survivors.
+The off and on arms had 10 of 44 and 12 of 45. Nine in each arm
+also had a close hard screen toward their point. Of the 12 on,
+eight lay prone, one knelt and three stood. Drop holds with a
+retained reason or past the deadline and eight and eleven remain.
+
+**Halt itself.** The table below restricts the seconds to holds
+carrying a halt epoch. Trip and original spot separate arrival from
+a hold begun where the soldier stood. The other 910 seconds away
+off and all 483 away on were ordinary holds after incoming fire
+or a hit. Their rules are unchanged. The six Halt seconds away off
+were six single samples before the watcher observed departure.
+Ending those records alone cannot put a soldier at his cover.
+
+| Keep | Halt s | At trip spot | At original spot | At spot screened | Away | Departures | Renewals | Holds pulsed | Recent |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| off | 3919 | 2424 | 1489 | 3371 | 6 | 30 | 10 | 0 | 0 |
+| on | 4831 | 3249 | 1582 | 4019 | 0 | 9 | 9 | 15 | 2 |
+
+There were 35 pulses on 15 holds, 32 after trips. The shortest
+gap observed on one hold was 7.1 s. Even the busiest hold had only
+1.73 pulses per minute of its time in the lull. The aggregate rate of 0.36 per
+holder-minute (0.43 per Halt minute) is below the line of 20.
+Recent checks pulses against the observer's last ten seconds of
+corroborated sight. Both exceptions were in Neochori-4-on, at
+118.9 s and 119.2 s. Man 7 saw enemy 4, who died 0.11 s later and
+was no longer a live target when men 1 and 4 pulsed. The last
+view was 0.86 and 1.17 s before those pulses. The soldier's veto
+can outlive the enemy if a focus stamp survives. It does not
+guarantee ten seconds from seeing a man who has since died. There
+was no pulse within ten seconds of a confirmed sight of an opponent
+still alive at the pulse in this sample.
+
+**On return.** Post and foes count survivors on each side at the
+intervention. Age is time since the last corroborated squad sight.
+Line is time from return to a possible line from the actual eye.
+Sight and shot lags start at that line. A dash means no observation.
+The first counts start at return, the last two at the line, each for
+30 s. Rows without a returning enemy contribute zero to the scheduled
+return comparison. One post with a line never fired.
+
+| Return | Post | Foes | Age | Line | Sight lag | Shot lag | Hits | Men hit | Dead | Line hits | Line dead |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sofia-1-off | 7 | 6 | 172.8 | 3.0 | 1.5 | 0.1 | 1 | 1 | 0 | 1 | 0 |
+| Sofia-1-on | 6 | 6 | 288.4 | 2.9 | 0.5 | 0.5 | 2 | 1 | 1 | 2 | 1 |
+| Sofia-3-off | 7 | 6 | 275.6 | 2.9 | 1.3 | 2.9 | 0 | 0 | 0 | 0 | 0 |
+| Sofia-3-on | 8 | 8 | 310.2 | 1.4 | 5.7 | 5.9 | 0 | 0 | 0 | 0 | 0 |
+| Neochori-1-off | 7 | 6 | 17.2 | 0.8 | 0.0 | 6.3 | 15 | 3 | 3 | 15 | 3 |
+| Neochori-1-on | 8 | 5 | 235.8 | 0.0 | 0.1 | 6.5 | 10 | 3 | 1 | 10 | 1 |
+| Neochori-3-off | 7 | 1 | 25.4 | 1.4 | 93.3 | – | 0 | 0 | 0 | 0 | 0 |
+| Neochori-3-on | 7 | 7 | 280.2 | 0.0 | 0.1 | 0.2 | 6 | 2 | 2 | 6 | 2 |
+| Kavala-1-off | 8 | 4 | 280.3 | 0.0 | 0.7 | 7.7 | 3 | 1 | 1 | 3 | 1 |
+| Kavala-1-on | 8 | 8 | – | 0.0 | 6.6 | 7.9 | 0 | 0 | 0 | 0 | 0 |
+| Kavala-3-off | 8 | 0 | 39.2 | – | – | – | 0 | 0 | 0 | – | – |
+| Kavala-3-on | 8 | 8 | – | 0.0 | 9.0 | 9.4 | 1 | 1 | 1 | 1 | 1 |
+
+| Keep | From | Count | Total | Held prone | Kneeling | Standing | Out prone | Kneeling | Standing |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| off | return | hits | 19 | 0 | 0 | 0 | 5 | 7 | 7 |
+| off | return | dead | 4 | 0 | 0 | 0 | 1 | 1 | 2 |
+| off | line | hits | 19 | 0 | 0 | 0 | 5 | 7 | 7 |
+| off | line | dead | 4 | 0 | 0 | 0 | 1 | 1 | 2 |
+| on | return | hits | 19 | 1 | 0 | 0 | 0 | 1 | 17 |
+| on | return | dead | 5 | 1 | 0 | 0 | 0 | 1 | 3 |
+| on | line | hits | 19 | 1 | 0 | 0 | 0 | 1 | 17 |
+| on | line | dead | 5 | 1 | 0 | 0 | 0 | 1 | 3 |
+
+Held and out each have prone, kneeling and standing columns. Use
+the killing Hit, otherwise the last frame's hold and posture at
+Killed. Hit events number 19 both ways (13 and 14 distinct soldier
+and time pairs), on five and seven men respectively. Four and five
+died. Neither observed increase exceeded half. The intervals allow
+harm on both. On faced 42 men returning against 23 off. One on
+death was prone in a hold at 11.6 s in Kavala-3, where nobody had
+held before the return. Seventeen on Hit events were standing
+outside a hold. No posture ranking follows without exposure time.
+
+Only five pairs had a sight lag on both sides. The matched medians
+fell from 1.29 to 0.50 s. The interval includes delays over two
+seconds, with a 93.3 s wait in Neochori-3-off. All available lags
+instead give medians of 1.29 and 3.08 s.
+
+**Leaving.** As in the count, movement starts at 0.5 m/s sustained
+for half a second, dated to its start, in any direction. Only the
+soldiers who moved enter the ordinary median.
+
+| MOVE | Men | Held | Last release s | Moved | Median s | Held at 10 s |
+| --- | --- | --- | --- | --- | --- | --- |
+| Sofia-4-off | 7 | 1 | 2.2 | 7 | 0.0 | 0 |
+| Sofia-4-on | 6 | 3 | 3.0 | 6 | 4.0 | 0 |
+| Neochori-4-off | 8 | 0 | – | 8 | 0.0 | 0 |
+| Neochori-4-on | 8 | 4 | 2.6 | 7 | 5.0 | 0 |
+| Kavala-4-off | 8 | 0 | – | 5 | 2.6 | 0 |
+| Kavala-4-on | 6 | 5 | 0.1 | 6 | 2.7 | 0 |
+
+The median increased by 4.09 s. This crosses the one-second warning
+on the point estimate. The paired interval starts at +0.62 s and
+extends past the warning. Eleven of 23 off and three of 20 on were
+already moving when the order came. Restricting the comparison to
+stationary starters still gives +1.49 s. Three off in Kavala and one
+on in Neochori never met the movement test in 90 s. None was in a
+hold at MOVE. Counting them at 90 s gives +2.37 s overall.
+
+All thirteen actual holders released within 3.01 s and began moving
+within 6.91 s. Only one was off. Nobody was held at ten seconds.
+Eleven off and three on still had an order hidden under ATTACK then,
+all already moving. No quiet pulse came after MOVE. These fights
+show a slower start across the roster. They do not establish that
+the extra delay comes from handing back the STOP. Watch the first
+few seconds after a waypoint in play.
+
+**Paired intervals.** Middle 95% of resampled differences, enumerating
+whole pairs with replacement within the six returns and three MOVEs.
+A pair needs measured sight lags in both arms to enter the sight
+comparison. Omit resamples with no denominator for a rate
+or median. The last column tests the half-again line without dividing
+by zero. Positive would exceed it. The point estimates use unrounded
+values. Three MOVE pairs give little precision.
+
+| Outcome | Off | On | Change [95%] | On less 1.5 × off [95%] |
+| --- | --- | --- | --- | --- |
+| At spot, points | 22.0 | 30.3 | +8.29 [-8.35, +23.80] | – |
+| At spot, returns, points | 27.1 | 22.4 | -4.70 [-26.18, +15.64] | – |
+| At spot, MOVE, points | 8.3 | 55.9 | +47.60 [+39.39, +57.77] | – |
+| At 300 s, men | 10.0 | 12.0 | +2.00 [-10.00, +13.00] | – |
+| Away, s | 916.0 | 483.0 | -433.00 [-1560.00, +592.00] | – |
+| Pulses per hold minute | 0.0 | 0.4 | +0.36 [+0.21, +0.61] | – |
+| MOVE, median s | 0.0 | 4.1 | +4.09 [+0.62, +4.95] | – |
+| MOVE, stationary starts | 2.6 | 4.1 | +1.49 [-0.35, +2.81] | – |
+| MOVE, nonstarters at 90 s | 1.8 | 4.1 | +2.37 [-0.60, +5.02] | – |
+| MOVE, held at order | 3.5 | 4.0 | +0.48 [-0.79, +2.16] | – |
+| Sight lag, 5 pairs, median s | 1.3 | 0.5 | -0.79 [-93.26, +5.93] | – |
+| Hit events | 19.0 | 19.0 | +0.00 [-16.00, +16.00] | -9.50 [-40.00, +15.00] |
+| Dead | 4.0 | 5.0 | +1.00 [-6.00, +7.00] | -1.00 [-10.50, +7.00] |
+
+The position count is more faithful. There is evidence of keeping
+cover in the waypoint scenes, with a movement warning. The other
+six pairs do not settle the gain and neither comparison establishes
+safety when the enemy comes back. Keep this behind the dev switch.
+
+### Checks and hand-back
+
+- Static check, unbinarized build and all six offline checks passed
+  on the final code. Eleven reader checks passed. The town fixture
+  digests matched for all 18 corrected missions and the reader
+  checked 35,730 living samples.
+- The first attack fixture exposed an empty target entry. Exiting
+  a search predicate with a boolean in that case broke the index
+  comparison and the test timed out. Corrected the filter. The
+  combined wall then passed. The two separate tests passed alone
+  before and after the sight correction, without script errors.
+- Full suite once on the corrected addon, 143 of 144 passed, none
+  skipped, no counted script errors, locality passed. The two wall
+  tests passed. `test_walk_arrival` missed the distance check in
+  lane two at 2.02 m, then passed its one isolated check (1.03 m).
+  Logs in `.hemttout/keep/` are `suite.rpt`, `walk.rpt`, `guard.rpt`
+  and `guard-memory.rpt`. No changes to cover travel.
+- The new attack scene needs fresh ground. The ground reader's
+  history route fails on a missing `host` argument. Used a saved
+  suite log. It found no room for a new 750 m site across all
+  missions. The chosen points with a 40 m margin clear the ten
+  other tests sharing their fixed mission. The suite-wide map flags
+  six neighbours in other missions. Check again if repartitioning.
+  The new test is listed among the wide-ground cases.
+- The shard plan is generated. In the runtime diff the corner
+  callback's rescheduling is shared with the quiet watch. Its
+  additional arguments carry behaviour. No separate move-only
+  refactor. No change to the corner, solver or travel.
+
+### The coordinator's review of the stay at cover, 26 December 2026
+
+**Merged to `master` behind `bcombat_dev_cover`** under the standing word for finished work behind a dev switch. Built in 69 minutes of 110, all three parts.
+
+**Read.** The whole mod diff (`halt.sqf`, `owner.sqf`, `task.sqf`). The stay is a second answer of the hold's one attack watcher, on the corner routine's terms and its pulse, at most twice a second, only while the squad has had nobody in view for ten seconds, and an order found under the attack releases the hold. A halt hold whose soldier has left ends as "left halt cover"; only the pending hand-back is kept, without a spot, a reservation or a clock. The memory gives a direction for Halt admission only. With `bcombat_dev_cover` off every new branch is closed: the watcher's added parameters default to the old chain, and the hand-back field is set only by the gated path.
+
+**Gate.** `master` merged into the branch (the shard plan written again for both new tests), `hemtt check` and the self-test clean, and the suite once on the merged tip by the coordinator: 145 of 145, `test_hc_locality` passed, no script errors. The builder's own suite had failed `test_walk_arrival` once and passed it alone.
+
+**Reading of the figures** (the builder's; 18 lull fights on the corrected build, both dev switches, cover in combat and the memory on in both arms):
+
+- **The repair is the clear gain.** Halt hold-seconds away from the spot: 6 and 0, against 4,938 in the count. At a held spot 22.0% of living soldier-seconds without the stay and 30.3% with it, against 12.1% in the count: the record and the man now agree, and a soldier who has been walked off is admitted again where he stops.
+- **The stay itself is not shown to add to that.** +8.3 points [−8.4, +23.8] over all scenes; in the six scenes with the enemy returning 27.1% to 22.4% (−4.7 [−26.2, +15.6]). It is seldom needed: 35 pulses on 15 holds, 0.36 a holder-minute, the busiest hold 1.7. That is nowhere near a fight with the engine, and it also says Arma's attack order comes less often to a holder whose squad sees nobody than the count suggested once departed holds no longer linger on record.
+- **Leaving on a waypoint.** Median 0.02 s to movement without the stay and 4.11 s with it (+4.09 [+0.62, +4.95]), over the line of one second on the point estimate. Composition accounts for much: without the stay 11 of 23 were already moving under Arma's attack when the waypoint came, with it 3 of 20. Among those standing still +1.49 s [−0.35, +2.81]. Every holder was released within 3.0 s and moving within 6.9 s; nobody was held after 10 s. A soldier at cover starts later than one who is already walking in the open; whether that reads as slow is for play.
+- **The return.** 19 hits and 4 dead without the stay, 19 and 5 with it, against 23 and 42 returning enemies. Of the 19 hits with the stay, 17 were on standing soldiers outside a hold. The earlier warning is neither confirmed nor cleared.
+
+**Kept on, to be played.** The decision was the maintainer's on the count's evidence, the stay costs little where it acts, and the fights of the measure are too unequal to rank the arms. **To watch in play:** a squad in a quiet spell ordered on: do the men at cover come along promptly.

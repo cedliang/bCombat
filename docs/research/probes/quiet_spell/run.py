@@ -62,18 +62,23 @@ def copies():
     return "QS_range = createHashMap; QS_optic = createHashMap;\n" + src
 
 
-def mission(place, slot, on):
+def mission(place, slot, on, keep=False):
     locations = town.anchors(place)
     assert len(locations) == 11
     _, _, a, _, d, _, _, _, goal, _, _ = locations
     prefix = f"""
 bcombat_dev_body = true;
 bcombat_dev_cover = true;
-bcombat_halt_combat = {str(on).lower()};
+bcombat_halt_combat = {str(keep or on).lower()};
 bcombat_degradation_distance = -1;
 bcombat_danger_max_distance = -1;
 bcombat_allowed_sides = [west,east];
 QS_config = [{a},{d},{goal},"{town.PANEL[slot - 1]}",{90 if place == "Kavala" else 70},{str(slot == 4).lower()}];
+"""
+    if keep:
+        prefix += f"""
+bcombat_halt_memory = true;
+bcombat_halt_keep = {str(on).lower()};
 """
     return (prefix + (HERE / "scene.sqf").read_text()).encode()
 
@@ -84,10 +89,15 @@ def main():
     parser.add_argument("--town", choices=list(town.ORIGINS), nargs="+", default=list(town.ORIGINS))
     parser.add_argument("--slots", nargs="+", type=int, choices=[1, 3, 4], default=[1, 3, 4])
     parser.add_argument("--arm", choices=["off", "on"])
+    parser.add_argument("--keep", action="store_true", help="vary quiet attack control with combat cover on")
     parser.add_argument("--resume", action="store_true", help="skip completed matching missions")
     args = parser.parse_args()
     ref = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    if subprocess.check_output(["git", "status", "--porcelain", "--", "addons", "tools"], cwd=ROOT):
+    if args.keep:
+        patch = subprocess.check_output(["git", "diff", "HEAD", "--", "addons"], cwd=ROOT)
+        if patch:
+            ref += "+" + hashlib.sha256(patch).hexdigest()[:12]
+    elif subprocess.check_output(["git", "status", "--porcelain", "--", "addons", "tools"], cwd=ROOT):
         raise ValueError("runtime or harness changed")
     obs = "\n".join([copies(), (HERE / "angles.sqf").read_text(), (HERE / "observe.sqf").read_text()]).encode()
     h.check_docker_available()
@@ -103,8 +113,9 @@ def main():
             for place in args.town:
                 for arm in ([args.arm] if args.arm else ["off", "on"]):
                     path = args.out / arm / f"{place}-{slot}.rpt"
-                    source = mission(place, slot, arm == "on")
+                    source = mission(place, slot, arm == "on", args.keep)
                     key = dict(town=place, slot=slot, arm=arm, revision=ref, mod=digest,
+                               keep=args.keep,
                                variant=town.PANEL[slot - 1], fixture=hashlib.sha256(source + obs).hexdigest())
                     if path.exists():
                         with path.open() as f:

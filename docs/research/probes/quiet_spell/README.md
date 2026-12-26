@@ -21,6 +21,21 @@ Only the combat cover variable differs. The first mission counts in
 the panel. Resume requires its revision, addon digest and fixture to
 match. The reader's `--partial` allows examining a subset.
 
+For the [quiet hold comparison](../../../plans/own_halt_cover.md#staying-at-cover-through-a-quiet-spell-27-december-2026),
+use a different directory. Both arms use combat cover and the memory
+fallback. Only `bcombat_halt_keep` differs. The comparison accepts a
+working build and records the addon patch digest alongside the revision.
+
+```sh
+O=.hemttout/keep/panel
+python3 -B "$D/run.py" --keep --out "$O"
+python3 -B "$D/keep.py" "$O"
+```
+
+`keep.py` counts the watcher's pulses in the owner log and uses
+the fatal Hit when available, otherwise the Killed stance and the
+last frame's hold. It resamples whole pairs for the interval tables.
+
 - `run.py` borrows the town coordinates, slots, server entry point and
   queued dispatch. It packs private copies of the reservation purge,
   halt state, grenade and owner checks, weapon caches, memory and
