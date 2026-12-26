@@ -231,11 +231,14 @@ bcombat_fnc_corner_watch_barred = {
 };
 
 // An enemy on foot whom he has seen himself since _since, or objNull. Arma dates that sight a second or more before it lets him fire.
+// It also goes on dating an old one behind a wall until its next test, which beyond 50 m can take twenty seconds: so the line of his eye
+// to that place must be open as well.
 bcombat_fnc_corner_watch_sees = {
 	params ["_unit", "_since"];
 	private _men = (_unit targets [true, 0, [], 5]) select {
 		_x isKindOf "CAManBase" && { ((_unit targetKnowledge _x) select 2) > _since } && { alive _x } && { !captive _x }
 			&& { [_unit, _x] call bcombat_fnc_is_enemy } && { !([_unit, _x] call bcombat_fnc_is_target_ignored) }
+			&& { ([_unit, "VIEW", _x] checkVisibility [eyePos _unit, (_unit targetKnowledge _x) select 6]) > bcombat_visibility_threshold }
 	};
 	_men param [0, objNull]
 };

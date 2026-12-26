@@ -9,6 +9,7 @@
 //   W5: An order, hold fire or a PATH lock ends it in the middle of a look.
 //   W6: The worth of a look: once more after an empty one, not after two, and not under heavy suppression.
 //   W7: With bcombat_dev_body off nobody looks.
+//   W8: An enemy whom Arma still counts as seen behind a wall is not one he sees.
 
 private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades];
 bcombat_dev_body = true;
@@ -204,6 +205,38 @@ isNil {
 	_u setVariable ["bcombat_suppression_level", _was select 0];
 };
 [_got, ["lean", "lean", "step", "wait", "wait"], "W6 at first, on a sighting 29 s old, after one empty look, after two, under heavy fire"] call BCT_assertEqual;
+[_all select { !isNull _x }] call BCT_cleanup;
+
+// --- W8 ---
+_all = [];
+private _site = [3200, 7000, 0];
+private _eyeMan = [west, _site] call BCT_spawnUnit;
+private _far = [east, _site vectorAdd [0, 85, 0]] call BCT_spawnUnit;
+_all append [_eyeMan, _far];
+// The edge of a house 0.4 m to his left. A step behind it Arma does not test his sight again at once.
+_all pushBack (["Land_VR_Block_05_F", _site vectorAdd [-2.9, 7, 0]] call BCT_cornerPut);
+_eyeMan setPosATL _site;
+{ _x allowDamage false; } forEach [_eyeMan, _far];
+{ private _man = _x; { _man disableAI _x; } forEach ["MOVE", "PATH", "COVER", "AUTOCOMBAT"]; (group _man) setCombatMode "BLUE"; _man setUnitPos "UP"; } forEach [_eyeMan, _far];
+_far setDir 0;
+_eyeMan setDir 0;
+_eyeMan reveal [_far, 4];
+private _since = time;
+[[{ ([_eyeMan, _since] call bcombat_fnc_corner_watch_sees) == _far }, 25, 0.1] call BCT_waitUntil, "W8 he sees him in the open"] call BCT_assertTrue;
+// Where the next test falls due just then he tries again.
+private _stale = [];
+for "_i" from 1 to 10 do {
+	_eyeMan setPosATL (_site vectorAdd [-0.9, 0, 0]);
+	sleep 0.3;
+	_since = time;
+	sleep 0.5;
+	_stale = [((_eyeMan targetKnowledge _far) select 2) > _since, isNull ([_eyeMan, _since] call bcombat_fnc_corner_watch_sees)];
+	if (_stale select 0) exitWith {};
+	_eyeMan setPosATL _site;
+	_since = time;
+	[{ ([_eyeMan, _since] call bcombat_fnc_corner_watch_sees) == _far }, 25, 0.1] call BCT_waitUntil;
+};
+[_stale, [true, true], "W8 behind the wall Arma still dates his sight, and he does not see him"] call BCT_assertEqual;
 [_all select { !isNull _x }] call BCT_cleanup;
 
 // --- W7 ---

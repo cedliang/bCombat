@@ -59,7 +59,7 @@ def read_fight(path):
         f["at"][who, sec] = (bool(hold), state)
         f["seconds"]["contact"] += contact
         if contact and hold:
-            f["seconds"]["hold"] += 1
+            f["seconds"]["held"] += 1
             if state in CORNER:
                 f["seconds"][state] += 1
     # The turns: from the word to come out until he is home again, or the routine lets go.
@@ -139,7 +139,7 @@ def summary(fights, name):
     turns = [t for f in fights for t in f["turns"]]
     records = [r for f in fights for r in f["records"]]
     contact = seconds["contact"]
-    print(f"\n## {name}: {len(fights)} fights, contact {contact}, in holds {share(seconds['hold'], contact)}")
+    print(f"\n## {name}: {len(fights)} fights, contact {contact}, in holds {share(seconds['held'], contact)}")
     corner = sum(seconds[s] for s in CORNER)
     print("Corner states", share(corner, contact), {s: seconds[s] for s in CORNER}, "of contact, out", share(sum(seconds[s] for s in OUT), contact))
     per = [100 * sum(f["seconds"][s] for s in CORNER) / f["seconds"]["contact"] for f in fights]
@@ -167,6 +167,8 @@ def summary(fights, name):
                 lost[why] += n
     print("  offered, never seated: ended by", dict(last.most_common(8)))
     print("    kept from it, times asked", dict(lost.most_common(12)))
+    print("  whom he met, [nobody named, metres, degrees off the lane, seconds since the squad saw him]:",
+          [r[3:] for f in fights for r in f["data"]["WK", "met"]])
     look, rest = risk(fights)
     if look["seconds"]:
         for label, c in (("in looks and 5 s after", look), ("same men, other time in holds", rest)):
