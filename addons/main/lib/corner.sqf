@@ -761,12 +761,13 @@ bcombat_fnc_corner_kneel = {
 	private _tag = _unit getVariable ["bcombat_stance", ""];
 	private _now = toUpperANSI (unitPos _unit);
 	if (_now == "MIDDLE" && { _tag == "Middle" }) exitWith { true };
-	if !(_now in ["AUTO", "MIDDLE", toUpperANSI _tag]) exitWith { false };
+	// Arma can change a weak kneel to Down while the tag still says Middle. A strong Down survives the weak request below.
+	if !(_now in ["AUTO", "MIDDLE", toUpperANSI _tag] || { bcombat_dev_body && { _tag == "Middle" } && { _now == "DOWN" } }) exitWith { false };
 	_unit setUnitPosWeak "Middle";
 	_r set ["stance", true];
 	_unit setVariable ["bcombat_stance", "Middle"];
 	if (toUpperANSI (unitPos _unit) == "MIDDLE") exitWith { true };
-	// The order was a mission's that is spelled as bCombat's last own. Arma keeps the weak one beneath it, so that goes now.
+	// Arma keeps the weak request beneath a mission order, even one spelled as bCombat's last own. Withdraw it now.
 	[_r, _unit] call bcombat_fnc_corner_unkneel;
 	false
 };
@@ -1136,6 +1137,7 @@ bcombat_fnc_corner_judge = {
 	if (_late >= ([0, bcombat_corner_home_seconds] select (_state in ["out", "look", "fire", "back", "fix"]))) exitWith { [_r, "hold at its cap"] call bcombat_fnc_corner_end; true };
 	if !([_unit] call bcombat_fnc_corner_seated) exitWith { false };
 	private _why = [_unit, call bcombat_fnc_corner_commands] call bcombat_fnc_step_locked;
+	private _checkKneel = false;
 	if (_why == "") then {
 		private _stance = toUpperANSI (unitPos _unit);
 		_why = switch (true) do {
@@ -1146,7 +1148,11 @@ bcombat_fnc_corner_judge = {
 			case (behaviour _unit != "COMBAT"): { "not in combat" };
 			case (!(_unit checkAIFeature "COVER")): { "COVER lock" };
 			// Before his kneel a stance of bCombat's own may still stand.
-			case (!(_stance in ["AUTO", "MIDDLE"]) && { _state != "wait" || { _stance != toUpperANSI (_unit getVariable ["bcombat_stance", ""]) } }): { "mission stance" };
+			case (!(_stance in ["AUTO", "MIDDLE"]) && { _state != "wait" || { _stance != toUpperANSI (_unit getVariable ["bcombat_stance", ""]) } }): {
+				if (!bcombat_dev_body) exitWith { "mission stance" };
+				_checkKneel = true;
+				""
+			};
 			default { "" };
 		};
 	};
@@ -1158,6 +1164,8 @@ bcombat_fnc_corner_judge = {
 		_confined = _state in ["out", "look", "fire"] && { !([_unit, ASLToAGL (_offer get "out")] call bcombat_fnc_can_move_to_cover) };
 	};
 	if (_why == "" && { "foreign" in _r }) then { _why = "order under attack"; };
+	// Only after the movement checks. The stance resolver itself asks for Middle while seated.
+	if (_why == "" && { _checkKneel } && { !([_r, _unit] call bcombat_fnc_corner_kneel) }) then { _why = "mission stance"; };
 	if (_why != "") exitWith { [_r, _why] call bcombat_fnc_corner_give_way; true };
 	if ("last" in _r) exitWith { false };
 	_why = switch (true) do {
