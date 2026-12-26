@@ -247,6 +247,8 @@ The [first-contact confirmation](research/cover_freeze.md#confirmation-on-the-pl
 
 ### Participation from cover
 
+**In progress on a contributor branch.** [A hold where he stands](plans/hold_where_he_stands.md) gives a screened soldier a hold on Stay and admits the corner and the look for followers of stopped and player-led squads under Dev: Body.
+
 **Measure the whole encounter.** Over the same encounter window, count time with actual protection and fresh personal observation together, useful responses from shelter, exposed pauses and the longest gap in participation. Keep brief looks and returns visible. Include every assigned soldier, even those who never arrive. A soldier losing sight behind a wall is still in the comparison. Independently mark when the opponent moves, stops applying pressure or leaves the fight. Check whether waiting made sense and how quickly the soldier adapts. Observer knowledge stays out of the decision.
 
 In the [Town B comparison](workpad/cover_policy.md#separating-shelter-from-the-later-turn), 115 of 384 soldiers on the previous build and 141 of 384 on the CEH prototype both gained shelter and obeyed the later order. Adding a requirement to fire again before withdrawal left 23 on each. This does not establish whether they had a useful view or a reason to act.

@@ -276,6 +276,8 @@ bcombat_fnc_blind_may_leave = {
 		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
 		&& { time - (_unit getVariable ["bcombat_suppression_time", -1e6]) >= _quiet }
 		&& { ([_unit] call bcombat_fnc_cover_halt_epoch) < 0 }
+		// The player's hold keeps its existing release rules, just as it keeps its own threat clock.
+		&& { !bcombat_dev_body || { !([_unit] call bcombat_fnc_is_player_led) } }
 		&& { ([_unit, "retained", ""] call bcombat_fnc_cover_field) != "squad stopped" }
 		&& { _priorMove isNotEqualTo [] || { !isNull ([_unit, _anchor] call bcombat_fnc_cover_handback_target) } }
 };
@@ -497,7 +499,7 @@ bcombat_fnc_blind_trace_write = {
 	private _muzzle = _todayOk && { [_unit, _todayAt, (bcombat_stance_heights get _stance) select 0, _today, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear };
 	private _rise = [[
 		["switched off", { !bcombat_allow_initiative || { !bcombat_allow_cover } }],
-		["not AI led", { !([_unit] call bcombat_fnc_is_ai_unit) || { [_unit] call bcombat_fnc_is_player_led } || { !local group _unit } }],
+		["not AI led", { !([_unit] call bcombat_fnc_is_ai_unit) || { [_unit] call bcombat_fnc_is_player_led && { !([_unit] call bcombat_fnc_player_hold_free) } } || { !local group _unit } }],
 		["not in combat", { behaviour _unit != "COMBAT" }],
 		["task running", { [_unit] call bcombat_fnc_has_task }],
 		["far from players", { !([_unit] call bcombat_fnc_is_in_detail_range) }],
@@ -521,7 +523,7 @@ bcombat_fnc_blind_trace_write = {
 		["hold is over", { time >= (_hold param [4, -1]) && { !([_unit, _hold] call bcombat_fnc_cover_extra_time) } }],
 		["waiting for cover", { (_hold param [8, -1]) >= 0 }],
 		["left his place", { !([_unit] call bcombat_fnc_cover_owns_stop) || { !([_unit] call bcombat_fnc_cover_at_hold) } }],
-		["squad stopped", { ([_unit, "retained", ""] call bcombat_fnc_cover_field) == "squad stopped" }],
+		["squad stopped", { !bcombat_dev_body && { ([_unit, "retained", ""] call bcombat_fnc_cover_field) == "squad stopped" } }],
 		["grenade", { [_unit] call bcombat_fnc_grenade_evading }],
 		["stance ordered", { !(toUpper unitPos _unit in ["AUTO", toUpper (_unit getVariable ["bcombat_stance", ""])]) }],
 		["another target", { !isNull _today && { (!isNull _assigned && { _assigned != _today }) || { !isNull _focus && { _focus != _today } } } }],

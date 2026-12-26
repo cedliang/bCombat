@@ -279,8 +279,12 @@ bcombat_fnc_maintenance_tick = {
 			if (_unit == leader _unit) then { [group _unit] call bcombat_fnc_combat_order_return; };
 
 			if (behaviour _unit == "COMBAT") then {
-				// A player's squad can opt into Halt alone. Give a fresh hand-back time to take effect.
+				// A player's squad can opt into Halt. Only a holder gets the blind comparison.
 				if ([_unit] call bcombat_fnc_is_player_led) then {
+					if (bcombat_dev_body && { !_releasedNow } && { [_unit] call bcombat_fnc_cover_owns_stop }
+						&& { !([_unit] call bcombat_fnc_corner_seated) }) then {
+						[_unit, objNull, true, false, true] call bcombat_fnc_initiative_try;
+					};
 					if (bcombat_allow_player_group_halt_cover && { bcombat_allow_halt_cover } && { !_releasedNow }) then {
 						[_unit, _unit findNearestEnemy _unit, [_unit, "move"] call bcombat_fnc_owner_holds] call bcombat_fnc_halt_try;
 					};

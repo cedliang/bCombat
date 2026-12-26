@@ -196,7 +196,7 @@ bcombat_fnc_task_hold_here = {
 
 bcombat_fnc_task_set = {
 	if (canSuspend) exitWith { [bcombat_fnc_task_set, _this] call CBA_fnc_directCall };
-	params ["_unit", "_task", "_priority", ["_args", []]];
+	params ["_unit", "_task", "_priority", ["_args", []], ["_stayOrder", []]];
 
 	private _entry = bcombat_task_registry get _task;
 	if (isNil "_entry" || { !(_entry isEqualType []) } || { count _entry < 2 }) exitWith {
@@ -222,6 +222,9 @@ bcombat_fnc_task_set = {
 	if (_task == "bcombat_fnc_task_peek" && { [_unit, _args param [1, objNull]] call bcombat_fnc_is_target_ignored }) exitWith { false };
 	if (_task in ["bcombat_fnc_task_fire", "bcombat_fnc_task_throw"] && { [_unit, _args param [0, objNull]] call bcombat_fnc_is_target_ignored }) exitWith { false };
 
+	// Only a Stay brings the decision's order snapshot. It must still stand after preemption.
+	private _here = _task == "bcombat_fnc_task_move_to_cover" && { _stayOrder isNotEqualTo [] };
+	if (_here && { !([_unit, _stayOrder] call bcombat_fnc_cover_stay_free) }) exitWith { false };
 	if (_task == "bcombat_fnc_task_move_to_cover" && {
 		private _pos = (_args param [0, []]) param [0, []];
 		_pos isEqualTo [] || { !local group _unit } || { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
@@ -340,10 +343,10 @@ bcombat_fnc_task_set = {
 	};
 
 	if (_task == "bcombat_fnc_task_move_to_cover") then {
-		_args = [_unit, _args] call bcombat_fnc_corner_aim;
+		if (!_here) then { _args = [_unit, _args] call bcombat_fnc_corner_aim; };
 		// Take the launch baseline after preemption cleanup. Slot 3 belongs to halt.
 		private _cover = _args select 0;
-		private _order = [_unit] call bcombat_fnc_order_snapshot;
+		private _order = if (_here) then { _stayOrder } else { [_unit] call bcombat_fnc_order_snapshot };
 		private _fromStop = [_unit] call bcombat_fnc_cover_owns_stop;
 		private _alignment = if (!_fromStop && { (_order select 2) == "MOVE" }) then {
 			[_unit, _order select 3] call bcombat_fnc_cover_waypoint_alignment
@@ -356,6 +359,7 @@ bcombat_fnc_task_set = {
 			[_unit, _alignment param [1, false]] call bcombat_fnc_cover_duty
 		} else { [] };
 		_args pushBack _duty;
+		if (_here) exitWith {};
 		private _coverPos = _cover select 0;
 		[_unit, _coverPos, _args select 2, _args select 3, _fromStop] call bcombat_fnc_cover_begin;
 		private _meta = _cover param [3, createHashMap];
@@ -375,6 +379,26 @@ bcombat_fnc_task_set = {
 			};
 			_unit setVariable ["bcombat_suppression_stance_wait", 0];
 		};
+	};
+
+	// No scheduled gap or travel overrides for a soldier already at the spot.
+	if (_here) exitWith {
+		_args params ["_cover", "_threat", "_trigger", "", "_order", "", "", "_pending"];
+		private _pos = _cover select 0;
+		if !([_unit, _order] call bcombat_fnc_cover_stay_free && { [_unit, _pos] call bcombat_fnc_can_move_to_cover }
+			&& { [_unit, _priority, "move"] call bcombat_fnc_owner_may_act }) exitWith { false };
+		[_unit, _pos, _trigger] call bcombat_fnc_cover_begin;
+		([_unit, _args, group _unit call bcombat_fnc_group_get_waypoint] call bcombat_fnc_cover_take_order) params ["_anchor", "_priorMove"];
+		[_unit] call bcombat_fnc_cover_end_move;
+		if (isNull _anchor && { _priorMove isEqualTo [] }) exitWith {
+			[_unit, "cover", "arrived", "none", "nothing to return to"] call bcombat_fnc_owner_log;
+			[_unit, "move"] call bcombat_fnc_owner_release;
+			false
+		};
+		_unit setVariable ["bcombat_move_to_cover_checktime", _pending select 0];
+		_unit setVariable ["bcombat_cover_retry", nil];
+		[_unit, _pos, "STOP"] call bcombat_fnc_owner_move_order;
+		[_unit, _anchor, _threat, "doStop"] call bcombat_fnc_cover_start_hold
 	};
 
 	if (_task == "bcombat_fnc_task_throw" && { (_args param [1,"frag"]) == "smoke" }) then {
@@ -1235,6 +1259,19 @@ bcombat_fnc_task_fire_cleanup = {
 bcombat_fnc_cover_quiet_window = {
 	params ["_unit"];
 	4 + 2 * (1 - ([_unit] call bcombat_fnc_initiative_disposition))
+};
+
+bcombat_fnc_cover_start_hold = {
+	params ["_unit", "_anchor", "_threat", "_stopOutcome"];
+	// The hold ends on the threat, not a timer (bcombat_fnc_cover_exit_reason). The quiet window is
+	// also the minimum hold.
+	private _quiet = [_unit] call bcombat_fnc_cover_quiet_window;
+	private _maxHold = [bcombat_cover_hold_max_prior, bcombat_cover_hold_max_anchor] select (!isNull _anchor);
+	// The squad is halted anyway, so a halt hold may last longer than a cover hold.
+	if (([_unit] call bcombat_fnc_cover_halt_epoch) >= 0) then { _maxHold = bcombat_halt_hold_max select (_unit == leader _unit); };
+	if !([_unit, time + _quiet, time + _maxHold, _quiet, _threat] call bcombat_fnc_cover_hold_begin) exitWith { false };
+	[_unit, "cover", "holding", _stopOutcome, format ["quiet %1 s", _quiet toFixed 1]] call bcombat_fnc_owner_log;
+	true
 };
 
 // True when a groupmate other than _unit is firing on the threat: it fired within the covering window and knows
@@ -2249,6 +2286,66 @@ bcombat_fnc_cover_travel = {
 	"doMove"
 };
 
+// Take the movement order and remember how to give it back, just before the first command.
+// A Stay has no travel leg. It borrows exactly the same order for its arrival STOP.
+bcombat_fnc_cover_take_order = {
+	params ["_unit", "_args", "_waypoint"];
+	_args params ["_cover", "_threat", "_trigger"];
+	private _pos = _cover select 0;
+	[_unit] call bcombat_fnc_stop_clear;
+	private _previousHold = [_unit] call bcombat_fnc_cover_hold;
+	if (_previousHold isEqualTo []) then { _previousHold = [objNull, [], []]; };
+	_previousHold params ["_anchor", "_previousCover", "_priorMove"];
+	private _sharedRoute = false;
+	private _spentPeek = [_unit] call bcombat_fnc_owner_take_peek;
+	if (_trigger == "position") then {
+		// STOP can still report a formation plan. Carry the recorded
+		// return instead of rediscovering one from that transient plan.
+		_sharedRoute = ([_unit, "routeGroup", grpNull] call bcombat_fnc_cover_field) == group _unit;
+	} else {
+		if ([_unit] call bcombat_fnc_in_formation) then {
+			_anchor = formationLeader _unit;
+			_priorMove = [];
+		} else {
+			if (_previousCover isEqualTo [] && { currentCommand _unit == "MOVE" }) then {
+				(expectedDestination _unit) params [["_planned", []], ["_planMode", ""]];
+				if (
+					!(_planMode in ["", "DoNotPlan", "DoNotPlanFormation"])
+					&& { _planned isEqualType [] }
+					&& { count _planned >= 2 }
+					&& { (_planned select [0, 2]) isNotEqualTo [0, 0] }
+				) then {
+					_priorMove = _planned;
+					_sharedRoute = ([_unit, [_planned, _planMode], _waypoint] call bcombat_fnc_cover_waypoint_alignment) param [1, false];
+					if (_spentPeek && { !_sharedRoute }) then {
+						_priorMove = [];
+						[_unit, "peek", "retired", "none", "cover took over", "initiative"] call bcombat_fnc_owner_log;
+					};
+				};
+			};
+			// Free subordinates not in FORMATION PLANNED (e.g., executing leader ATTACK or idle in COMBAT)
+			// must still capture their squad leader so cover cleanup never strands them in STOP.
+			if (isNull _anchor && { _priorMove isEqualTo [] } && { _unit != leader _unit }) then {
+				private _fl = formationLeader _unit;
+				_anchor = [leader _unit, _fl] select (!isNull _fl && { alive _fl } && { _fl != _unit });
+			};
+			// A leader that took cover where its squad halted holds there too, as its own slot; the hand-back
+			// (doFollow itself) resumes its waypoint.
+			if (isNull _anchor && { _priorMove isEqualTo [] } && { _trigger == "halt" } && { _unit == leader _unit }) then {
+				_anchor = _unit;
+			};
+		};
+	};
+	private _duty = if (!_spentPeek && { _sharedRoute || { [_unit] call bcombat_fnc_in_formation } }) then {
+		_args param [8, []]
+	} else { [] };
+	[_unit, _anchor, _pos, _priorMove, _sharedRoute, _duty] call bcombat_fnc_cover_claim_move;
+	if (!isNull _threat && { bcombat_allow_initiative }) then {
+		[_unit,_threat,_unit targetKnowledge _threat] call bcombat_fnc_position_observe;
+	};
+	[_anchor, _priorMove, _previousCover]
+};
+
 // Called unscheduled at startup, then within the first native move or hop. Until that last check passes,
 // keep the existing STOP watcher and do not let a fresh movement claim excuse a new STOP or player order.
 bcombat_fnc_cover_launch = {
@@ -2312,57 +2409,7 @@ bcombat_fnc_cover_launch = {
 	};
 	if (isNil "_claim") exitWith { true };
 
-	[_unit] call bcombat_fnc_stop_clear;
-	private _previousHold = [_unit] call bcombat_fnc_cover_hold;
-	if (_previousHold isEqualTo []) then { _previousHold = [objNull, [], []]; };
-	_previousHold params ["_anchor", "_previousCover", "_priorMove"];
-	private _sharedRoute = false;
-	private _spentPeek = [_unit] call bcombat_fnc_owner_take_peek;
-	if (_trigger == "position") then {
-		// STOP can still report a formation plan. Carry the recorded
-		// return instead of rediscovering one from that transient plan.
-		_sharedRoute = ([_unit, "routeGroup", grpNull] call bcombat_fnc_cover_field) == group _unit;
-	} else {
-		if ([_unit] call bcombat_fnc_in_formation) then {
-			_anchor = formationLeader _unit;
-			_priorMove = [];
-		} else {
-			if (_previousCover isEqualTo [] && { currentCommand _unit == "MOVE" }) then {
-				(expectedDestination _unit) params [["_planned", []], ["_planMode", ""]];
-				if (
-					!(_planMode in ["", "DoNotPlan", "DoNotPlanFormation"])
-					&& { _planned isEqualType [] }
-					&& { count _planned >= 2 }
-					&& { (_planned select [0, 2]) isNotEqualTo [0, 0] }
-				) then {
-					_priorMove = _planned;
-					_sharedRoute = ([_unit, [_planned, _planMode], _waypoint] call bcombat_fnc_cover_waypoint_alignment) param [1, false];
-					if (_spentPeek && { !_sharedRoute }) then {
-						_priorMove = [];
-						[_unit, "peek", "retired", "none", "cover took over", "initiative"] call bcombat_fnc_owner_log;
-					};
-				};
-			};
-			// Free subordinates not in FORMATION PLANNED (e.g., executing leader ATTACK or idle in COMBAT)
-			// must still capture their squad leader so cover cleanup never strands them in STOP.
-			if (isNull _anchor && { _priorMove isEqualTo [] } && { _unit != leader _unit }) then {
-				private _fl = formationLeader _unit;
-				_anchor = [leader _unit, _fl] select (!isNull _fl && { alive _fl } && { _fl != _unit });
-			};
-			// A leader that took cover where its squad halted holds there too, as its own slot; the hand-back
-			// (doFollow itself) resumes its waypoint.
-			if (isNull _anchor && { _priorMove isEqualTo [] } && { _trigger == "halt" } && { _unit == leader _unit }) then {
-				_anchor = _unit;
-			};
-		};
-	};
-	private _duty = if (!_spentPeek && { _sharedRoute || { [_unit] call bcombat_fnc_in_formation } }) then {
-		_args param [8, []]
-	} else { [] };
-	[_unit, _anchor, _pos, _priorMove, _sharedRoute, _duty] call bcombat_fnc_cover_claim_move;
-	if (!isNull _threat && { bcombat_allow_initiative }) then {
-		[_unit,_threat,_unit targetKnowledge _threat] call bcombat_fnc_position_observe;
-	};
+	([_unit, _args, _waypoint] call bcombat_fnc_cover_take_order) params ["_anchor", "_priorMove", "_previousCover"];
 	private _meta = _cover param [3,createHashMap];
 	if (_meta isEqualType createHashMap && { "sighting" in _meta }) then {
 		[_unit,_threat,_pos,_meta] call bcombat_fnc_position_depart;
@@ -3271,15 +3318,7 @@ bcombat_fnc_task_move_to_cover = {
 			if (_perceivedPos isNotEqualTo [0, 0, 0]) then { _unit doWatch _perceivedPos; };
 		};
 		if (_shouldHold) then {
-			// The hold ends on the threat, not a timer (bcombat_fnc_cover_exit_reason). The quiet window is
-			// also the minimum hold.
-			private _quiet = [_unit] call bcombat_fnc_cover_quiet_window;
-			private _maxHold = [bcombat_cover_hold_max_prior, bcombat_cover_hold_max_anchor] select (!isNull _anchor);
-			// The squad is halted anyway, so a halt hold may last longer than a cover hold.
-			if (([_unit] call bcombat_fnc_cover_halt_epoch) >= 0) then { _maxHold = bcombat_halt_hold_max select (_unit == leader _unit); };
-			if ([_unit, time + _quiet, time + _maxHold, _quiet, _threat] call bcombat_fnc_cover_hold_begin) then {
-				[_unit, "cover", "holding", _stopOutcome, format ["quiet %1 s", _quiet toFixed 1]] call bcombat_fnc_owner_log;
-			};
+			[_unit, _anchor, _threat, _stopOutcome] call bcombat_fnc_cover_start_hold;
 		};
 	};
 	if (_arrived && { !_shouldHold }) then {
