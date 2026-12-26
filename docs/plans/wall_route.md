@@ -449,3 +449,15 @@ body rays and downward checks meet. Distinguish an enclosing rectangle
 over free ground from a genuinely occupied spot. Where the destination
 itself cannot take the body, compare reachable alternatives in the
 solver before spending more time on turns. Do not relax the live brake.
+
+## The coordinator's review, gate and decision, 26 December 2026
+
+**Merged to `master` behind `bcombat_dev_body`** under the standing word for finished work behind a dev switch. Built in 37 minutes of 120.
+
+**Read.** The change is `bcombat_fnc_route_bypass` in `route.sqf` and the request's context in the cover move. It is asked only with Dev: Body and Driven Movement on, for outdoor cover, not for a Contact or position move. A way is taken only when every leg passes `bcombat_fnc_hop_path_clear` and every turn the capsule test, so nothing the hop refuses today is run. Rooms and all other trips ask the planner as before. With the switch off the request is the old one.
+
+**Gate.** The builder's suite after its last edit: 143 of 144, `test_hc_locality` passed, no script errors; `test_corner_orders` failed its returns fixture and passed alone. `master` had no change under `addons/` or `tools/` since the branch was cut. `hemtt check` clean and the reader tests run by the coordinator on the merged tip.
+
+**What it is worth.** On the trips it reaches it works: 42 of 42 that made progress arrived, 24 of them with the straight line blocked, and the VR cases take 4.2, 6.2 and 5.2 s. It reaches few: 46 trips in twelve fights, of about 900 starts. Arrivals over all do not move (−0.2 points [−6.1, 5.7]), exposure on blocked trips rises by 0.76 s [0.09, 1.43] because a way round is longer, and no harm line is established either way. The fall in room arrivals (−12.1 points [−19.6, −4.6]) is not the repair's doing by the code, which rooms never reach; it is carried as an observation into the next measure. Kept on behind Dev: Body: a soldier who goes round the house and arrives is what is wanted, and the idea is not closed by the lack of a gain in the totals.
+
+**The diagnosis is the larger result.** Where a driven move is refused or brakes, it is mostly not the way but the ends: the hop tests ground against each object's bounding rectangle, widened, and a cover spot 0.85 m from a wall, or a soldier who starts beside one, often lies inside it. Of 122 outdoor timeouts with the repair on, 82 had a way that crossed a footprint and in 63 of those an end was already inside one; at walls 21 of 29. So driven movement, the means meant to deliver soldiers to walls and corners, is refused at exactly those places, the trip falls to Arma's order, and at the time limit 33 of 52 stand still. Rooms are a separate matter: the planner gave a way in 1 of 32 failed room trips. **Next:** at the ends, test what is really there instead of the rectangle, without loosening what brakes a running hop.
