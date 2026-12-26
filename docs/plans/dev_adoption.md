@@ -290,7 +290,15 @@ Waiting beat an ordinary rise or a walk to the edge in 0.1 comparisons a fight o
 
 ## Checks
 
-On the final code, 26 December 2026:
+**The final check, by the coordinator on 26 December 2026,** on `master` merged with this branch: `hemtt check`, the build and the self-test pass, and the whole suite with a Headless Client passed once, 140 of 140, no script error, `test_hc_locality` passed. That one pass is the gate, by [the rule agreed that day](../coordinator.md#how-much-checking). The builder's repeat runs of the corner tests were stopped unfinished and give no figure.
+
+**Seen once and left open,** to be looked at if they show again:
+
+- `test_corner`, the lane under RED: the soldier was walked off his corner by an attack order of Arma's, once in a suite and not in 24 runs after it. Not explained.
+- `test_blind_rise` asks him to have fired only where Arma has had the enemy in view for three seconds. How often that excuses him was not counted.
+- `test_edge_response` "off course", about 1 run in 60, older than this branch.
+
+The builder's checks before that, on the code as it stood before the last three fixtures:
 
 - `hemtt check` and `hemtt build --no-bin` without a warning, the self-test with the release guard, and the nine `tools/test_*.py`.
 - Ten times each without a client, 170 of 170: `test_step`, `test_step_limits`, the ten corner tests, `test_blind_hold`, `test_blind_hold_trace`, `test_blind_rise`, `test_overlay_routines`, `test_c3_hop_guards`.
