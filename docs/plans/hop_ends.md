@@ -549,3 +549,20 @@ hop arrivals and 63 eventual trip arrivals matters. For the solver,
 carry the 156 tight wall-object goals separately from the free
 ground beside a house. Do not widen the exception to trees or
 thin barriers.
+
+## The coordinator's review, gate and decision, 26 December 2026
+
+**Merged to `master` behind `bcombat_dev_body`** under the standing word for finished work behind a dev switch. Built in 57 minutes of 120.
+
+**Read.** The change is in `hop.sqf` alone. `bcombat_fnc_hop_house_clear` is asked only from the shared rectangle test, only with Dev: Body and `bcombat_hop_house_ends`, only for a leg that begins or ends inside the rectangle of a surveyed kind of enterable house and only in its outer strip; it must find nothing of that house along the whole stretch at four heights in three geometries, both ways, across the shoulders, overhead and underfoot. Walls, fences, trees and every other object keep the rectangle. The same function serves the dry run and the running hop. `bcombat_fnc_hop_stride_clear` projects the velocity he already has and is asked before admission, at the start and while running, under the same switch. With the switch or the variable off the added parameter is unused and the three new checks are skipped.
+
+**Gate.** `master` merged into the branch (the shard plan written again), `hemtt check` and the self-test clean, and the suite once on the merged tip by the coordinator: 145 of 146, `test_hc_locality` passed, no script errors. `test_wall_route` failed its two-corner case: the first hop stalled, the soldier went on by Arma's order and a second hop, so the route was not the one first checked and the fixture's rectangle test counted his way as a passage. That case runs with `bcombat_hop_house_ends` off, on the code of `master`. Run alone once it passed with one hop of 23 m in 6.1 s. Written down: the fixture is sensitive to a stalled first hop.
+
+**What it is worth.**
+- **Part 1 settles what the ends are.** Inside an enterable house's rectangle 71% of the ends were free ground; at walls none; at trees most could not be decided. So the real-surface test is for houses only.
+- **Safety is better with it than without.** Sampled passages of a driven soldier's centre through an object: 3 in the arm without it (a stone gate, a wire fence, a tin wall, all while braking), none in 10,899 movements with it. An earlier form without the stride check put a man through a fence and was withdrawn.
+- **It does not move the totals.** 88 driven starts admitted that the rectangle refused, 39 arrived by that hop, 40 were blocked on the way. Arrivals −1.0 points [−4.6, +2.7]; soldiers with long stops +0.67 a fight [−0.56, +1.89]; hits per 100 orders −7.0 [−16.7, +2.7]. Rooms did not repeat the fall of the last comparison (−3.3 [−15.0, +8.3]).
+
+**Two things beyond this build.**
+1. **The carried stride is a fault of the driven move as such.** The three passages were in the arm that differs from `master` only by this build being off, so a driven soldier on `master` can be carried through a thin object while he brakes. Whether that also happens with the dev switches off, as released, is not counted yet. The stride check that prevents it is at present behind this build's variable. To do: count it in released behaviour; if it happens there, propose the check as the mod's normal behaviour.
+2. **Three builds on getting there have each worked on their own cases and left arrivals near 65% of started trips.** What remains is mostly not the driven move: soldiers standing still on Arma's own order when the time runs out, trips into rooms for which the planner gives no way, and deaths on the way. The next step on this line is decided with the maintainer after play.
