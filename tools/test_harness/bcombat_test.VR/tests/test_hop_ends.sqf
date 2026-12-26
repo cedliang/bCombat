@@ -2,7 +2,9 @@
 // the actual position through the last braking stride, independently of
 // the game's route or choice of stance.
 private _saved = [bcombat_dev_body,bcombat_hop_house_ends,bcombat_allow_driven_movement,
-	bcombat_allow_steady_travel,bcombat_degradation_distance,bcombat_allow_halt_cover,bcombat_allow_initiative];
+	bcombat_allow_steady_travel,bcombat_degradation_distance,bcombat_allow_halt_cover,bcombat_allow_initiative,
+	bcombat_hop_stride_check];
+bcombat_hop_stride_check = true;
 bcombat_dev_body = true;
 bcombat_hop_house_ends = true;
 bcombat_allow_driven_movement = true;
@@ -79,7 +81,10 @@ private _sample = {
 		_objects pushBack _second;
 	};
 	if (_name == "door") then { _house animate ["Door_1_rot",1,true]; };
-	private _u = [_start,_goal] call _man;
+	private _turn = _mode == "turn";
+	private _upright = _turn || { _mode == "straight" };
+	private _via = _home vectorAdd [-8,8,0];
+	private _u = [_start,[_goal,_via] select _turn] call _man;
 	private _probe = { [_u,_goal,"crouch",-1,false] call bcombat_fnc_hop_probe };
 	private _boxes = [_u,_home,23] call bcombat_fnc_hop_boxes_collect;
 	private _dry = call _probe;
@@ -124,6 +129,41 @@ private _sample = {
 		[[_u,getPosASL _u,_end,0.4,_thin,true] call bcombat_fnc_hop_boxes_clear,"new heading misses the fence"] call BCT_assertTrue;
 		[[_u,_end,_thin,[0,3.58,0]] call bcombat_fnc_hop_stride_clear,"aligned stride clears the fence"] call BCT_assertTrue;
 		[[_u,_end,_thin,[1.79,3.1,0]] call bcombat_fnc_hop_stride_clear,"carried stride hits the fence"] call BCT_assertFalse;
+		// The measured turn into the wire, rotated to an incoming
+		// bearing of zero. Only the fixture supplies a velocity.
+		_fence setVectorDir [1,0,0];
+		_fence setPosATL (_start vectorAdd [0.69,0,0]);
+		private _v = [0,3.93191,0];
+		[[_u,_end,_thin,_v] call bcombat_fnc_hop_stride_clear,"carried line clears parallel fence"] call BCT_assertTrue;
+		[[_u,_v,33.969,_end,0.85,_thin] call bcombat_fnc_hop_turn_clear,"new facing enters wire"] call BCT_assertFalse;
+		[[_u,_v,-33.969,_end,0.85,_thin] call bcombat_fnc_hop_turn_clear,"away from wire"] call BCT_assertTrue;
+		private _east = AGLToASL (_start vectorAdd [8,0,0]);
+		[[_u,_v,5,_end,0.85,_thin] call bcombat_fnc_hop_turn_clear,"near alignment keeps the narrow sweep"] call BCT_assertTrue;
+		[[_u,_v,5,_east,0.85,_thin] call bcombat_fnc_hop_turn_clear,"bend includes the next turn"] call BCT_assertFalse;
+		// Exercise the real steering gate without running a man into wire.
+		isNil {
+			private _check = bcombat_fnc_hop_turn_clear;
+			bcombat_fnc_hop_turn_clear = {
+				private _args = +_this;
+				_args set [1,_v];
+				_args call _check
+			};
+			{
+				_x params ["_dev","_ends","_stride"];
+				bcombat_dev_body = _dev;
+				bcombat_hop_house_ends = _ends;
+				bcombat_hop_stride_check = _stride;
+				_u setVectorDir [0,1,0];
+				private _h = createHashMapFromArray [["animAt",time],["runAt",time],["stepAt",time],["stepTime",0.2],
+					["moveOff",0],["path",[_east]],["leg",0],["slide",0.85],["boxes",_thin],["nextCheck",time+1]];
+				[_u,_h,_east,8,false,time] call bcombat_fnc_hop_steer;
+				private _brake = _dev && _stride;
+				[_h getOrDefault ["turnBlocked",false],_brake,"only the active turn guard vetoes"] call BCT_assertEqual;
+				[(_h get "nextCheck") == time,_brake,"blocked turn wakes the watch now"] call BCT_assertEqual;
+				[getDir _u,[34,0] select _brake,0.1,"unsafe facing withheld before the command"] call BCT_assertNear;
+			} forEach [[false,true,true],[true,true,false],[true,false,true],[true,true,true]];
+			bcombat_fnc_hop_turn_clear = _check;
+		};
 		[[_fence]] call BCT_cleanup;
 	};
 	if (_against) then {
@@ -137,7 +177,8 @@ private _sample = {
 		// soldier is set during the test.
 		_house setPosATL (_at vectorAdd [4,0,0]);
 		sleep 0.1;
-	} else {
+	};
+	if (!_against && !_upright) then {
 		isNil {
 			bcombat_dev_body = false;
 			[(call _probe) get "why" != "",_name + " original box with dev off"] call BCT_assertTrue;
@@ -160,14 +201,23 @@ private _sample = {
 		},11,0.03] call BCT_waitUntil;
 		[_method == "driven",_name + " uses a hop"] call BCT_assertTrue;
 	} else {
-		private _plan = [_u,_goal,"crouch"] call bcombat_fnc_hop_probe;
+		private _request = createHashMap;
+		if (_turn) then {
+			private _points = [getPosASL _u,AGLToASL _via,AGLToASL _goal];
+			for "_i" from 1 to 2 do {
+				[[_u,_points select (_i-1),_points select _i,_boxes] call bcombat_fnc_route_lane_clear,
+					"clear leg around the house"] call BCT_assertTrue;
+			};
+			_request = createHashMapFromArray [["points",_points],["boxes",_boxes]];
+		};
+		private _plan = [_u,_goal,["crouch","upright"] select _upright,-1,true,false,_request] call bcombat_fnc_hop_probe;
 		private _hop = [_u,_plan] call bcombat_fnc_hop_start;
 		["start" in _hop,_name + " launched"] call BCT_assertTrue;
 		if (_against) then {
 			[{ _u distance2D _start > 0.4 || { _hop get "result" != "" } },3,0.01] call BCT_waitUntil;
 			_house setPosATL _at;
 		};
-		_done = [{ _hop get "result" != "" },7,0.01] call BCT_waitUntil;
+		_done = [{ _hop get "result" != "" },[7,12] select _turn,0.01] call BCT_waitUntil;
 		_method = _hop get "result";
 		[_method,["arrived","blocked"] select _against,_name + " live check"] call BCT_assertEqual;
 	};
@@ -198,9 +248,12 @@ private _sample = {
 	["door",_small,[-10,-2.12,0],[-3,-2.12,0],"brake"],
 	["post",_big,[-10,-4.9,0],[-4.1,-4.9,0],"brake"],
 	["window",_small,[-10,1,0],[-3.55,1,0],"brake"],
-	["inset",_shop,[-12,3.75,0],[-5.8,3.75,0],"brake"]
+	["inset",_shop,[-12,3.75,0],[-5.8,3.75,0],"brake"],
+	["house turn",_small,[-8,-6,0],[4,8,0],"turn"],
+	["straight stop","Land_CncWall4_F",[0,-9,0],[0,-1.3,0],"straight"]
 ];
-_saved params ["_dev","_enabled","_drive","_steady","_detail","_halt","_initiative"];
+_saved params ["_dev","_enabled","_drive","_steady","_detail","_halt","_initiative","_stride"];
+bcombat_hop_stride_check = _stride;
 bcombat_allow_initiative = _initiative;
 bcombat_allow_halt_cover = _halt;
 bcombat_degradation_distance = _detail;
