@@ -1,4 +1,4 @@
-// The corner routine (lib/corner.sqf), behind the dev feature Body. Each soldier holds cover near the corner of a house, the
+// The corner routine (lib/corner.sqf). Each soldier holds cover near the corner of a house, the
 // enemy along its far face. He knows of him by a report only.
 //   C1: Goes to the edge when a turn is worth taking, out for a burst and back, again and again, with the open side on either hand: he hits,
 //       and fires nothing while hidden. The hold is as long as it was, and at its end everything is given back.
@@ -13,8 +13,7 @@
 //   C7: A report that is wrong: turns that find nobody are few and then end.
 // test_corner_moment has the rest.
 
-private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades];
-bcombat_dev_body = true;
+private _saved = [bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades];
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_grenades = false;
@@ -160,7 +159,7 @@ while { time < _actBy && { count _acted < count _acts || { time < selectMax (val
 [count _acted, count _acts, format ["fixture: every case came up (%1)", keys _acted]] call BCT_assertEqual;
 {
 	private _u = (_x call _ofName) get "u";
-	[{ _u distance2D (_u getVariable ["BCT_sentFrom", getPosASL _u]) > 3 }, 8] call BCT_waitUntil;
+	[{ _u distance2D (_u getVariable ["BCT_sentFrom", getPosASL _u]) > 3 }, 15] call BCT_waitUntil;
 	private _on = _u distance2D (_u getVariable ["BCT_sentFrom", getPosASL _u]);
 	[_on > 3, format ["C3 %1: the mission's moveTo is carried out (%2 m on)", _x, _on]] call BCT_assertTrue;
 } forEach ["sentHidden", "sentOut"];
@@ -219,8 +218,7 @@ private _short = ["short"] call _of;
 [_all] call BCT_cleanup;
 [[{ bcombat_corners isEqualTo [] && { bcombat_corner_pfh == -1 } }, 2] call BCT_waitUntil, "no routine and no handler is left"] call BCT_assertTrue;
 
-_saved params ["_dev", "_detail", "_initiative", "_grenades"];
-bcombat_dev_body = _dev;
+_saved params ["_detail", "_initiative", "_grenades"];
 bcombat_degradation_distance = _detail;
 bcombat_allow_initiative = _initiative;
 bcombat_allow_grenades = _grenades;

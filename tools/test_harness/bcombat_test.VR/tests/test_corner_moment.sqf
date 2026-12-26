@@ -1,7 +1,7 @@
-// The corner routine (lib/corner.sqf), behind the dev feature Body: when he goes to a corner and comes out of it, and when he
+// The corner routine (lib/corner.sqf): when he goes to a corner and comes out of it, and when he
 // does not. test_corner has the turns themselves.
-//   M1: With the dev feature off nothing of this happens: no record, no lock, no command. The same with it on and Driven
-//       Movement off. Driven Movement switched off in the middle of a turn ends the routine at once, and his fire is his own.
+//   M1: With bcombat_corner_routine off nothing of this happens: no record, no lock, no command. The same with it on and
+//       Driven Movement off. Driven Movement switched off in the middle of a turn ends the routine at once, and his fire is his own.
 //   M2: 60 m off, where Arma looks for a man again only now and then, and after a sighting of his own a moment before: he comes
 //       out when it is about to look, and the first turn brings a round.
 //   M3: He goes to the corner only to come out of it. Suppressed, or where the corner would open him to a second enemy he knows
@@ -9,7 +9,7 @@
 //       moved to the corner only with the switch for it, which is off.
 
 // On the ground of test_corner: there is no other room left, and neither minds the other.
-private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades, bcombat_allow_driven_movement];
+private _saved = [bcombat_corner_routine, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades, bcombat_allow_driven_movement];
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_grenades = false;
@@ -27,8 +27,8 @@ private _make = {
 };
 [[["off", "corner", 1, "YELLOW", 10], ["offLeft", "corner", -1, "YELLOW", 10]]] call _make;
 {
-	_x params ["_dev", "_driven", "_what"];
-	bcombat_dev_body = _dev;
+	_x params ["_routine", "_driven", "_what"];
+	bcombat_corner_routine = _routine;
 	bcombat_allow_driven_movement = _driven;
 	isNil { { [_x] call BCT_cornerHold; } forEach _lanes; };
 	private _touched = false;
@@ -41,7 +41,7 @@ private _make = {
 		sleep 0.02;
 	};
 	[!_touched, "M1 nothing happens with " + _what] call BCT_assertTrue;
-} forEach [[false, true, "the dev feature off"], [true, false, "Driven Movement off"]];
+} forEach [[false, true, "the routine off"], [true, false, "Driven Movement off"]];
 [_all] call BCT_cleanup;
 
 bcombat_allow_driven_movement = true;
@@ -67,7 +67,6 @@ bcombat_allow_driven_movement = true;
 [_all] call BCT_cleanup;
 
 // --- M2 ---
-bcombat_dev_body = true;
 _lanes = [["near", 1], ["nearLeft", -1], ["again", 1], ["againLeft", -1]] apply { [_x select 0, "corner", _x select 1, "YELLOW", 24] };
 _lanes = [_lanes, [3200, 5200, 0], 60] call compile preprocessFileLineNumbers "tests\corner_fixture.sqf";
 _all = [];
@@ -188,8 +187,8 @@ private _free = createHashMap;
 bcombat_fnc_corner_enemies = _enemies;
 [_all select { !isNull _x }] call BCT_cleanup;
 
-_saved params ["_dev", "_detail", "_initiative", "_grenades", "_driven"];
-bcombat_dev_body = _dev;
+_saved params ["_routine", "_detail", "_initiative", "_grenades", "_driven"];
+bcombat_corner_routine = _routine;
 bcombat_degradation_distance = _detail;
 bcombat_allow_initiative = _initiative;
 bcombat_allow_grenades = _grenades;

@@ -10,8 +10,8 @@
 //       shoulder only. One that comes while he still turns keeps the stride from starting.
 //   L8: Taken captive in his stride and let go a second later he does not walk on to the mark.
 //   L9: However slowly he was seen to be moved on, a mark farther than 0.4 m is not where he stands already.
-private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_fnc_step_turn, bcombat_fnc_step_tick];
-bcombat_dev_body = false;
+private _saved = [bcombat_corner_routine, bcombat_degradation_distance, bcombat_fnc_step_turn, bcombat_fnc_step_tick];
+bcombat_corner_routine = false;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 
@@ -200,6 +200,6 @@ private _on = ("freed" call _of) distance2D (_met get "freedAt");
 
 [_all select { !isNull _x }] call BCT_cleanup;
 { missionNamespace setVariable [_x, nil]; } forEach ["BCT_limitsTurned", "BCT_limitsDoor", "BCT_limitsSteered", "BCT_limitsSteps", "BCT_limitsReal"];
-bcombat_dev_body = _saved select 0;
+bcombat_corner_routine = _saved select 0;
 bcombat_degradation_distance = _saved select 1;
 bcombat_player_positions_until = -1;

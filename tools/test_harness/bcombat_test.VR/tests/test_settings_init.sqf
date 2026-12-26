@@ -116,16 +116,16 @@ private _other = [];
 [bcombat_allow_contact_cover, false, "Contact cover defaults off"] call BCT_assertEqual;
 [bcombat_allow_lean, false, "Native lean defaults off"] call BCT_assertEqual;
 [bcombat_allow_steady_travel, true, "Keep Moving Under Fire defaults on"] call BCT_assertEqual;
-[count _ours, 89, "bCombat should register 89 settings"] call BCT_assertEqual;
+[count _ours, 87, "bCombat should register 87 settings"] call BCT_assertEqual;
 [_other, [], "every bCombat setting should be in bCombat, bCombat Advanced or bCombat Dev"] call BCT_assertEqual;
 [_main - _mainExpected, [], "only feature switches should be in the bCombat category"] call BCT_assertEqual;
 [_mainExpected - _main, [], "every feature switch should be in the bCombat category"] call BCT_assertEqual;
-[count _advanced, 89 - count _mainExpected - count _dev, "the rest should be in bCombat Advanced"] call BCT_assertEqual;
+[count _advanced, 87 - count _mainExpected - count _dev, "the rest should be in bCombat Advanced"] call BCT_assertEqual;
 
 // 4c. Dev features: work in progress, one switch a line of work, in a section of its own. Each is named
 // bcombat_dev_<line>, labelled "Dev:", a checkbox that is off by default and synchronised like any gameplay setting,
 // and nothing outside that section carries the prefix or the label.
-[_dev, ["bcombat_dev_body", "bcombat_dev_cover"], "the dev features of this build"] call BCT_assertEqual;
+[_dev, [], "the dev features of this build"] call BCT_assertEqual;
 {
 	private _entry = cba_settings_default getVariable [_x, []];
 	private _isDev = _x in _dev;

@@ -158,7 +158,7 @@ bcombat_fnc_initiative_try = {
 		|| { [_unit] call bcombat_fnc_has_task } || { !local group _unit }) exitWith { "" };
 	if (_sweep && { !([_unit] call bcombat_fnc_is_in_detail_range) }) exitWith { "" };
 	// A holder without a view brings his squad's sightings into the same comparison.
-	private _blind = if (bcombat_dev_cover && { _holdingCover } && { !_struck }) then { [_unit] call bcombat_fnc_blind_situation } else { createHashMap };
+	private _blind = if (_holdingCover && { call bcombat_fnc_blind_allowed } && { !_struck }) then { [_unit] call bcombat_fnc_blind_situation } else { createHashMap };
 	private _raw = [];
 	private _target = [_unit,_enemy,_raw] call bcombat_fnc_initiative_target;
 	if (isNull _target || { !([_unit,_target] call bcombat_fnc_is_enemy) } || { captive _target }) exitWith { [_unit,_blind,_release] call bcombat_fnc_blind_try };

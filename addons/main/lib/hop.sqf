@@ -1312,6 +1312,8 @@ bcombat_fnc_hop_check = {
 	}) exitWith { "blocked" };
 
 	if ([_unit, _hop] call bcombat_fnc_hop_order_replaced) exitWith { "order" };
+	// After the question for an order: one that came in the same moment is kept only by a run that ends for it.
+	if (isForcedWalk _unit) exitWith { "forced walk" };
 	if (_now >= (_hop get "deadline")) exitWith { "timeout" };
 	private _arrive = _hop get "arrive";
 	if (_last && { _arrive isNotEqualTo [] } && { (_hop get "animAt") >= 0 } && {

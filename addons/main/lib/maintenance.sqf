@@ -175,7 +175,7 @@ bcombat_fnc_try_combat_actions = {
 	private _action = "";
 	// A holder whose squad alone knows the enemy has none of his own to name (lib/blind_hold.sqf). A man seated at a corner takes
 	// his looks from there (lib/corner.sqf).
-	if (!_releasedNow && { !isNull _enemy || { !isNull getAttackTarget _unit } || { bcombat_dev_cover && { _holdingCover } } }
+	if (!_releasedNow && { !isNull _enemy || { !isNull getAttackTarget _unit } || { _holdingCover && { call bcombat_fnc_blind_allowed } } }
 		&& { !([_unit] call bcombat_fnc_corner_seated) }) then {
 		_action = [_unit,_enemy,_holdingCover,false,true] call bcombat_fnc_initiative_try;
 	};
@@ -251,6 +251,7 @@ bcombat_fnc_maintenance_tick = {
 				// A voluntary look must never buy time on a hold. A reactive
 				// refresh can take over the task between scheduled statements.
 				isNil {
+					[_unit] call bcombat_fnc_corner_rescue;
 					private _fire = _unit getVariable "bcombat_fire_state";
 					private _review = [_unit, "review", []] call bcombat_fnc_cover_field;
 					// A task can span the ordinary cap or a waypoint edit. Do

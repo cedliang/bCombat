@@ -30,7 +30,10 @@
 // Throughout, no lean record clears while its soldier is still in an adjusted pose, and no lane that must not
 // lean ever shows one.
 params ["_hc", ["_hcLean", false]];
-private _saved = [bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_lean];
+private _saved = [bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_lean, bcombat_corner_routine, bcombat_blind_compare];
+// The ordinary openings by themselves: a holder who fights from the corner, or weighs waiting, would do that instead.
+bcombat_corner_routine = false;
+bcombat_blind_compare = false;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_initiative = false;
@@ -427,6 +430,13 @@ if (_hc > 0) then {
 	_waited = [_locked, _actedAt] call _leanLog;
 	[(_locked getVariable ["bcombat_lean", []]) isNotEqualTo [] && { !("restoring" in (_waited call _phases)) },
 		format ["no lean command on a captive %1", [animationState _locked, _waited]]] call BCT_assertTrue;
+	// The same where the first command has shown nothing and the second is running when he is taken.
+	isNil {
+		private _second = [time - bcombat_lean_restore_wait, "retry", "PlayerCrouch", 1];
+		_locked setVariable ["bcombat_lean_restore", _second];
+		[_locked, _second] call bcombat_fnc_lean_unconfirmed;
+	};
+	[(_locked getVariable ["bcombat_lean", []]) isNotEqualTo [], "the lean of a captive waits after a second command too"] call BCT_assertTrue;
 	_locked setCaptive false;
 	[[{ _locked call _neutral && { (_locked getVariable ["bcombat_lean", []]) isEqualTo [] } }, bcombat_features_clock + 3, 0.1] call BCT_waitUntil,
 		format ["the guard restores once he is free %1", [animationState _locked, [_locked, _actedAt] call _leanLog]]] call BCT_assertTrue;
@@ -477,3 +487,5 @@ bcombat_degradation_distance = _saved select 0;
 bcombat_allow_initiative = _saved select 1;
 bcombat_allow_halt_cover = _saved select 2;
 bcombat_allow_lean = _saved select 3;
+bcombat_corner_routine = _saved select 4;
+bcombat_blind_compare = _saved select 5;

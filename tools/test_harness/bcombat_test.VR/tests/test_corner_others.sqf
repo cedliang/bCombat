@@ -1,4 +1,4 @@
-// The corner routine (lib/corner.sqf) against another enemy than the one Arma gave him: the dev features Body and Cover both on.
+// The corner routine (lib/corner.sqf) against another enemy than the one Arma gave him.
 // Each soldier kneels behind a house. The enemy he was given stands beyond the house, so that no corner beside him looks at that
 // one. A second stands along its far face, and a squadmate in the open has him in view.
 //   E1: He finds the corner for the second enemy, remembers whom it is for, takes turns there and hits him, whoever Arma has him
@@ -6,13 +6,11 @@
 //       comparison of a blind holder that sends him.
 //   E2: Placing the enemies and each look for a corner: one soldier a frame, and no look at a second enemy in the same direction.
 //   E3: While he sees the enemy he was given he may not look at another.
-//   E4: With the dev feature Cover off he looks against the enemy he fights and stays where he is.
+//   E4: With bcombat_corner_ask_squad off he looks against the enemy he fights and stays where he is.
 //   E5: The second enemy is dead: the corner is no longer his.
 //   E6: An enemy whom nobody in his squad has had in view is not asked about, unless reports are let in.
 
-private _saved = [bcombat_dev_body, bcombat_dev_cover, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades];
-bcombat_dev_body = true;
-bcombat_dev_cover = true;
+private _saved = [bcombat_corner_ask_squad, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades];
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_grenades = false;
@@ -139,14 +137,14 @@ private _asked = [[false] call _count, [true] call _count];
 [_all select { !isNull _x }] call BCT_cleanup;
 
 // --- E3, E4 ---
-bcombat_dev_cover = false;
+bcombat_corner_ask_squad = false;
 _all = [];
 _lanes = [[["off", 1], ["off", -1], ["sees", 1]]] call _build;
 [_lanes] call _start;
 sleep 7;
 {
 	private _r = _x get "record";
-	[(_r get "seats") == 0 && { (_x get "u") distance2D ([_x get "origin", _x get "mirror", -1.1, -1.7] call BCT_cornerAt) < 0.5 }, "E4 without the dev feature he stays where he is. " + ([_x] call _state)] call BCT_assertTrue;
+	[(_r get "seats") == 0 && { (_x get "u") distance2D ([_x get "origin", _x get "mirror", -1.1, -1.7] call BCT_cornerAt) < 0.5 }, "E4 without the others asked about he stays where he is. " + ([_x] call _state)] call BCT_assertTrue;
 } forEach (_lanes select [0, 2]);
 private _lane = _lanes select 2;
 private _u = _lane get "u";
@@ -161,7 +159,7 @@ private _ask = {
 			// The place he remembers a man who fires at moves about by some decimetres, and now and then lies in the ground.
 			private _in = !_sees || { [_u, [_hidden]] call bcombat_fnc_blind_in_view_of_his };
 			if ((_in && { vectorMagnitude velocity _u < 0.3 }) || { time > _until }) then {
-				bcombat_dev_cover = true;
+				bcombat_corner_ask_squad = true;
 				_u doTarget _hidden;
 				_got = [[createHashMap, _u, _lane get "e"] call bcombat_fnc_corner_barred, assignedTarget _u == _hidden];
 			};
@@ -175,7 +173,7 @@ _asked = [[false] call _ask];
 private _behind = [];
 isNil {
 	_hidden setPosASL ([_lane get "origin", _lane get "mirror", -1.1, -10] call BCT_cornerAt);
-	bcombat_dev_cover = true;
+	bcombat_corner_ask_squad = true;
 	_u doTarget _hidden;
 	_behind = [[createHashMap, _u, _lane get "e"] call bcombat_fnc_corner_barred, [_u, _hidden] call bcombat_fnc_is_visible];
 };
@@ -200,9 +198,8 @@ bcombat_fnc_corner_offer = _real select 0;
 bcombat_fnc_corner_asks = _real select 1;
 bcombat_fnc_corner_go = _real select 2;
 bcombat_fnc_corner_blind_commit = _real select 3;
-_saved params ["_dev", "_cover", "_detail", "_initiative", "_grenades"];
-bcombat_dev_body = _dev;
-bcombat_dev_cover = _cover;
+_saved params ["_askSquad", "_detail", "_initiative", "_grenades"];
+bcombat_corner_ask_squad = _askSquad;
 bcombat_degradation_distance = _detail;
 bcombat_allow_initiative = _initiative;
 bcombat_allow_grenades = _grenades;

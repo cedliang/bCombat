@@ -3,17 +3,17 @@
 //       here. Nothing of the routine is left on either machine.
 //   K2: the same in the middle of a step.
 //   K3: a soldier of the headless client is seated there, comes out and goes back. At the end of the hold everything is returned.
+//   K4: a soldier who leans on the headless client is taken by a player (remoteControl, as Zeus does it, and selectPlayer) and given
+//       back 4 s later. While he is taken no command is given on him. Then he comes out of the lean.
 if !([{ !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 } }, 10, 0.2] call BCT_waitUntil) exitWith {
 	["HC1 not connected"] call BCT_skip;
 };
-private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_grenades];
-bcombat_dev_body = true;
+private _saved = [bcombat_degradation_distance, bcombat_allow_grenades];
 bcombat_degradation_distance = -1;
 bcombat_allow_grenades = false;
 BCT_hcCornerSaved = nil;
 {
-	BCT_hcCornerSaved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_grenades];
-	bcombat_dev_body = true;
+	BCT_hcCornerSaved = [bcombat_degradation_distance, bcombat_allow_grenades];
 	bcombat_degradation_distance = -1;
 	bcombat_allow_grenades = false;
 } remoteExecCall ["call", owner HC1];
@@ -46,10 +46,8 @@ BCT_hcCornerReply = nil;
 	_u setVariable ["bcombat_stance", "Middle"];
 	[{ currentCommand _u == "STOP" && { ([_u] call bcombat_fnc_step_pose) == "Middle" } }, 14] call BCT_waitUntil;
 	private _lane = createHashMapFromArray [["label", "client"], ["origin", _origin], ["mirror", 1], ["mode", "YELLOW"], ["seconds", 40], ["u", _u], ["e", _e], ["rounds", 0], ["hits", 0], ["hidden", 0]];
-	private _devBefore = bcombat_dev_body;
 	isNil {
 		// A client that has just joined can get the settings of the server after the test has set its own.
-		bcombat_dev_body = true;
 		bcombat_degradation_distance = -1;
 		bcombat_allow_grenades = false;
 		[_lane] call BCT_cornerHold;
@@ -58,7 +56,7 @@ BCT_hcCornerReply = nil;
 	_lane set ["record", _r];
 	private _hushed = false;
 	[{ _hushed = _hushed || { [_u] call bcombat_fnc_corner_down }; (_r getOrDefault ["turns", 0]) >= 1 }, 30, 0.02] call BCT_waitUntil;
-	private _state = format ["%1, dev feature before the hold %2", [_lane] call BCT_cornerState, _devBefore];
+	private _state = [_lane] call BCT_cornerState;
 	isNil { [_u, "move"] call bcombat_fnc_owner_release; };
 	private _after = [_u] call BCT_hcCornerSay;
 	BCT_hcCornerReply = [_ready, _hushed, _r getOrDefault ["seats", 0], _r getOrDefault ["turns", 0], _after, _state];
@@ -116,20 +114,56 @@ if (!isNil "BCT_hcCornerReply") then {
 	[_ready && { _hushed } && { _seats >= 1 } && { _turns >= 1 }, "K3 seated, hidden and out on the client. " + _state] call BCT_assertTrue;
 	[_after, [[], "", false, false], "K3 with the hold everything is returned. " + _state] call BCT_assertEqual;
 };
+
+BCT_hcCornerTaken = nil;
+{
+	call compile preprocessFileLineNumbers "tests\helpers.sqf";
+	private _me = player;
+	private _rows = [];
+	{
+		private _way = _x;
+		private _u = (createGroup [west, true]) createUnit ["B_Soldier_F", [345 + 20 * _forEachIndex, 3100, 0], [], 0, "CAN_COLLIDE"];
+		_u allowDamage false;
+		(group _u) setCombatMode "BLUE";
+		[{ _u getVariable ["bcombat_init_done", false] }, 10] call BCT_waitUntil;
+		doStop _u;
+		_u setUnitPos "MIDDLE";
+		[{ ([_u] call bcombat_fnc_step_pose) == "Middle" }, 12] call BCT_waitUntil;
+		// The lean as the corner routine hands it over: the pose, its record and nobody else's claim.
+		_u playMoveNow "AadjPknlMstpSrasWrflDleft";
+		private _leans = { (animationState _u) find "aadjpknl" == 0 };
+		private _leant = [_leans, 5, 0.02] call BCT_waitUntil;
+		isNil {
+			if (_way == "control") then { _me remoteControl _u; } else { selectPlayer _u; };
+			_u setVariable ["bcombat_lean", ["LeanL", time, clientOwner], true];
+			[_u, "corner"] call bcombat_fnc_lean_exit;
+		};
+		sleep 4;
+		private _kept = call _leans && { (_u getVariable ["bcombat_lean", []]) isNotEqualTo [] };
+		if (_way == "control") then { objNull remoteControl _u; } else { selectPlayer _me; };
+		private _free = [{ !(call _leans) && { (_u getVariable ["bcombat_lean", []]) isEqualTo [] } }, 10, 0.05] call BCT_waitUntil;
+		_rows pushBack [_way, _leant, _kept, _free];
+		deleteVehicle _u;
+	} forEach ["control", "player"];
+	BCT_hcCornerTaken = _rows;
+	publicVariableServer "BCT_hcCornerTaken";
+} remoteExec ["spawn", owner HC1];
+[{ !isNil "BCT_hcCornerTaken" }, 90, 0.1] call BCT_waitUntil;
+[missionNamespace getVariable ["BCT_hcCornerTaken", []], [["control", true, true, true], ["player", true, true, true]],
+	"K4 how he was taken, he leaned, the lean waited while he was taken, he is out of it afterwards"] call BCT_assertEqual;
+BCT_hcCornerTaken = nil;
 BCT_hcCornerReply = nil;
 BCT_hcCornerSaid = nil;
 BCT_hcCornerSay = nil;
 {
 	if (isNil "BCT_hcCornerSaved") exitWith {};
-	BCT_hcCornerSaved params ["_body", "_distance", "_grenades"];
-	bcombat_dev_body = _body;
+	BCT_hcCornerSaved params ["_distance", "_grenades"];
 	bcombat_degradation_distance = _distance;
 	bcombat_allow_grenades = _grenades;
 	BCT_hcCornerSaved = nil;
 } remoteExecCall ["call", owner HC1];
-_saved params ["_body", "_distance", "_grenades"];
+_saved params ["_distance", "_grenades"];
 bcombat_allow_grenades = _grenades;
 bcombat_degradation_distance = _distance;
-bcombat_dev_body = _body;
 { deleteVehicle _x; } forEach (_all select { !(_x isKindOf "CAManBase") });
 [_all select { _x isKindOf "CAManBase" }] call BCT_cleanup;
