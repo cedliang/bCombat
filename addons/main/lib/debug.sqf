@@ -221,7 +221,7 @@ bcombat_fnc_debug_plan = {
 	private _way = _watch get "way";
 	private _stands = count _path > 1 && { _modeNow == _mode } && { _mode in ["LEADER PLANNED", "FORMATION PLANNED"] }
 		// A follower's place moves on while he walks, and an attacked man too.
-		&& { _mode == "FORMATION PLANNED" || { currentCommand _unit in ["ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"] } || { _dest distance2D _destNow < 1 } }
+		&& { _mode == "FORMATION PLANNED" || { currentCommand _unit in bcombat_engine_attack_commands } || { _dest distance2D _destNow < 1 } }
 		&& {
 			if (_way isEqualTo []) then {
 				_way = [_path apply { ASLToAGL _x }] call bcombat_fnc_debug_path_thin;
@@ -410,7 +410,7 @@ bcombat_fnc_debug_unit_sample = {
 					_moveInfo = [_expPos, "move"];
 				};
 			} else {
-				if (_rawCmd in ["ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]) then {
+				if (_rawCmd in bcombat_engine_attack_commands) then {
 					private _atkTgt = assignedTarget _unit;
 					if (isNull _atkTgt || { !alive _atkTgt }) then {
 						_atkTgt = (_unit getVariable ["bcombat_fire_state", createHashMap]) getOrDefault ["enemy", objNull];

@@ -130,15 +130,10 @@ def cmd_run(args) -> int:
 # status
 
 
-def arma_processes():
+def arma_processes(machine=None):
     """(how many, memory in GiB) of the Arma server processes this user can see, whoever started them."""
-    count = pages = 0
-    for folder in sched.arma_processes():
-        try:
-            count, pages = count + 1, pages + int((folder / "statm").read_text().split()[1])
-        except (OSError, ValueError, IndexError):
-            continue
-    return count, pages * os.sysconf("SC_PAGE_SIZE") / sched.GIB
+    count, memory = (machine or sched.Machine()).arma_processes()
+    return count, memory / sched.GIB
 
 
 def room_left(reading, tickets, limits, costs, now, kind=None, processes=1, world="VR"):
@@ -192,6 +187,11 @@ def look(gate):
              for kind, n, world in costs.kinds()[:4]
              for side, why in [side_by_side(reading, tickets, in_force, costs, kind, n, world)]]
     held = [t for one in tickets if not one.placeholder for t in (one, *one.subs)]
+    held_rows = [{"processes": t.count, "state": state(t), "seconds": now - t.about.get("since", t.since), "ticket": t.name,
+                  "inside": t.name.startswith("sub-"), **{k: t.about.get(k) for k in ("session", "label", "run", "pid", "old", "quiet", "background")}}
+                 for t in held]
+    held_processes = sum(t["processes"] for t in held_rows if not t["inside"] and t["state"] != "alone")
+    up, arma_gib = arma_processes(gate.machine)
     return {
         "machine": {"cpus": capacity.cpus, "busy": reading.busy, "pressure": reading.pressure, "total": capacity.total,
                     "available": capacity.available, "owed": reading.owed, "process": costs.memory(),
@@ -199,9 +199,8 @@ def look(gate):
         "limits": {k: getattr(in_force, k) for k in ("cpu_share", "pressure", "servers", "reserve_gib")},
         "by_hand": sched.read_json(gate.records / "limits.json", {}),
         "room": {"servers": room, "stopped_by": stop[0], "detail": stop[1], "kinds": kinds},
-        "held": [{"processes": t.count, "state": state(t), "seconds": now - t.about.get("since", t.since), "ticket": t.name,
-                  "inside": t.name.startswith("sub-"), **{k: t.about.get(k) for k in ("session", "label", "run", "pid", "old", "quiet", "background")}}
-                 for t in held],
+        "arma": {"processes": up, "held": held_processes, "memory": round(arma_gib * sched.GIB)},
+        "held": held_rows,
         "waiting": [{"processes": e.get("need"), "seconds": now - e.get("asked", now), "why": e.get("why"),
                      "detail": e.get("detail"), "first": bool(e.get("place")),
                      **{k: e.get(k) for k in ("session", "label", "run", "pid", "alone", "quiet", "background")}} for e in waiting],
@@ -217,7 +216,7 @@ def name(session):
     return sched.short(Path(session or "unknown").name, 26)
 
 
-def show(state, arma) -> str:
+def show(state, arma=None) -> str:
     machine, limits, out = state["machine"], state["limits"], []
     gib = lambda value: f"{value / sched.GIB:.1f}"
     busy = "unknown" if machine["busy"] is None else f"{machine['busy']:.1f} ({machine['busy'] / machine['cpus']:.0%})"
@@ -242,7 +241,9 @@ def show(state, arma) -> str:
                                     "background": t["background"]})
         row["count"], row["tickets"] = row["count"] + t["processes"], row["tickets"] + 1
         row["seconds"] = max(row["seconds"], t["seconds"])
-    total = sum(t["processes"] for t in state["held"] if not t["inside"] and t["state"] != "alone")
+    total = state["arma"]["held"]
+    if arma is None:
+        arma = state["arma"]["processes"], state["arma"]["memory"] / sched.GIB
     out.append(f"Held     {total} server processes. {arma[0]} Arma processes are up and take {arma[1]:.1f} GiB."
                + (" A warm pool or something outside the queue started the others." if arma[0] > total else ""))
     for (session, _, label, kind, inside), row in rows.items():
@@ -263,7 +264,7 @@ def cmd_status(args) -> int:
     gate = sched.Admission(label="status")
     while True:
         state = look(gate)
-        text = json.dumps(state, indent=1) if args.json else show(state, arma_processes())
+        text = json.dumps(state, indent=1) if args.json else show(state)
         print(("\033[H\033[2J" if args.watch else "") + text, flush=True)
         if not args.watch:
             return 0

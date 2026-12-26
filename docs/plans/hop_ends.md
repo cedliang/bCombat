@@ -702,3 +702,485 @@ the absent corner-place evaluator skipped.
 | Addon | `66ec23120569c021e784b2827844f26192fb5038b906a27da82f6c1f400467d6` |
 | Released settings logs in file name order | `3dcc54dfc3b9f32709806e75e48ec97e3206e48772f2aa37399bcbf66f26e5aa` |
 | Object-coordinate replay | `13cf9779c7fd7a79679823e9857207ff1bcab9951b851df9741a85348314c671` |
+
+### The coordinator's reading of the count, 26 December 2026
+
+On `master` as research (Codex's second session, 16 of 40 minutes, no mod change; reader tests run by the coordinator).
+
+- **It happens as released.** With both dev switches off, six contacts of a driven soldier's centre with solid geometry in twelve fights and 5,800 driven metres, about one in every two fights of 24 against 24. Three were thin barriers; one crossed a barrier's middle plane (the end of a wire fence). All six came while the hop was already braking, five of them in a turn, with his velocity about 34° off his new facing when the braking began. The depths are small: the city wall entry was a centimetre.
+- **The stride check as built is not the answer yet.** Replayed on these six it would have braked earlier in two and missed the fence and the city wall. Replayed on the 707 clean hops it would have refused two and braked 234 sooner, among them 82 of the 327 that arrived. So it catches a third of the cases and interrupts a quarter of clean arrivals. That also explains why the house-end test, which gained 15 points of wall arrivals in its first form, gained nothing once the check was added.
+- **So:** the check is not proposed as normal behaviour. It is on `master` behind Dev: Body under the house-end variable, where it costs driven moves; it is to be given a variable of its own and reworked to test the path through the turn, from the carried velocity to the new facing, with a separate case for the straight stop. Target: every turning case of this count braked before contact in replay, and clean arrivals interrupted in under one in twenty. The fault itself is small and is recorded as one of released Driven Movement; the repair stays behind Dev: Body until it is cheap.
+
+## Replaying a carried turn
+
+**Decision to test.** Keep the existing watch, steering, stop and
+release. Compare projecting the old velocity with following the
+heading through a turn at the actual step limit. Treat the straight
+stop separately. Before any fight require an admission refusal or a
+brake earlier than the existing brake for all five released turns
+and the three final box contacts, with at most 16 of the 327 clean
+arrivals interrupted earlier and nearly no new admission refusals.
+A new reason to stop on the frame that already started braking buys
+no time.
+
+**Conditional comparison.** Only after the replay clears both gates,
+compare the current projection and its replacement with both dev
+switches and the house exception on, paired by town and slot.
+Require zero sampled passages. Measure starts, hop blocks, arrivals
+overall and at walls, and cost per call. Check paired 95% intervals
+for a five-point fall in arrivals, a fifth more hits per 100 orders,
+one more soldier with a long stop per fight, 10 m less ground,
+1.5 more dead or one frame a second less.
+
+### Result of the replay gate
+
+**Stop before changing the addon or running the town pair.** The
+straight projection's first warnings can be made much more selective,
+but even keeping every one gives an earlier brake in only two of the
+five released turns. The better prediction of the next step below
+cannot be evaluated at the missing earlier frames. These logs cannot
+certify the two targets together. This leaves open what another check
+could do on a complete recording.
+
+I counted every change of position in the original observer but saved
+the endpoints only when a layer returned a hit. The running check
+saved its first veto and the total number of calls. Its answer was
+never fed back into the hop. The older box run predates even that
+measurement. Re-read the original logs, including the teamfight
+samples. Those snapshots are roughly 1.2 s apart, about six moving
+steps. They lack the instantaneous velocity vector, steering aim
+and obstacle collection at each watch.
+
+| Saved evidence | Released | Earlier final box |
+| --- | ---: | ---: |
+| Hops | 713 | 677 |
+| Changes counted | 10,401 | 9,515 |
+| Changes with both positions, even counting FIRE and VIEW | 49 | 42 |
+| Hops with any such positions | 34 | 29 |
+| Calls of the running stride test observed | 24,035 | — |
+| First running vetoes with motion | 295 | — |
+
+Of the 327 clean arrivals, **313 have no saved hop chord**. Even a
+perfect replay of the other 14 could not tell whether a new guard
+interrupts at most 16. Of the 295 first vetoes, 291 were on clean
+hops and four on contacts. Two of the latter were on the brake frame
+itself. The two clean admission refusals also had later running
+vetoes. Count them at admission only.
+
+### Shape of the step
+
+Recast the ten touched objects on an empty map. All matched at both
+ends and returned GEOM. Count the stone wall and its pillar once.
+On the five released turns the displacement after the brake follows
+the **new facing in a discrete step**. Project from the start of the
+contact chord. Use the brake velocity bearing, halfway from velocity
+to facing, or the facing reached by turning up to 170°/s for 0.2 s.
+The last is the moving step limit of 34°. The hop's smaller turns
+during starting and blending stay as they are.
+
+| Direction used on that chord | Median endpoint error at observed length | Same object hit, by hop |
+| --- | ---: | ---: |
+| Incoming velocity at brake | 451 mm | 2/5 |
+| Half the turn | 229 mm | 4/5 |
+| Capped turn to facing | 1 mm | 5/5 |
+
+At the observed lengths the largest error for the last choice was
+2.8 mm. Using brake speed × 0.2 s instead gave errors below 5 mm
+on four turns and 143 mm on the accelerating bush case. The angle
+fit uses the facing **already requested at brake time**. This is
+a check of the shape, with the recorded start of each chord. It
+does not give advance warning.
+
+| Town, slot, hop | Contact step m | Bearing | What can be replayed before braking |
+| --- | ---: | ---: | --- |
+| Neochori 3, 45 | 0.786 | 83.7° | Fence, no earlier velocity veto in 106 checks |
+| Neochori 6, 39 | 0.679 | 299.1° | House, bench veto on arrival frame |
+| Sofia 4, 25 | 0.785 | 204.1° | Wall and pillar, veto 0.271 s early |
+| Sofia 6, 10 | 0.698 | 124.0° | Bush, veto on existing block frame |
+| Sofia 6, 30 | 0.769 | 267.1° | Building, veto 0.191 s early |
+| Earlier box Kavala 1, 27 | 0.587 | 175.9° | Gate, no pre-brake motion recorded |
+| Earlier box Neochori 3, 34 | 0.739 | 180.8° | Fence, no pre-brake motion recorded |
+| Earlier box Sofia 1, 38 | 0.783 | 270.6° | Tin wall, no pre-brake motion recorded |
+
+**Why extrapolating the last turn is risky.** For the two earlier
+warnings only, work back one 0.2 s step per change of velocity to
+estimate a possible origin. Try a step along the then facing followed
+by the nominal 0.85 m upright stop, or two full steps. At the stone
+wall continuing the last turn finds the wall. At the smaller building
+the preceding turn was 18.9° left and the next one 34° right. Holding
+course or continuing left misses even the 0.25 m widened box at
+both lengths. Only the right turn finds the box, and only the
+longer reach finds the surface. The then aim is missing. Choosing
+right from the contact trace would give the prediction knowledge of
+the outcome.
+
+**Straight stop.** Leave it alone on this evidence. The last 47 mm
+of travel in Kavala slot 6 entered the wall by about a centimetre.
+The contact speed of 0.23 m/s is well below the 1.2 m/s threshold
+and the stop was already 0.592 s old. In the straight VR case below
+the same projection takes away a clean landing. There is no measured
+earlier cue here that distinguishes those stops.
+
+### Cost on clean hops
+
+Filter only the first earlier watch warning on each released hop.
+Compare the same recorded frame for every row. The two clean
+admission refusals are separate. Yaw is the unsigned difference
+between velocity and facing. The vertex angle uses the direction
+from his feet to the active vertex, which can differ from the aim
+of a route.
+
+| First warning retained | Turning contacts / 5 | Clean hops / 707 | Clean arrivals / 327 |
+| --- | ---: | ---: | ---: |
+| All | 2 | 234 | 82 (25.1%) |
+| Yaw at least 1° | 2 | 117 | 45 (13.8%) |
+| Yaw at least 17° | 2 | 62 | 26 (8.0%) |
+| Vertex angle at least 34° | 2 | 45 | 15 (4.6%) |
+| Yaw at least 17° and vertex angle at least 34° | 2 | 35 | 11 (3.4%) |
+
+This is the trade-off supported by the traces. Every row misses at
+least three turns. The last two rows clear the numerical cost line
+only for the first warnings examined. A later check can still veto
+the same hop, and a changed sweep can find a new object. Neither
+cost is available from these logs.
+
+| First box named by the old projection | Earlier on clean hops | Of those, arrived |
+| --- | ---: | ---: |
+| Buildings and sheds | 104 | 23 |
+| Walls, posts and fences | 41 | 30 |
+| Trees and shrubs | 48 | 9 |
+| Other | 41 | 20 |
+
+Group by mesh. The object is the first blocking box in cache order.
+The soldier's clearance from the wall, which side he ran on and
+whether it was his own cover were absent from the veto record.
+An object name cannot settle these questions.
+
+### Non-combat check and handoff
+
+The [probe](../research/probes/town_corners/README.md#replay-of-a-carried-turn)
+now has an optional full recording. It retains each displacement,
+the poses of both admission gates, every running observation,
+velocity, facing, step clock, vertex, live aim, stance animation,
+braking, the path and a launch snapshot of the boxes. The reader
+checks continuity and distance against the independent passage
+totals. No mission observation issues a movement command. The
+separate VR fixture launches two ordinary hops.
+
+A trial in the observer alone takes one 0.2 s step on the facing,
+then the hop's stopping distance after at most 34° towards its aim.
+It checks both legs against the normal 0.25 m watch rectangles,
+only while moving with at least 1° of turn. The old check runs in
+parallel for comparison. Neither answer controls the soldier.
+
+- A fence beside a clear lane at 3.932 m/s and 33.97° cleared the old
+  projection. The trial detected the turn into the fence and allowed
+  the turn away. This was a geometry input, with no soldier driven
+  at a fence.
+- Around a raised house, 23.842 m in 46 changes, 81 checks, arrived
+  without an early veto. At ten moving turns the median direction
+  error on the next displacement fell from 8.72° using velocity
+  to 0.007° using facing.
+- Straight to a concrete wall, 7.878 m in 25 changes, 30 checks,
+  arrived. The old answer vetoed 0.353 s before his actual brake.
+  The spot was 0.790 m from the wall box. Extending the projection
+  0.4 m beyond the spot and widening the box by another 0.4 m
+  produced a 10 mm overlap. His centre settled 0.613 m from the
+  box. Here the two allowances alone explain the false alarm.
+  The trial stayed clear. Neither live hop had a passage.
+
+**Next action.** A new baseline with full observations needs a
+separate decision because it requires new fights before the gate
+can be judged. Keep the historical chords as surface fixtures and
+measure earlier decisions on the new contacts. Do not substitute
+the trial for the existing safety check on this evidence. No
+`bcombat_hop_stride_check` variable, steering, ownership, test
+mission or addon change. No new fights, paired outcomes, timing
+claim or harm verdict.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Empty map | `ffe82534af8b254cd36f1fc74a226ae4abf952fb905ed8ec44f4a3d11d604399` |
+| VR with fence | `734143e76a8aff14319bb3255ee232a0615cf60a7096053cabf122ade8f33a3f` |
+
+The inputs are the released settings logs and final box logs
+identified above. The addon on the two maps is the released
+settings build above.
+
+**Checks.** Static check, unbinarized build and all six self-test
+stages passed. The three new reader cases passed alone. Of 65 reader
+tests, 64 passed and the existing test of the absent corner-place
+evaluator skipped. The empty-map replay and the isolated VR probe
+passed. The unchanged addon built from `f5685622` passed 145 of 146
+in the full suite with clients, no skips or script errors. Locality,
+`test_hop_ends` and `test_wall_route` passed. The latter took the
+two-corner route in 6.275 s. Its rectangle case accumulates checks
+across hand-back to the engine and compares the *latest* driven
+route with the initial way. A stall can change both assertions.
+
+The failure was `test_corner_permission`, lane “sent”. The fixture
+had no `acted` stamp for the move it issues on observing “wait”.
+The hold ran out after six turns. Run once alone it passed, zero
+script errors. Logs in `.hemttout/turn` are `suite.rpt` and
+`permission.rpt`. No fixture changes.
+
+## The requested facing, with complete traces
+
+Start with two 150 s slots per town, one each way, in released
+settings and with both dev switches, the house exception and the
+old velocity check enabled. This is six fights per configuration,
+about 150 clean arrivals each at the earlier rate. Keep every
+position and check. Evaluate the trial before the existing steering
+command, on the proposed direction including the movement offset.
+One 0.2 s step followed by the nominal stop along the requested
+direction is the primary test. Compare turning again towards the
+aim during the stop and the previous watch-only trial. Leave the
+straight stop alone. No new admission test.
+
+Keep the safety and cost gates and conditional paired comparison
+above. A warning buys a step only if a movement intervenes before
+or on the existing brake frame. Separate vetoes on the same step,
+even if they precede the steering command. Count an earlier
+interruption against a clean arrival even if it saves less than a
+step. Use the historical chords to check shape when contacts are
+scarce. Do not use a successful chord fit to erase a miss in a
+complete recording.
+
+### Decision after recording
+
+**Proceed on the historical safety proxy**, with the limitation
+below. Twelve recordings on the unchanged addon. No fresh solid
+contacts. The requested replay fallback therefore applies. The
+old motion at admission refused 1/304 released hops (it later
+blocked) and none of the 401 dev launches. Keep this protection,
+including the earlier failed diagonal fence launch. Use the new
+test only on a correction to a run already playing.
+
+| Replay | Released | Both dev features, old guard active |
+| --- | ---: | ---: |
+| Hops / changed positions | 304 / 4,384 | 401 / 5,194 |
+| Metres / open hops at end | 2,432 / 6 | 2,842 / 11 |
+| Requests to turn / running checks | 5,408 / 9,768 | 7,593 / 11,777 |
+| Clean arrivals | 155 | 166 |
+| Interrupted by old projection sooner | 33 | 0 |
+| Earlier watch-only trial | 18 | 18 |
+| Stop on proposed heading | 3 | 0 |
+| Stop turning again towards current aim | 0 | 0 |
+| Also look both ways on every moving turn after animation starts | 19 | 5 |
+| **Also look both ways at a bend** | **5 (3.2%)** | **1 (0.6%)** |
+
+The dev sample is conditional on the old guard. Already braked
+hops cannot say what else would have arrived. Look both ways
+means test the two limiting headings for the stop, ±34° from
+the requested direction, as well as straight on. Apply it when
+the active vertex is more than a full step of turn from the
+incoming velocity. The direction of the turn can reverse as a
+route changes leg, as in the smaller building case above. This
+choice followed looking at the recording. It needs a fresh pair.
+
+Before the facing command the observer tested the actual cached
+boxes for the requested direction and continuing towards the aim.
+Recast the two limits on an empty map at those same positions.
+Of 1,087 and 1,226 moving requests with at least 1° of change,
+5 and 1 respectively gave a different answer on at least one
+of the two reference directions. Use the live answer for the
+straight part. The static replay cannot restore a moved object.
+
+All five historical turns hit a box on the proposed stride at the
+recorded brake. Work back a further step as above. Four hit the
+projected stride and stop straight ahead. The exception was Sofia
+slot 6 hop 30. At its earlier warning the vertex was 69° off
+velocity, so the two limits apply. The right limit hits the box.
+Thus the sweep reaches 5/5 at the reconstructed earlier step.
+The three earlier box chords still lack prior poses. This tests
+reach, not a claim that every soldier actually asked for a turn
+on that earlier step. The fresh recordings have no such event to
+establish actual timing. The paired run must still show zero
+passages on the new guard.
+
+**Implementation choice.** Use one boolean. With Dev: Body and
+`bcombat_hop_stride_check` on, check at steering even if house
+ends are off. Keep the original moving admission and launch tests
+when either option is on. With just house ends on, keep the old
+running velocity test for the comparison and for the safety of
+that option. Before giving an unsafe heading, request the existing
+ordered checks immediately and brake as blocked through their
+normal exit. No new issuer, speed, steering rule, stance or stop.
+
+### What the body actually did
+
+For each correction to an established run at 1.2 m/s or more and
+at least 1° from incoming velocity, take the first subsequent change
+of position over 1 cm. Drop the prediction if another heading was
+given before the change. Include the movement offset of a diagonal.
+This gave 966 released and 1,165 dev steps. Median angular error
+using the requested direction was 0.024° and 0.021° respectively,
+against 12.74° and 15.78° using velocity. At the 95th percentile
+the requested direction missed by 0.075° and 0.074°. Step length
+divided by incoming speed had median 0.20 s and 95th percentile
+0.293 s in both. The direction is much better known than distance
+while his gait is changing.
+
+In the selected replay, 15/304 released hops and 15/401 dev hops
+would get a full step of warning before the existing brake. A
+further 22 and 9 get a warning on an earlier frame of the same
+step. All six interrupted arrivals in the two recordings were in
+the first category. Of the controls that disagreed with static
+replay, five requests belonged to one released arrival, outside the
+widening condition, and the other to a blocked dev hop. These
+measurements concern the *observed* paths. An earlier brake can
+change the rest of the trip.
+
+### Changes and VR
+
+In `hop.sqf`, `bcombat_fnc_hop_turn_clear` reads the velocity,
+proposed bearing, active vertex, stop distance and cached boxes.
+The speed threshold is the existing 1.2 m/s. Leave changes under
+1° to the existing watch. Use the 0.25 m watch width on each
+segment. A veto in `bcombat_fnc_hop_steer` withholds the command,
+marks this hop and wakes `bcombat_fnc_hop_check` on that frame.
+The latter still checks eligibility, replacement orders, forced
+walk and deadline first. Hand-back is unchanged. With Dev: Body
+off neither new check runs. There is no setting or second controller.
+
+The extended `test_hop_ends` passed alone. It uses the measured
+3.932 m/s wire approach with the unsafe heading at 33.97°, the
+opposite turn, a shallow correction with a vertex ahead and beside
+him, and the steering gate under four switch combinations. Only
+the fixture supplies the velocity, without driving him into wire.
+On the live runs around a raised small house and straight to the
+concrete wall he arrived in 7.152 and 2.788 s respectively, 44
+and 25 changed positions, no surface contacts. The route test's
+straight dry probe said “too far” as expected. The actual route
+covered 23.917 m.
+
+### Matched town comparison
+
+One working build. Both dev features, the route detour and house
+ends on in both arms. The **velocity** arm sets the stride variable
+false. The **turn** arm sets it true. Four 150 s fights per town
+per arm, slots 1, 3, 4 and 6. Use the same paired intervals as
+above, deleting one matched slot at a time for pooled rates and
+using the twelve differences for means. These are different fights
+from the recording. No outcome was dropped.
+
+| Measure | Velocity | Turn | Turn minus velocity [95%] |
+| --- | ---: | ---: | ---: |
+| Driven starts | 812 | 706 | −8.83 a fight [−17.41, −0.25] |
+| Orders using at least one hop | 639/1,113 | 582/1,077 | −3.37 points [−9.04, 2.30] |
+| Hop itself arrived | 346/812 (42.61%) | 373/706 (52.83%) | +10.22 points [5.90, 14.55] |
+| Hop braked as blocked | 410/812 (50.49%) | 275/706 (38.95%) | −11.54 points [−16.23, −6.86] |
+| Started trip arrived | 611/891 (68.57%) | 598/876 (68.26%) | −0.31 points [−5.51, 4.89] |
+| Outdoor | 541/736 (73.51%) | 528/691 (76.41%) | +2.91 points [−1.15, 6.96] |
+| At exterior house walls | 101/146 (69.18%) | 107/152 (70.39%) | +1.22 points [−5.73, 8.16] |
+| At those walls, approach blocked | 57/94 (60.64%) | 68/99 (68.69%) | +8.05 points [−2.81, 18.91] |
+| Rooms | 70/155 (45.16%) | 70/185 (37.84%) | −7.32 points [−18.37, 3.73] |
+| Seconds from first order to arrival | 6.86 | 6.81 | −0.05 [−0.78, 0.68] |
+| Seconds exposed on the way | 1.95 | 1.87 | −0.09 [−0.37, 0.19] |
+
+The blocked share fell in ten pairs. The count is at the first
+brake request. On release 405 and 271 still ended as blocked.
+An intervening order or a fight ending can change the result.
+The old watch itself vetoed 274 times. The new check vetoed 93
+times. The other reasons to brake remain. There were 173 extra
+hop starts beyond one per driven trip in the old arm and 124 in
+the new one. Hop arrivals per fight changed by +2.25 [−2.05,
+6.55]. Better completion per hop does not establish that more
+men got to cover. There were also 30 more started room trips
+with exactly the same number of arrivals.
+
+**Passage.** Two old-arm hops contacted GEOM in 11,060 changes
+of position over 6,152 m. Both were braking as blocked. Neochori
+slot 4 hop 63 entered a low concrete wall, then crossed its middle
+plane and touched the pillar at its end. Sofia slot 6 hop 82
+entered the small house. All three objects returned GEOM again
+on the empty map. The turn arm had **zero** GEOM contacts or thin
+middle-plane crossings in 10,454 changes over 5,840 m, including
+braking. Its 41 hops with FIRE or VIEW only touched foliage,
+weapons and the gap beyond the solid end of the damaged stone
+wall. This clears the sampled veto. Even under a constant Poisson
+rate, the one-sided 95% upper bound is 0.513 contacts per 1,000 m.
+No evidence here covers every limb or the walk after hand-back.
+
+| Harm measure | Velocity | Turn | Paired change [95%] | Against the line |
+| --- | ---: | ---: | ---: | --- |
+| Hits on the way per 100 orders | 402/1,113 (36.12) | 397/1,077 (36.86) | +0.74 [−8.52, 10.00] | +20% unresolved |
+| Soldiers with a long stop per fight | 4.75 | 3.33 | −1.42 [−3.52, 0.69] | +1 excluded |
+| Ground gained, m | 45.925 | 48.342 | +2.417 [−10.037, 14.870] | −10 unresolved |
+| Dead per fight | 9.58 | 9.00 | −0.58 [−2.55, 1.38] | +1.5 excluded |
+| Sustained stops, % | 29.58 | 28.25 | −1.33 [−4.49, 1.82] | +5 points excluded |
+| Frames/s | 53.43 | 53.21 | −0.22 [−1.57, 1.13] | −1 unresolved |
+
+No harm line was crossed by a whole interval. A five-point fall
+in arrivals remains possible overall and at walls. Turn minus
+1.2 times velocity for hits per 100 orders was −6.48 [−17.05,
+4.09]. At Sofia slot 1 in the velocity arm, hold 11 began at
+27.61 s. Two hit callbacks at that time still named the incoming
+trip, which closed at 27.63 s. The reader credits them once, in
+the live hold, requiring the same soldier, trip and arrival
+window. Counting both as travel instead gives −6.70 [−17.22,
+3.83] against the same line. Raw logs unchanged.
+
+**Cost.** The old running projection took 0.218 ms per call,
+95th percentile 1.01 ms, maximum 10.00 ms over 24,979 calls.
+The new guard took 0.517 ms, 2.00 ms and 19.00 ms over 2,916 calls.
+The individual call is dearer. The measured total per fight fell
+from 454 to 126 ms, −329 [−452, −205] ms. All those calls stayed
+within one frame. Both include any nested house test. Common
+probe and launch checks took 0.032 and 0.029 ms on average,
+excluding 11 and 23 calls spanning frames. The timing clock
+resolves about a millisecond. This is time inside the checks.
+The fight frame rate includes every observer and the rest of
+the simulation.
+
+**Recommendation.** Keep behind Dev: Body. The new running check
+reduces blocks per hop and clears the sampled safety gate, with
+no demonstrated gain in overall trip arrivals. Retain the velocity
+watch as the fallback for house ends alone. There is no conclusive
+overall winner to justify removing that protection. The next
+useful observation is whether a first hop followed by another
+controller was ever going to arrive, including the room trips.
+No human playtest.
+
+[Run and reader instructions](../research/probes/town_corners/README.md#checking-a-heading-before-it-is-given).
+The branch began at `b8a561ba`. The recordings used its addon and
+the extended observer. The matched comparison used the new addon
+in both arms. The two directions of the recording were slots 1
+and 3. Concatenate raw fight files in filename order per arm.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Recording addon | `66ec23120569c021e784b2827844f26192fb5038b906a27da82f6c1f400467d6` |
+| Released recording | `eca7209018f9cc2760fdfbd5037499a70036bff6c0ed1da1e97e736e9a1e09af` |
+| Dev recording | `b8c4b607b363db56a4bc837870e371d08a9b952009a0ea1974b07e99b814861b` |
+| Earlier turn recast | `b99782bc61e0366af8e642f0d5a1bc315639e303d651b762de97526c66a07708` |
+| Stopping directions on empty ground | `ff8123b42eaa8288e68868d2042b8defd68e8abb4909bc9a88ed6bf380ea663f` |
+| Paired addon | `4547a0d98be177a455623c8a45bffca16e0b03aa99fe7130c0111d29b587fb6d` |
+| Velocity arm | `3caa858461fae63265bffa73a45f0fcbc86c85f30961d04ee2cb64b7c057ec5a` |
+| Turn arm | `8d05f872f234999ea49ac7973252216a0de1e0ff527f5d256e7624cb30c74c6e` |
+| Paired contacts on empty ground | `e748e885445a00dcb28b3be9db5c73c2ef1df051fb3e6d9d59a13689a3c88d25` |
+
+**Verification and handoff.** Static check, unbinarized build and all
+six self-test stages passed. The extended VR test passed alone.
+The single full suite with clients passed 146/146, no skips and
+no script errors or script warnings. Locality, the wall-route and
+corner-permission fixtures passed. The two stock animation-loop
+warnings still appear at engine startup. No isolated reruns.
+The two live additions in the suite arrived in 7.024 and 2.962 s
+without contact. The nine turn-reader tests passed alone. Of the
+71 local reader tests, 70 passed and one skipped for the absent
+corner-place evaluator. The previous final box and surface report
+reproduced byte for byte. All 36 fights and three empty-map runs
+passed. The addon digest in the suite matches the paired build.
+No human playtest or integration.
+
+## The coordinator's review of the step before a heading, 26 December 2026
+
+**Merged behind Dev: Body under the standing word.** One variable, `bcombat_hop_stride_check`, on with the switch.
+
+- **Read:** the whole change to `hop.sqf`. Every new path asks for `bcombat_dev_body`. The check refuses a correction of heading or leaves the running watch to brake; it steers, turns and stops him no differently and admits nothing the other checks refuse. With the variable off and the house-end test on, the earlier watch on his carried velocity runs as before.
+- **Gate:** `master` merged in, `hemtt check` clean, and the suite once on the merged tip, on the second host because the queue here was full: 146 passed, none failed, no script errors, the locality test passed. The builder's own suite on its tip was 146 of 146 too.
+- **What it shows.** In 24 paired town fights with both dev switches on, the earlier watch had two contacts with solid things in 6,152 driven metres and this one none in 5,840. A driven move itself arrived in 53% against 43%, and was braked as blocked in 39% against 50%. The check costs less in all: 126 ms a fight against 454.
+- **What it does not show.** Trips to cover that arrive are unchanged, 68.3% against 68.6% [−5.5, +4.9]. No contact in 5,840 m bounds the rate at about one in 2,000 m, no better. Safety on the five turning contacts of the released count rests on a reconstruction of the step before the brake, since those logs did not keep it.
+- **Left as it is:** four driven moves in ten are still braked as blocked, 271 of 706, and this check accounts for 93 of them. What stops the rest is the next question of this line, and the recorder built here answers it without another build.
+- **Not yet played.**

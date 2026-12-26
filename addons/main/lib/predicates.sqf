@@ -484,7 +484,11 @@ bcombat_fnc_is_on_foot = {
 // The commands an engine ATTACK reads as. Probe (December 2026, VR, bCombat off): while a subordinate
 // reads one of these, doMove, doStop + doMove, commandMove, doFollow + doMove and setDestination do not move it and
 // leave currentCommand on ATTACK; only moveTo and a direct hop (MOVE off) carry it somewhere.
+// Only "ATTACK" has been seen in play. "ATTACK AND FIRE" stands in the 2.22 server's table of command names;
+// "ATTACKFIRE" is the wiki's name and is not in that binary. Both stay: a name that never comes costs nothing.
 bcombat_engine_attack_commands = ["ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"];
+// The commands that can lie under a hold at cover: its own STOP, and an engine ATTACK over it.
+bcombat_engine_stop_attack_commands = ["STOP"] + bcombat_engine_attack_commands;
 
 bcombat_fnc_in_engine_attack = {
 	params [["_unit", objNull, [objNull]]];

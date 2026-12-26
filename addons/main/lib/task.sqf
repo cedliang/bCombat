@@ -1702,7 +1702,7 @@ bcombat_fnc_task_rejoin = {
 	// An engine ATTACK stacks on top of bCombat's doStop without clearing it (VR probe, December 2026: when the
 	// target dies the soldier drops straight back into STOP, while doFollow clears the buried STOP without breaking
 	// ATTACK). Treat ATTACK as still carrying bCombat's STOP so the claim is never abandoned before doFollow runs.
-	private _hasBuriedStop = _locked || { currentCommand _unit in ["STOP", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"] };
+	private _hasBuriedStop = _locked || { currentCommand _unit in bcombat_engine_stop_attack_commands };
 	private _origin = _unit getVariable "bcombat_search_move";
 	if (!isNil "_origin" && { currentCommand _unit != "STOP"
 		|| { !([_unit] call bcombat_fnc_cover_owns_stop) }

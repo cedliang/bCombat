@@ -632,3 +632,97 @@ replay. The five lists per layer give distances from the first point
 to hits in either direction at 0.30, 0.50, 0.80, 1.30 and 1.70 m.
 The static replay checks the surfaces. Only the live replay has the
 soldier's velocity, actual timing and cached obstacles.
+
+### Replay of a carried turn
+
+[Question and result](../../../plans/hop_ends.md#replaying-a-carried-turn).
+Use the existing released and final box directories. These commands
+start one empty Altis map and one VR mission without combat. They
+start no town fight.
+
+```sh
+D=docs/research/probes/town_corners
+R=.hemttout/stride/towns
+B=.hemttout/ends/final
+O=.hemttout/turn
+python3 "$D/run.py" turns --fights "$R" --box "$B" --out "$O/stops"
+python3 "$D/run.py" turn-vr --out "$O/vr-fence"
+python3 "$D/turns.py" --fights "$R" --box "$B" --recast "$O/stops/turns-0.rpt" --steps "$O/vr-fence/turn-vr-0.rpt"
+python3 "$D/test_turns.py"
+```
+
+The map replay matches the actual object by mesh and both local
+endpoints. Each fit gives horizontal error at observed length,
+a GEOM return at that length and error at brake speed times 0.2 s.
+Read in order of incoming velocity, halfway to facing and one capped
+turn. The earlier check, where available, gives the assumed next
+turn in degrees, second leg length, GEOM hit and 0.25 m box hit.
+Its origin is reconstructed. The first-veto filters in the reader
+use only the first old warning. They cannot count new warnings.
+
+For a future authorised baseline, adding `--steps` to `fight --ends
+released` or `fight --ends box` keeps the old decisions and logs
+all positions, probe and launch poses, running checks, current aim
+and path. The latter arm enables both dev features and keeps the
+original boxes. Use a fresh directory. `turns.py --steps` accepts one
+or more log files and checks completeness against the independent
+passage totals. The five position fields are the two 100 m cell
+indices, east and north within the cell and height ASL. Cached
+objects are recorded at launch. The trial runs at every watch in
+the mission, so the answer includes any later movement of an object.
+Reconstructing a moving object's later pose from the launch snapshot
+alone is unsafe. Extra logging also costs time. Keep it out of a
+performance comparison.
+
+### Checking a heading before it is given
+
+[Replay gate and matched fights](../../../plans/hop_ends.md#the-requested-facing-with-complete-traces).
+Run the recorder on the previous build with the probe changes, using
+the same settings for the controls throughout. On the new build,
+`--ends record` selects the previous guards explicitly. All runs
+use the local queue. Use fresh output directories.
+
+```sh
+D=docs/research/probes/town_corners
+O=.hemttout/bend
+python3 "$D/run.py" fight --ends record --steps --slots 1 3 --out "$O/record"
+python3 "$D/run.py" sweep --fights "$O/record" --out "$O/width"
+python3 "$D/requested.py" "$O/record" --sweep "$O/width/sweep-0.rpt"
+python3 "$D/run.py" turns --fights .hemttout/stride/towns --box .hemttout/ends/final --out "$O/recast"
+```
+
+`request` is emitted only when steering would issue a facing
+command, just before it. It records the pose, requested travel
+bearing, current aim, the two live clearance answers and times when
+the animation and run began. The answers project a 0.2 s movement
+followed by the current stop length, once straight ahead and once
+with a further turn towards the aim. The empty-map `sweep` mode
+repeats both for calibration and tests the two limiting turns.
+Match on arm, town, slot, hop and request index. Use the live
+answer for straight ahead. `step` means at least one change of
+position after the warning and through the real brake frame.
+`same step` buys less time, `same frame` none.
+
+The additional `REACH` line in the historical recast gives signed
+yaw, then the result from the estimated brake position and from
+one reconstructed step earlier. Each contains a stride hit and
+three answers including the stop, in left, straight, right order.
+The historical recast uses an upright stop of 0.85 m and actual
+terrain objects. It cannot restore the missing earlier request.
+
+The conditional comparison uses the new build throughout. Both
+arms have both dev switches and house ends on. Only the stride
+variable changes. The performance runs omit the detailed recorder.
+
+```sh
+python3 "$D/run.py" fight --ends stride --slots 1 3 4 6 --out "$O/pair"
+python3 "$D/ends.py" "$O/pair" --stride
+python3 "$D/run.py" crossings --fights "$O/pair" --out "$O/crossings"
+```
+
+In this pair the `stride` timing is the common velocity check at
+probe and launch. The `velocity` timing measures the old running
+check and `turn` measures the replacement before steering. These
+include calls that immediately pass, and may include the house
+test. Count each blocked brake at the first request, separately
+from the result on release. Use the trip records for eventual arrival.

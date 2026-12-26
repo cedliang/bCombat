@@ -2,10 +2,12 @@
 """Unit tests for ground_map.py and the ground lines it reads. Run: python3 tools/test_ground_map.py"""
 from __future__ import annotations
 
+import argparse
 import contextlib
 import io
 import json
 import math
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -63,6 +65,20 @@ class Reading(unittest.TestCase):
             ground, run = gm.read_history(path)
         self.assertEqual((run, ground), ("new", {"test_a": {(1000, 1000, 25)}}))
         self.assertEqual(suite_history.coarse_cells(rows[1]), {(4, 4)})
+
+    def test_history_reads_runs_from_any_host(self):
+        here = os.uname().nodename
+        rows = [{"run": "here", "time": 1, "host": here, "test": "test_a", "ground": ["1:1"]},
+                {"run": "other", "time": 2, "host": f"{here}-other", "test": "test_a", "ground": ["4:4"]}]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "history.jsonl"
+            path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+            self.assertEqual(gm.read_history(path), ({"test_a": {at(1000, 1000)}}, "other"))
+            self.assertEqual(gm.read_history(path, run="here"), ({"test_a": {at(250, 250)}}, "here"))
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(gm.main(["--history", str(path), "--check", "3000,6000"]), 0)
+            with self.assertRaises(AttributeError):
+                suite_history.load(path, argparse.Namespace(since=None, rev=None, run=None))
 
     def test_shared_ground_of_a_finer_grid_is_counted_in_250_m_cells(self):
         tests = [{"test": "test_a", "ground": ["4:4"]},
