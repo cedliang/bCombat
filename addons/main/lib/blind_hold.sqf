@@ -188,6 +188,21 @@ bcombat_fnc_blind_situation = {
 	createHashMapFromArray [["seconds", time - _from], ["contact", _contact], ["enemies", _known], ["hold", _hold]]
 };
 
+// He rises to see, so no higher than his eyes need. Where a kneel shows a prone man the place he does not stand up for it, not even
+// behind cover too high to fire over from one knee. What he does once he has seen the enemy is for the ordinary fire task.
+// Takes the rises of bcombat_fnc_cover_rises. A kneel that was refused for the weapon's sake is priced by what standing up shows of him.
+bcombat_fnc_blind_rises = {
+	params ["_unit", "_enemy", "_place", "_stance", "_rises"];
+	private _up = _rises findIf { _x select 0 == "Up" };
+	if (_stance != "Down" || { _up < 0 }) exitWith { _rises };
+	if (_rises findIf { _x select 0 == "Middle" } < 0) exitWith {
+		private _kneel = ([_unit] call bcombat_fnc_cover_peek_stances) select { _x select 0 == "Middle" };
+		if (_kneel isEqualTo [] || { ([_unit, "VIEW", _enemy] checkVisibility [(getPosASL _unit) vectorAdd [0, 0, _kneel select 0 select 2], _place]) <= bcombat_visibility_threshold }) exitWith { _rises };
+		_rises apply { if (_x select 0 == "Up") then { ["Middle", _x select 1, _x select 2] } else { _x } }
+	};
+	_rises select { _x select 0 != "Up" }
+};
+
 // The best look his spot offers: [score, enemy, place, pose, time of the sighting, whether he may take it now], or []. The
 // place is where a kneeling man's eyes would be: a view over his wall of a standing man alone often shows nobody.
 bcombat_fnc_blind_look = {
@@ -240,6 +255,7 @@ bcombat_fnc_blind_look = {
 		if (_age < 0) then { _said pushBack "error"; continue };
 		if (_seen) then { _said pushBack "place in view"; continue };
 		if (_rises isEqualTo []) then { _said pushBack "nothing by a rise"; continue };
+		_rises = [_unit, _enemy, _place, _stance, _rises] call bcombat_fnc_blind_rises;
 		private _poses = (([_seen, _level, _bold, _age, _rises, false, [_unit, _enemy] call bcombat_fnc_position_check] call bcombat_fnc_opening_choice) select 1) select [2];
 		private _pose = [_poses] call bcombat_fnc_utility_best;
 		private _may = _rested && { _quiet >= _lull || { _quiet >= bcombat_blind_pause && { _view < bcombat_blind_in_view } } };

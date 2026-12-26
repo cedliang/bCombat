@@ -434,6 +434,7 @@ bcombat_fnc_opening_probe = {
 		private _height = (bcombat_stance_heights get _base) select 0;
 		if (_sighting < 0 && { [_unit, _now, _height, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear }) exitWith { false };
 		([_unit, _enemy, _raw, _now, _base] call bcombat_fnc_cover_rises) params ["_view", "_age", "_rises"];
+		if (_sighting >= 0) then { _rises = [_unit, _enemy, _now, _base, _rises] call bcombat_fnc_blind_rises; };
 		private _level = _unit getVariable ["bcombat_suppression_level", 0];
 		private _bold = [_unit] call bcombat_fnc_initiative_disposition;
 		(([_view, _level, _bold, _age, _rises, false, [_unit,_enemy] call bcombat_fnc_position_check] call bcombat_fnc_opening_choice) select 0) == _pose
@@ -442,7 +443,8 @@ bcombat_fnc_opening_probe = {
 		[_unit] call bcombat_fnc_lean_permitted && { [_unit, _pose, _now, _enemy] call bcombat_fnc_lean_opening_intact }
 	};
 	(bcombat_stance_heights get _pose) params ["_muzzle", "_eye"];
-	[_unit, _now, _muzzle, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear
+	// A man who only knelt to look need not be able to fire from there.
+	(_sighting >= 0 && { _pose == "Middle" } || { [_unit, _now, _muzzle, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear })
 		&& { ([_unit, "VIEW", _enemy] checkVisibility [(getPosASL _unit) vectorAdd [0,0,_eye], _now]) > bcombat_visibility_threshold }
 };
 

@@ -149,6 +149,7 @@ private _tests = [
 	["test_long_frame_landing", "tests\test_long_frame_landing.sqf"],
 	["test_action_records", "tests\test_action_records.sqf"],
 	["test_blind_hold_trace", "tests\test_blind_hold_trace.sqf"],
+	["test_blind_rise", "tests\test_blind_rise.sqf"],
 	["test_blind_hold", "tests\test_blind_hold.sqf"]
 ];
 
