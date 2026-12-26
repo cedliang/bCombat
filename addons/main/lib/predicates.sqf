@@ -322,12 +322,16 @@ bcombat_fnc_in_formation = {
 // A first STOP needs an order to return to. A MOVE before its plan settles, or an ATTACK over an unknown
 // order, cannot supply one safely. There is no travel leg here to uncover it.
 bcombat_fnc_cover_stay_free = {
-	params ["_unit", "_order"];
-	if (!bcombat_dev_body || { !local group _unit } || { !([_unit] call bcombat_fnc_is_ai_unit) }
+	params ["_unit", "_order", ["_halt", false]];
+	private _enabled = if (_halt) then { [_unit] call bcombat_fnc_halt_combat_allowed } else { bcombat_dev_body };
+	if (!_enabled
+		|| { !local group _unit } || { !([_unit] call bcombat_fnc_is_ai_unit) }
 		|| { !([_unit, _order, true] call bcombat_fnc_order_intact) } || { !alive leader _unit }) exitWith { false };
-	if (currentCommand _unit == "") exitWith { _unit != leader _unit };
+	// A halted leader can return to his own slot. Never stop a private move to take a halt in place.
+	if (currentCommand _unit == "") exitWith { _halt || { _unit != leader _unit } };
 	if (currentCommand _unit != "MOVE") exitWith { false };
 	if ([_unit] call bcombat_fnc_in_formation) exitWith { true };
+	if (_halt) exitWith { false };
 	(_order select 3) params [["_point", []], ["_mode", ""]];
 	!(_mode in ["", "DoNotPlan", "DoNotPlanFormation"]) && { count _point >= 2 } && { (_point select [0, 2]) isNotEqualTo [0, 0] }
 };
@@ -583,6 +587,14 @@ bcombat_fnc_raise_in_cover_free = {
 		&& { toUpper unitPos _unit in ["AUTO", toUpper (_unit getVariable ["bcombat_stance", ""])] }
 };
 
+// Keep the old defensive policy under hold fire, including the old threat clock.
+bcombat_fnc_halt_combat_allowed = {
+	params ["_unit"];
+	bcombat_dev_cover && { bcombat_halt_combat } && { bcombat_allow_halt_cover }
+		&& { bcombat_allow_player_group_halt_cover || { !([_unit] call bcombat_fnc_is_player_led) } }
+		&& { [_unit] call bcombat_fnc_may_open_fire } && { !([_unit] call bcombat_fnc_fire_locked_by_mission) }
+};
+
 // Only borrow a free soldier. A private MOVE or a mission area stays
 // with its issuer. An engine attack keeps Halt's normal slot and orders.
 bcombat_fnc_own_halt_free = {
@@ -804,10 +816,10 @@ bcombat_fnc_can_search = {
 // The original area never follows the rifleman. A transfer also needs a
 // valid objective throughout the trip, including while the hop owns PATH.
 bcombat_fnc_position_intact = {
-	params ["_unit", "_episode", ["_firstLeg", false]];
+	params ["_unit", "_episode", ["_firstLeg", false], ["_renew", false]];
 	// A free Halt captures its duty on issue and its hold clock on arrival.
 	!isNil "_episode" && { "duty" in _episode }
-		&& { if ("limits" in _episode) then { time < ((_episode get "limits") select 1) } else {
+		&& { if ("limits" in _episode) then { _renew || { time < ((_episode get "limits") select 1) } } else {
 			_firstLeg && { ([_unit] call bcombat_fnc_cover_halt_epoch) >= 0 }
 		} }
 		&& { [_unit, _episode get "duty"] call bcombat_fnc_cover_duty_intact }

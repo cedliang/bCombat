@@ -175,9 +175,10 @@ bcombat_fnc_try_combat_actions = {
 	private _action = "";
 	// A holder whose squad alone knows the enemy has none of his own to name (lib/blind_hold.sqf). A man seated at a corner takes
 	// his looks from there (lib/corner.sqf).
-	if (!_releasedNow && { !isNull _enemy || { !isNull getAttackTarget _unit } || { _holdingCover && { call bcombat_fnc_blind_allowed } } }
+	if (!_releasedNow && { !isNull _enemy || { !isNull getAttackTarget _unit } || { _holdingCover && { call bcombat_fnc_blind_allowed } }
+		|| { !_holdingCover && { [_unit] call bcombat_fnc_halt_combat_allowed } } }
 		&& { !([_unit] call bcombat_fnc_corner_seated) }) then {
-		_action = if (bcombat_dev_cover && { bcombat_halt_squad_date } && { !_holdingCover }) then {
+		_action = if (bcombat_dev_cover && { bcombat_halt_squad_date || { bcombat_halt_combat } } && { !_holdingCover }) then {
 			[_unit, _enemy] call bcombat_fnc_halt_sweep
 		} else {
 			[_unit,_enemy,_holdingCover,false,true] call bcombat_fnc_initiative_try
@@ -299,7 +300,8 @@ bcombat_fnc_maintenance_tick = {
 				private _enemy = _unit findNearestEnemy _unit;
 
 				if (bcombat_dev_cover && { bcombat_halt_own }) then {
-					[_unit, !_releasedNow && { !_holdingCover } && { !isNull _enemy || { !isNull getAttackTarget _unit } }] call bcombat_fnc_halt_watch;
+					[_unit, !_releasedNow && { !_holdingCover } && { !isNull _enemy || { !isNull getAttackTarget _unit }
+						|| { [_unit] call bcombat_fnc_halt_combat_allowed && { !isNull ([_unit] call bcombat_fnc_halt_enemy) } } }] call bcombat_fnc_halt_watch;
 				};
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
 				[_unit, _enemy, _holdingCover, _releasedNow] call bcombat_fnc_try_combat_actions;
