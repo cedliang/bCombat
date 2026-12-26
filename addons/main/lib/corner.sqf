@@ -1023,12 +1023,13 @@ bcombat_fnc_corner_note_barred = {
 // _late: seconds he would be out before Arma looks for this enemy, for a step and a lean. He shows himself that much longer.
 // Beyond bcombat_corner_look he goes back before that, and sees the enemy only if he moves or fires meanwhile, so what the turn
 // is worth goes down to bcombat_corner_blind_share of it.
+// _worth: of a turn's gain, 1 against an enemy, less for a look at a lane where nobody may be (lib/corner_watch.sqf).
 bcombat_corner_out_share = 0.45;
 bcombat_corner_age_share = 0.25;
 bcombat_corner_look = 5;
 bcombat_corner_blind_share = 0.6;
 bcombat_fnc_corner_choice = {
-	params ["_level", "_bold", "_seen", "_dry", "_side", "_lean", ["_late", [0, 0]]];
+	params ["_level", "_bold", "_seen", "_dry", "_side", "_lean", ["_late", [0, 0]], ["_worth", 1]];
 	private _recover = _level * (0.4 - 0.2 * _bold);
 	private _options = [["wait", 2 + _recover]];
 	private _age = ([_seen, 15] select (_seen < 0)) min bcombat_initiative_memory_seconds;
@@ -1036,7 +1037,7 @@ bcombat_fnc_corner_choice = {
 		(bcombat_corner_worth get (_x + " " + _side)) params ["", "_cells", "_share"];
 		private _wait = _late select (_x == "lean");
 		if (_wait > bcombat_corner_look) then { _share = _share * bcombat_corner_blind_share; _wait = 0; };
-		_options pushBack [_x, bcombat_cover_fight_engage_bonus * _share * (1 - bcombat_corner_age_share * _age / bcombat_initiative_memory_seconds)
+		_options pushBack [_x, _worth * bcombat_cover_fight_engage_bonus * _share * (1 - bcombat_corner_age_share * _age / bcombat_initiative_memory_seconds)
 			- 3 - 0.2 * _cells * (1 + _wait / 3) - 2 * _dry + _recover * (1 - bcombat_corner_out_share)];
 	} forEach (["step", "lean"] select [0, [1, 2] select _lean]);
 	[([_options] call bcombat_fnc_utility_best) select 0, _options]
@@ -1388,10 +1389,11 @@ bcombat_fnc_corner_go = {
 bcombat_fnc_corner_weigh = {
 	params ["_r", "_unit", "_point", "_seen"];
 	private _offer = _r get "offer";
-	// For a lane an old sighting is worth nearly as much as a new one: ten points less a twelfth at 30 s, where a turn loses a quarter.
-	if (_r call bcombat_fnc_corner_is_watch) then { _seen = _seen / 3; };
+	// For a lane an old sighting is worth nearly as much as a new one: it loses a twelfth at 30 s, where a turn loses a quarter.
+	private _watch = _r call bcombat_fnc_corner_is_watch;
+	if (_watch) then { _seen = _seen / 3; };
 	[_unit getVariable ["bcombat_suppression_level", 0], [_unit] call bcombat_fnc_initiative_disposition, _seen, _r get "dry", _offer get "side", _offer get "lean",
-		["step", "lean"] apply { [_r, _unit, _point, _x] call bcombat_fnc_corner_due }] call bcombat_fnc_corner_choice
+		["step", "lean"] apply { [_r, _unit, _point, _x] call bcombat_fnc_corner_due }, [1, bcombat_corner_look_worth] select _watch] call bcombat_fnc_corner_choice
 };
 
 bcombat_fnc_corner_tick_wait = {

@@ -16,6 +16,8 @@
 // enemy, in place, and goes on as "fire". The enemy of the cue is the name of a memory. He is asked nothing and given to no command.
 
 bcombat_corner_look_seconds = 4;
+// Of what a turn against an enemy gains: ten points of fifteen. One more look after an empty one is worth it to a calm man, a third is not.
+bcombat_corner_look_worth = 0.67;
 // How far a lane must be open, and how far from the sighting it may lie. Beyond that Arma lays his weapon on the enemy he
 // knows of and not where he looks.
 bcombat_corner_lane_open = 20;
@@ -70,6 +72,7 @@ bcombat_fnc_corner_lane_clear = {
 };
 
 // The lanes past the ends of cover beside _foot (ASL) towards _place, the nearest to it first, each as the point he would face.
+// That he does not see down it from behind the edge is for the corner that is looked for against that point.
 bcombat_fnc_corner_lanes = {
 	params ["_unit", "_foot", "_place"];
 	private _cue = _foot getDir _place;
@@ -89,7 +92,7 @@ bcombat_fnc_corner_lanes = {
 		{
 			private _bearing = _cue + _side * _x;
 			// Next to one that was no use another as good as the same will not do either.
-			if (abs (_x - _last) < 10 || { !([_out vectorAdd _aside, _bearing, _unit] call bcombat_fnc_corner_lane_clear) } || { [_anchor vectorAdd _aside, _bearing, _unit] call bcombat_fnc_corner_lane_clear }) then { continue };
+			if (abs (_x - _last) < 10 || { !([_out vectorAdd _aside, _bearing, _unit] call bcombat_fnc_corner_lane_clear) }) then { continue };
 			_last = _x;
 			private _at = _out getPos [bcombat_corner_lane_open + 1, _bearing];
 			_at set [2, (getTerrainHeightASL _at) + 1.2];
@@ -196,12 +199,15 @@ bcombat_fnc_corner_watch_over = {
 // May he look away from the enemies Arma gave him? While he sees one of them he may not.
 bcombat_fnc_corner_watch_permitted = {
 	params ["_unit"];
+	// A player's target stands also while it is out of sight.
+	if ([_unit] call bcombat_fnc_is_player_led && { !([_unit, objNull] call bcombat_fnc_player_target_free) }) exitWith { false };
 	private _given = [assignedTarget _unit, getAttackTarget _unit] select { !isNull _x };
 	_given isEqualTo [] || { bcombat_corner_ask_squad && { !([_unit, _given] call bcombat_fnc_blind_in_view_of_his) } }
 };
 
-// Why he may not look down his lane now, beside what bars every turn, "" if he may: a squadmate watches it, or an enemy he can place
-// would see him out there from the side.
+// Why he may not look down his lane now, beside what bars every turn, "" if he may: a squadmate watches it, a friend stands in it, or an
+// enemy he can place would see him out there from the side.
+bcombat_corner_lane_friend = [15, 0.8];
 bcombat_fnc_corner_watch_barred = {
 	params ["_r", "_unit"];
 	private _offer = _r get "offer";
@@ -209,6 +215,17 @@ bcombat_fnc_corner_watch_barred = {
 	if ([_unit, _offer, _at] call bcombat_fnc_corner_lane_taken) exitWith { "lane watched by another" };
 	private _out = _offer get "out";
 	private _bearing = _out getDir _at;
+	bcombat_corner_lane_friend params ["_near", "_half"];
+	private _middle = _out getPos [_near / 2, _bearing];
+	_middle set [2, getTerrainHeightASL _middle];
+	private _friend = ((ASLToAGL _middle) nearEntities ["CAManBase", _near / 2 + 1]) findIf {
+		_x != _unit && { alive _x } && { (side group _unit) getFriend (side group _x) >= 0.6 } && {
+			private _off = _bearing - (_out getDir _x);
+			private _far = _out distance2D _x;
+			_far * cos _off > 0.5 && { _far * cos _off < _near } && { abs (_far * sin _off) < _half }
+		}
+	};
+	if (_friend >= 0) exitWith { "friend in the line" };
 	private _aside = ([_unit, _out] call bcombat_fnc_corner_viewers) findIf { abs ([_out getDir (_x select 1), _bearing] call bcombat_fnc_step_angle) > bcombat_corner_lane_within };
 	["", "in view of another"] select (_aside >= 0)
 };
