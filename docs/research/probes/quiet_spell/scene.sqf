@@ -71,7 +71,7 @@ isNil {
 } forEach _return;
 private _rest = time + 10;
 waitUntil { sleep 0.02; time >= _rest };
-private _length = [300,210] select _march;
+private _length = if (isNil "QS_quiet") then { [300,210] select _march } else { QS_quiet };
 isNil {
 	QS_lull = time;
 	QS_length = _length;
@@ -93,7 +93,8 @@ isNil {
 		{
 			_x params ["_man","_base"];
 			if (!alive _man) then { continue };
-			_man setPosATL _base;
+			// With an early return he comes on from where he hid. Put back, he would stand in full view at once.
+			if (isNil "QS_quiet") then { _man setPosATL _base; };
 			_man setUnitPos "AUTO";
 			_man stop false;
 			_man enableAI "PATH";
@@ -103,6 +104,6 @@ isNil {
 		} forEach _return;
 	};
 };
-waitUntil { sleep 0.05; time >= QS_after + ([100,90] select _march) };
+waitUntil { sleep 0.05; time >= QS_after + (if (isNil "QS_quiet" || { _march }) then { [100,90] select _march } else { 120 }) };
 call QS_finish;
 true

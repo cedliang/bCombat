@@ -137,7 +137,10 @@ class Fight:
         self.town = self.meta["town"]
         self.slot = self.meta["slot"]
         self.arm = self.meta["arm"]
+        self.look = self.meta.get("look", False)
         self.name = f"{self.town}-{self.slot}-{self.arm}"
+        if self.look:
+            self.name = f"{self.town}-{self.slot}-{self.meta['quiet']}-{self.meta['repeat']}-{self.arm}"
         self.march = self.slot == 4
         data = self.data = defaultdict(list)
         for line in lines[1:]:
@@ -156,10 +159,12 @@ class Fight:
                 "wrong scenario")
         keep = self.meta.get("keep", False)
         require([r[1:] for r in data["flags"]] ==
-                [[True, True, keep or self.arm == "on", [300, 120], 10, 180, 30, -1, True, True]] * 2, "switch mismatch")
+                [[True, True, keep or self.look or self.arm == "on", [300, 120], 10, 180, 30, -1, True, True]] * 2, "switch mismatch")
         if keep:
             require([r[1:] for r in data["keep"]] == [[self.arm == "on", True]] * 2, "keep mismatch")
-        require(self.n == (210 if march else 300) and samples == 8 * self.n and
+        if self.look:
+            require([r[1:] for r in data["look"]] == [[self.arm == "on"] * 3] * 2, "look mismatch")
+        require(self.n == self.meta.get("quiet", 210 if march else 300) and samples == 8 * self.n and
                 self.n - .01 <= self.after - self.lull < self.n + .5, "short scene")
         require(not data["lostLog"], "owner log lost entries")
         self.holds = lives(data, self.stop)

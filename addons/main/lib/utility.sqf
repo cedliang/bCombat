@@ -29,7 +29,7 @@ bcombat_fnc_utility_best = {
 // Marginal value over the next firing opportunity. All options have the same
 // opportunity to recover. Prefer a working view, then a rise on ties.
 bcombat_fnc_opening_choice = {
-	params ["_view", "_level", "_bold", "_age", "_rises", ["_edge", false], ["_arrival",false]];
+	params ["_view", "_level", "_bold", "_age", "_rises", ["_edge", false], ["_arrival",false], ["_share", -1]];
 	private _gain = bcombat_cover_fight_engage_bonus;
 	private _recover = _level * (0.4 - 0.2 * _bold);
 	private _options = [["continue", [0, _gain] select _view], ["recover", _recover]];
@@ -40,7 +40,8 @@ bcombat_fnc_opening_choice = {
 		private _lost = if (_before < 0 || { _after < 0 }) then { 3 } else { (_before - _after) max 0 };
 		// A kneeling lean costs like a crouching rise: the body it gives up is priced by _lost.
 		private _cost = ([3, 5] select (_pose == "Up")) + 4 * _lost / 3;
-		private _opportunity = _gain * (1 - _age / bcombat_initiative_memory_seconds);
+		// A look on memory brings its own share of the gain (bcombat_fnc_memory_worth).
+		private _opportunity = _gain * ([_share, 1 - _age / bcombat_initiative_memory_seconds] select (_share < 0));
 		if (_arrival) then { _opportunity = _opportunity + 6 * ((1 - _age / 30) max 0); };
 		_options pushBack [_pose, _opportunity - _cost];
 	} forEach _rises;

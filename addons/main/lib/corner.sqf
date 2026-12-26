@@ -685,6 +685,7 @@ bcombat_fnc_corner_consider = {
 	if (_hold isEqualTo []) exitWith {};
 	private _old = _unit getVariable "bcombat_corner";
 	if (!isNil "_old") then { [_old, "new hold", false] call bcombat_fnc_corner_end; };
+	[_unit] call bcombat_fnc_cover_note_corner;
 	private _r = createHashMapFromArray [
 		["unit", _unit], ["hold", _hold], ["state", "ask"], ["tickAt", time], ["next", time], ["asks", 0], ["askAt", -1e6], ["why", "no threat placed"], ["offer", createHashMap], ["before", []],
 		["enemy", objNull], ["for", objNull], ["queue", []], ["current", false], ["testAt", time], ["testFrom", [_unit] call bcombat_fnc_corner_body],
@@ -1344,7 +1345,7 @@ bcombat_fnc_corner_tick_watch = {
 	([_r, _unit] call bcombat_fnc_corner_bid) params ["_why", "", "_score", "_stay"];
 	if (_why != "") exitWith {
 		[_r, _unit, _why, "corner seat"] call bcombat_fnc_corner_note_barred;
-		if (_why == "in view of another") then { _r set ["next", time + 2]; };
+		if (_why in ["in view of another", "looked lately"]) then { _r set ["next", time + 2]; };
 		if (_why == "no threat placed" && { _r call bcombat_fnc_corner_is_watch }) exitWith { [_r, _unit, "sighting too old"] call bcombat_fnc_corner_watch_over; };
 		if (_why == "not covered") then { [_r, "ask", 0 max ((_r get "askAt") + bcombat_corner_ask_every - time)] call bcombat_fnc_corner_set; };
 	};
@@ -1399,9 +1400,13 @@ bcombat_fnc_corner_weigh = {
 	private _offer = _r get "offer";
 	// For a lane an old sighting is worth nearly as much as a new one: it loses a twelfth at 30 s, where a turn loses a quarter.
 	private _watch = _r call bcombat_fnc_corner_is_watch;
+	private _old = _watch && { [_r] call bcombat_fnc_corner_cue_old };
+	if (_old) then { _seen = bcombat_initiative_memory_seconds; };
 	if (_watch) then { _seen = _seen / 3; };
+	private _worth = [1, bcombat_corner_look_worth] select _watch;
+	if (_old) then { _worth = _worth * ([_unit, time - (_r get "cue" select 2)] call bcombat_fnc_memory_worth); };
 	[_unit getVariable ["bcombat_suppression_level", 0], [_unit] call bcombat_fnc_initiative_disposition, _seen, _r get "dry", _offer get "side", _offer get "lean",
-		["step", "lean"] apply { [_r, _unit, _point, _x] call bcombat_fnc_corner_due }, [1, bcombat_corner_look_worth] select _watch] call bcombat_fnc_corner_choice
+		["step", "lean"] apply { [_r, _unit, _point, _x] call bcombat_fnc_corner_due }, _worth] call bcombat_fnc_corner_choice
 };
 
 bcombat_fnc_corner_tick_wait = {
@@ -1604,6 +1609,7 @@ bcombat_fnc_corner_turn = {
 	if !([_r, _unit, "turn"] call bcombat_fnc_corner_take) exitWith { _r set ["turnAt", time + 0.5]; };
 	private _offer = _r get "offer";
 	_offer set ["facing", (_offer get "anchor") getDir _point];
+	[_unit, -1, time] call bcombat_fnc_memory_note_eyes;
 	if (bcombat_action_record > 0) then {
 		private _score = { private _kind = _this; private _i = _options findIf { _x select 0 == _kind }; (_options select _i) select 1 };
 		[_unit, "corner turn", "won", _method] call bcombat_fnc_action_count;

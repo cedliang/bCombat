@@ -2,6 +2,7 @@
 QS_log = { diag_log text ("[QS] " + str _this); };
 QS_flags = {
 	if (!isNil "bcombat_halt_keep") then { ["keep",time,bcombat_halt_keep,bcombat_halt_memory] call QS_log; };
+	if (!isNil "QS_quiet") then { ["look",time,bcombat_look_again,bcombat_look_memory,bcombat_look_corner] call QS_log; };
 	["flags",time,bcombat_dev_body,bcombat_dev_cover,bcombat_halt_combat,bcombat_halt_hold_max,
 		bcombat_halt_quiet_seconds,bcombat_memory_seconds,bcombat_initiative_memory_seconds,
 		bcombat_degradation_distance,bcombat_allow_halt_cover,bcombat_allow_initiative] call QS_log;
@@ -260,10 +261,51 @@ QS_leave = {
 	};
 };
 
+// Each look from a hold, over his cover or round its corner: what it was chosen on, and whether it showed him a man. Where the enemy
+// it was about really is goes into the record alone.
+QS_looks = {
+	params ["_u","_i"];
+	private _s = QS_tracks select _i;
+	private _about = {
+		params ["_e","_place"];
+		private _j = QS_red find _e;
+		[_j,_j >= 0 && { alive _e },if (_j < 0) then { -1 } else { _e distance2D _place }]
+	};
+	private _fire = _u getVariable ["bcombat_fire_state",QS_none];
+	private _rise = _s getOrDefault ["rise",QS_none];
+	if (!(_rise isEqualRef QS_none) && { !(_rise isEqualRef _fire) || { !alive _u } }) then {
+		["riseEnd",time,_i,"sawAt" in _rise,QS_red find (_rise get "enemy")] call QS_log;
+		_s set ["rise",QS_none];
+	};
+	if ("raisedAt" in _fire && { !(_rise isEqualRef _fire) } && { alive _u }) then {
+		_s set ["rise",_fire];
+		(_fire getOrDefault ["opening",[]]) params [["_pose",""],"",["_at",[0,0,0]],["_trigger",""],["_since",-1],["_share",-1]];
+		(["rise",time,_i,_trigger,[-1,time - _since] select (_since >= 0),_share,_pose,_s get "id"]
+			+ ([_fire get "enemy",_at] call _about)) call QS_log;
+	};
+	private _r = _u getVariable ["bcombat_corner",QS_none];
+	private _step = _r getOrDefault ["state",""];
+	private _out = _step in ["out","look","fire"] && { alive _u };
+	private _lane = _s getOrDefault ["lane",QS_none];
+	if (!(_lane isEqualRef QS_none) && { !_out || { !(_lane isEqualRef _r) } }) then {
+		["laneEnd",time,_i,_lane getOrDefault ["kind",""],_lane getOrDefault ["backWhy",""],_lane get "rounds"] call QS_log;
+		_s set ["lane",QS_none];
+		_lane = QS_none;
+	};
+	if (_out && { _lane isEqualRef QS_none }) then {
+		_s set ["lane",_r];
+		private _cue = if (_r call bcombat_fnc_corner_is_watch) then { _r getOrDefault ["cue",[]] } else { [] };
+		(["lane",time,_i,_r getOrDefault ["kind",""],if (_cue isEqualTo []) then { -1 } else { time - (_cue select 2) },_r get "method",_s get "id"]
+			+ (if (_cue isEqualTo []) then { [-1,false,-1] } else { [_cue select 0,_cue select 1] call _about })) call QS_log;
+	};
+};
+
+QS_none = createHashMap;
 QS_frame = {
 	private _t = diag_tickTime;
 	{
 		[_x,_forEachIndex] call QS_follow;
+		if (!isNil "QS_quiet") then { [_x,_forEachIndex] call QS_looks; };
 		if (QS_after >= 0 && { QS_config select 5 }) then { [_x,_forEachIndex] call QS_leave; };
 	} forEach QS_men;
 	if (time >= QS_nextEye) then {
