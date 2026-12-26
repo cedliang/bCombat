@@ -4,13 +4,16 @@
 //   deleted   He is deleted while he sits there. His squad goes on.
 //   moved     He joins another squad while he sits there. His claims were made in the first.
 //   control   Nothing happens: the claims stand.
+//   again     Something interrupts him there and he may go back to it: the claims stand meanwhile.
+//   too late  The same, and until he may go back the enemy has come round.
+//   aside     The same, and it has left him farther from the corner than he would go to one, though still at his cover.
 private _names = ["bcombat_degradation_distance", "bcombat_allow_grenades", "bcombat_allow_halt_cover", "bcombat_fnc_corner_covered"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_grenades = false;
 bcombat_allow_halt_cover = false;
-private _lanes = [[["given up"], ["deleted", "corner", -1], ["moved"], ["control"]], [3200, 5200, 0]] call compile preprocessFileLineNumbers "tests\corner_fixture.sqf";
+private _lanes = [[["given up"], ["deleted", "corner", -1], ["moved"], ["control"], ["again"], ["too late"], ["aside"]], [3200, 5200, 0]] call compile preprocessFileLineNumbers "tests\corner_fixture.sqf";
 private _all = [];
 {
 	private _u = _x get "u";
@@ -50,6 +53,9 @@ private _seated = [{
 			switch (_lane get "label") do {
 				case "given up": { _u setVariable ["BCT_ccOpen", true]; };
 				case "deleted": { deleteVehicle _u; };
+				case "again": { [_r, "grenade"] call bcombat_fnc_corner_give_way; };
+				case "too late": { [_r, "grenade"] call bcombat_fnc_corner_give_way; _u setVariable ["BCT_ccOpen", true]; };
+				case "aside": { [_r, "grenade"] call bcombat_fnc_corner_give_way; _u setPosASL ([_lane get "origin", _lane get "mirror", -3, -2.6] call BCT_cornerAt); };
 				case "moved": { private _new = createGroup [west, true]; [_u] joinSilent _new; [_r, "test"] call bcombat_fnc_corner_end; };
 			};
 		};
@@ -57,11 +63,18 @@ private _seated = [{
 	_lanes findIf { !("before" in _x) } < 0
 }, 40, 0.02] call BCT_waitUntil;
 [_seated, "every soldier has sat at his corner. " + str (_lanes apply { [_x] call BCT_cornerState })] call BCT_assertTrue;
-private _left = [{ (_lanes findIf { (_x get "label") != "control" && { ([_x] call _claims) > 0 } }) < 0 }, 3, 0.05] call BCT_waitUntil;
+private _again = _lanes select 4;
+private _kept = [];
+private _left = [{
+	if (((_again get "record") get "state") in ["away", "watch"]) then { _kept pushBackUnique ([_again] call _claims); };
+	// He goes back with claims made anew.
+	(_lanes findIf { (_x get "label") != "control" && { ([_x] call _claims) > 0 } }) < 0
+}, 6, 0.05] call BCT_waitUntil;
 { diag_log text format ["[BCT_CORNER] claims %1: %2 before, %3 now, %4", _x get "label", _x get "before", [_x] call _claims, (_x get "record") get "state"]; } forEach _lanes;
-[_lanes apply { _x get "before" }, [2, 2, 2, 2], "two places are claimed at the corner"] call BCT_assertEqual;
-[_lanes apply { [_x] call _claims }, [0, 0, 0, 2], "the claims go with the corner: given up, deleted, moved, control"] call BCT_assertEqual;
-[_left, "within three seconds"] call BCT_assertTrue;
+[_lanes apply { _x get "before" }, [2, 2, 2, 2, 2, 2, 2], "two places are claimed at the corner"] call BCT_assertEqual;
+[_lanes apply { [_x] call _claims }, [0, 0, 0, 2, 0, 0, 0], "the claims go with the corner: given up, deleted, moved, control, again, too late, aside"] call BCT_assertEqual;
+[_left, "within six seconds"] call BCT_assertTrue;
+[_kept, [2], "they stand while he may still go back"] call BCT_assertEqual;
 
 [_all select { !isNull _x }] call BCT_cleanup;
 { missionNamespace setVariable _x; } forEach _saved;

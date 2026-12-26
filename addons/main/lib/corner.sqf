@@ -691,6 +691,8 @@ bcombat_fnc_corner_set = {
 	_r set ["state", _state];
 	// Not seated any more, nor about to be again: his stance is no longer the routine's.
 	if (_state in ["ask", "watch", "away"]) then { [_r, _r get "unit"] call bcombat_fnc_corner_unkneel; };
+	// He looks for another corner, so the last one is free for his squad. An interruption after which he may come back to it is "away".
+	if (_state == "ask") then { [_r] call bcombat_fnc_corner_unreserve; };
 	_r set ["next", time + _wait];
 };
 
@@ -1393,7 +1395,6 @@ bcombat_fnc_corner_tick_seat = {
 	if !(_result in ["arrived", "there"]) exitWith {
 		[_r, "not seated: " + _result] call bcombat_fnc_corner_break;
 		_r set ["why", _result];
-		[_r] call bcombat_fnc_corner_unreserve;
 		[_r, "ask", bcombat_corner_ask_every] call bcombat_fnc_corner_set;
 		[_r, _unit] call bcombat_fnc_corner_give;
 	};
@@ -1471,7 +1472,6 @@ bcombat_fnc_corner_tick_hold = {
 		if !([_offer get "anchor", _point, _unit] call bcombat_fnc_corner_covered) then {
 			_r set ["why", "not covered"];
 			[_r, false] call bcombat_fnc_corner_hush;
-			[_r] call bcombat_fnc_corner_unreserve;
 			[_r, "ask", 0 max ((_r get "askAt") + bcombat_corner_ask_every - time)] call bcombat_fnc_corner_set;
 		};
 	};
