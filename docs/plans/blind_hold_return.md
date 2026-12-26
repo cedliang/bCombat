@@ -243,7 +243,7 @@ Engine 2.22.154089, plain Arma ([probe](../research/probes/blind_hold/README.md)
 
 So with a squadmate's eyes on the enemy all the time, going back beats staying after about six seconds without a view. Another module offers an option of its own through `bcombat_blind_offers`, with the code that carries it out. No other file changes for it.
 
-**A look** goes up to 12 s while nobody shows, and at least 6 s from the first sight of him. A round close by ends it at once, as do pressure, an order, a friend in the line, or a reported place that moves more than 8 m. Once he has seen him himself the ordinary fire task takes over. Until 26 December 2026 a clear line to the enemy near the reported place was enough for that, and the six seconds ran from then ([the decision and its cost](corner_routine.md#a-look-on-a-squad-mates-report)).
+**A look** goes up to 12 s while nobody shows, and at least 6 s from the first sight of him. A round close by ends it at once, as do pressure, an order, a friend in the line, or a reported place that jumps more than 8 m from one check to the next, about half a second. His look follows an enemy who walks: that was meant, and until the adoption this record put it as 8 m for the whole look. Once he has seen him himself the ordinary fire task takes over. Until 26 December 2026 a clear line to the enemy near the reported place was enough for that, and the six seconds ran from then ([the decision and its cost](corner_routine.md#a-look-on-a-squad-mates-report)).
 
 **The rules that refuse a rise,** each with what was decided. Counted in the first trace as holds a fight in which a rise would be open, on broken ground, VR village and Altis village:
 

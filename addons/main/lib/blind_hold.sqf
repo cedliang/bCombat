@@ -50,7 +50,8 @@ bcombat_blind_pause = 2;
 bcombat_blind_in_view = 3;
 
 // How long he looks over his cover while he sees nobody, unless a round close by or pressure sends him down, and how far
-// the reported place may move while he does (m). Beyond 50 m Arma tests again whether a soldier sees a man who stands still
+// the reported place may jump while he does (m, from one check to the next, about half a second: his look follows one that walks).
+// Beyond 50 m Arma tests again whether a soldier sees a man who stands still
 // only some 15 s after the last time, a rise included, and an enemy in cover shows himself now and then: a glance is lost.
 bcombat_blind_look_seconds = 12;
 bcombat_blind_look_drift = 8;
