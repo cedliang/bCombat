@@ -729,14 +729,15 @@ bcombat_corner_hush_seconds = 0.15;
 bcombat_corner_hush_shares = createHashMap;
 bcombat_fnc_corner_hush_frame = {
 	private _muzzle = currentMuzzle _this;
-	private _share = bcombat_corner_hush_shares get _muzzle;
+	private _weapon = currentWeapon _this;
+	// Two weapons can have a muzzle of the same name.
+	private _share = bcombat_corner_hush_shares get [_weapon, _muzzle];
 	if (isNil "_share") then {
-		private _weapon = currentWeapon _this;
 		private _config = configFile >> "CfgWeapons" >> _weapon;
 		if (_muzzle != _weapon) then { _config = _config >> _muzzle; };
 		private _times = ((getArray (_config >> "modes")) apply { getNumber (([_config >> _x, _config] select (_x == "this")) >> "reloadTime") }) select { _x > 0 };
 		_share = if (_times isEqualTo []) then { 1 } else { (bcombat_corner_hush_seconds / selectMin _times) min 1 };
-		bcombat_corner_hush_shares set [_muzzle, _share];
+		bcombat_corner_hush_shares set [[_weapon, _muzzle], _share];
 	};
 	_this setWeaponReloadingTime [_this, _muzzle, _share];
 };
