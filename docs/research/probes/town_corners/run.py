@@ -1,0 +1,138 @@
+"""Run the Altis survey, a numbered subset of the three-town panel or a static replay."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import uuid
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[3] / "tools"))
+import run_tests as harness  # noqa: E402
+
+REF = "40f687544421f96606e44537bdee08ce78df87eb"
+ORIGINS = {"Sofia": (25690, 21270), "Neochori": (12465, 14335), "Kavala": (3400, 13150)}
+# Each orientation swaps the sides. One control per orientation, three observed.
+PANEL = ("w", "e-", "e", "w", "w-", "e", "w", "e")
+SCENE = harness.MISSION_SRC_DIR / "bench/bench_teamfight_altis.sqf"
+POINT = re.compile(r"\[(25\d{3}), (21\d{3}), 0\]")
+
+
+def anchors(town):
+    x, y = ORIGINS[town]
+    ox, oy = ORIGINS["Sofia"]
+    return [[int(a) - ox + x, int(b) - oy + y, 0] for a, b in POINT.findall(SCENE.read_text())]
+
+
+def observer():
+    # Matching the actual threat list matters when every point failed the cheap
+    # line check. The normal weapon query warms two caches. Use private copies.
+    source = "TC_optic = createHashMap; TC_range = createHashMap;\n"
+    for lib, name in [("weapons", "weapon_max_range"), ("corner", "corner_threats"), ("corner", "corner_asks")]:
+        module = subprocess.check_output(["git", "show", f"{REF}:addons/main/lib/{lib}.sqf"], text=True)
+        start = module.index(f"bcombat_fnc_{name} = {{")
+        source += module[start:module.index("\n};", start) + 3] + "\n"
+    for old, new in [("bcombat_cache_optic_type", "TC_optic"), ("bcombat_cache_weapon_range", "TC_range"),
+                     ("bcombat_fnc_weapon_max_range", "TC_weapon"), ("bcombat_fnc_corner_threats", "TC_threats"),
+                     ("bcombat_fnc_corner_asks", "TC_asks")]:
+        source = source.replace(old, new)
+    return source.encode() + (HERE / "observe.sqf").read_bytes()
+
+
+def fight(town, slot):
+    locations = anchors(town)
+    if len(locations) != 11:
+        raise ValueError("Altis scene anchors changed")
+    it = iter(locations)
+    source = POINT.sub(lambda _: str(next(it)), SCENE.read_text())
+    variant = PANEL[slot - 1]
+    scenario = "altis_village_24v24_" + variant[0]
+    start = f'BCB_scenarioManifest = [[BCT_currentTest, "{scenario}"]];\n'
+    if not variant.endswith("-"):
+        start += 'BCT_actionRecordsAsked = 2;\ncall compile preprocessFileLineNumbers "observe.sqf";\n'
+        marker = "\t[createHashMapFromArray [\n"
+        assert source.count(marker) == 1
+        source = source.replace(marker, "\t[_allUnits] call TC_start;\n" + marker)
+        source = source.replace("]] call BTF_runObservedFight;", "]] call BTF_runObservedFight;\n\tcall TC_stop;")
+    return (start + source + "\ntrue\n").encode()
+
+
+def replay(directory, towns):
+    import read
+    jobs = {town: [] for town in towns}
+    for f in read.panel(directory):
+        town = f.meta["town"]
+        if town not in jobs or not f.done:
+            continue
+        for ident, event in f.events.items():
+            positions = [event["start"], event["point"], *event["spots"]]
+            jobs[town].append([int(f.meta["slot"]), int(ident), read.key(event),
+                               *[list(map(float, p)) for p in positions]])
+    for town, events in jobs.items():
+        if events:
+            data = "[\n" + ",\n".join(json.dumps(event, allow_nan=False) for event in events) + "\n]"
+            yield town, 0, ("TC_events = " + data + ";\n").encode() + (HERE / "replay.sqf").read_bytes()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=["survey", "fight", "replay"])
+    parser.add_argument("--fights", type=Path)
+    parser.add_argument("--town", choices=list(ORIGINS), action="append")
+    parser.add_argument("--slots", nargs="+", type=int, choices=range(1, 9))
+    parser.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args()
+    if args.mode == "fight" and not args.slots:
+        parser.error("name the fight slots to run")
+    args.out.mkdir(parents=True, exist_ok=True)
+    towns = args.town or list(ORIGINS)
+    if args.mode == "survey":
+        grid = json.dumps([[town, anchors(town)] for town in towns])
+        missions = [("survey", 0, ("TC_grid = " + grid + ";\n").encode() + (HERE / "survey.sqf").read_bytes())]
+    elif args.mode == "replay":
+        if not args.fights:
+            parser.error("supply --fights DIR to replay the recorded events")
+        missions = list(replay(args.fights, towns))
+        if not missions:
+            parser.error("no events to replay")
+    else:
+        missions = [(town, i, fight(town, i)) for i in args.slots for town in towns]
+    logs = [args.out / f"{town}-{i}.rpt" for town, i, _ in missions]
+    if len(set(logs)) != len(logs) or any(log.exists() for log in logs):
+        parser.error("duplicate mission or existing output")
+    harness.check_docker_available()
+    run = "town-" + uuid.uuid4().hex[:8]
+    with tempfile.TemporaryDirectory(prefix="town-") as tmp:
+        root = Path(tmp)
+        built = harness._prepare_ab_build("town", REF, root, harness.ab_checkout(), no_build=False)
+        digest = hashlib.sha256((built.mod_dir / "addons/bcombat_main.pbo").read_bytes()).hexdigest()
+        cfg = harness.frame_server_config(harness.SERVER_CFG_PATH, 60, root)
+        cfg.write_bytes(cfg.read_bytes().replace(b"bcombat_test.VR", b"bcombat_test.Altis"))
+        tasks, metadata = [], []
+        for n, (town, slot, script) in enumerate(missions, 1):
+            files = {"initServer.sqf": (HERE / "server.sqf").read_bytes(), "town.sqf": script,
+                     "mission.sqm": (harness.HARNESS_DIR / "worlds/Altis/mission.sqm").read_bytes(),
+                     "cba_settings.sqf": b""}
+            if slot and not PANEL[slot - 1].endswith("-"):
+                files["observe.sqf"] = observer()
+            pbo = root / str(n) / "probe.Altis.pbo"
+            packed = harness.pack_pbo(harness.MISSION_SRC_DIR, pbo, overrides=files)
+            tasks.append((harness.ShardSpec(n, ["test_probe"], False, 240), pbo, f"t{n}", built.mod_dir))
+            metadata.append(dict(run=run, build=built.revision, mod=digest, mission=packed, town=town,
+                                 slot=slot, variant=PANEL[slot - 1] if slot else "", fps=60))
+        ns = argparse.Namespace(image=harness.DEFAULT_IMAGE, volume=harness.DEFAULT_VOLUME, verbose=False,
+                                timeout=600, jobs="auto")
+        results = harness.dispatch(ns, run, tasks, world="Altis", server_cfg=cfg)
+        for path, result, meta in zip(logs, results, metadata):
+            report = harness.merge_reports([result], expected_tests=["test_probe"])
+            meta["ok"] = report.is_success() and report.passed == ["test_probe"]
+            path.write_text(json.dumps(meta) + "\n" + "".join(result.captured_lines))
+            print(run, path, "passed" if meta["ok"] else ("FAILED", report.script_errors[:4], report.failed))
+    return int(not all(m["ok"] for m in metadata))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
