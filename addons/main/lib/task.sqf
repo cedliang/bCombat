@@ -1642,6 +1642,12 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 			[_unit] call bcombat_fnc_cover_blacklist_release;
 		};
 	};
+	// He brakes for an order already. That end lets go of him, and nothing below puts a STOP over the order.
+	// If his own plan is back it was no order, and the STOP below comes first, as for any other run.
+	private _run = _unit getVariable "bcombat_hop";
+	if (!isNil "_run" && { (_run get "braking") == "order" }) then {
+		if ([_unit, _run] call bcombat_fnc_hop_plan_back) then { _run set ["braking", "plan back"]; } else { [_unit, "cover ended"] call bcombat_fnc_hop_stop; };
+	};
 	// Stop an active cover doMove BEFORE hop_stop restores MOVE, so preempting a snap mid-run never
 	// exposes the stale doMove spline to Arma's path-follower (VR probe, December 2026).
 	private _stopped = false;
@@ -2273,6 +2279,26 @@ bcombat_fnc_cover_launch = {
 	true
 };
 
+// May a follower whose leader runs to cover too make his first direct run at once (docs/plans/leader_rule.md)? false: he
+// walks first. A script variable and no setting, so that a benchmark can leave it out.
+bcombat_cover_behind_leader = true;
+bcombat_fnc_cover_behind_leader_wanted = { bcombat_cover_behind_leader };
+
+// The launch of such a run: with the claim he gets the doMove the walk would begin with. From then on his plan is his own,
+// and his leader's leaving does not change it. _given then holds the spot. The task chose this start in scheduled code. If his
+// leader has died since, Arma would lose the doMove, and if an ATTACK has begun, it would lie on top of that. Then he runs
+// without it, like any other soldier in that state.
+bcombat_fnc_cover_launch_ordered = {
+	params ["_unit", "", "_args", "", "_stance", "_given"];
+	if !(_this call bcombat_fnc_cover_launch) exitWith { false };
+	if ([_unit] call bcombat_fnc_is_leaderless || { [_unit] call bcombat_fnc_in_engine_attack }) exitWith { true };
+	private _pos = _args select 0 select 0;
+	[_unit, _pos, _stance] call bcombat_fnc_cover_issue_move;
+	[_unit, _pos, "MOVE"] call bcombat_fnc_owner_move_order;
+	_given append _pos;
+	true
+};
+
 // Leaving first can replace a direct follower's formation plan before it
 // starts its own detour. Wait only on the tasks already admitted. Their
 // pending arrays empty in place at first issue, even if travel continues.
@@ -2387,7 +2413,9 @@ bcombat_fnc_task_move_to_cover = {
 		_knownThreat = _hasA && { _aErr <= (2 max (0.2 * ((getPosASL _unit) distance2D _aASL))) };
 	};
 	private _hopArrival = {
-		params ["_u", "_dest", "_tASL", "_t", "_height"];
+		params ["_u", "_dest", "_tASL", "_t"];
+		// The height he runs at now. His plan may have been made anew since the task chose it.
+		private _height = [1.45, 1.0] select (((_u getVariable ["bcombat_hop", createHashMap]) getOrDefault ["stance", ""]) == "Middle");
 		(_u distance _dest) <= 2.2 && { ([getPosASL _u, _height, _tASL, _u, _t] call bcombat_fnc_close_cover_probe) select 0 }
 	};
 
@@ -2406,9 +2434,8 @@ bcombat_fnc_task_move_to_cover = {
 	// A hop into the cover ends where the doMove would, once in cover, not deeper at the spot: running on to the spot
 	// itself left soldiers behind full cover seeing nothing to shoot (A/B 8928ca94).
 	private _hopArriveArgs = {
-		params ["_plan"];
 		if (!_knownThreat || { _position }) exitWith { [] };
-		[_hopArrival, [_pos, _threatASL, _threat, [1.45, 1.0] select ((_plan get "stance") == "Middle")]]
+		[_hopArrival, [_pos, _threatASL, _threat]]
 	};
 	// Synchronous unscheduled handoff invoked inside hop_end right BEFORE MOVE is restored, eliminating
 	// both the 0.05 s gap where an old formation/attack order can tug the unit back and Arma's stale-spline
@@ -2461,10 +2488,8 @@ bcombat_fnc_task_move_to_cover = {
 	// _next marks a further hop of a soldier whose squad has no leader. He holds the claim and stands under the lock.
 	private _runHop = {
 		params ["_plan", "_arrive", "_kind", ["_ownMoveDest", []], ["_next", false]];
-		// A first hop still carries the formation plan. If the leader is also
-		// diverting, take the validated native leg before that plan can change.
-		// A later snap already has its own destination.
-		// Without a squad leader there is no native leg to take.
+		// A first hop still carries the formation plan, and that changes when his leader leaves for cover too. So he needs a
+		// destination of his own before it does. A later snap already has one. Without a squad leader Arma takes no order.
 		private _behind = _ownMoveDest isEqualTo [] && { !_next } && { _trigger != "halt" } && { [_unit] call bcombat_fnc_in_formation }
 			&& { !([_unit] call bcombat_fnc_is_player_led) } && {
 				private _parent = formationLeader _unit;
@@ -2472,13 +2497,18 @@ bcombat_fnc_task_move_to_cover = {
 					&& { _parent == formLeader _unit } && { group _parent == group _unit }
 					&& { [_parent] call bcombat_fnc_cover_moving }
 			};
-		if (_behind && { !(call _unled) }) exitWith { ["", "leader moving to cover"] };
-		if (_behind) then { _kind = _kind + " past the man ahead"; };
+		private _walkFirst = _behind && { !(call _unled) };
+		// With a doMove to the spot as he starts he keeps his plan whatever his leader does, and runs. Otherwise the walk gives it.
+		private _ownFirst = _walkFirst && { [_unit] call bcombat_fnc_cover_behind_leader_wanted };
+		if (_walkFirst && { !_ownFirst }) exitWith { ["", "leader moving to cover"] };
+		if (_behind) then { _kind = _kind + ([" past the man ahead", " behind the leader"] select _ownFirst); };
 		_hopHandoff set [0, ""];
 		private _onEnd = [_hopOnEnd, [_pos, _threatASL, _threat, _claim, _hopHandoff, _position]];
+		private _given = [];
 		private _onStart = if (_ownMoveDest isEqualTo []) then {
 			if (_next) exitWith { [{ params ["_u"]; [_u, "next hop"] call bcombat_fnc_cover_unpause; true }, [_unit]] };
-			[bcombat_fnc_cover_launch, [_unit, _taskHandle, _args, _claim, _plan get "stance"]]
+			private _launch = [_unit, _taskHandle, _args, _claim, _plan get "stance"];
+			if (_ownFirst) then { [bcombat_fnc_cover_launch_ordered, _launch + [_given]] } else { [bcombat_fnc_cover_launch, _launch] }
 		} else {
 			if (_position) then {
 				[{
@@ -2493,12 +2523,13 @@ bcombat_fnc_task_move_to_cover = {
 			"kneel" in _plan || { "takeover" in _plan }
 				|| { !_position && { !(_plan getOrDefault ["launch", false]) } && { [_unit] call bcombat_fnc_hop_screen_wanted } }
 		}) then { _plan set ["screen", [_threatASL, _threat]]; };
+		if (_ownFirst) then { _plan set ["ordered", _given]; };
 		private _hop = [_unit, _plan, _arrive, _ownMoveDest, _onEnd, _onStart] call bcombat_fnc_hop_start;
 		if ((_hop get "result") == "launch veto") exitWith { ["launch veto", ""] };
-		// A first hop can end before its caller resumes. It still owned the first step.
-		if ((_hop get "result") != "" && { _onStart isEqualTo [] || { !("start" in _hop) } }) exitWith { ["", _hop get "result"] };
+		// Only a hop without a start was refused. One that started can have ended before its caller resumes, and if that was for
+		// an order, nobody may go on with the walk.
+		if !("start" in _hop) exitWith { ["", _hop get "result"] };
 		if !(call _isCurrentTask) exitWith { ["cover ended", ""] };
-		if (_next || { _ownMoveDest isNotEqualTo [] }) then { [_unit, _hop get "stance"] call bcombat_fnc_cover_note_hop; };
 		private _legs = ["", ", corner"] select (count (_plan get "path") > 1);
 		if ("takeover" in _hop) then { _legs = ", from motion"; };
 		[_unit, "cover", "moving", "direct hop", format ["%1 m%2%3", round (_plan get "dist"), _kind, _legs]] call bcombat_fnc_owner_log;
@@ -2559,7 +2590,7 @@ bcombat_fnc_task_move_to_cover = {
 			_braked = " braked";
 		};
 		if (_hopWhy == "") then {
-			([_plan, [_plan] call _hopArriveArgs, _braked] call _runHop) params ["_ended", "_notStarted"];
+			([_plan, call _hopArriveArgs, _braked] call _runHop) params ["_ended", "_notStarted"];
 			_hopResult = _ended;
 			if (_ended == "") then { _hopWhy = _notStarted; };
 		};
@@ -2573,7 +2604,7 @@ bcombat_fnc_task_move_to_cover = {
 	) then {
 		private _plan = call _routePlan;
 		if ((_plan get "why") == "") then {
-			([_plan, [_plan] call _hopArriveArgs, _braked + " route"] call _runHop) params ["_ended"];
+			([_plan, call _hopArriveArgs, _braked + " route"] call _runHop) params ["_ended"];
 			_hopResult = _ended;
 		};
 	};
@@ -2607,7 +2638,7 @@ bcombat_fnc_task_move_to_cover = {
 		if (bcombat_allow_steady_travel && { (_plan get "why") in ["too far", "obstacle", "low obstacle"] }) then { _plan = call _routePlan; };
 		_hopWhy = _plan get "why";
 		if (_hopWhy != "") exitWith {};
-		([_plan, [_plan] call _hopArriveArgs, " next", [], true] call _runHop) params ["_ended", "_notStarted"];
+		([_plan, call _hopArriveArgs, " next", [], true] call _runHop) params ["_ended", "_notStarted"];
 		if (_ended == "") exitWith { _hopWhy = _notStarted; };
 		_hopResult = _ended;
 	};
@@ -2946,7 +2977,7 @@ bcombat_fnc_task_move_to_cover = {
 				if (!_along) then { _snapUsed = true; };
 				_routeNext = time + bcombat_route_retry;
 				_snapPlan = createHashMap;
-				([_plan, [_plan] call _hopArriveArgs, [" snap", " route"] select _along, _pos] call _runHop) params ["_ended", "_notStarted"];
+				([_plan, call _hopArriveArgs, [" snap", " route"] select _along, _pos] call _runHop) params ["_ended", "_notStarted"];
 				if !(call _isCurrentTask) exitWith {};
 				if (_ended == "order") exitWith { _snapOrder = true; };
 				if (_ended == "") then {

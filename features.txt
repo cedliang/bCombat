@@ -121,8 +121,7 @@ Arma leaves a soldier standing on the way to cover.
 Two AI squadmates can make for cover at almost the same time.
 A leader may wait up to a quarter of a second for a direct follower
 who has already chosen to move. If the leader is also heading for cover,
-the follower may start with ordinary Arma movement so a change
-of formation doesn't interrupt the first dash.
+the follower can still dash there at once.
 
 Arma may take a soldier away from the destination at first, for example to
 reach a doorway. The soldier can follow that detour. A spot that looked

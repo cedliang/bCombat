@@ -990,10 +990,12 @@ bcombat_fnc_hop_start = {
 	) then {
 		// If even the refreshed first leg aged across the scheduler handoff, let the task try native travel.
 		if (!canSuspend && { _onStart isNotEqualTo [] }) exitWith { _plan = createHashMapFromArray [["why", "stale plan"]]; };
+		private _old = _plan;
 		_plan = [
 			_unit, ASLToAGL (_plan get "dest"), [_plan get "gait", ""] select _upright, _plan get "maxDist", _plan get "corner",
 			_plan get "launch", _plan get "request", _taken || _upright
 		] call bcombat_fnc_hop_probe;
+		{ if (_x in _old) then { _plan set [_x, _old get _x]; }; } forEach ["ordered", "screen"];
 	};
 	private _why = _plan getOrDefault ["why", "no plan"];
 	if (_why != "") exitWith { createHashMapFromArray [["result", _why]] };
@@ -1038,6 +1040,8 @@ bcombat_fnc_hop_start = {
 	if (_speedCap < 0) then { _unit forceSpeed 20; };
 	_unit setUnitPosWeak (_plan get "stance");
 	_unit setVariable ["bcombat_stance", _plan get "stance"];
+	// The plan may have been made anew since the task chose it, and the cover's clean-up releases the stance on record.
+	if ([_unit] call bcombat_fnc_cover_moving) then { [_unit, _plan get "stance"] call bcombat_fnc_cover_note_hop; };
 
 	private _now = time;
 	private _dist = _plan get "dist";
@@ -1063,6 +1067,7 @@ bcombat_fnc_hop_start = {
 		["speed", _plan get "speed"],
 		["slide", _plan get "slide"],
 		["start", _now],
+		["startFrame", diag_frameNo],
 		// When the handler last ran.
 		["tickAt", _now],
 		["deadline", _now + bcombat_hop_start_time + 1.5 * _dist / (_plan get "speed") + 0.5],
@@ -1102,6 +1107,9 @@ bcombat_fnc_hop_start = {
 	};
 	if ("kneel" in _plan) then { _hop set ["kneel", true]; };
 	if ("screen" in _plan) then { _hop set ["screen", _plan get "screen"]; };
+	// He got a doMove of his own as the run began: the spot, and whether his plan has been seen on it.
+	private _ordered = _plan getOrDefault ["ordered", []];
+	if (_ordered isNotEqualTo []) then { _hop set ["ordered", [_ordered, false]]; };
 	if (_taken || { "kneel" in _plan }) then { _hop set ["gaitStop", [_plan get "stop", _plan get "slide"]]; };
 	_unit setVariable ["bcombat_hop", _hop];
 	// Chain the run cycle only when the run animation itself completes (not intermediate idle/stance transitions,
@@ -1183,8 +1191,6 @@ bcombat_fnc_hop_tick = {
 			|| { _elapsed >= ([bcombat_hop_brake_max, bcombat_hop_kneel_max] select _kneels) }
 			|| { !_kneels && { _elapsed >= bcombat_hop_brake_min } && { vectorMagnitude (velocity _unit) < 0.25 } }
 		) then {
-			// A Move during the settle must survive both arrival doStop and launch doMove.
-			if ([_unit, _hop] call bcombat_fnc_hop_order_replaced) then { _braking = "order"; };
 			[_unit, _hop, _braking, false, true] call bcombat_fnc_hop_end;
 		};
 	};
@@ -1489,6 +1495,25 @@ bcombat_fnc_hop_end = {
 				_unit playMove "AmovPknlMstpSrasWrflDnon";
 				_hop set ["kneels", true];
 				if ([_unit] call bcombat_fnc_cover_moving) then { [_unit, "Middle"] call bcombat_fnc_cover_note_hop; };
+			};
+		};
+	};
+
+	// An order that came during the run outlasts whatever ends it now: his arrival, a grenade, a wound, a permission taken from
+	// him. Otherwise the hand-back, or the task after it, would put its own doMove or doStop over that order.
+	// One he already brakes for stands even if he is seized or boards meanwhile. Only his plan, seen on the spot again, takes
+	// it back: it was away for a moment and no order, and the walk takes him on. An ATTACK that hides the plan does not.
+	if (!isNull _unit && { local _unit } && { alive _unit }) then {
+		private _known = "order" in [_result, _hop get "braking"];
+		private _back = _known && { [_unit, _hop] call bcombat_fnc_hop_plan_back };
+		if (_back) exitWith { if (_result == "order") then { _result = "plan back"; }; };
+		if (_known || { !(_result in ["not eligible", "cover ended", "vehicle"]) && { [_unit, _hop] call bcombat_fnc_hop_order_replaced } }) then {
+			_result = "order";
+			// Let go of him here, not when the task wakes. Whatever interrupts it first, a grenade for one, would take the order's
+			// STOP or MOVE for the cover's own, and replace it.
+			if ([_unit] call bcombat_fnc_cover_moving) then {
+				[_unit, "move"] call bcombat_fnc_owner_release;
+				[_unit] call bcombat_fnc_cover_blacklist_release;
 			};
 		};
 	};

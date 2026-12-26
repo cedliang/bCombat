@@ -649,6 +649,19 @@ bcombat_fnc_hop_upright_wanted = {
 	_into < 0 || { _anim select [_into + 5, 4] == "perc" }
 };
 
+// True while his plan is the one of the doMove he got to _spot.
+bcombat_fnc_hop_plan_on_spot = {
+	params ["_unit", "_spot"];
+	(expectedDestination _unit) params [["_pos", []], ["_mode", ""]];
+	currentCommand _unit == "MOVE" && { _mode == "LEADER PLANNED" } && { count _pos >= 2 } && { _pos distance2D _spot <= 2 }
+};
+
+// True if a run that brakes for an order has the plan of its own doMove again: it was away for a moment, and nobody gave one.
+bcombat_fnc_hop_plan_back = {
+	params ["_unit", "_hop"];
+	"ordered" in _hop && { [_unit, _hop get "ordered" select 0] call bcombat_fnc_hop_plan_on_spot }
+};
+
 // A hop temporarily has MOVE off. Check the order it inherited both in flight and after braking.
 // A new engine ATTACK can stack over cover and the snapped doMove may finish planning during the hop.
 bcombat_fnc_hop_order_replaced = {
@@ -656,6 +669,17 @@ bcombat_fnc_hop_order_replaced = {
 
 	if ([_unit] call bcombat_fnc_is_command_busy) exitWith { true };
 	private _cmd = currentCommand _unit;
+	// A run that began with a doMove to the spot. The plan of that move stands until somebody gives him another order.
+	// It shows after two frames as a rule and up to twenty among houses, so half a second alone says nothing at a low frame rate.
+	if ("ordered" in _hop) exitWith {
+		private _ordered = _hop get "ordered";
+		_ordered params ["_spot", "_seen"];
+		if (_cmd == "STOP") exitWith { true };
+		if (_cmd in bcombat_engine_attack_commands) exitWith { false };
+		if ([_unit, _spot] call bcombat_fnc_hop_plan_on_spot) exitWith { _ordered set [1, true]; false };
+		(expectedDestination _unit) params [["_pos", []], ["_mode", ""]];
+		_seen || { _cmd == "MOVE" && { _mode == "LEADER PLANNED" } && { count _pos >= 2 } } || { time - (_hop get "start") > 0.5 && { diag_frameNo - (_hop get "startFrame") > 20 } }
+	};
 	private _preCmd = _hop get "preCmd";
 	if (_cmd == "STOP" && { _preCmd != "STOP" }) exitWith { true };
 	// The cover's own move is gone well before its end: doFollow, or whoever else took it away. With MOVE off the
