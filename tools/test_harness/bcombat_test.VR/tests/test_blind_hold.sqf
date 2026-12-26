@@ -133,6 +133,59 @@ isNil {
 	40 call _report;
 	[[isNull ([_u] call bcombat_fnc_squad_contact), "look" in ((call _weigh) select 0)], [true, false], "C2 a report 40 s old is neither"] call BCT_assertEqual;
 
+	// A STOP kept because there is nobody safe to follow. A look can use the original time only.
+	private _body = bcombat_dev_body;
+	1 call _report;
+	[_u, "squad stopped"] call bcombat_fnc_cover_log_retained;
+	bcombat_dev_body = false;
+	["look" in ((call _weigh) select 0), "Body off bars the retained holder"] call BCT_assertFalse;
+	bcombat_dev_body = true;
+	[call _weigh, [["continue", "look"], "look"], "A look while retained, still no return"] call BCT_assertEqual;
+	[_u, time, time] call bcombat_fnc_cover_hold_begin;
+	["look" in ((call _weigh) select 0), "No look past the cap"] call BCT_assertFalse;
+	// The sweep used to pass a player's holder by. Substitute leadership and use the report above.
+	private _led = bcombat_fnc_is_player_led;
+	BCT_blindLeader = _mate;
+	bcombat_fnc_is_player_led = { leader (_this select 0) == BCT_blindLeader };
+	[5] call _ready;
+	bcombat_dev_body = false;
+	call bcombat_fnc_maintenance_tick;
+	[[_u] call bcombat_fnc_has_task, "Body off leaves the player squad alone"] call BCT_assertFalse;
+	bcombat_dev_body = true;
+	private _coverAllowed = bcombat_allow_player_group_cover;
+	bcombat_allow_player_group_cover = false;
+	["look" in ((call _weigh) select 0), "Player cover off bars the look"] call BCT_assertFalse;
+	bcombat_allow_player_group_cover = _coverAllowed;
+	[_u, "move"] call bcombat_fnc_owner_release;
+	call bcombat_fnc_maintenance_tick;
+	[[_u] call bcombat_fnc_has_task, "A STOP without a claim grants no look"] call BCT_assertFalse;
+	[5] call _ready;
+	_u setUnitCombatMode "GREEN";
+	call bcombat_fnc_maintenance_tick;
+	[[_u] call bcombat_fnc_has_task, "Player hold fire prevents the look"] call BCT_assertFalse;
+	_u setUnitCombatMode "YELLOW";
+	_u setUnitPos "DOWN";
+	call bcombat_fnc_maintenance_tick;
+	[[_u] call bcombat_fnc_has_task, "Player stance prevents the look"] call BCT_assertFalse;
+	_u setUnitPos "AUTO";
+	call bcombat_fnc_maintenance_tick;
+	private _lookState = _u getVariable ["bcombat_fire_state", createHashMap];
+	[(_lookState getOrDefault ["opening", []]) param [3, ""], "blind", "The player's follower takes the look on the report"] call BCT_assertEqual;
+	if ("opening" in _lookState) then {
+		[[_u, _lookState] call bcombat_fnc_held_fire_intact, "The look may continue"] call BCT_assertTrue;
+		private _given = [east, _u getPos [12, 180]] call BCT_spawnUnit;
+		_u doTarget _given;
+		[assignedTarget _u, _given, "A player target is assigned"] call BCT_assertEqual;
+		[[_u, _lookState] call bcombat_fnc_held_fire_intact, "Another assigned target ends the look even out of sight"] call BCT_assertFalse;
+		_u doTarget objNull;
+		deleteVehicle _given;
+	};
+	[_u] call bcombat_fnc_task_clear;
+	bcombat_fnc_is_player_led = _led;
+	BCT_blindLeader = nil;
+	bcombat_dev_body = _body;
+	call _ready;
+
 	// C4, still with the mate's line to the place.
 	1 call _report;
 	private _case = {

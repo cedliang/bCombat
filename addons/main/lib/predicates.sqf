@@ -319,6 +319,19 @@ bcombat_fnc_in_formation = {
 		&& { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] }
 };
 
+// A first STOP needs an order to return to. A MOVE before its plan settles, or an ATTACK over an unknown
+// order, cannot supply one safely. There is no travel leg here to uncover it.
+bcombat_fnc_cover_stay_free = {
+	params ["_unit", "_order"];
+	if (!bcombat_dev_body || { !local group _unit } || { !([_unit] call bcombat_fnc_is_ai_unit) }
+		|| { !([_unit, _order, true] call bcombat_fnc_order_intact) } || { !alive leader _unit }) exitWith { false };
+	if (currentCommand _unit == "") exitWith { _unit != leader _unit };
+	if (currentCommand _unit != "MOVE") exitWith { false };
+	if ([_unit] call bcombat_fnc_in_formation) exitWith { true };
+	(_order select 3) params [["_point", []], ["_mode", ""]];
+	!(_mode in ["", "DoNotPlan", "DoNotPlanFormation"]) && { count _point >= 2 } && { (_point select [0, 2]) isNotEqualTo [0, 0] }
+};
+
 // [planned XY, matches the editable MOVE], or [] for incomparable plans.
 // A direct follower can leave for cover at any time. Even alone, a self-led
 // AI returns to the route on a match, including a coincident private Move.
@@ -507,6 +520,21 @@ bcombat_fnc_is_command_busy = {
 	_cmd in ["HIDE", "HEAL", "HEAL SELF", "REPAIR", "REFUEL", "REARM", "SUPPORT", "GET IN", "GET OUT"]
 };
 
+// In a player's squad only our own STOP permits a routine. Never borrow an Engage over it.
+bcombat_fnc_player_hold_free = {
+	params ["_unit"];
+	bcombat_dev_body && { bcombat_allow_player_group_cover } && { _unit != leader _unit }
+		&& { currentCommand _unit == "STOP" } && { [_unit] call bcombat_fnc_cover_owns_stop }
+		&& { !([_unit] call bcombat_fnc_cover_locked) }
+};
+
+// The blind exception below is for Arma's assignments. Keep a player's live target even out of sight.
+bcombat_fnc_player_target_free = {
+	params ["_unit", "_enemy"];
+	private _given = assignedTarget _unit;
+	isNull _given || { !alive _given } || { _given == _enemy }
+};
+
 // A STOP claim can coexist with ATTACK and with actual travel. A look
 // borrows neither movement nor permission to interrupt a different target.
 bcombat_fnc_may_raise_in_cover = {
@@ -520,6 +548,7 @@ bcombat_fnc_may_look_at = {
 	params ["_unit", "_enemy", ["_blind", false]];
 	private _assigned = assignedTarget _unit;
 	private _focus = getAttackTarget _unit;
+	if (bcombat_dev_body && { [_unit] call bcombat_fnc_is_player_led } && { !([_unit, _enemy] call bcombat_fnc_player_target_free) }) exitWith { false };
 	(isNull _assigned || { _assigned == _enemy } || { _blind } || { [_unit, _enemy] call bcombat_fnc_blind_looking })
 		&& { isNull _focus || { _focus == _enemy } || { _blind } || { [_unit, _enemy] call bcombat_fnc_blind_looking } }
 		&& { alive _enemy && { [_unit, _enemy] call bcombat_fnc_is_enemy } }
@@ -533,7 +562,7 @@ bcombat_fnc_raise_in_cover_free = {
 	private _hold = [_unit] call bcombat_fnc_cover_hold;
 	bcombat_allow_initiative && { bcombat_allow_cover }
 		&& { [_unit] call bcombat_fnc_is_ai_unit } && { local group _unit }
-		&& { !([_unit] call bcombat_fnc_is_player_led) }
+		&& { !([_unit] call bcombat_fnc_is_player_led) || { [_unit] call bcombat_fnc_player_hold_free } }
 		&& { behaviour _unit == "COMBAT" }
 		&& { currentCommand _unit in ["STOP", "ATTACK"] }
 		&& { (_hold param [3, -1]) >= 0 && { time < (_hold select 4) || {
@@ -542,7 +571,8 @@ bcombat_fnc_raise_in_cover_free = {
 		&& { (_hold param [8, -1]) < 0 }
 		&& { [_unit] call bcombat_fnc_cover_owns_stop }
 		&& { [_unit] call bcombat_fnc_cover_at_hold }
-		&& { ([_unit, "retained", ""] call bcombat_fnc_cover_field) != "squad stopped" }
+		// Nobody safe to follow can prevent hand-back before the cap. The cap itself still stands.
+		&& { bcombat_dev_body || { ([_unit, "retained", ""] call bcombat_fnc_cover_field) != "squad stopped" } }
 		&& { _walking || { vectorMagnitude velocity _unit < 0.5 } }
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { [_unit] call bcombat_fnc_may_open_fire }

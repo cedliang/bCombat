@@ -196,7 +196,7 @@ bcombat_fnc_task_hold_here = {
 
 bcombat_fnc_task_set = {
 	if (canSuspend) exitWith { [bcombat_fnc_task_set, _this] call CBA_fnc_directCall };
-	params ["_unit", "_task", "_priority", ["_args", []]];
+	params ["_unit", "_task", "_priority", ["_args", []], ["_stayOrder", []]];
 
 	private _entry = bcombat_task_registry get _task;
 	if (isNil "_entry" || { !(_entry isEqualType []) } || { count _entry < 2 }) exitWith {
@@ -222,6 +222,9 @@ bcombat_fnc_task_set = {
 	if (_task == "bcombat_fnc_task_peek" && { [_unit, _args param [1, objNull]] call bcombat_fnc_is_target_ignored }) exitWith { false };
 	if (_task in ["bcombat_fnc_task_fire", "bcombat_fnc_task_throw"] && { [_unit, _args param [0, objNull]] call bcombat_fnc_is_target_ignored }) exitWith { false };
 
+	// Only a Stay brings the decision's order snapshot. It must still stand after preemption.
+	private _here = _task == "bcombat_fnc_task_move_to_cover" && { _stayOrder isNotEqualTo [] };
+	if (_here && { !([_unit, _stayOrder] call bcombat_fnc_cover_stay_free) }) exitWith { false };
 	if (_task == "bcombat_fnc_task_move_to_cover" && {
 		private _pos = (_args param [0, []]) param [0, []];
 		_pos isEqualTo [] || { !local group _unit } || { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
@@ -340,10 +343,10 @@ bcombat_fnc_task_set = {
 	};
 
 	if (_task == "bcombat_fnc_task_move_to_cover") then {
-		_args = [_unit, _args] call bcombat_fnc_corner_aim;
+		if (!_here) then { _args = [_unit, _args] call bcombat_fnc_corner_aim; };
 		// Take the launch baseline after preemption cleanup. Slot 3 belongs to halt.
 		private _cover = _args select 0;
-		private _order = [_unit] call bcombat_fnc_order_snapshot;
+		private _order = if (_here) then { _stayOrder } else { [_unit] call bcombat_fnc_order_snapshot };
 		private _fromStop = [_unit] call bcombat_fnc_cover_owns_stop;
 		private _alignment = if (!_fromStop && { (_order select 2) == "MOVE" }) then {
 			[_unit, _order select 3] call bcombat_fnc_cover_waypoint_alignment
@@ -356,6 +359,7 @@ bcombat_fnc_task_set = {
 			[_unit, _alignment param [1, false]] call bcombat_fnc_cover_duty
 		} else { [] };
 		_args pushBack _duty;
+		if (_here) exitWith {};
 		private _coverPos = _cover select 0;
 		[_unit, _coverPos, _args select 2, _args select 3, _fromStop] call bcombat_fnc_cover_begin;
 		private _meta = _cover param [3, createHashMap];
@@ -375,6 +379,26 @@ bcombat_fnc_task_set = {
 			};
 			_unit setVariable ["bcombat_suppression_stance_wait", 0];
 		};
+	};
+
+	// No scheduled gap or travel overrides for a soldier already at the spot.
+	if (_here) exitWith {
+		_args params ["_cover", "_threat", "_trigger", "", "_order", "", "", "_pending"];
+		private _pos = _cover select 0;
+		if !([_unit, _order] call bcombat_fnc_cover_stay_free && { [_unit, _pos] call bcombat_fnc_can_move_to_cover }
+			&& { [_unit, _priority, "move"] call bcombat_fnc_owner_may_act }) exitWith { false };
+		[_unit, _pos, _trigger] call bcombat_fnc_cover_begin;
+		([_unit, _args, group _unit call bcombat_fnc_group_get_waypoint] call bcombat_fnc_cover_take_order) params ["_anchor", "_priorMove"];
+		[_unit] call bcombat_fnc_cover_end_move;
+		if (isNull _anchor && { _priorMove isEqualTo [] }) exitWith {
+			[_unit, "cover", "arrived", "none", "nothing to return to"] call bcombat_fnc_owner_log;
+			[_unit, "move"] call bcombat_fnc_owner_release;
+			false
+		};
+		_unit setVariable ["bcombat_move_to_cover_checktime", _pending select 0];
+		_unit setVariable ["bcombat_cover_retry", nil];
+		[_unit, _pos, "STOP"] call bcombat_fnc_owner_move_order;
+		[_unit, _anchor, _threat, "doStop"] call bcombat_fnc_cover_start_hold
 	};
 
 	if (_task == "bcombat_fnc_task_throw" && { (_args param [1,"frag"]) == "smoke" }) then {

@@ -233,6 +233,108 @@ isNil {
 	[_hitTarget] call bcombat_fnc_task_clear;
 };
 
+// Stay behind the same wall. A follower can give the order back to his leader.
+private _savedBody = bcombat_dev_body;
+private _savedMode = bcombat_cover_mode;
+private _spot = [6099, 6498.8, 0];
+_sheltered disableAI "PATH";
+_sheltered setPosATL [6104, 6493.8, 0];
+_shooter setPosATL [6100, 6519, 0];
+private _man = (group _sheltered) createUnit ["B_Soldier_F", _spot, [], 0, "NONE"];
+_units pushBack _man;
+removeAllWeapons _man;
+_man allowDamage false;
+_man allowFleeing 0;
+_man disableAI "AUTOCOMBAT";
+_man disableAI "PATH";
+[[_man, 8] call BCT_waitUnitInit, "Stay follower ready"] call BCT_assertTrue;
+_man reveal [_shooter, 4];
+private _stayHere = {
+	_man setVariable ["bcombat_move_to_cover_checktime", -10];
+	[_man, _shooter, true, true, [], "hit"] call bcombat_fnc_evasive_cover
+};
+private _noHold = {
+	[call _stayHere, "stay", _this + " still screened"] call BCT_assertEqual;
+	[[_man, "move"] call bcombat_fnc_owner_holds, _this + " no claim"] call BCT_assertFalse;
+};
+isNil {
+	_man setPosATL _spot;
+	_man enableAI "PATH";
+	bcombat_dev_body = false;
+	"Body off" call _noHold;
+	[(_man getVariable ["bcombat_cover_meta", []]) param [1, objNull], _wall, "Body off records the screen"] call BCT_assertEqual;
+	bcombat_dev_body = true;
+	bcombat_cover_mode = 0;
+	"Leader only" call _noHold;
+	bcombat_cover_mode = 1;
+	_man setVariable ["bcombat_move_to_cover_checktime", time + 1];
+	[[_man, _shooter, true, true, [], "hit"] call bcombat_fnc_evasive_cover, "stay", "Stay can win during the movement cooldown"] call BCT_assertEqual;
+	[[_man, "move"] call bcombat_fnc_owner_holds, "Cooldown still bars a new claim"] call BCT_assertFalse;
+	_man disableAI "PATH";
+	"PATH locked" call _noHold;
+	_man enableAI "PATH";
+	_man forceSpeed 0;
+	"Mission speed" call _noHold;
+	_man forceSpeed -1;
+	[_sheltered, _spot] call bcombat_fnc_cover_blacklist_add;
+	"Spot reserved" call _noHold;
+	[_sheltered] call bcombat_fnc_cover_blacklist_release;
+	[call _stayHere, "stay", "Stay wins with Body on"] call BCT_assertEqual;
+	private _hold = [_man] call bcombat_fnc_cover_hold;
+	[count _hold, 9, "Stay begins the full hold immediately"] call BCT_assertEqual;
+	if (count _hold == 9) then {
+		[_hold select 0, _sheltered, "Anchor is the leader"] call BCT_assertEqual;
+		[(_hold select 1) distance2D _spot < 0.1 && { [_man] call bcombat_fnc_cover_at_hold }, "Anchor spot and landing"] call BCT_assertTrue;
+		[_hold select 3, time + ([_man] call bcombat_fnc_cover_quiet_window), 0.01, "Quiet window"] call BCT_assertNear;
+		[_hold select 4, time + bcombat_cover_hold_max_anchor, 0.01, "Ordinary cap"] call BCT_assertNear;
+		[_hold select 6, _shooter, "The threat"] call BCT_assertEqual;
+		[[_man] call bcombat_fnc_cover_owns_stop, "Arrival owns STOP"] call BCT_assertTrue;
+		[[_man] call bcombat_fnc_has_task || { [_man] call bcombat_fnc_cover_moving }, "No travel"] call BCT_assertFalse;
+		[((_man getVariable ["bcombat_corner", createHashMap]) getOrDefault ["hold", []]) isEqualRef _hold, "Corner asked for this hold"] call BCT_assertTrue;
+		[_man, time + 1, time + 9] call bcombat_fnc_cover_hold_begin;
+		call _stayHere;
+		[([_man] call bcombat_fnc_cover_hold) isEqualRef _hold && { _hold select 4 == time + 9 }, "Another hit cannot renew it"] call BCT_assertTrue;
+	};
+};
+[[{ currentCommand _man == "STOP" }, 2] call BCT_waitUntil, "Stay stops him"] call BCT_assertTrue;
+isNil {
+	[_man, time, time] call bcombat_fnc_cover_hold_begin;
+	[_man] call bcombat_fnc_task_rejoin;
+	[[_man, "move"] call bcombat_fnc_owner_holds, "Expired Stay gives him back"] call BCT_assertFalse;
+	[isNil { _man getVariable "bcombat_corner" }, "Release ends the corner"] call BCT_assertTrue;
+};
+[[{ currentCommand _man != "STOP" }, 3] call BCT_waitUntil, "Rejoin clears the STOP"] call BCT_assertTrue;
+doStop _man;
+[[{ currentCommand _man == "STOP" }, 2] call BCT_waitUntil, "Mission STOP ready"] call BCT_assertTrue;
+isNil {
+	_man setPosATL _spot;
+	"Mission STOP" call _noHold;
+	[currentCommand _man, "STOP", "Mission STOP stands"] call BCT_assertEqual;
+};
+// A settled personal Move is the return order, with the shorter cap. The leader has no formation anchor.
+private _to = [6102, 6460, 0];
+_sheltered enableAI "PATH";
+_sheltered setPosATL [6102, 6498.8, 0];
+_sheltered reveal [_shooter, 4];
+_sheltered doMove _to;
+private _plannedMove = {
+	currentCommand _sheltered == "MOVE" && { (expectedDestination _sheltered select 1) == "LEADER PLANNED" }
+		&& { (expectedDestination _sheltered select 0) distance2D _to < 0.2 }
+};
+[[{ call _plannedMove }, 4, 0.01] call BCT_waitUntil, "Personal order ready"] call BCT_assertTrue;
+isNil {
+	_sheltered setVariable ["bcombat_move_to_cover_checktime", -10];
+	[[_sheltered, _shooter, false] call bcombat_fnc_evasive_cover, "stay", "A Stay on an ordered leg"] call BCT_assertEqual;
+	private _hold = [_sheltered] call bcombat_fnc_cover_hold;
+	[isNull (_hold param [0, objNull]) && { (_hold param [2, [0,0,0]]) distance2D _to < 0.2 }, "Remember the personal order"] call BCT_assertTrue;
+	[_hold param [4, -1], time + bcombat_cover_hold_max_prior, 0.01, "Shorter cap for an ordered leg"] call BCT_assertNear;
+};
+[[{ currentCommand _sheltered == "STOP" }, 3] call BCT_waitUntil, "The order waits under STOP"] call BCT_assertTrue;
+[_sheltered, true] call bcombat_fnc_task_rejoin;
+[[{ call _plannedMove }, 4] call BCT_waitUntil, "The same personal Move resumes"] call BCT_assertTrue;
+bcombat_cover_mode = _savedMode;
+bcombat_dev_body = _savedBody;
+
 bcombat_allow_smoke_grenades = _savedSmoke;
 bcombat_degradation_distance = _savedDetail;
 bcombat_player_positions_until = -1;
