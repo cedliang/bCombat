@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 import read
+import activity
 
 
 class Census(unittest.TestCase):
@@ -100,6 +101,113 @@ class Census(unittest.TestCase):
             f.events[1]["start"][0] = 1
             with self.assertRaisesRegex(ValueError, "stale"):
                 read.geometry(Path(tmp), [f])
+
+
+class Activity(unittest.TestCase):
+    def setUp(self):
+        self.f = read.Fight(dict(activity=True, town="Sofia", slot=1), {}, [])
+        self.f.done = ["done", 0]
+        self.f.times = {(s, q): s + 0.1 for s in range(150) for q in range(6)}
+        self.row = ["activity", 0, 0, True, False, "MOVE", 2, 8, "PRONE", False, 0,
+                    "", "ATTACK", True, False, False, False, "LEADER PLANNED", [], [5, "", "wall", "wall", [], []]]
+
+    def add(self, sec, moving=False, contact=True):
+        self.f.samples[sec, 0] = ["second", sec, 0, contact, False, moving, -2 if moving else 0,
+                                  0, "", "", -1, "", ""]
+        if contact:
+            self.f.activity[sec, 0] = list(self.row)
+            self.f.activity[sec, 0][1] = sec
+            self.f.counts[read.UNHELD[0 if moving else 2]] += 1
+
+    def test_stretches_and_weighted_endings(self):
+        for s in range(42):
+            self.add(s, moving=s == 10)
+        self.f.impacts = [["impact", 0, 5, "hit", 4], ["impact", 0, 41.1, "hit", 41], ["impact", 0, 41.1, "death", 41]]
+        self.f.events[1] = dict(kind="hold", who=0, at=15.1)
+        self.f.hold_after[1] = 15
+        c = activity.count([self.f])
+        self.assertEqual(c.lengths, [10, 31])
+        self.assertEqual(c.ends, {"moves on attack": 1, "dies": 1})
+        self.assertEqual(c.weighted, {"moves on attack": 10, "dies": 31})
+        self.assertEqual(activity.duration(c)[3:], [31 / 41, 31 / 41])
+        self.assertEqual(c.moving["Next hold"], {"hold in 5 s": 1})
+        self.assertEqual(c.open["Stance at 2 m"], {"wall": 41})
+        self.assertEqual(c.open["Low ray at 4 m"], {"open": 41})
+
+    def test_contact_resets_last_note_and_retains_early_exit(self):
+        note = [1.5, "incoming fire", "move", "running", "move", "", "move", False, False]
+        self.row[18] = note
+        self.add(7, contact=False)
+        self.add(8)
+        self.add(9)
+        self.add(10, contact=False)
+        c = activity.count([self.f])
+        self.assertEqual(c.open["Last decision"], {"none": 1, "early exit": 1})
+        self.assertEqual(c.open["Search or exit"], {"none": 1, "running": 1})
+        self.assertEqual(c.ends, {"contact lapses": 1})
+
+    def test_outcomes_and_search_are_separate(self):
+        note = [8, "incoming fire", "stay", "throttled", "stay", "retained", "stay", True, False]
+        self.assertEqual(activity.decision(note, 10, None)[:2], ("stay", "throttled"))
+        note[3] = "ready"
+        self.assertEqual(activity.decision(note, 10, None)[:2], ("stay", "no spot"))
+        note[-1] = True
+        self.assertEqual(activity.decision(note, 10, None)[:2], ("stay", "spot offered"))
+        self.assertEqual(activity.decision(note, 10, (2, "halt"))[:2], ("cover", "voluntary halt"))
+        self.assertEqual(activity.decision(note, 1, (2, "halt"))[0], "none")
+
+    def test_motion_overlap_and_censoring(self):
+        self.row[15:17] = [True, True]
+        self.add(149, moving=True)
+        c = activity.count([self.f])
+        self.assertEqual(c.moving["Movement"], {"cover hop": 1})
+        self.assertEqual(c.moving["Next hold"], {"end censored": 1})
+        self.assertEqual(c.checks["attack and cover"], 1)
+        self.row[15] = False
+        self.assertEqual(activity.movement(self.row), "attack")
+        self.row[13] = False
+        self.row[12] = "MOVE"
+        self.assertEqual(activity.movement(self.row), "waypoint")
+        self.row[14] = True
+        self.assertEqual(activity.movement(self.row), "formation")
+
+    def test_unknown_ground_and_last_tick(self):
+        self.row[-1] = []
+        self.add(149)
+        c = activity.count([self.f])
+        self.assertEqual(c.ends, {"fight ends": 1})
+        self.assertEqual(c.open["Forward screen"], {"unknown": 1})
+        self.assertEqual(c.open["Stance at 4 m"], {"unknown": 1})
+        self.assertEqual([activity.distance_bin(x) for x in (2, 5, 10, 20, 99)],
+                         ["≤2 m", "2–5 m", "5–10 m", "10–20 m", ">20 m"])
+
+    def test_changed_forward_ray_stays_out_of_nearby_bins(self):
+        for sec in range(150):
+            self.add(sec)
+        picked = list(activity.sample([self.f]))
+        self.assertGreater(len(picked), 1)
+        answers = {k: (4, 1, 3, 5) for k, _ in picked}
+        answers[picked[0][0]] = (4, 1, 3, 10)
+        c = activity.count([self.f], answers)
+        self.assertEqual(c.nearby, {"disagreement": 1, "2–5 m": len(picked) - 1})
+        self.assertEqual(c.checks["of these, no decision"], 145)
+
+    def test_activity_replay_must_be_complete_and_match(self):
+        self.f.meta["mod"] = "one"
+        sec = next(s for s in range(150) if activity.selected("Sofia", 1, s, 0))
+        self.add(sec)
+        with tempfile.TemporaryDirectory() as tmp:
+            header = json.dumps(dict(ok=True, mod="one", town="Sofia"))
+            row = json.dumps(["near", 1, sec, 0, read.key(self.f.activity[sec, 0]), 2, 1, 3, 5])
+            path = Path(tmp) / "replay.rpt"
+            path.write_text(header)
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                activity.ground([self.f], Path(tmp))
+            path.write_text(header + "\n[TC] " + row)
+            self.assertEqual(len(activity.ground([self.f], Path(tmp))), 1)
+            self.f.activity[sec, 0][8] = "CROUCH"
+            with self.assertRaisesRegex(ValueError, "bad sample key"):
+                activity.ground([self.f], Path(tmp))
 
 
 if __name__ == "__main__":
