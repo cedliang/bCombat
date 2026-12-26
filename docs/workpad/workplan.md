@@ -4,6 +4,7 @@
 
 ## Where we are
 
+- **27 December: master holds the body line as the mod's own, the leader rule loosened, the stuck-dash repair, and the corner routine, step tool and blind hold behind `bcombat_dev_body` and `bcombat_dev_cover`** (`26279745`, suite 136 of 136 with a Headless Client). No builder is running and no branch waits for review. **The maintainer plays both lines together next;** nothing is expanded before that ([order of work](#the-order-of-work-from-26-december)). The entries below this one describe the state of 24 December.
 - **Master is played and accepted** by the maintainer on 24 December, as it stood: v1.29.1 and the COMBAT hand-back.
 - **Master was verified on 24 December before the word to start,** at `ed0f7b56`. `hemtt check`, the build and the self-test pass. The full suite with a Headless Client passed once and failed once: `test_cover_intents` and `test_fallback_scope`, no script errors, the locality test passed. Both pass 12 of 12 when repeated alone. The host had 14 GiB in swap at the time. *A contributor who meets a red suite repeats the failed test alone before reading it as his change.*
 - **The last three days were fixes, research and tooling.** Five prototypes closed negative, all on one question: getting a squad forward under contact by something said to single soldiers.
