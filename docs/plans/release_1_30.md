@@ -4,7 +4,7 @@
 
 A release about getting to cover and fighting from it. It holds the two lines of work that reached `master` behind dev features since v1.29.1, the body and the fight from cover, and the changes merged beside them. **The maintainer played both lines on `master` on 26 December,** on Altis in several scenes, mostly semi-dense towns, saw no fault and asked for them to be adopted and released. The corner routine looked good and was rare. No dev feature is left: the self-test's release guard passes.
 
-**Not played by the maintainer:** the lower rise for a look, which he asked for after playing, and the repairs made during the adoption.
+**Played after the release:** the lower rise for a look, asked for after the first playtest, and the repairs made during the adoption. The maintainer played the released v1.30 on 26 December and accepted it: "1.30 looks good".
 
 ## What ships
 
@@ -74,7 +74,7 @@ The archive holds the PBO, its signature and key `bcombat_1.30.0`, the readme, c
 
 ## Open checks
 
-- **The lower rise and the adoption's repairs in play.** Watch a soldier lying behind low cover when a squad mate reports an enemy: he should kneel if that shows him the place, and stand only once he has seen the enemy himself and cannot fire from the knee.
+- ~~The lower rise and the adoption's repairs in play.~~ Played and accepted by the maintainer on 26 December, after the release.
 - **A hosted fight with Zeus and ACE,** deferred by the maintainer until nearer a Workshop release, with the open checks of [v1.29.1](release_1_29_1.md#open-checks).
 - **Dense towns in numbers.** No benchmark has them yet.
 - **No dedicated server with players has run this build.**
