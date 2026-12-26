@@ -7,7 +7,7 @@
 Run from the study checkout at `33f9f5e8` plus this probe. The runner mounts the git build of v1.30 and packs overrides into a temporary mission. It leaves the test registry, scene files and addon alone. Use an empty output directory. One slot is one fresh 150 s fight, in the shared queue through `run_tests.dispatch`. There is no retry or repeat loop. A survey and a replay each use separate servers without combat.
 
 ```sh
-export BCOMBAT_ARMA_SESSION=codex_count
+export BCOMBAT_ARMA_SESSION=town_count
 D=docs/research/probes/town_corners
 O=.hemttout/town-recount
 python3 "$D/test_read.py"
@@ -61,3 +61,51 @@ The following direct `bcombat_fnc_*` calls were checked on v1.30 including their
 - `is_hard_occluded`, `hard_occlusion_hit`, `corner_find`, `corner_shut` and `corner_line_open` cast rays and fill local results. The step lane in `corner_at_edge` has both optional checks disabled. Calling `corner_offer` itself could purge reservations.
 
 `[TC]` rows are JSON arrays. The saved [synthetic fixture](sample.txt) exercises every classification, including gates unreachable in these settings. The overlap check in `reconcile` applies to the early non-atomic observer. It requires two equivalent copies with only one matching landing and an unused first ID. See the [Sofia case](../../town_corners.md#checks-and-findings-beside-the-count). In a `second` row the fields after the tag are second, soldier, recent squad sight, recent incoming, moving, screen (−2 unused, −1 unknown, 0 clear, 1 blocked), hold event or zero, state, last refusal, edge split, turn ID, current gate. A `batch` has second, squad, actual elapsed time and member IDs. An `event` has serial, kind, soldier, mission time, position, point, search state, number of offered spots and whether a stay was already in a hold. `spots` rows carry up to eight positions per serial. The `done` fields are batch and event counts, lost decision scopes, unplaced rechecks, reopened edges, total and peak frame-handler milliseconds and the mission clock at fight start.
+
+## Activity on open ground
+
+[Results](../../town_corners.md#what-soldiers-in-the-open-were-doing). This follow-up leaves the earlier commands and saved records usable. The original `second` records can recover open stretches and their durations. They lack the perceived point, the exact command, the soldier's last comparison and the body state at the observation. The teamfight replay uses a separate cadence, groups several commands and throttles its shot messages. Use a separate directory for the following fights.
+
+```sh
+export BCOMBAT_ARMA_SESSION=town_count
+D=docs/research/probes/town_corners
+O=.hemttout/town-followup
+python3 "$D/read.py" .hemttout/town/fights --activity
+python3 "$D/run.py" fight --activity --town Sofia --slots 1 --out "$O/activity"
+python3 "$D/run.py" fight --activity --town Neochori --town Kavala --slots 1 --out "$O/activity"
+python3 "$D/run.py" fight --activity --slots 3 4 6 --out "$O/activity"
+python3 "$D/run.py" nearby --fights "$O/activity" --out "$O/loaded"
+python3 "$D/read.py" "$O/activity" --activity --nearby "$O/loaded"
+python3 "$D/test_read.py"
+```
+
+Slots 1 and 4 attack with west, 3 and 6 with east. Keep the scene, settings, action trace and sample clock as before. `--activity` appends [activity.sqf](activity.sqf) in the temporary mission. The checks in [read.py](read.py) require exactly one joined activity record per moving or still-open second, using the original row definition. [activity.py](activity.py) computes the splits. With the old logs it reports durations alone.
+
+### What the activity row says
+
+After the tag, the fields are second, roster number, attacker, current leader, active waypoint kind, number moving and number alive on foot in the original squad, stance, shot within 5 s, bCombat suppression, running task name, current command, engine attack, formation movement, cover destination active, direct hop active, planning mode, last decision, and screen results.
+
+- A squad on a waypoint is moving when at least a quarter of those alive on foot are moving at the tick. This counts actual movement, including steps in combat. The rest count as halted. The mod's own halt predicate updates a clock on every call and is deliberately left alone. Leadership is the engine's current designation. A dead leader awaiting replacement leaves followers only.
+- Use the benchmark's unthrottled `FiredMan` timestamp in `BTF_uStats`, including other weapons. Suppression is the raw mod level, zero when unset. The first positive band ends at 25, a threshold in [Halt](../../../../addons/main/lib/halt.sqf). Tasks use `task_get_name`, dropping the common prefix in the reader.
+- Give a live bCombat cover destination priority even if ATTACK is visible. Distinguish a direct hop from other cover travel. Then take native attack commands, the mod's formation test, then MOVE with leader planning and an active waypoint. The residual includes movement with no such evidence. The age and five-second hold tests use mission time throughout. These categories describe ownership evidence at that moment. A step may be coasting or evading. Separately, look forward to any start of a hold for that same soldier within five mission seconds. Without a start, a short remaining observation window is censored.
+- The extra bCombat calls are read-only. `group_get_waypoint`, `in_engine_attack`, `in_formation`, `task_get_name`, `cover_moving` and `hop_active` inspect engine state or existing records. `cover_body_height` maps a stance to a number. The ray helper is the same as in the original observer. Native Hit and Killed handlers record only roster number, mission time and kind, then are removed after the fight.
+
+### Last decision and duration
+
+Read `bcombat_cover_decision` as written by [cover_exit](../../../../addons/main/lib/suppression.sqf) and [cover_decision_note](../../../../addons/main/lib/utility.sqf). Dedicated-server diagnostics are already on. Store age, trigger, winner, search status or early-exit reason, return, admission, applied choice, whether scored and whether a cover option survived. A `ready` search with no such option counts as no spot. A comparison can choose stay despite a throttled search. A cache hit or running move returns before comparison. A rejected dispatch can still have won the comparison. Distinguish the applied alternative on a smoke fallback where the record gives it.
+
+The contact window starts just after the most recent sample out of contact, or at fight start. A note can therefore enter up to one sample early. A newer recorded voluntary cover OPEN (Halt, contact or position) takes precedence because the ordinary note does not cover every path. Use a 0.01 s tie allowance for the rounded action time. A request overwritten before the tick, reasons omitted by early exits and voluntary comparisons without an action or note cannot be recovered. “None” means no surviving evidence in this window.
+
+A stretch is a maximal sequence of consecutive still-open samples of one soldier. Report median and inclusive upper quartile in ticks. A stretch of exactly ten or thirty contributes nothing to the corresponding *over* threshold. For the interval from the last sample to the next one, give precedence to death, Hit, then a hold start. Use log order to tell whether events in the same frame came before or after the sample. Ignore event times beyond the 150 s window. Otherwise use fight end, missing roster, a sampled hold, lost contact, newly screened or the next movement category. An injury followed by another still-open sample does not break the stretch. Endings describe the next transition. Its cause may differ. Count both stretches and the seconds in them.
+
+### Screens and alternative places
+
+Reuse the exact ASL point that gave the original result. Extend the 0.60 m ray successively to 4, 5, 10 and 20 m along that bearing, stopping at the perceived point. The first hit is a forward screen. For the fairness check also cast at the mod's body heights of 0.35 m prone, 1.00 m crouched and 1.45 m standing, first to 2 m and then to 4 m. Report terrain, map wall or fence and other solid objects separately. A prone-only hit at 2 m is evidence that a low surface escaped the earlier ray. At 4 m the extra distance can account for the hit too. Missing points stay unknown.
+
+For a screened place in **any direction**, take a reproducible one-in-twelve sample of still-open seconds. Use the first eight SHA-256 bytes of the town, slot, second and roster key modulo twelve. This samples seconds, so long stretches carry proportionately more weight. [nearby.sqf](nearby.sqf) checks a one-metre square lattice in increasing horizontal distance up to 20 m on fresh Altis ground. Require a dry spot, a hard screen within 2 m on the same low ray to the stored point, room vertically from 0.10 to 1.35 m and clear 0.60 m crossbars at 0.80 m. Skip the origin. The reader checks the sampled inputs against a fingerprint in every reply. This is a geometric estimate with no route, order or ownership test. It may miss narrow places, steps and upper floors, count inaccessible interiors, or disagree with damage during the fight.
+
+Before a grid search, query terrain objects within 50 m and read their FireGeometry boxes. Repeat the original forward ray at 2, 5, 10 and 20 m from the logged ASL feet. Compare its first hit band with the one observed in combat. Exclude disagreements from the distance bins but include them in the denominator. An empty map without that preparation missed many screens. The calibration is part of the measurement.
+
+Each `near` reply gives slot, second, soldier, fingerprint, nearest distance passing the room check, nearest before checking room, nearest using the alternative `bcombat_fnc_cover_pos_clear` and the repeated forward band. The alternative is a read-only pair of GEOM rays across the spot, 0.45 m to each side at 0.60 m height. It checks a different shape. Both distances are horizontal, from his recorded feet to the alternative feet, and 99 means no such place through 20 m. The sampled fraction without a point can differ from that in the whole row.
+
+The additional comparison after five ticks starts with the sixth consecutive open tick. Only the current tick must have no bCombat task, no shot in the last five seconds and suppression at most 25. It uses past and present observations only. The check is exploratory and does not ask whether a soldier may leave his orders, what he is aiming at or whether the trip is worth making.
