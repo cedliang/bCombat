@@ -1,5 +1,6 @@
 private _base = [6200, 2200, 0];
 #include "halt_setup.sqf"
+#include "halt_return.sqf"
 #include "halt_try.sqf"
 private _subHome = getPosATL _sub;
 // L1. The leader takes cover near where it stands and holds there too, as its own slot. The member is pinned so only

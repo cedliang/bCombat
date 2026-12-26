@@ -74,4 +74,5 @@ _settled = [{ currentCommand _sub == "" && { vectorMagnitude (velocity _sub) < 0
 [_settled, "W1 fixture: the member should follow its formation again"] call BCT_assertTrue;
 
 
+#include "halt_own.sqf"
 #include "halt_cleanup.sqf"

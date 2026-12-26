@@ -10,6 +10,11 @@
 // when and where: the move, the stop, the hold and the hand-back are the cover activity's (task_move_to_cover, the
 // cover hold in lib/owner.sqf and task_rejoin), and a halt hold's own releases live in bcombat_fnc_cover_exit_reason.
 
+// Independent parts of Dev: Cover, for the town comparison.
+bcombat_halt_squad_date = true;
+bcombat_halt_own = true;
+bcombat_halt_own_seconds = 5;
+
 // The leader must have stood still with nowhere to go this long (s) before the squad counts as halted.
 bcombat_halt_settle = 3;
 // A player leader must have stood this long (s), and its halt lasts until it has walked this far (m) from
@@ -41,6 +46,119 @@ bcombat_halt_hold_max = [300, 120];
 // bcombat_halt_threat_fresh more than the move asked, so a hold does not end as soon as it starts.
 bcombat_halt_threat_memory = 60;
 
+// An undated group report can justify shelter without giving him a personal
+// sighting. Change only the age of this private defensive estimate.
+bcombat_fnc_halt_knowledge = {
+	params ["_unit", "_enemy", "_raw", "_now"];
+	private _knowledge = [_raw, _now] call bcombat_fnc_knowledge_from_raw;
+	_knowledge params ["_known", "_age"];
+	if (bcombat_dev_cover && { bcombat_halt_squad_date } && { _known }
+		&& { _age < 0 || { _age >= bcombat_halt_threat_fresh } }
+		&& { !(_raw param [7, false]) } && { alive _enemy && { !captive _enemy } }
+		&& { [_unit, _enemy] call bcombat_fnc_is_enemy }) then {
+		private _view = [_unit, _enemy] call bcombat_fnc_squad_view_age;
+		if (_view >= 0 && { _view < bcombat_initiative_memory_seconds }) then { _knowledge set [1, _view]; };
+	};
+	_knowledge
+};
+
+bcombat_fnc_halt_duty = {
+	params ["_unit"];
+	[group _unit, leader _unit, currentWaypoint group _unit, (group _unit) call bcombat_fnc_group_get_waypoint]
+};
+
+// Maintenance alone starts a watch and asks for a move. Between sweeps a
+// short walk or a task can start and finish at the same place. Invalidate
+// this observation only, even if he has since changed owner and come back.
+bcombat_fnc_halt_watch = {
+	if (canSuspend) exitWith { [bcombat_fnc_halt_watch, _this] call CBA_fnc_directCall };
+	params ["_unit", "_free"];
+	if (!local _unit) exitWith {};
+	private _old = _unit getVariable ["bcombat_halt_still", []];
+	if (!_free || { !([_unit] call bcombat_fnc_own_halt_free) }
+		|| { !([_unit, bcombat_task_prio_initiative, "move"] call bcombat_fnc_owner_may_act) }) exitWith {
+		if (_old isNotEqualTo []) then { _unit setVariable ["bcombat_halt_still", nil]; };
+	};
+	private _duty = [_unit] call bcombat_fnc_halt_duty;
+	if (_old isEqualTo [] || { _old select 3 isNotEqualTo _duty }
+		|| { bcombat_maintenance_pass - (_old select 2) > 1 }
+		|| { _unit distance2D (_old select 1) >= 0.5 }) then {
+		private _watch = [time, getPosATL _unit, bcombat_maintenance_pass, _duty];
+		_unit setVariable ["bcombat_halt_still", _watch];
+		[{
+			params ["_unit", "_watch"];
+			!local _unit || { !alive _unit } || { !bcombat_enable || { !bcombat_dev_cover || { !bcombat_halt_own } } }
+				|| { !((_unit getVariable ["bcombat_halt_still", []]) isEqualRef _watch) }
+				|| { vectorMagnitude velocity _unit >= 0.5 || { [_unit] call bcombat_fnc_has_task } }
+				|| { currentCommand _unit == "STOP" || { behaviour _unit != "COMBAT" } }
+				|| { bcombat_maintenance_pass - (_watch select 2) > 1 }
+		}, {
+			params ["_unit", "_watch"];
+			if (local _unit && { (_unit getVariable ["bcombat_halt_still", []]) isEqualRef _watch }) then {
+				_unit setVariable ["bcombat_halt_still", nil];
+			};
+		}, [_unit, _watch]] call CBA_fnc_waitUntilAndExecute;
+	} else {
+		_old set [2, bcombat_maintenance_pass];
+	};
+};
+
+bcombat_fnc_halt_own_ready = {
+	params ["_unit"];
+	private _watch = _unit getVariable ["bcombat_halt_still", []];
+	_watch isNotEqualTo [] && { (_watch select 2) == bcombat_maintenance_pass }
+		&& { time - (_watch select 0) >= bcombat_halt_own_seconds }
+		&& { _unit distance2D (_watch select 1) < 0.5 }
+		&& { [_unit] call bcombat_fnc_own_halt_free }
+		&& { (_watch select 3) isEqualTo ([_unit] call bcombat_fnc_halt_duty) }
+};
+
+// voluntary_commit has checked the order and charged the search. Its ordinary
+// Halt branch requires a settled group. A personal halt needs the same epoch,
+// even while the leader walks. The existing anchor-gap exit still applies.
+bcombat_fnc_halt_own_commit = {
+	params ["_s", "_chosen"];
+	private _unit = _s get "unit";
+	private _epoch = _s get "ownEpoch";
+	private _cover = _chosen select 2;
+	private _pos = _cover select 0;
+	if (([_unit] call bcombat_fnc_halt_block) != "" || { !([_unit] call bcombat_fnc_halt_own_ready) }
+		|| { (([group _unit] call bcombat_fnc_group_halt_state) select 1) != _epoch }
+		|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }) exitWith { "" };
+	if !([_unit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_initiative, [_cover, _s get "target", "halt", _epoch]] call bcombat_fnc_task_set) exitWith { "" };
+	[_unit, _pos, [25, 45] select ((_cover select 2) == 1)] call bcombat_fnc_cover_blacklist_add;
+	[{ format ["halt personal unit=%1 epoch=%2", _unit, _epoch] }, 4] call bcombat_fnc_debug;
+	"halt"
+};
+
+// A free man's ordinary comparison ends before halt_try when his target
+// has no usable date. Only shelter may use the squad clock. Leave every
+// personally dated focus to the full comparison, including Contact and fire.
+bcombat_fnc_halt_sweep = {
+	if (canSuspend) exitWith { [bcombat_fnc_halt_sweep, _this] call CBA_fnc_directCall };
+	params ["_unit", "_enemy"];
+	private _raw = [];
+	if (!bcombat_dev_cover || { !bcombat_halt_squad_date } || { !bcombat_allow_halt_cover }
+		|| { !isNull ([_unit, _enemy, _raw] call bcombat_fnc_initiative_target) }) exitWith {
+		[_unit, _enemy, false, false, true] call bcombat_fnc_initiative_try
+	};
+	if (_raw isEqualTo [] || { _raw select 7 } || { !local group _unit }
+		|| { [_unit] call bcombat_fnc_is_player_led }
+		|| { currentCommand _unit == "MOVE" && { !([_unit] call bcombat_fnc_in_formation) } }) exitWith { "" };
+	// initiative_target returned the knowledge but not the rejected object.
+	private _target = getAttackTarget _unit;
+	if (isNull _target || { !alive _target } || { !([_unit, _target] call bcombat_fnc_is_enemy) }) then { _target = _enemy; };
+	private _options = [];
+	private _s = createHashMapFromArray [["raw", _raw], ["options", _options], ["report", true]];
+	[_unit, _target, false, _s] call bcombat_fnc_halt_try;
+	if !("haltSearch" in _s) exitWith { "" };
+	private _choice = [_options] call bcombat_fnc_utility_best;
+	private _actual = [_s, _choice] call bcombat_fnc_voluntary_commit;
+	[{ format ["position unit=%1 source=squad age=%2 offers=%3 winner=%4 actual=%5", _unit, _s get "age",
+		_options apply { _x select [0,2] }, _choice select 0, _actual] }, 30] call bcombat_fnc_debug;
+	_actual
+};
+
 // Called before searching and again before committing a scheduled search.
 // A new task, fire or mission order can arrive during the geometry work.
 bcombat_fnc_halt_block = {
@@ -68,7 +186,8 @@ bcombat_fnc_halt_try = {
 	if (([_unit] call bcombat_fnc_halt_block) != "") exitWith { "" };
 	private _grp = group _unit;
 	([_grp] call bcombat_fnc_group_halt_state) params ["_halted", "_epoch"];
-	if (!_halted || { !([_unit] call bcombat_fnc_can_move_to_cover) }) exitWith { "" };
+	if (!_halted && { !(bcombat_dev_cover && { [_unit] call bcombat_fnc_halt_own_ready }) }) exitWith { "" };
+	if !([_unit] call bcombat_fnc_can_move_to_cover) exitWith { "" };
 
 	// One sample dates the ordinary defensive anchor and the distinct personal
 	// sight evidence. A recent danger timestamp cannot refresh a sighting.
@@ -78,11 +197,12 @@ bcombat_fnc_halt_try = {
 	private _now = time;
 	private _propose = "options" in _decision;
 	private _raw = if (_propose) then { _decision get "raw" } else { _unit targetKnowledge _threat };
-	private _knowledge = [_raw, _now] call bcombat_fnc_knowledge_from_raw;
+	private _knowledge = [_unit, _threat, _raw, _now] call bcombat_fnc_halt_knowledge;
 	_knowledge params ["_known", "_age"];
 	if (!_known || { _age < 0 } || { _age >= bcombat_halt_threat_fresh }) exitWith { "" };
 	private _anchor = [_unit, _knowledge] call bcombat_fnc_anchor_from_knowledge;
-	if (_propose) then { _anchor set [1,_decision get "point"]; };
+	private _report = _decision getOrDefault ["report", false];
+	if (_propose && { !_report }) then { _anchor set [1,_decision get "point"]; };
 	_anchor params ["_hasAnchor", "_threatASL"];
 	if (!_hasAnchor) exitWith { "" };
 	private _base = getPosASL _unit;
@@ -94,6 +214,25 @@ bcombat_fnc_halt_try = {
 	private _gap = _unit distance2D (_area select 0);
 	if (_gap > (_area select 1)) exitWith { "" };
 	if (!local _unit) exitWith { "" };
+	if (_report) then {
+		// The same alternatives and tie order as initiative_try with no
+		// demonstrated sight of his own. A report cannot buy a shot.
+		private _level = _unit getVariable ["bcombat_suppression_level", 0];
+		private _bold = [_unit] call bcombat_fnc_initiative_disposition;
+		private _options = _decision get "options";
+		_options append [["continue",0], ["recover",_level * (0.4 - 0.2 * _bold)]];
+		if (currentCommand _unit == "MOVE") then { _options pushBack ["advance", 6 + 4 * _bold]; };
+		_decision set ["unit", _unit];
+		_decision set ["target", _threat];
+		_decision set ["order", _order];
+		_decision set ["held", false];
+		_decision set ["from", _base];
+		_decision set ["point", _threatASL];
+		_decision set ["level", _level];
+		_decision set ["age", _age];
+		_decision set ["seen", -1];
+		_decision set ["stance", [_unit] call bcombat_fnc_stance_get];
+	};
 	private _deadline = time + bcombat_halt_retry;
 	if (_propose) then { _decision set ["haltSearch",_deadline]; } else { _unit setVariable ["bcombat_halt_next", _deadline]; };
 	// Objects are found by their centre, so search a few metres past the reach:
@@ -116,7 +255,12 @@ bcombat_fnc_halt_try = {
 		if (_metres >= bcombat_halt_min_travel && { _metres <= bcombat_halt_max_travel }
 			&& { _metres <= (bcombat_cover_radius select ((_cover select 2) == 1)) }
 			&& { [_unit,_pos] call bcombat_fnc_can_move_to_cover }) then {
-			[_decision,"halt",_cover,_epoch] call bcombat_fnc_voluntary_shelter;
+			if (_halted) then {
+				[_decision,"halt",_cover,_epoch] call bcombat_fnc_voluntary_shelter;
+			} else {
+				_decision set ["ownEpoch", _epoch];
+				[_decision,"halt",_cover,bcombat_fnc_halt_own_commit] call bcombat_fnc_voluntary_shelter;
+			};
 		};
 		""
 	};
@@ -131,7 +275,8 @@ bcombat_fnc_halt_try = {
 			// Losing locality clears the search delay, even if the soldier returns.
 			case ((_unit getVariable ["bcombat_halt_next", -1]) != _deadline): { "search superseded" };
 			case (!local _grp || { !([_unit, _order, true] call bcombat_fnc_order_intact) }): { "new order" };
-			case (([_grp] call bcombat_fnc_group_halt_state) isNotEqualTo [true, _epoch]): { "halt ended" };
+			case (([_grp] call bcombat_fnc_group_halt_state) isNotEqualTo [_halted, _epoch]): { "halt ended" };
+			case (!_halted && { !([_unit] call bcombat_fnc_halt_own_ready) }): { "soldier moved" };
 			case (!alive _threat || { !([_unit, _threat] call bcombat_fnc_is_enemy) } || { time - _now + _age >= bcombat_halt_threat_fresh }
 				|| { time != _now && { (_unit findNearestEnemy _unit) != _threat } }): { "threat changed" };
 			case (_travel > bcombat_halt_max_travel || { _travel < bcombat_halt_min_travel }): { "travel" };
