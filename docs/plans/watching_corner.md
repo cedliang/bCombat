@@ -129,6 +129,20 @@ No command is added, so the ownership entry of the routine holds.
 | 4. The comparison | `corner_choice`, `corner_blind_offer` | The four cases of the table, as numbers |
 | 5. Playable | | The maintainer plays it in a town with the overlay. The town count once more: looks, whom they show, hits taken in them |
 
+### The measure in the towns
+
+Written before the first fight. Twelve fights an arm in Sofia, Neochori and Kavala, slots 1, 3, 4 and 6 of the [town count](../research/probes/town_corners/README.md), paired by town and slot: `master` against this branch, **Dev: Body** on in both. [`town_looks.py`](../research/probes/watching_corner/town_looks.py).
+
+| Asked | Harm |
+| --- | --- |
+| Hits of the men who look, from the word out until 5 s after they are back, against the same men's rate in the rest of their holds | More than twice that rate, and at least 5 hits more than it would give |
+| Fighting turns that fire, a fight | Fewer than half of `master`'s: looks take the corner's place |
+| Attackers alive | Down by more than 0.16, with a 95% interval that leaves out nought |
+| Ground gained, sustained stops | Down by more than 12 m, up by more than 0.025, with such an interval |
+| Frames a second | Down by more than 2 |
+
+Not harm but the end of the idea: fewer than one look in ten shows him anybody. Twelve pairs can show how often it happens and a large difference in hits taken while looking. In twelve earlier fights of one arm attackers alive varied by 0.17 and ground by 13 m from fight to fight, so a change under 0.1 or 8 m will not be seen, nor will a few deaths.
+
 ### Tests
 
 `test_corner_watch` in VR: a second house screens the place, he is seated, looks out down the street and returns; nobody comes, at most two looks and he is given back; a man steps into the street and is seen, fired at and becomes the corner's enemy; a newer report wakes him; blank wall ahead, no corner; two men behind one house take its two ends, a third nothing; a friend in the lane; hold fire, `doMove`, `PATH` off and a moving leader each end it in the look; off, no search and no look. `test_hc_corner` gets a change of machine during a look.
