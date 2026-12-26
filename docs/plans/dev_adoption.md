@@ -14,7 +14,7 @@ The maintainer played `master` with both dev features on, saw no faults, and ado
 | Line | Setting | Off means |
 | --- | --- | --- |
 | The corner routine | **Driven Movement** (`bcombat_allow_driven_movement`), as decided | He stays on his spot in cover, as before |
-| Both | **Initiative in Lulls** (`bcombat_allow_initiative`) | Neither runs. The corner routine and the squad's clock asked for it before as well |
+| Both | **Initiative in Lulls** (`bcombat_allow_initiative`) | Neither runs, and no record of either is kept |
 
 **One small difference from the dev build,** with Initiative in Lulls off: the maintenance sweep could then still put waiting and going back before a blind holder, though not the look. Now nothing of the comparison is asked, so that with the setting off he does what the last release does.
 
@@ -68,8 +68,11 @@ The maintainer adopted the look on a squad mate's report on one condition: he ri
 
 - **What was wrong.** A man who lies was offered the kneel only if his weapon, too, would clear the cover from one knee. Kneeling, the eyes are at 1.05 m and the muzzle is at 0.82 m. So behind cover between the two he stood up where a kneel would have shown him the place. Sandbag walls (0.86 and 0.91 m) and an earth mound are such cover, a concrete barrier (0.71 m), a pile of wood or of sacks is not ([low_cover.sqf](../research/probes/routine_use/low_cover.sqf)). The comparison could also have preferred to stand where standing hid more of his body.
 - **How often.** In 40 fights of the panel 99 looks were taken. 47 were a kneeling man's, who can only stand up. Of the 49 that a lying man took, 25 went to his feet. The records do not say how many of those needed it.
-- **Now** (`bcombat_fnc_blind_rises`): if the kneel shows him the place he only kneels, whether or not he could fire from there. It takes the place of standing up in the comparison and adds no look that was not there. Once he has seen the enemy, the ordinary fire task decides, and that may still stand him up to fire.
-- **`test_blind_rise`** says it: from lying behind a sandbag wall and behind a concrete barrier he kneels, also after a look that found nobody, and is on his feet in no frame. Behind a barrier of 1.47 m he stands. Kneeling with the place in view he does not rise. Under a mission's order to stay down he does not rise. On the build before, the sandbag wall fails it: he stood up.
+- **Now** (`bcombat_fnc_blind_rises`): if the kneel shows him the place he only kneels, whether or not he could fire from there. It takes the place of standing up in the comparison and adds no look that was not there.
+- **Once he has seen the enemy himself** (`bcombat_fnc_opening_to_fire`) the question is another one, whether he can fire from there. The first own sighting of a look asks it once. If his weapon clears, he fires from his knee. If not, and standing would clear it and show him the enemy, and nothing forbids it, he stands up and has the rest of his [six seconds to fire](#a-second-outside-reading), the second of getting up included. Else the look is over and bCombat asks for no stance any more.
+- **Why he does not bob up and down.** The question belongs to the first sighting, and a look has only one. It leads up or ends the look, and no way leads from standing back to the kneel. A look that is over needs a sighting newer than itself and the ordinary pause of a voluntary look, which grows with fruitless ones, before there is another. `test_blind_rise` R6 follows him to the end of the look: one stance to fire from, then none.
+- **A fight takes the look over** (a round, a new contact): a kneel that was taken only to look goes in that moment, if he cannot fire from it. The ordinary fire task then rises by its own rules, which ask for a clear weapon.
+- **`test_blind_rise`** says it: from lying behind a sandbag wall and behind a concrete barrier he kneels, also after a look that found nobody. As long as he has not seen the enemy himself he is on his feet in no frame. Then he stands up behind the sandbags and fires, and fires kneeling behind the barrier. He does not stand up where a mission has ordered him to kneel meanwhile (that order stands), or where a wall above the slit he looks through would stop his rounds from standing too. Behind a barrier of 1.47 m he stands. Kneeling with the place in view he does not rise. Under a mission's order to stay down he does not rise. On the build before, the sandbag wall fails it: he stood up.
 
 **No other path stands him up for a look.** The corner's turns are always taken kneeling. A lean is offered only from one knee, where kneeling is no rise. A stance that a mission has set refuses the look. A second look makes the same choice as the first. One way remains outside the look: an opening on an enemy he has seen himself asks, as in the last release, for a clear weapon and may stand him up.
 
@@ -94,7 +97,31 @@ An outside check of the two lines on `master` named twelve possible faults. Each
 
 **Known besides, and left.** A soldier led by a player is asked five times a second whether the routine may run, for as long as his hold lasts, and the answer is always no. It costs that question and never the search for a corner.
 
-**What the repairs mean for the measurements.** The first panel below ran on the build before them. The claims, the lean, the forced walk and the held shot do not touch a fight on the bench. The far observers and the lower look can. The second set of fights, the count on Altis and all tests ran with them.
+**What the repairs mean for the measurements.** The first panel below ran on the build before them. The claims, the lean, the forced walk and the held shot do not touch a fight on the bench. What the repairs after the [second reading](#a-second-outside-reading) mean for it is said there. The far observers and the lower look can. The second set of fights, the count on Altis and all tests ran with them.
+
+## A second outside reading
+
+A second reading of the finished branch named eleven faults. Six were repaired, each in a commit of its own whose test was seen to fail without it. Two of the others took a line or two and were repaired as well.
+
+| Point | True? | What it did | What was done |
+| --- | --- | --- | --- |
+| A look on a report gets its seconds to fire only while action records are on | Yes, by this branch. The first sighting had its mark in the times kept for the records | As shipped, a soldier who saw the enemy late in his look went down again at the end of the twelve seconds | Repaired: a mark of its own. `test_blind_hold` C13 lets him see the enemy with less than two seconds left, with records at 0 and at 2 |
+| He kneels, sees the enemy and cannot fire from there | Yes, by the lower rise. This record said that the fire task would stand him up. Nothing did | Behind sandbags he knelt with a target behind the bags until his time was up | Repaired: [above](#how-far-he-rises-for-a-look), `test_blind_rise` R6 to R9 |
+| A run asks for `forceWalk` before it asks for a new order | Yes, by this branch | A `doStop` given together with `forceWalk`, and he is made a captive while the run brakes: the `STOP` was lost in 4 of 4, for a run behind the leader and for an ordinary one | Repaired: the order is asked first. `test_cover_run_interrupted`, "stopped: walked" |
+| Two more ways back to looking for a corner keep the claims on the last one | Yes | After an interruption the enemy has come round, or he ended more than 2.2 m from the corner. The squad kept off that spot until the hold was over | Repaired: the claims go on entry to that state, in one place. While he may still go back to the same corner they stand. `test_corner_claims` |
+| With Initiative in Lulls off the corner still makes a record and runs its handler | Yes | A question a frame for nothing, and up to four searches a hold | Repaired in `bcombat_fnc_corner_allowed`. `test_corner_permission` P9. A mission that switches the setting on during a hold has the routine from the next hold on |
+| [Command ownership](../command_ownership.md) misses three commands | Yes | | Added, with the silent handler and the condition of the "look" line |
+| A silent handler stays unnoticed when the only soldier who had a routine is deleted before maintenance comes round | Yes: the next routine on that machine began and ended without ever running | Two rare things together. Never seen | Repaired: a routine or a step that begins looks for a silent record first. `test_corner_silent_handler`, "deleted" |
+| A soldier taken while the second command to end his lean runs has his record dropped | Yes | He came back leaned for good. The first command has to have failed before | Repaired: the record waits, as after the first. `test_lean`, the captive |
+| bCombat is switched off while a soldier holds behind a leader who stands still | Yes, by reading. Older than this branch: any hold, not only at a corner | There is nobody to follow, so no command is given, the claim goes, and bCombat's `STOP` stays on him until the mission or a player moves him. While bCombat is on, the hold waits for the leader to move | Known, left. It needs a rule for what a soldier does then, and following a leader who stands still has [its own trouble](../command_ownership.md) |
+| A player takes a soldier during a kneeling look | Yes, by reading. Older: every rise to fire has it | bCombat forgets the kneel it had asked for and does not take it back. If the request outlives `selectPlayer`, which was not tried, bCombat takes it for a mission's stance once he is an AI again: he keeps the kneel and is not asked to rise or to go to a corner until something sets his stance anew | Known, left |
+| The count of the routines calls a seat "seated" when it has only begun | Yes, and a turn counts only once it is finished | Nothing in play | The table is [recounted](#how-often-the-routines-are-used) from the records of the same fights |
+
+**One point was half right:** with Reactive Cover off, or under a mission's `COVER` lock, the comparison of a blind holder can still choose to go back to his duty. It can, and that is right. It asks for no cover and no look, it ends a hold that bCombat itself had put on him, and only when the shortest hold is over, he is not under fire and there is a leader or an order to go back to. With cover switched off, sitting on in it would be the odd choice.
+
+**What was found on the way:** a fight that took a look over while he was getting up ended it within a fifth of a second in 9 of 36 runs of the new test, because the task counted his last contact from the start of the look. It counts from his own sighting now, and in 50 runs since then it has not happened.
+
+**No new panel.** The repairs of the look can change a fight only where a lying man sees the enemy himself from a look. There are about 1.2 looks from lying a fight, and in 18 to 38% of looks he sees anybody: a few cases in ten fights, of which some are behind cover too high to fire over from one knee. Twenty pairs could not show that. The second set of fights below ran without records and so without the seconds to fire for a late sighting. That touches the same few cases. The other repairs meet situations the bench does not have.
 
 ## What is left of Native Lean
 
@@ -204,8 +231,8 @@ From the head side of the first set, by [use.py](../research/probes/routine_use/
 | Holds that ended in the fight and had the routine | 68 | 35 | 49 |
 | Looked for a corner | 66 (97%) | 34 (97%) | 41 (84%) |
 | **A corner offered** | 37 (57%) | 22 (64%) | **4.7 (11%)** |
-| **Seated at it** | 15 (40%) | 10 (46%) | 2.2 (46%) |
-| Took a turn | 11 (72%) | 7 (72%) | 1.3 (62%) |
+| **Set out for it** | 15 (40%) | 10 (46%) | 2.2 (46%) |
+| Finished a turn | 11 (72%) | 7 (72%) | 1.3 (62%) |
 | Turns | 21 | 12 | 2.4 |
 | Turns that came out | 18 (86%) | 10 (83%) | 1.8 (76%) |
 | Turns that fired, of all turns | 11 (54%) | 6 (49%) | 1.0 (41%) |
@@ -216,13 +243,23 @@ From the head side of the first set, by [use.py](../research/probes/routine_use/
 | He fired, of all looks | 0.2 (13%) | 0.03 (5%) | 0.1 (8%) |
 | **Time in holds without a view of any enemy** | 79% | 90% | 93% |
 
+**Setting out is not sitting down.** The routine's own count, which the stages above come from, notes that a soldier set out for a corner and that he finished a turn. An earlier form of this table called the first "seated". The records of the same fights also have every walk to a corner and every turn by itself, so the steps between could be counted, here with the holds still open at the end of the fight:
+
+| A fight | Broken ground | VR village | Altis village |
+| --- | ---: | ---: | ---: |
+| Holds that set out for a corner | 15.7 | 10.3 | 2.5 |
+| Sat down there | 15.1 (96%) | 10.0 (97%) | 2.4 (29 of 30) |
+| Began a turn, of those | 12.5 (82%) | 8.2 (82%) | 1.9 (23 of 29) |
+
+So nearly everybody who sets out arrives, and one in five of those who arrive has begun no turn when the hold or the fight is over.
+
 What most often keeps a hold from the next stage:
 
 | Stage | VR | Altis village |
 | --- | --- | --- |
 | A corner is offered | Broken ground: no edge beside his cover 61%, no line to the enemy past the edge 18%, a squad mate has it 17%. Village: no line past the edge 52%, no edge 29%, taken 13% | No line past the edge 54%, no edge 39%. Hardly ever taken |
-| He sits down at it | He is asked again until he goes or the hold is over. Of the answers: waiting is worth more than a turn would be 54%, he is firing where he is 9%, another enemy would see him there 6%, the hold is nearly over 5% | Waiting 27%, firing 18%, an order or a lock 16%, suppressed 15% |
-| He takes a turn | The hold ends first 24%, another task such as a run to cover takes him 18%, waiting is worth more 12%, no line 10% | Ten cases: the hold ends 3, another task 2, an order or a lock 2 |
+| He sets out for it | He is asked again until he goes or the hold is over. Of the answers: waiting is worth more than a turn would be 54%, he is firing where he is 9%, another enemy would see him there 6%, the hold is nearly over 5% | Waiting 27%, firing 18%, an order or a lock 16%, suppressed 15% |
+| He finishes a turn | The hold ends first 24%, another task such as a run to cover takes him 18%, waiting is worth more 12%, no line 10% | Ten cases: the hold ends 3, another task 2, an order or a lock 2 |
 | The turn fires | Nobody shows himself 56%, a run to cover takes him 10%, a round close by 8%, no room to lean 6% | Nobody shows himself, 10 of 17 |
 | Another turn | The hold reaches its longest time 52%, or ends 42% | The hold ends, 10 of 16 |
 | A look finds the enemy | The place goes out of view or the report is gone 59%, a round close by 20% | The place 4 of 8, a round 3 of 8 |
@@ -230,7 +267,7 @@ What most often keeps a hold from the next stage:
 **What to read from it for the next round:**
 
 1. **Holders are blind for four fifths of the time and more.** Two of three holds and more never have a view at all. That is the time a routine could use.
-2. **On the VR scenes the corner is there and he does not go.** More than half of those who are offered one never sit down, most often because waiting scores higher.
+2. **On the VR scenes the corner is there and he does not go.** More than half of those who are offered one never set out, most often because waiting scores higher.
 3. **On Altis the corner itself is missing.** One hold in nine finds one, against six in ten on VR.
 4. **Nearly half of the turns fire no round, mostly because nobody shows himself.** The gain from more turns depends on where they look.
 
@@ -240,12 +277,13 @@ Waiting beat an ordinary rise or a walk to the edge in 0.1 comparisons a fight o
 
 **The benchmark of the Altis village runs without a new scene,** twelve fights a build: `python3 tools/run_tests.py ab --world Altis --base master --head fe50db1f -k bench_teamfight_altis --scenario altis_village_24v24_w,altis_village_24v24_e --repeat 6 --randomize-order --order-seed 261229 --action-records both --action-trace`.
 
-**The routine works among Altis's walls and houses, and it is rare there.** Of 41 holds a fight that looked for a corner, 4.7 found one and 1.3 took turns: 2.4 turns, 3.4 rounds, and a hit in one fight of five. Four in ten had no edge within reach, and more than half stood by an edge past which the enemy's place cannot be seen. What stands in the way there was not recorded.. Nothing broke: no script error, and one of 29 turns ended for a man in the way. The fights were no worse: 13.2 → 11.6 dead of 48 (−1.6 ±0.8), attackers alive 0.82 → 0.83, defenders 0.64 → 0.70. Twelve pairs are too few to say more. This is one village and its surroundings, not a dense town.
+**The routine works among Altis's walls and houses, and it is rare there.** Of 41 holds a fight that looked for a corner, 4.7 found one and 1.3 took turns: 2.4 turns, 3.4 rounds, and a hit in one fight of five. Four in ten had no edge within reach, and more than half stood by an edge past which the enemy's place cannot be seen. What stands in the way there was not recorded. Nothing broke: no script error, and one of 29 turns ended for a man in the way. The fights were no worse: 13.2 → 11.6 dead of 48 (−1.6 ±0.8), attackers alive 0.82 → 0.83, defenders 0.64 → 0.70. Twelve pairs are too few to say more. This is one village and its surroundings, not a dense town.
 
 ## What is not known
 
 - What the blind hold costs or gains by itself, with the corner routine on.
 - Whether the lost ground on broken ground is worth what the attackers get for it.
+- Two older faults that are [known and left](#a-second-outside-reading): the `STOP` of a soldier who holds behind a leader who stands still when bCombat is switched off, and the kneel of a soldier whom a player takes during a look.
 - A lean ended after the real Zeus module or another mod's has let go. The test takes him by `remoteControl` and `selectPlayer`, which the module uses.
 - A hosted server and a player's own machine: the maintainer has played there, no test has.
 - Dense towns in numbers. The maintainer played semi-dense towns on Altis and found the corner good and rare.

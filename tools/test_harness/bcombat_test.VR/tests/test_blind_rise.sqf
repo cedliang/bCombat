@@ -20,11 +20,11 @@ bcombat_allow_halt_cover = false;
 bcombat_allow_contact_cover = false;
 bcombat_corner_routine = false;
 
-// Beyond 50 m Arma may take 20 s to notice a man in plain view. So the test says when he has, and where he is to fire the enemy walks:
-// then Arma takes a second or two. [] for what he has really seen.
+// Beyond 50 m Arma may take 20 s to notice a man in plain view. So the test says when he has. Where he is to fire the enemy walks, and
+// Arma takes a second or two as a rule. He is asked to have fired where Arma has had the enemy in view for three seconds.
 BCT_brAgo = -1;
-BCT_brReal = bcombat_fnc_blind_seen_ago;
-bcombat_fnc_blind_seen_ago = { if (BCT_brAgo isEqualTo []) then { _this call BCT_brReal } else { BCT_brAgo } };
+private _real = bcombat_fnc_blind_seen_ago;
+bcombat_fnc_blind_seen_ago = { BCT_brAgo };
 
 private _all = [];
 {
@@ -121,16 +121,27 @@ private _all = [];
 				};
 			};
 			sleep 0.1;
-			if (_case != "fight") then { BCT_brAgo = [0.2, []] select (_case in ["stands", "stays"]); };
+			if (_case != "fight") then { BCT_brAgo = 0.2; };
 		};
 		if (_case in ["stands", "stays"]) then {
 			private _to = [["CROUCH", "Middle"], ["STAND", "Up"]] select (_case == "stands");
 			private _fires = [{ _state getOrDefault ["visible", false] && { stance _u == (_to select 0) } }, 10] call BCT_waitUntil;
 			[[_fires, call _peek], [true, _to select 1], format ["%1: he has the enemy as his target and is up as far as he must be (%2)", _label, BCT_brSeen]] call BCT_assertEqual;
 			private _changes = [];
-			[{ _changes pushBackUnique (call _peek); call _over }, 25, 0.02] call BCT_waitUntil;
+			private _inView = 0;
+			private _last = time;
+			[{
+				private _now = call _peek;
+				_changes pushBackUnique _now;
+				private _ago = [_u, _e] call _real;
+				if (_now != "" && { _ago >= 0 } && { _ago < 1 }) then { _inView = _inView + time - _last; };
+				_last = time;
+				call _over
+			}, 25, 0.02] call BCT_waitUntil;
 			[_changes - [""], [_to select 1], _label + ": he does not go down and up again"] call BCT_assertEqual;
-			[_u getVariable ["bcombat_fire_time", -1] > 0, _label + ": he has fired"] call BCT_assertTrue;
+			private _fired = _u getVariable ["bcombat_fire_time", -1] > 0;
+			diag_log text format ["[blind rise] %1: in view for %2 s, fired %3", _label, _inView toFixed 1, _fired];
+			[_inView < 3 || { _fired }, format ["%1: he has fired, with the enemy in view for %2 s", _label, _inView]] call BCT_assertTrue;
 		};
 		if (_case == "fight") then { [{ (call _peek) == "Up" || { call _over } }, 4] call BCT_waitUntil; };
 		if (_case in ["ordered", "slit"]) then {
@@ -144,6 +155,8 @@ private _all = [];
 		if (_goal == "CROUCH" && { !(_case in ["stands", "fight"]) }) then { ["STAND" in BCT_brSeen, format ["%1: he never stands up (%2)", _label, BCT_brSeen]] call BCT_assertFalse; };
 	};
 	bcombat_allow_initiative = false;
+	// In the open, and walking, he would become the target of the next one, and an enemy whom a man sees himself ends his look.
+	_e setCaptive true;
 } forEach [
 	["R1", [3300, 7000, 0], "Land_BagFence_Long_F", [0, 0, 0], [0, -1.6, 0], true, "Middle"],
 	["R3", [3300, 7150, 0], "Land_BagFence_Long_F", [0, 0, 0], [0, -1.6, 0], false, ""],
@@ -157,7 +170,6 @@ private _all = [];
 BCT_brWho = nil;
 BCT_brSeen = nil;
 BCT_brAgo = nil;
-BCT_brReal = nil;
 [_all select { !isNull _x }] call BCT_cleanup;
 { missionNamespace setVariable _x; } forEach _saved;
 bcombat_player_positions_until = -1;

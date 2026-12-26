@@ -51,6 +51,26 @@ def scene_of(label):
     return label[:-2] if label[-2:] in ("_w", "_e") else label
 
 
+def corner_steps(stretch, holds):
+    """What became of the corner in each hold that set out for one: "seat" asked for, "sat" down there, "turn" begun."""
+    of_man, steps = defaultdict(list), defaultdict(set)
+    for hold in sorted(holds, key=lambda hold: hold.looks[0]["time"]):
+        of_man[hold.looks[0]["soldier"]].append(hold)
+    for act in stretch.actions.values():
+        trigger = act["open"]["trigger"]
+        if trigger not in ("corner seat", "corner turn"):
+            continue
+        # The first look comes up to a sweep after the hold has begun.
+        begun = [hold for hold in of_man[act["open"]["soldier"]] if hold.looks[0]["time"] - 4 <= act["open"]["time"]]
+        if not begun:
+            continue
+        done = steps[id(begun[-1])]
+        done.add(trigger.split()[1])
+        if trigger == "corner seat" and act["close"]["result"] == "arrived":
+            done.add("sat")
+    return steps.values()
+
+
 def read(paths, side):
     scenes = defaultdict(lambda: defaultdict(Counter))
     totals = defaultdict(Counter)
@@ -72,6 +92,9 @@ def read(paths, side):
                         why["seat put off"][winner or "wait"] += count
                 holds = blind_holds.holds_of(stretch.looks, scene, log.stem) if stretch.level > 1 else []
                 sums["holds"] += len(holds)
+                for steps in corner_steps(stretch, holds):
+                    for step in steps:
+                        sums["hold " + step] += 1
                 for hold in holds:
                     looks = hold.looks
                     blind = [blind_holds.is_blind(look) for look in looks]
@@ -140,8 +163,11 @@ def show(totals, scenes):
     row("Holds the routine was asked about", each("records"))
     row("… looked for a corner", reached("no corner"))
     row("… a corner offered", reached("not seated"))
-    row("… seated at it", reached("no turn"))
-    row("… took a turn", reached("turns"))
+    row("… set out for it", reached("no turn"))
+    row("… finished a turn", reached("turns"))
+    row("Holds that set out for a corner, those still open at the end too", each("hold seat"))
+    row("… sat down there", each("hold sat", "hold seat"))
+    row("… began a turn", each("hold turn", "hold sat"))
     row("Turns", each("turns"))
     row("Turns that came out", each("turns out", "turns"))
     row("Turns that fired", each("turns fired", "turns"))
@@ -159,7 +185,7 @@ def show(totals, scenes):
     row("Comparisons with an ordinary opening", each("ordinary opening offered"))
     row("… in which waiting won", each("ordinary opening, waited", "ordinary opening offered"))
     for title, stage in (("Not looked for a corner", "not looked"), ("Looked, none found", "no corner"), ("Offered, never seated", "not seated"),
-                         ("Seated, no turn", "no turn"), ("Turns: what ended the routine", "turns"), ("A seat put off (times said)", "seat put off"),
+                         ("Set out, no turn finished", "no turn"), ("Turns: what ended the routine", "turns"), ("A seat put off (times said)", "seat put off"),
                          ("A turn put off (times said)", "turn put off"), ("Turns without a round", "turn without a round"),
                          ("Looks on a report without a sighting", "look without a sighting"), ("Sighting without a round", "sighting without a round")):
         print(f"\n**{title}**\n")

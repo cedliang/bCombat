@@ -40,7 +40,12 @@ private _claims = {
 	private _there = ((_lane get "squad") getVariable ["bcombat_cover_blacklist", []]) apply { _x select 0 };
 	count ((_lane getOrDefault ["mine", []]) select { private _at = _x; (_there findIf { _x isEqualRef _at }) >= 0 })
 };
+private _again = _lanes select 4;
+private _kept = [];
+// He goes back with claims made anew.
+private _look = { if ("before" in _again && { ((_again get "record") get "state") in ["away", "watch"] }) then { _kept pushBackUnique ([_again] call _claims); }; };
 private _seated = [{
+	call _look;
 	{
 		private _lane = _x;
 		if ("before" in _lane) then { continue };
@@ -63,11 +68,8 @@ private _seated = [{
 	_lanes findIf { !("before" in _x) } < 0
 }, 40, 0.02] call BCT_waitUntil;
 [_seated, "every soldier has sat at his corner. " + str (_lanes apply { [_x] call BCT_cornerState })] call BCT_assertTrue;
-private _again = _lanes select 4;
-private _kept = [];
 private _left = [{
-	if (((_again get "record") get "state") in ["away", "watch"]) then { _kept pushBackUnique ([_again] call _claims); };
-	// He goes back with claims made anew.
+	call _look;
 	(_lanes findIf { (_x get "label") != "control" && { ([_x] call _claims) > 0 } }) < 0
 }, 6, 0.05] call BCT_waitUntil;
 { diag_log text format ["[BCT_CORNER] claims %1: %2 before, %3 now, %4", _x get "label", _x get "before", [_x] call _claims, (_x get "record") get "state"]; } forEach _lanes;
