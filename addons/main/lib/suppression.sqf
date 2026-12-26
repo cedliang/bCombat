@@ -794,8 +794,16 @@ bcombat_fnc_suppression_step = {
 	[_unit, _level] call bcombat_fnc_suppression;
 };
 
+// The suppression clock and the idle hold review share this weak request.
+bcombat_fnc_suppression_request_stance = {
+	params ["_unit", "_st"];
+	if (!([_unit] call bcombat_fnc_hop_active) || { (_unit getVariable ["bcombat_stance", ""]) != _st }) then {
+		_unit setUnitPosWeak _st;
+	};
+	_unit setVariable ["bcombat_stance", _st];
+};
+
 // Lightweight idle-cooldown stance refresh (runs when _level == 0 and time < timeout_max).
-// Performs zero raycasts and zero skill updates.
 bcombat_fnc_suppression_refresh_stance = {
 	params [
 		["_unit", objNull, [objNull]],
@@ -808,10 +816,7 @@ bcombat_fnc_suppression_refresh_stance = {
 	if ([_unit] call bcombat_fnc_is_on_foot && { time > _timeoutStanceWait }) then {
 		private _st = [_unit, _timeoutMin, _timeoutMid, _timeoutMax] call bcombat_fnc_stance_set;
 		if (_st != "") then {
-			if (!([_unit] call bcombat_fnc_hop_active) || { (_unit getVariable ["bcombat_stance", ""]) != _st }) then {
-				_unit setUnitPosWeak _st;
-			};
-			_unit setVariable ["bcombat_stance", _st];
+			[_unit, _st] call bcombat_fnc_suppression_request_stance;
 			if (!([_unit] call bcombat_fnc_cover_moving)) then {
 				_timeoutStanceWait = time + 3;
 			};
@@ -1006,6 +1011,12 @@ bcombat_fnc_suppression_reset = {
 	_unit setVariable ["bcombat_fire_bearing_draws", nil];
 };
 
+bcombat_fnc_suppression_restore_stance = {
+	params ["_unit"];
+	_unit setUnitPosWeak "AUTO";
+	_unit setVariable ["bcombat_stance", nil];
+};
+
 // Exit-safe cleanup invoked when suppression ends or unit becomes ineligible.
 // Intentionally NOT gated on bcombat_fnc_is_ai_unit so exits caused by bcombat_enable = false,
 // vehicle mount, captive, fleeing, or Zeus takeover still restore baseline skills and weak stance.
@@ -1024,8 +1035,7 @@ bcombat_fnc_suppression_end = {
 	if (local _unit && { alive _unit } && { !isPlayer _unit }) then {
 		[_unit, 0] call bcombat_fnc_suppression_apply_skills;
 		if (!([_unit] call bcombat_fnc_cover_moving) && { !([_unit] call bcombat_fnc_hop_active) } && { (_unit getVariable ["bcombat_peek_stance", ""]) == "" }) then {
-			_unit setUnitPosWeak "AUTO";
-			_unit setVariable ["bcombat_stance", nil];
+			[_unit] call bcombat_fnc_suppression_restore_stance;
 		};
 	};
 };
