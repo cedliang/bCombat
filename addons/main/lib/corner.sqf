@@ -848,6 +848,7 @@ bcombat_fnc_corner_end = {
 	_unit setVariable ["bcombat_corner", nil];
 	if ((_r get "fired") >= 0) then { _unit removeEventHandler ["Fired", _r get "fired"]; };
 	[_r, _unit] call bcombat_fnc_corner_unreserve;
+	if (bcombat_action_record > 0) then { [_r, _unit, _why] call bcombat_fnc_corner_count; };
 	if (bcombat_action_record > 0 && { alive _unit }) then {
 		if ((_r get "asks") == 0) then { [_unit, "corner offer", "not looked", _r get "why"] call bcombat_fnc_action_count; };
 		if ((_r get "seats") > 0) then { [_unit, "corner end", ["no turn", "turns"] select ((_r get "turns") > 0), _why] call bcombat_fnc_action_count; };
@@ -959,9 +960,37 @@ bcombat_fnc_corner_act_leg = {
 	if (bcombat_action_record > 0 && { "act" in _r }) then { [_r get "unit", _method, _note] call bcombat_fnc_action_leg; };
 };
 
+// How far a hold got with a corner, one count at its end: "not looked" for one, "no corner" found, "not seated" at the one found, "no turn"
+// taken, or "turns". With it goes what was said most often at the last of these, or for "turns" the end itself.
+// While action records are on, each answer is noted for that.
+bcombat_fnc_corner_noted = {
+	params ["_r", "_stage", "_why"];
+	if (bcombat_action_record == 0) exitWith {};
+	private _said = (_r getOrDefault ["said", createHashMap, true]) getOrDefault [_stage, createHashMap, true];
+	_said set [_why, (_said getOrDefault [_why, 0]) + 1];
+};
+bcombat_fnc_corner_count = {
+	params ["_r", "_unit", "_why"];
+	private _all = _r getOrDefault ["said", createHashMap];
+	private _stage = switch (true) do {
+		case ((_r get "turns") > 0): { "turns" };
+		case ((_r get "seats") > 0): { "no turn" };
+		case (count (_r get "offer") > 0): { "not seated" };
+		case ("no corner" in _all): { "no corner" };
+		default { "not looked" };
+	};
+	private _said = _all getOrDefault [_stage, createHashMap];
+	if (_stage != "turns" && { count _said > 0 }) then {
+		private _most = selectMax (values _said);
+		_why = (keys _said) select ((keys _said) findIf { (_said get _x) == _most });
+	};
+	[_unit, "corner hold", _stage, _why] call bcombat_fnc_action_count;
+};
+
 // Why he may not go there, or come out once seated, once for as long as it stays the same.
 bcombat_fnc_corner_note_barred = {
 	params ["_r", "_unit", "_barred", ["_trigger", "corner turn"]];
+	[_r, ["no turn", "not seated"] select (_trigger == "corner seat"), _barred] call bcombat_fnc_corner_noted;
 	if (_barred == (_r get "why")) exitWith {};
 	_r set ["why", _barred];
 	if (bcombat_action_record > 0) then { [_unit, _trigger, "not looked", _barred] call bcombat_fnc_action_count; };
@@ -1156,6 +1185,7 @@ bcombat_fnc_corner_tick = {
 // A sweep has found none.
 bcombat_fnc_corner_none = {
 	params ["_r", "_unit", "_why"];
+	[_r, "no corner", _why] call bcombat_fnc_corner_noted;
 	_r set ["why", _why];
 	_r set ["next", (_r get "askAt") + bcombat_corner_ask_every];
 	if (bcombat_action_record > 0) then { [_unit, "corner offer", "nothing eligible", _why] call bcombat_fnc_action_count; };
@@ -1166,9 +1196,13 @@ bcombat_fnc_corner_tick_ask = {
 	_r set ["next", time + 1];
 	private _queue = _r get "queue";
 	if ((_r get "asks") >= bcombat_corner_asks && { _queue isEqualTo [] }) exitWith { [_r, "no corner"] call bcombat_fnc_corner_end; };
-	if ([_unit] call bcombat_fnc_has_task || { !([_unit] call bcombat_fnc_cover_at_hold) }) exitWith { _r set ["next", time + 0.3]; };
+	if ([_unit] call bcombat_fnc_has_task || { !([_unit] call bcombat_fnc_cover_at_hold) }) exitWith {
+		[_r, "not looked", "busy or not at his cover"] call bcombat_fnc_corner_noted;
+		_r set ["next", time + 0.3];
+	};
 	// No search for a man who could not go there. A man on his last step to the cover may look round already.
 	if (!([_unit, true] call bcombat_fnc_raise_in_cover_free) || { !([_unit] call bcombat_fnc_is_in_detail_range) }) exitWith {
+		[_r, "not looked", "not permitted"] call bcombat_fnc_corner_noted;
 		// The first look must not come late: Arma's ATTACK walks him off within a second or two.
 		if ((_r get "asks") == 0) then { _r set ["why", "not permitted"]; _r set ["next", time + 0.2]; };
 	};
@@ -1180,7 +1214,10 @@ bcombat_fnc_corner_tick_ask = {
 	if (_queue isEqualTo []) exitWith {
 		bcombat_corner_frame = diag_frameNo;
 		_queue = [_unit, _r get "hold"] call bcombat_fnc_corner_asks;
-		if (_queue isEqualTo []) exitWith { if ((_r get "asks") == 0) then { _r set ["why", "no threat placed"]; }; };
+		if (_queue isEqualTo []) exitWith {
+			[_r, "not looked", "no threat placed"] call bcombat_fnc_corner_noted;
+			if ((_r get "asks") == 0) then { _r set ["why", "no threat placed"]; };
+		};
 		private _foot = getPosASL _unit;
 		_queue = (_queue select { [_unit, _foot, _x select 1] call bcombat_fnc_corner_hope }) select [0, bcombat_corner_ask_most];
 		// A sweep without a look costs little: it does not count, and the next one comes sooner.
@@ -1256,7 +1293,7 @@ bcombat_fnc_corner_tick_watch = {
 	params ["_r", "_unit"];
 	_r set ["next", time + 0.5];
 	if ((_r get "seats") >= 6) exitWith { [_r, "seated often enough"] call bcombat_fnc_corner_end; };
-	if !([_r, _unit] call bcombat_fnc_corner_watching) exitWith {};
+	if !([_r, _unit] call bcombat_fnc_corner_watching) exitWith { [_r, "not seated", "busy or not at his cover"] call bcombat_fnc_corner_noted; };
 	([_r, _unit] call bcombat_fnc_corner_bid) params ["_why", "", "_score", "_stay"];
 	if (_why != "") exitWith {
 		[_r, _unit, _why, "corner seat"] call bcombat_fnc_corner_note_barred;
@@ -1264,10 +1301,12 @@ bcombat_fnc_corner_tick_watch = {
 		if (_why == "not covered") then { [_r, "ask", 0 max ((_r get "askAt") + bcombat_corner_ask_every - time)] call bcombat_fnc_corner_set; };
 	};
 	if (_score <= _stay) exitWith {
+		[_r, "not seated", "waiting is better"] call bcombat_fnc_corner_noted;
 		_r set ["next", time + 1];
 		if (bcombat_action_record > 0) then { [_unit, "corner seat", "lost", "wait"] call bcombat_fnc_action_count; };
 	};
 	if (call bcombat_fnc_blind_allowed && { count ([_unit] call bcombat_fnc_blind_situation) > 0 }) exitWith {
+		[_r, "not seated", "compared with the rest"] call bcombat_fnc_corner_noted;
 		_r set ["next", time + 2];
 		[_unit, _unit findNearestEnemy _unit, true, false, true] call bcombat_fnc_initiative_try;
 	};
@@ -1322,7 +1361,10 @@ bcombat_fnc_corner_tick_wait = {
 	private _barred = if (_threat isEqualTo []) then { "no threat placed" } else { [_r, _unit, _threat select 0] call bcombat_fnc_corner_barred };
 	if (_barred == "" && { (getSuppression _unit) > (bcombat_corner_suppressed select 0) }) then { _barred = "suppressed"; };
 	if (_barred == "" && { ([_unit] call bcombat_fnc_step_pose) != "Middle" }) then { _barred = "pose"; };
-	if (_barred != "") exitWith { _r set ["why", _barred]; };
+	if (_barred != "") exitWith {
+		[_r, "not seated", _barred] call bcombat_fnc_corner_noted;
+		_r set ["why", _barred];
+	};
 	if !([_r, _unit, "seat"] call bcombat_fnc_corner_take) exitWith {};
 	private _offer = _r get "offer";
 	_r set ["seats", (_r get "seats") + 1];
@@ -1458,6 +1500,7 @@ bcombat_fnc_corner_tick_hold = {
 		_method = ([_options] call bcombat_fnc_utility_best) select 0;
 	};
 	if (_method == "wait") exitWith {
+		[_r, "no turn", "waiting is better"] call bcombat_fnc_corner_noted;
 		_r set ["turnAt", time + 1];
 		if (bcombat_action_record > 0) then { [_unit, "corner turn", "lost", "wait"] call bcombat_fnc_action_count; };
 	};
