@@ -28,6 +28,8 @@ if (isNil "bcombat_blind_squad_clock") then { bcombat_blind_squad_clock = true; 
 // The look over or round his cover at a place that a squadmate has reported, alone. Off, he still weighs waiting, going back and what
 // other modules offer, and his squad's sightings still date the enemies he knows of.
 if (isNil "bcombat_blind_look") then { bcombat_blind_look = true; };
+// More than one look at a sighting from one hold (docs/plans/look_on_memory.md), with bcombat_dev_body only.
+if (isNil "bcombat_look_again") then { bcombat_look_again = true; };
 
 bcombat_fnc_blind_allowed = { bcombat_blind_compare && { bcombat_allow_initiative } };
 
@@ -203,6 +205,21 @@ bcombat_fnc_blind_rises = {
 	_rises select { _x select 0 != "Up" }
 };
 
+// After a look that showed nobody the next at the same sighting waits so many seconds from its end, twice as many after each further
+// one. After so many in a row, over his cover or round its corner, this hold has no more. A sighting by his squad starts the count afresh.
+bcombat_look_again_pause = 15;
+bcombat_look_again_most = 3;
+
+// Has he looked at this sighting enough for now? _memory: it is a look on memory, which counts by the hold and not by the enemy.
+bcombat_fnc_look_spent = {
+	params ["_unit", "_enemy", "_sighting", ["_memory", false]];
+	private _looked = ([_unit, "looks", []] call bcombat_fnc_cover_field) findIf { _x select 0 == _enemy && { _sighting <= _x select 1 } } >= 0;
+	if (!bcombat_dev_body || { !bcombat_look_again } || { !_looked && { !_memory } }) exitWith { _looked };
+	([_unit, "empties", [0, -1e6]] call bcombat_fnc_cover_field) params ["_count", "_at"];
+	if ((([_unit] call bcombat_fnc_memory_eyes) select 0) > _at) then { _count = 0; };
+	_count >= bcombat_look_again_most || { time - _at < bcombat_look_again_pause * 2 ^ ((_count - 1) max 0) }
+};
+
 // The best look his spot offers: [score, enemy, place, pose, time of the sighting, whether he may take it now], or []. The
 // place is where a kneeling man's eyes would be: a view over his wall of a standing man alone often shows nobody.
 bcombat_fnc_blind_look = {
@@ -235,7 +252,7 @@ bcombat_fnc_blind_look = {
 	private _rested = time - _lastTry >= _lull * (1 + (_fails min 2))
 		&& { time - (_fired max (_unit getVariable ["bcombat_task_end_time", -1e6])) >= bcombat_blind_pause };
 	private _quiet = time - _shotAt;
-	private _looks = [_unit, "looks", []] call bcombat_fnc_cover_field;
+	_blind set ["rested", _rested && { _quiet >= _lull }];
 	private _range = [_unit] call bcombat_fnc_weapon_max_range;
 	private _best = [];
 	{
@@ -246,7 +263,7 @@ bcombat_fnc_blind_look = {
 		private _view = [_unit, _enemy] call bcombat_fnc_squad_view_age;
 		if (_view < 0) then { _said pushBack "no view in the squad"; continue };
 		private _sighting = time - _view;
-		if (_looks findIf { _x select 0 == _enemy && { _sighting <= _x select 1 } } >= 0) then { _said pushBack "looked already"; continue };
+		if ([_unit, _enemy, _sighting] call bcombat_fnc_look_spent) then { _said pushBack "looked already"; continue };
 		private _raw = [_unit targetKnowledge _enemy, _sighting] call bcombat_fnc_blind_dated;
 		([_unit, [_raw, time] call bcombat_fnc_knowledge_from_raw] call bcombat_fnc_anchor_from_knowledge) params ["_known", "_place"];
 		if (!_known || { _unit distance2D _place < 8 } || { _unit distance2D _place > _range }) then { _said pushBack "place refused"; continue };
@@ -264,6 +281,57 @@ bcombat_fnc_blind_look = {
 			_best = [_pose select 1, _enemy, _place, _pose select 0, _sighting, _may];
 		};
 	} forEach (_blind get "enemies");
+	_best
+};
+
+// The latest memories he asks for a look, and how far to each side of the place, of the error, he tries when no rise shows the place.
+bcombat_look_memory_cues = 2;
+bcombat_look_memory_aside = 0.5;
+// The best look at where an enemy was seen longer ago than a report lasts, when no report is worth one: the form of bcombat_fnc_blind_look
+// and the share of a report's worth it has. The refusals of bcombat_fnc_blind_look hold for it, which has run before.
+bcombat_fnc_blind_recall = {
+	params ["_s", "_blind"];
+	private _said = _blind get "why";
+	if (!(call bcombat_fnc_look_memory_on) || { (_said select 0) != "" }) exitWith { [] };
+	private _unit = _s get "unit";
+	if ([_unit, [assignedTarget _unit, getAttackTarget _unit] select { !isNull _x }] call bcombat_fnc_blind_in_view_of_his) exitWith { [] };
+	private _stance = _s get "stance";
+	private _from = getPosASL _unit;
+	private _range = [_unit] call bcombat_fnc_weapon_max_range;
+	private _best = [];
+	private _asked = 0;
+	{
+		_x params ["_enemy", "_age", "", "_place"];
+		if (_asked >= bcombat_look_memory_cues) exitWith {};
+		if (_age < bcombat_initiative_memory_seconds || { _unit distance2D _place > _range }) then { continue };
+		private _sighting = time - _age;
+		if (!([_unit, _enemy, _sighting] call bcombat_fnc_may_look_memory) || { [_unit, _enemy, _sighting, true] call bcombat_fnc_look_spent }) then { _said pushBack "memory spent"; continue };
+		_asked = _asked + 1;
+		private _aside = bcombat_look_memory_aside * (_age call bcombat_fnc_memory_error);
+		private _bearing = _from getDir _place;
+		private _share = [_unit, _age] call bcombat_fnc_memory_worth;
+		private _found = false;
+		{
+			_x params ["_metres", "_turn"];
+			private _at = _place getPos [_metres, _bearing + _turn];
+			_at set [2, ((_place select 2) max ((getTerrainHeightASL _at) + 1.5)) - bcombat_blind_kneel_drop];
+			// He would come up with his back to it.
+			if ([_unit, ASLToAGL _at] call bcombat_fnc_relativeDirTo >= 90) then { continue };
+			([_unit, _enemy, [], _at, _stance, _age] call bcombat_fnc_cover_rises) params ["_seen", "", "_rises"];
+			// Nothing to rise for where he looks at the place already.
+			if (_seen) exitWith {};
+			if (_rises isEqualTo []) then { continue };
+			_rises = [_unit, _enemy, _at, _stance, _rises] call bcombat_fnc_blind_rises;
+			private _pose = [(([false, _s get "level", _s get "bold", _age, _rises, false, false, _share] call bcombat_fnc_opening_choice) select 1) select [2]] call bcombat_fnc_utility_best;
+			private _may = (_blind get "rested") && { _pose select 1 > 0 };
+			_found = true;
+			if (_best isEqualTo [] || { _may && { !(_best select 5) } } || { _may isEqualTo (_best select 5) && { _pose select 1 > (_best select 0) } }) then {
+				_best = [_pose select 1, _enemy, _at, _pose select 0, _sighting, _may, _share];
+			};
+			break;
+		} forEach ([[0, 0]] + ([[], [[_aside, 90], [_aside, -90]]] select (_aside > 2)));
+		_said pushBack (["no rise to a memory", "memory"] select _found);
+	} forEach ([_unit, _from, true] call bcombat_fnc_memory_known);
 	_best
 };
 
@@ -292,7 +360,9 @@ bcombat_fnc_blind_offer = {
 	private _contact = _blind get "contact";
 	private _look = [_s, _blind] call bcombat_fnc_blind_look;
 	private _may = _look isNotEqualTo [] && { _look select 5 };
-	if (_may) then { _options pushBack ["look", _look select 0, _look select [1, 4], bcombat_fnc_blind_look_commit]; };
+	private _recall = if (_may) then { [] } else { [_s, _blind] call bcombat_fnc_blind_recall };
+	if (_recall isNotEqualTo [] && { _recall select 5 }) then { _look = _recall; _may = true; };
+	if (_may) then { _options pushBack ["look", _look select 0, (_look select [1, 4]) + (_look select [6, 1]), bcombat_fnc_blind_look_commit]; };
 	private _own = count _options;
 	{ [_s, _blind] call _x; } forEach bcombat_blind_offers;
 	// Something to be had at once, by a look or by what another module offers: there is nothing to wait for.
@@ -310,14 +380,18 @@ bcombat_fnc_blind_offer = {
 		// The terms of the going back in bcombat_fnc_position_compare. The time without a view counts for leaving a place that
 		// has nothing to show. With something to be had now it has.
 		_options pushBack ["resume", 4 + ((_gap max 0) min 7) + ([0.3 * (_seconds min 12), 0] select _may)];
+		// He does not go a moment before a look on memory is worth its price, unless his squad has moved on.
+		if (!_may && { _recall isNotEqualTo [] }) then {
+			{ if (_x select 0 == "stay") then { _x set [1, (_x select 1) max bcombat_blind_wait_worth]; }; } forEach _options;
+		};
 	};
 };
 
 bcombat_fnc_blind_look_commit = {
 	params ["_s", "_chosen"];
-	(_chosen select 2) params ["_enemy", "_place", "_pose", "_sighting"];
+	(_chosen select 2) params ["_enemy", "_place", "_pose", "_sighting", ["_share", -1]];
 	private _unit = _s get "unit";
-	private _did = [_unit, _enemy, _place, _s get "stance", _s getOrDefault ["fails", 0], "blind", _pose, [], _sighting] call bcombat_fnc_opening_commit;
+	private _did = [_unit, _enemy, _place, _s get "stance", _s getOrDefault ["fails", 0], ["blind", "memory"] select (_share >= 0), _pose, [], _sighting, _share] call bcombat_fnc_opening_commit;
 	if (_did == "fire") then { (_unit getVariable "bcombat_fire_state") set ["engageUntil", time + bcombat_blind_look_seconds]; };
 	_did
 };
@@ -589,5 +663,5 @@ bcombat_fnc_blind_trace_try = {
 	if ([_unit] call bcombat_fnc_peek_reached) then {
 		_step = ["up, not seen", "seen"] select (!isNull _enemy && { [_unit, _enemy, _state getOrDefault ["visible", false]] call bcombat_fnc_blind_sighted });
 	};
-	[_step, [[], [[ASLToAGL _point, "reported"]]] select (_point isNotEqualTo [])]
+	[_step, [[], [[ASLToAGL _point, ["reported", "remembered"] select (_state call bcombat_fnc_opening_recalls)]]] select (_point isNotEqualTo [])]
 }] call bcombat_fnc_routine_register;

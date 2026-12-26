@@ -434,16 +434,34 @@ bcombat_fnc_held_fire_intact = {
 			(bcombat_blind_look && { call bcombat_fnc_blind_allowed } || { ((_state get "opening") param [4, -1]) < 0 })
 			&& { (_unit getVariable ["bcombat_suppression_time", -1e6]) == (_state get "lastIncoming") }
 				// The lean's own root motion is not a walk, nor is the way up of a blind look (from lying it carries him).
-				&& { [_unit, _state get "enemy", ((_state get "opening") param [4, -1]) >= 0
+				&& { if (_state call bcombat_fnc_opening_recalls) exitWith {
+					[_unit, true] call bcombat_fnc_raise_in_cover_free
+						&& { [_unit, _state get "enemy", (_state get "opening") select 4] call bcombat_fnc_may_look_memory }
+				}; [_unit, _state get "enemy", ((_state get "opening") param [4, -1]) >= 0
 					|| { [_unit getVariable ["bcombat_peek_stance", ""]] call bcombat_fnc_lean_is_pose }] call bcombat_fnc_may_raise_in_cover }
 		} }
 };
+
+// Is this a look at where an enemy was seen, and nobody in sight yet? Then the enemy it names is only a memory: he is asked nothing.
+bcombat_fnc_opening_recalls = { ((_this getOrDefault ["opening", []]) param [5, -1]) >= 0 };
 
 bcombat_fnc_opening_probe = {
 	params ["_unit", "_state", "_curPeek"];
 	(_state get "opening") params ["_pose", "_base", "_point"];
 	private _enemy = _state get "enemy";
 	if !([_unit, _state] call bcombat_fnc_held_fire_intact) exitWith { false };
+	// The place of a memory stays where it was. Arma's estimate of the same enemy goes its own way.
+	if (_state call bcombat_fnc_opening_recalls) exitWith {
+		if (_curPeek != "") exitWith {
+			([_unit, "VIEW", _enemy] checkVisibility [(getPosASL _unit) vectorAdd [0, 0, (bcombat_stance_heights get _pose) select 1], _point]) > bcombat_visibility_threshold
+		};
+		if (_state get "engaged" || { ([_unit] call bcombat_fnc_stance_get) != _base }) exitWith { false };
+		private _age = time - ((_state get "opening") select 4);
+		([_unit, _enemy, [], _point, _base, _age] call bcombat_fnc_cover_rises) params ["_view", "", "_rises"];
+		_rises = [_unit, _enemy, _point, _base, _rises] call bcombat_fnc_blind_rises;
+		(([_view, _unit getVariable ["bcombat_suppression_level", 0], [_unit] call bcombat_fnc_initiative_disposition, _age, _rises, false, false, (_state get "opening") select 5]
+			call bcombat_fnc_opening_choice) select 0) == _pose
+	};
 	private _raw = _unit targetKnowledge _enemy;
 	// A look on a squadmate's sighting is judged by that sighting's time, and by the view of a man who kneels.
 	private _sighting = (_state get "opening") param [4, -1];
@@ -484,6 +502,8 @@ bcombat_fnc_opening_view = {
 	private _look = _state getOrDefault ["look", []];
 	if ("lookRecord" in _state) then { [_unit, _state] call bcombat_fnc_action_look_watch; };
 	if (_look isNotEqualTo [] && { _look select 4 < 0 }) then { _look set [4, time]; };
+	if (_state call bcombat_fnc_opening_recalls && { !([_unit, _state] call bcombat_fnc_opening_found) }) exitWith { 0 };
+	_enemy = _state get "enemy";
 	(_state getOrDefault ["opening", []]) params ["", "", ["_point", []], "", ["_sighting", -1]];
 	if (_point isEqualTo []) exitWith { 0 };
 	if ([_unit, ASLToAGL _point] call bcombat_fnc_relativeDirTo >= 90) exitWith { 0 };
@@ -503,6 +523,23 @@ bcombat_fnc_opening_view = {
 		};
 	};
 	_view
+};
+
+// Up, and looking at where an enemy was seen. Whoever he sees himself from there, that man or another, is no memory: from now on it is a
+// look at him, dated by his own sight, and goes on by the rules of a look on a report.
+bcombat_fnc_opening_found = {
+	params ["_unit", "_state"];
+	if (time < (_state getOrDefault ["seeAt", 0])) exitWith { false };
+	_state set ["seeAt", time + 0.2];
+	private _enemy = [_unit, _state get "raisedAt"] call bcombat_fnc_corner_watch_sees;
+	if (isNull _enemy) exitWith { false };
+	private _raw = _unit targetKnowledge _enemy;
+	_state set ["enemy", _enemy];
+	(_state get "opening") params ["_pose", "_base", "", "_trigger"];
+	_state set ["opening", [_pose, _base, _raw select 6, _trigger, _raw select 2]];
+	_state set ["enemyDistance", _unit distance2D (_raw select 6)];
+	if ("lookRecord" in _state) then { (_state get "lookRecord") set ["enemy", _enemy]; };
+	true
 };
 
 // He knelt to look at a place that a squadmate had reported, and has now seen the enemy himself. Asked once in a look, by its first
@@ -540,7 +577,7 @@ bcombat_fnc_opening_log = {
 		case (!alive _unit): { "dead" };
 		case !("opening" in _state): { "taken over" };
 		case ((_unit getVariable ["bcombat_suppression_time", -1e6]) != (_state get "lastIncoming")): { "round close by" };
-		case (!alive (_state get "enemy")): { "enemy gone" };
+		case (!(_state call bcombat_fnc_opening_recalls) && { !alive (_state get "enemy") }): { "enemy gone" };
 		case (_unit getVariable ["bcombat_lof_blocked", false]): { "friend in the line" };
 		case (currentCommand _unit != "STOP" || { !([_unit] call bcombat_fnc_cover_owns_stop) }): { "order" };
 		case (time >= (_state get "engageUntil")): { "time" };
@@ -580,7 +617,7 @@ bcombat_fnc_task_fire_update_peek = {
 		|| { _unit getVariable ["bcombat_lof_blocked", false] }
 		|| { _state getOrDefault ["sidestepActive", false] }
 		|| { isNull _enemy }
-		|| { !alive _enemy }
+		|| { !alive _enemy && { !(_state call bcombat_fnc_opening_recalls) } }
 		|| { !([_unit] call bcombat_fnc_may_open_fire) }
 		|| { _curPeek != "" && { _level > 65 } }
 		|| { _curPeek == "" && { _level > 60 } }
@@ -603,6 +640,7 @@ bcombat_fnc_task_fire_update_peek = {
 			// Leave the native gaze and assignment alone until actual sight.
 			if ([_unit, _state, _base, _pose] call bcombat_fnc_task_fire_raise) then {
 				[_unit, _enemy] call bcombat_fnc_cover_note_look;
+				_state set ["raisedAt", time];
 				if (_pose == "Middle" && { ((_state get "opening") param [4, -1]) >= 0 }) then { _state set ["knelt", true]; };
 				if ("look" in _state) then { (_state get "look") set [3, time]; };
 			};
@@ -1233,6 +1271,8 @@ bcombat_fnc_task_fire_cleanup = {
 	private _wasBlocked = _unit getVariable ["bcombat_lof_blocked", false];
 
 	if (!isNil "_state" && { "look" in _state }) then { [_unit, _state] call bcombat_fnc_opening_log; };
+	// A look that a reaction took over says nothing about the place.
+	if (!isNil "_state" && { "raisedAt" in _state } && { "sawAt" in _state || { "opening" in _state } }) then { [_unit, "sawAt" in _state] call bcombat_fnc_cover_note_seen; };
 	_unit setVariable ["bcombat_fire_state", nil];
 	_unit setVariable ["bcombat_fire_stopped", nil];
 	_unit setVariable ["bcombat_lof_sidestep_active", nil];
@@ -2006,7 +2046,7 @@ bcombat_fnc_task_fire = {
 	if (
 		[_unit] call bcombat_fnc_is_ai_unit
 		&& { !(isNull (_state get "enemy")) }
-		&& { !([_unit, _state get "enemy"] call bcombat_fnc_is_target_ignored) }
+		&& { _state call bcombat_fnc_opening_recalls || { !([_unit, _state get "enemy"] call bcombat_fnc_is_target_ignored) } }
 	) then {
 		[_unit, _state, true] call bcombat_fnc_task_fire_update_peek;
 		// A remembered opening authorises only a look. Wait for the
@@ -2036,10 +2076,12 @@ bcombat_fnc_task_fire = {
 				private _curEnemy = _state get "enemy";
 				if (
 					isNull _curEnemy
-					|| { !alive _curEnemy }
-					|| { !([_unit, _curEnemy] call bcombat_fnc_is_enemy) }
-					|| { [_unit, _curEnemy] call bcombat_fnc_is_target_ignored }
-					|| { [_unit, _curEnemy] call bcombat_fnc_lof_is_protected }
+					|| { !(_state call bcombat_fnc_opening_recalls) && {
+						!alive _curEnemy
+							|| { !([_unit, _curEnemy] call bcombat_fnc_is_enemy) }
+							|| { [_unit, _curEnemy] call bcombat_fnc_is_target_ignored }
+							|| { [_unit, _curEnemy] call bcombat_fnc_lof_is_protected }
+					} }
 				) exitWith { true };
 
 				if (_state getOrDefault ["sidestepActive", false]) then {

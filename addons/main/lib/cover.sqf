@@ -194,9 +194,10 @@ bcombat_fnc_opening_age = {
 };
 
 // Return [eye line to estimate, personal age, feasible rises and leans with screening, probe bound].
+// _given: the age of a place that is no estimate of Arma's but his own memory (lib/memory.sqf). Then _raw is not asked.
 bcombat_fnc_cover_rises = {
-	params ["_unit", "_enemy", "_raw", "_point", "_stance"];
-	private _age = [_unit, _raw] call bcombat_fnc_opening_age;
+	params ["_unit", "_enemy", "_raw", "_point", "_stance", ["_given", -1]];
+	private _age = if (_given >= 0) then { _given } else { [_unit, _raw] call bcombat_fnc_opening_age };
 	if (_age < 0) exitWith { [false, -1, [], 0] };
 	private _view = [_unit, "VIEW", _enemy];
 	if (_view checkVisibility [eyePos _unit, _point] > bcombat_visibility_threshold) exitWith {
