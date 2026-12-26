@@ -1,6 +1,8 @@
 Unreleased
 ----------
 
+* Soldiers can take cover against the outside wall of a house they can enter. The wall and the rooms inside compete with other nearby cover, with or without Driven Movement.
+
 v1.30
 -----
 
