@@ -92,4 +92,4 @@ The same question and the same term in `bcombat_fnc_cover_evaluate` for the inte
 
 ## Results and handoff
 
-**Next action** — Being built by one contributor session on `corner_places` from `master`, in the five steps above, with the four-arm panel. Then the coordinator's review and one suite pass on the merge with `master`.
+**Next action** — Built on `corner_places` (`7ae17654`) and **not merged**: in 48 town fights no arm showed more fighting from cover, five of 44 chosen ends earned the credit, and the whole suite on the corrected build is outstanding. The results, tables and deviations are in this file on that branch. Two counts are running before anything is changed: why the chosen ends were refused a corner, and whether the outside corners of enterable houses would pass ([research](../research/town_corners.md)). If neither gives a supply of places, this way to more corners is closed and the branch is kept as the record.
