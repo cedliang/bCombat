@@ -589,7 +589,7 @@ Asked for by the maintainer on 26 December as a refresher. Deferring again is a 
 | **Stand and fight when the odds allow** (B1) | Answer Close Fire | Set aside 24 December | Reopen only if the ambush at 80 m is still lost after the release; the panel of the adoption says |
 | **The ambush bCombat's squad loses** | At 200 m it kills 1.9 of three ambushers a minute where Arma's soldiers kill 2.7 | 24 December | Measure again on the release; A8 and B6 both act on it |
 | **Whether a player sees the bolt of a held weapon** | The corner holds his fire by keeping the weapon as it is after a shot | 26 December | Closed if the maintainer saw nothing odd in play; a word is enough |
-| **B4 in a few lines** | Whether the [statement](#b4-in-a-few-lines) says what is wanted, above all YELLOW against RED | 24 December | Needed before B8 is planned |
+| **B4 in a few lines** | Whether the [statement](#b4-in-a-few-lines) says what is wanted, above all YELLOW against RED | 24 December | **Confirmed 26 December,** [row 38](#what-is-decided-and-what-is-open) |
 | **A standing word for merges behind a dev switch** | Reported each time, not asked each time | 26 December | **Given 26 December,** [row 28](#what-is-decided-and-what-is-open) |
 | **The second version of the position comparison; distant and silenced fire; the stalled advance; missions for ground-sensitive tests; wording for the charter** | See [Not now](#not-now) | 24 December | Stay deferred. The charter's wording follows B5 and B6 |
 
@@ -655,7 +655,7 @@ Deferred again: the launcher routine, short rushes as a build, stand and fight a
 - **In:** R1 to R3; H1 to H4 (memory as far as the watching corner needs it, the hold in place, the watching corner with its look, the corner in a hold without a leader and for player-led squads, the squad's own blockers); P1 to P3 (candidates and the worth of a place) and P4 as its last step if the figure still asks for it; the repairs of the recogniser that real ground asks for (floors off the terrain, the standoff, enemies within 10 m), sized by R1.
 - **The round after:** cover to cover (P5), the low top with the posture in low cover (H5), short rushes, the routines' common part.
 
-**Still open.** Restraint in YELLOW against closing in RED ([B4 in a few lines](#b4-in-a-few-lines)): explained to the maintainer on 26 December, not yet answered. It is needed for the round after, not for this one.
+**YELLOW against RED** is confirmed by the maintainer ([row 38](#what-is-decided-and-what-is-open)). Nothing of the round's plan is open with the maintainer.
 
 **Where the coordinator's plan and Gemini's differ.**
 
@@ -830,10 +830,10 @@ Work the maintainer has asked for or agreed to, with nobody on it yet. Each is s
 | 35 | A hosted evening with Zeus and ACE | **Deferred for a good while** (26 December): work for the time before a Workshop release. It does not hold v1.30 |
 | 36 | The order of building, and the common part of routines | **As the coordinator proposed** (26 December): the hold in place and the watching corner beside candidates and the worth of a place; the routines' common part is drawn out only once a second routine shows what is common |
 | 37 | The shape of the round | **The coordinator's to choose** (26 December); the maintainer's one thought is that places and geometry may keep the work focused. **Chosen: one aim, a squad in a town on a real map fights from its corners,** judged by one standing figure. The round holds the first two distances. Cover to cover, the low top and short rushes are the round after |
+| 38 | How far a soldier of a free squad goes by himself, by combat mode | **Confirmed, 26 December:** in YELLOW he betters his place near his slot and does not advance on the enemy; in RED he may also close with the enemy from cover to cover ([B4 in a few lines](#b4-in-a-few-lines)) |
 
 **Open, for the maintainer.**
 
-- YELLOW against RED ([Planned further](#planned-further-26-december)); needed for the round after this one.
 - Whether [B4 in a few lines](#b4-in-a-few-lines) says what is wanted, above all the part on YELLOW and RED.
 - Which mods showed the behaviour the maintainer has in mind, if they are for Arma 3. How they drive the body is worth reading before assignment 4 measures.
 
@@ -914,3 +914,4 @@ Each with where it stands: the [second version of the position comparison](body_
 - **26 December 2026, the maintainer's answers.** The watching corner is to be tested, player-led squads get the routines, the radii may grow by trial to about 20 m (rows 31 to 33). The differences between the coordinator's plan and Gemini's written down. Gemini's audit of perceived knowledge and its design for several routines filed; the audit's cited lines exist, nothing of it is sized.
 - **26 December 2026, Codex's check.** Gemini's reading of the release checked claim by claim and filed. The recommendation on the report look changed to adopting as played. Seven faults and five more given to the adoption's builder to size and repair where small.
 - **26 December 2026, the round's shape.** The report look ships as normal behaviour; the hosted evening is deferred until nearer a Workshop release; the order of building stands (rows 34 to 37). The round is given one aim and one figure, a squad in a town fighting from its corners, and holds the first two distances; cover to cover, the low top and short rushes move to the round after.
+- **26 December 2026.** YELLOW against RED confirmed by the maintainer (row 38). The round's plan has no question open with the maintainer; it starts after v1.30.
