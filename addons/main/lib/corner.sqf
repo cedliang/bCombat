@@ -1400,9 +1400,11 @@ bcombat_fnc_corner_weigh = {
 	private _offer = _r get "offer";
 	// For a lane an old sighting is worth nearly as much as a new one: it loses a twelfth at 30 s, where a turn loses a quarter.
 	private _watch = _r call bcombat_fnc_corner_is_watch;
-	if (_watch) then { _seen = (_seen min bcombat_initiative_memory_seconds) / 3; };
+	private _old = _watch && { [_r] call bcombat_fnc_corner_cue_old };
+	if (_old) then { _seen = bcombat_initiative_memory_seconds; };
+	if (_watch) then { _seen = _seen / 3; };
 	private _worth = [1, bcombat_corner_look_worth] select _watch;
-	if (_watch && { [_r] call bcombat_fnc_corner_cue_old }) then { _worth = _worth * ([_unit, time - (_r get "cue" select 2)] call bcombat_fnc_memory_worth); };
+	if (_old) then { _worth = _worth * ([_unit, time - (_r get "cue" select 2)] call bcombat_fnc_memory_worth); };
 	[_unit getVariable ["bcombat_suppression_level", 0], [_unit] call bcombat_fnc_initiative_disposition, _seen, _r get "dry", _offer get "side", _offer get "lean",
 		["step", "lean"] apply { [_r, _unit, _point, _x] call bcombat_fnc_corner_due }, _worth] call bcombat_fnc_corner_choice
 };

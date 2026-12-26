@@ -59,7 +59,7 @@ bcombat_fnc_corner_cues = {
 bcombat_fnc_corner_cue_old = {
 	params ["_r"];
 	private _cue = _r getOrDefault ["cue", []];
-	_cue isNotEqualTo [] && { time - (_cue select 2) >= bcombat_initiative_memory_seconds }
+	call bcombat_fnc_look_corner_on && { _cue isNotEqualTo [] } && { time - (_cue select 2) >= bcombat_initiative_memory_seconds }
 };
 
 // A hold that lasts outlives the routine, which gives up after a few tries. Once a minute, while he has nothing to do, he looks for a
