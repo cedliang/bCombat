@@ -68,7 +68,7 @@ Whoever finds the silence takes the old handler out and sets up a new one for th
 
 *The panel:* `python3 tools/panel.py run --base master --head . --pairs 10 --seed 261227 --action-records both --action-trace`. That is twenty mirrored pairs for each scene of the fights at 60 and at 30 frames, ten pairs of the ambush and ten of steady travel. Action records are on at level 2 **on both sides**, because the count of the routines below needs them. So the panel does not run the mod as it ships.
 
-*The same fights as shipped:* `python3 tools/panel.py run --base master --head . --pairs 10 --seed 261228 --only fights60 --action-records none`, with no records on either side.
+*The same fights as shipped:* `python3 tools/panel.py run --base master --head . --pairs 20 --seed 261228 --only fights60 --action-records none`, with no records on either side. Ten pairs were planned. It became twenty, before this set was started, because the first set crossed two lines on broken ground at 60 frames. It runs on the build with the [repairs](#twelve-points-from-an-outside-check), the first set on the one before them.
 
 What would show harm, against the [floors of one build against itself](../workpad/shelf_control.md) (half-widths of the paired difference, master `74949a13`):
 
