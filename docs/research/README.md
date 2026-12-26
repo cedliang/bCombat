@@ -25,6 +25,7 @@ The initial v1.25 series is complete. Each report opens with its findings and li
 
 | Investigation | Decision | Runtime and harness | State |
 | --- | --- | --- | --- |
+| [Corners in Altis towns](town_corners.md) | At which step do soldiers lose a corner in contact? | v1.30 · [probe](probes/town_corners/README.md) | Complete. In 16 fights, 89% of contact time passed outside a hold. Of 537 stays outside a hold, 30 had a clear unoffered edge within 2.2 m |
 | [Accelerated screening](benchmark_acceleration.md) | Can compensated 2× recover a measured build effect under concurrent load? | Linux 2.22 · [replay](probes/benchmark_acceleration/README.md) | Complete. Economical for the ambush, client for dense routes, normal for 24v24 |
 | [Simulation speed](time_acceleration.md) | Which benchmarks can run faster and what changes with an idle client? | Linux 2.22 · `6eb6de8` · [replay](probes/time_acceleration/README.md) | Complete |
 | [Frame rate and host CPU](benchmark_frame_rate.md) | Which idle cap matches a connected server and when does the host run out of CPU? | Linux 2.22 · `6eb6de8` · [replay](probes/time_acceleration/README.md#normal-speed-and-host-cpu) | Complete |
