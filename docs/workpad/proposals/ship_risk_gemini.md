@@ -2,6 +2,8 @@
 
 **Unreviewed proposal.** Written by Gemini (neon, xhigh) on 26 December 2026, reading `master` at `bcd22aca` without running anything. Nobody has checked it against the code or a run. Treat every statement as a claim to be tested, and its file and line numbers as of that commit. Filed for the builder who takes the work up. [Index](README.md)
 
+**Checked by Codex on 26 December,** claim by claim: [the check](ship_risk_check_codex.md). Read that before acting on anything here; eleven of its statements are wrong and seventy-six are narrower than stated.
+
 **The question put to it:** What can go wrong in missions once the corner routine, the driven step and the blind hold ship with no switch: a ranked table of scenarios with the guard or the gap, the fire hold, how routines end, a checklist for a hosted evening, known issues for the notes.
 
 ---
