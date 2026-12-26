@@ -28,3 +28,8 @@ When one is taken up, the builder's own record in `docs/plans/` says what of it 
 | [The watching corner](watching_corner_plan_gemini.md) | Gemini, 26 December 2026 | The watching corner: the builder's starting plan | Filed, summary read |
 | [A hold begun where he stands](hold_in_place_plan_gemini.md) | Gemini, 26 December 2026 | The hold where he stands, being built | Filed, summary read |
 | [House corners and wall ends as places to stop](cover_candidates_plan_gemini.md) | Gemini, 26 December 2026 | Candidates, after the count in Altis towns | Filed, summary read |
+| [What a place is worth when a routine can be used there](place_worth_gemini.md) | Gemini, 26 December 2026 | The worth of a place | Filed, summary read |
+| [Where he last saw him](memory_plan_gemini.md) | Gemini, 26 December 2026 | The memory the watching corner needs | Filed, summary read |
+| [Routines for the soldiers of a player's squad](player_squad_routines_gemini.md) | Gemini, 26 December 2026 | Player-led squads | Filed, summary read |
+| [Town scenes for the benchmarks](town_scenes_gemini.md) | Gemini, 26 December 2026 | Town scenes in the benchmarks | Filed, summary read |
+| [The round after this one](round_after_gemini.md) | Gemini, 26 December 2026 | The round after | Filed, summary read |
