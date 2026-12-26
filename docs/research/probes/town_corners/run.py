@@ -185,7 +185,9 @@ def fight(town, slot, arm=None, *, places=False):
             # The older observers replay scoring. Never let a replay charge the live frame.
             start += ("bcombat_cover_corner_worth = false; bcombat_cover_end_spots = false; "
                       "bcombat_cover_corner_fire = false;\n")
-        if arm in END_ARMS:
+        if arm == "released":
+            start += "bcombat_dev_body = false; bcombat_dev_cover = false;\n"
+        elif arm in END_ARMS:
             start += "bcombat_dev_body = true; bcombat_dev_cover = true; bcombat_route_bypass = true;\n"
             # Preserve the original inspection when replayed on the repair build.
             start += f"bcombat_hop_house_ends = {str(arm == 'surface').lower()};\n"
@@ -259,15 +261,17 @@ def nearby(directory, towns):
 def crossings(directory, towns):
     """Recast the sampled chords against terrain objects on an empty map."""
     probes = {}
-    for arm in END_ARMS[1:]:
+    for arm in (*END_ARMS[1:], "released"):
         for path in sorted((directory / arm).glob("*.rpt")):
             if path.stem.split("-")[0] not in towns:
                 continue
             for line in path.read_text(errors="replace").splitlines():
                 if '[ENDS] ["hit",' not in line:
                     continue
-                _, hop, step, _, model, _, _, start, end, *_ = json.loads(line.split("[ENDS] ")[1])
-                probes[f"{arm} {path.stem} {hop} {step} {model}"] = [model, start, end]
+                _, hop, step, _, model, _, _, start, end, *detail = json.loads(line.split("[ENDS] ")[1])
+                # Six significant figures can collapse both ends to the same world position.
+                local = detail[1:3] if arm == "released" else []
+                probes[f"{arm} {path.stem} {hop} {step} {model}"] = [model, start, end, *local]
     if probes:
         data = ",\n".join(json.dumps([k, *v], allow_nan=False) for k, v in probes.items())
         yield "crossings", 0, ("HE_spots = [\n" + data + "\n];\n").encode() + (HERE / "crossings.sqf").read_bytes()
@@ -280,7 +284,7 @@ def main():
     parser.add_argument("--arm", choices=list("BCD"), help="also enables activity and search observations")
     parser.add_argument("--halt-panel", action="store_true", help="four Dev Cover arms from one working build")
     parser.add_argument("--body-panel", action="store_true", help="three Body and Cover arms from one working build")
-    parser.add_argument("--ends", choices=("inspect", "compare"), help="observe or compare hop end clearance")
+    parser.add_argument("--ends", choices=("inspect", "compare", "released"), help="observe or compare hop end clearance")
     parser.add_argument("--routes", choices=("observe", "compare"), help="cover approach diagnosis or matched repair")
     parser.add_argument("--walls", choices=("regular", "dev"), help="compare house walls off and on")
     parser.add_argument("--combat-panel", action="store_true", help="compare Halt clocks with both dev switches on")
@@ -294,7 +298,7 @@ def main():
     if args.mode == "fight" and not args.slots:
         parser.error("name the fight slots to run")
     walls = tuple(a for a in WALL_ARMS if a.startswith(str(args.walls) + "-"))
-    ends = END_ARMS[:1] if args.ends == "inspect" else END_ARMS[1:]
+    ends = END_ARMS[1:] if args.ends == "compare" else (args.ends,)
     routes = ROUTE_ARMS[:1] if args.routes == "observe" else ROUTE_ARMS[1:]
     panels = [arms for flag, arms in ((args.ends, ends), (args.routes, routes), (args.walls, walls), (args.places, PLACE_ARMS), (args.body_panel, BODY_ARMS),
                                       (args.halt_panel, HALT_ARMS), (args.combat_panel, COMBAT_ARMS),
@@ -341,7 +345,10 @@ def main():
         cfg = harness.frame_server_config(harness.SERVER_CFG_PATH, 60, root)
         cfg.write_bytes(cfg.read_bytes().replace(b"bcombat_test.VR", b"bcombat_test.Altis"))
         tasks, metadata = [], []
-        if walls or args.routes or args.ends:
+        if args.ends == "released":
+            from route_probe import stride_observer
+            observed = stride_observer()
+        elif walls or args.routes or args.ends:
             clock = (HERE / "observe.sqf").read_text()
             observed = clock[clock.index("TC_point = {"):clock.index("// Revisit a failed sweep")].encode()
             observed += (HERE / "walls.sqf").read_bytes()

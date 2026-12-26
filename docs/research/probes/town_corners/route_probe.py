@@ -52,3 +52,49 @@ def instrument(source, diagnostic):
         text += 'WR_lane = { params ["_unit","_hop","_dist","_target","_last"]; private _state = animationState _unit;\n'
         text += tail.replace('["", "blocked"]', '["uncertain", "ray"]') + '\n};\n'
     return (text + (HERE / "route_trace.sqf").read_text()).encode()
+
+
+def stride_observer():
+    """Tap the three disabled checks in memory. Never feed a replay back into the move."""
+    source = (HERE.parents[3] / "addons/main/lib/hop.sqf").read_text()
+    passages = (HERE / "passages.sqf").read_text()
+    trace = passages[:passages.index("HE_flags = {")]
+    trace = replace(trace, '_seen pushBack _key;', '''_seen pushBack _key;
+        if (_layer in ["GEOM","plane"]) then {
+            [_record,_count,_o,_layer] call SR_contact;
+        };''')
+    trace = replace(trace, '} forEach _thin;', '''} forEach _thin;
+    (_record select 8) set ["prev",_record call SR_motion];''')
+    blocks = [trace, (HERE / "released.sqf").read_text()]
+    for name, args, tap in [
+        ("probe", '_unit, _toASL, _boxes, velocity _unit',
+         'SR_probes set [hashValue _unit, [_plan, [{args}] call SR_judge]];'),
+        ("start", '_unit, _plan get "dest", _plan get "boxes", velocity _unit',
+         'private _srStart = [{args}] call SR_judge;'),
+        ("check", '_unit, _hop get "dest", _hop get "boxes", velocity _unit',
+         '[_hop, [{args}] call SR_judge] call SR_watch;'),
+    ]:
+        symbol = f"bcombat_fnc_hop_{name} = {{"
+        start = source.index(symbol)
+        fn = source[start:source.index("\n};", start) + 3]
+        fn = replace(fn, symbol, f"SR_{name} = {{")
+        guard = 'if (bcombat_dev_body && { bcombat_hop_house_ends } && {'
+        if f'!([{args}] call bcombat_fnc_hop_stride_clear)' not in fn:
+            raise ValueError(f"unexpected {name} check")
+        fn = replace(fn, guard, tap.format(args=args) + "\n    " + guard)
+        if name == "start":
+            marker = '_unit setVariable ["bcombat_hop", _hop];'
+            fn = replace(fn, marker, marker + '\n    [_unit,_plan,_hop,_srStart] call SR_begin;')
+        if name == "check":
+            # The existing watch owns braking. Only record the branch
+            # it selected, even when the replay would disagree.
+            old = 'exitWith { "blocked" };'
+            if fn.count(old) != 4:
+                raise ValueError("unexpected braking branches")
+            for cause in ("takeover", "stride", "man", "box"):
+                extra = ",_ahead" if cause == "box" else ""
+                fn = fn.replace(old, f'exitWith {{ [_hop,"{cause}"{extra}] call SR_block; "blocked" }};', 1)
+            marker = '["", "blocked"] select _blocked'
+            fn = replace(fn, marker, 'if (_blocked) then { [_hop,"ray"] call SR_block; };\n    ' + marker)
+        blocks.append(fn)
+    return "\n".join(blocks).encode()

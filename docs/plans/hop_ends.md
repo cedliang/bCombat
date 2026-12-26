@@ -566,3 +566,139 @@ thin barriers.
 **Two things beyond this build.**
 1. **The carried stride is a fault of the driven move as such.** The three passages were in the arm that differs from `master` only by this build being off, so a driven soldier on `master` can be carried through a thin object while he brakes. Whether that also happens with the dev switches off, as released, is not counted yet. The stride check that prevents it is at present behind this build's variable. To do: count it in released behaviour; if it happens there, propose the check as the mod's normal behaviour.
 2. **Three builds on getting there have each worked on their own cases and left arrivals near 65% of started trips.** What remains is mostly not the driven move: soldiers standing still on Arma's own order when the time runs out, trips into rooms for which the planner gives no way, and deaths on the way. The next step on this line is decided with the maintainer after play.
+
+## Driven strides in released behaviour
+
+**Yes.** With both dev switches off, the centre of a driven soldier
+hit thin objects on three hops in 5,800 m. He entered a city wall,
+went through the end of a wire fence and crossed the middle plane
+of a stone wall. The existing stride check would have braked earlier
+only at the stone wall. I would keep the safety problem open and
+test a narrower guard before making this one normal behaviour.
+
+### Count
+
+Twelve new 150 s fights on `7e7d82e3`, four per town, slots 1, 3, 4
+and 6. Both switches read off, driven movement and steady travel on
+at both ends of every fight. This is the current build with released
+settings. The other rows reuse the earlier pairs with both dev
+switches on. Each comparison row also covers twelve fights.
+
+| Run | Hops | Changed positions | Driven m | GEOM | Thin plane | Hops with either per 1,000 m [95%] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sofia | 293 | 4,956 | 2,865 | 3 | 1 | |
+| Neochori | 252 | 3,392 | 1,877 | 2 | 0 | |
+| Kavala | 168 | 2,053 | 1,058 | 1 | 0 | |
+| **Released settings** | **713** | **10,401** | **5,800** | **6** | **1** | **1.034 [0.380, 2.252]** |
+| Earlier first box | 672 | 10,691 | 5,992 | 4 | 3 | 0.668 [0.182, 1.709] |
+| Earlier first surface, without stride check | 727 | 11,082 | 6,167 | 1 | 1 | 0.162 [0.004, 0.903] |
+| Earlier final box | 677 | 9,515 | 5,334 | 3 | 2 | 0.562 [0.116, 1.644] |
+| Earlier final surface, with stride check | 801 | 10,899 | 5,996 | 0 | 0 | 0 [0, 0.615] |
+
+Count a hop once, even when one step hits two objects or more than
+one layer. All plane crossings also hit GEOM. The first box row
+includes the previously reported low house contact alongside its
+three thin crossings. At released settings the **three thin contacts**
+alone give **0.517 [0.107, 1.512]** per 1,000 m. The single middle-plane
+crossing gives 0.172 [0.004, 0.961]. Use the same thin dimensions
+as above, at most 1.25 m across and at least 1.5 m long.
+
+The intervals are equal-tailed exact Poisson intervals on the observed
+distance. They assume independent events at a constant rate. Repeated
+routes and fights on the same ground can cluster contacts. Five of
+the twelve fights had a contact, four of them with one each. Nine
+hops were still open at the end. Count their observed movement only.
+The older arms differ in more than the stride check. Zero in the
+final surface arm does not establish prevention.
+
+### Each contact
+
+All six were already braking. Four brakes followed an obstruction
+and two an arrival. No admission would have been refused. Speed is
+horizontal m/s and angle is the absolute difference between velocity
+and the active leg between vertices. Read each pair at brake onset
+and at the first observed contact. The delay is to that sample,
+which can be later than the actual intersection.
+
+| Town, slot, hop | Object | Move and reason for braking | m/s and degrees at brake → contact | Delay s | First stride veto |
+| --- | --- | --- | --- | ---: | --- |
+| Kavala 6, 1 | `city2_4m_f.p3d` | Straight, arrived | 3.93, 2.3° → 0.23, 2.4° | 0.592 | None |
+| Neochori 3, 45 | `wired_fence_8m_f.p3d` | Route turning on leg 2, blocked by forward ray | 3.93, 13.8° → 3.93, 20.2° | 0.194 | None |
+| Neochori 6, 39 | `Land_i_House_Big_01_V2_F` | Route turning on leg 3, arrived | 3.40, 44.6° → 3.40, 10.6° | 0.362 | Same frame, against a bench |
+| Sofia 4, 25 | `stone_8m_f.p3d` and `stone_pillar_f.p3d` | Route turning on leg 3, blocked by wall box | 3.93, 23.7° → 3.93, 57.3° | 0.139 | Wall, 0.271 s earlier |
+| Sofia 6, 10 | `b_ficusc1s_f.p3d` | Route turning on leg 1, blocked by bush box | 2.77, 69.7° → 3.50, 35.6° | 0.349 | Bush, same frame |
+| Sofia 6, 30 | `Land_i_Addon_04_V1_F` | Route turning on leg 2, blocked by building box | 3.83, 49.3° → 3.83, 15.2° | 0.337 | Building, 0.191 s earlier on leg 1 |
+
+In all five route cases velocity was 33.5–34.1° away from the
+direction he faced when the brake began. By contact the two agreed
+within 0.1°. The forward ray branch does not identify the object
+that tripped it. At the fence the body turned from a velocity bearing
+of 49.7° towards his facing of 83.7° during braking. Neither the last
+projection along the old velocity nor any earlier one vetoed it.
+
+**What the centre touched.** Recasting on empty ground with the
+logged world coordinates lost the short Kavala movement to rounding.
+Matching both endpoints in object coordinates recovered the 4.7 cm
+step. The last centimetre entered the face. Recasting this way
+returned GEOM on all seven objects.
+
+- At the fence, the segment met two faces about 0.31 and 0.46 m
+  along a 0.79 m step at 0.30, 0.50 and 0.80 m height. It passed
+  the middle plane at local x 4.16 m, 8 cm beyond the box end of
+  4.08 m. The plane test alone misses the clipped end.
+- At the stone wall the local coordinate across it went from −0.67
+  to +0.06 m, ending inside the box. The pillar at its end was
+  touched on the same step. This does not show a full exit.
+- The big house returned up to 0.80 m, the bush to 0.50 m and the
+  smaller building to 1.30 m. These count as contacts. They do
+  not establish a run through a whole building. A further 28 hops
+  returned only FIRE or VIEW on vegetation, weapons and a damaged
+  wall. Both chords at that wall were beyond its solid section.
+
+### What the stride check would cost
+
+Replay the actual `bcombat_fnc_hop_stride_clear` at each disabled
+gate with the current velocity and cached boxes. Keep the house
+exception off. At 1.2 m/s and above the check projects up
+to 0.8 s along velocity, capped at the remaining direct distance
+plus 0.4 m. It uses a 0.4 m half width. The observer never acts on
+the result. All 713 launches matched their dry plan. The running
+watch reached the gate 24,035 times.
+
+| First veto on hops without a recorded passage | Hops / 707 | Share | Actually arrived | Actually blocked |
+| --- | ---: | ---: | ---: | ---: |
+| Dry probe | 2 | 0.3% | 0 | 1 |
+| Launch only | 0 | 0 | 0 | 0 |
+| Running, before any actual brake | 234 | 33.1% | 82 | 146 |
+| Same frame as actual brake | 55 | 7.8% | 6 | 49 |
+| Clear throughout | 416 | 58.8% | 239 | 116 |
+
+The two dry refusals also failed at launch and on the run. Counting
+each hop once, 291/707 (41.2%) had a veto. In all, **236/707
+(33.4%)** would be refused or braked sooner, including 221 of 565
+planned routes. Of 327 clean hop arrivals, 82 (25.1%) would be
+interrupted earlier. Another six would brake at the same time but
+as blocked instead of arrived. The other 49 simultaneous vetoes
+already braked as blocked. These are hop outcomes. A soldier may
+still get to his cover after hand-back.
+
+**Decision for review.** The check buys braking time on two of
+six contacts, 0.410 and 0.528 s before the sampled hits. It gives
+no earlier brake at the fence or the city wall. A veto does not
+prove prevention, and a projected block on a clean hop does not
+prove a lost trip. Before widening the default, test the arc
+between carried velocity and the new facing on turns, and count
+how many of the clean route arrivals survive. Retain a separate
+case for the last few centimetres of a straight stop.
+
+[Reproduction](../research/probes/town_corners/README.md#driven-strides-with-both-dev-switches-off).
+Twelve fights passed, plus an open-lane observation and two empty
+map replays. No change to the addon or tests. The static check
+passed. Of 62 reader tests, 61 passed and the existing test of
+the absent corner-place evaluator skipped.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Addon | `66ec23120569c021e784b2827844f26192fb5038b906a27da82f6c1f400467d6` |
+| Released settings logs in file name order | `3dcc54dfc3b9f32709806e75e48ec97e3206e48772f2aa37399bcbf66f26e5aa` |
+| Object-coordinate replay | `13cf9779c7fd7a79679823e9857207ff1bcab9951b851df9741a85348314c671` |
