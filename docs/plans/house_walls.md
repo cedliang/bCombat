@@ -386,8 +386,8 @@ remains a failure. The saved reports in `.hemttout/walls` are
 `moving_start.rpt`. The same directory holds the text summaries
 `regular.txt` and `dev.txt`.
 
-**Next action.** On `master` (`b431ca76`). Next: the way to a wall
-when the straight line is blocked, starting with the sheltered stops
+**Next action.** On `master` (`b431ca76`). Next: [the way to a wall
+when the straight line is blocked](wall_route.md), starting with the sheltered stops
 short of a wall at sheds and large houses, on the existing movement
 task before changing arrival; then the worth of a corner on these
 places as a separate arm.
