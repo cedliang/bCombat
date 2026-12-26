@@ -298,6 +298,8 @@ bcombat_fnc_cover_dispatch = {
 	private _trigger = _s get "trigger";
 	private _position = _cover select 0;
 	private _asl = AGLToASL _position;
+	// Out of his corner he has his cover a step away (lib/corner.sqf).
+	if ((_s get "incoming") && { ([_unit] + (_s get "anchor")) call bcombat_fnc_corner_duck }) exitWith { "" };
 	if !([_unit, _position] call bcombat_fnc_can_move_to_cover
 		&& { [_unit, _priority] call bcombat_fnc_owner_may_act }
 		&& { !([group _unit, _asl] call bcombat_fnc_cover_is_reserved) }
@@ -326,6 +328,7 @@ bcombat_fnc_cover_dispatch_reason = {
 		case (!([_unit, _s get "priority"] call bcombat_fnc_owner_may_act)): { "may not act" };
 		case ([group _unit, _asl] call bcombat_fnc_cover_is_reserved): { "place reserved" };
 		case ([_asl, _unit] call bcombat_fnc_cover_is_occupied): { "place occupied" };
+		case (([_unit] call bcombat_fnc_corner_state) == "back"): { "back to his corner" };
 		default { "task refused" };
 	}
 };
@@ -392,6 +395,9 @@ bcombat_fnc_react_return_fire = {
 			bcombat_allow_suppressive_fire
 			// Not alongside a reactive task or a burst still running; an initiative task is ended below.
 			&& { [_unit, bcombat_owner_prio_reaction, "fire"] call bcombat_fnc_owner_may_act }
+			// Hidden behind a corner his fire is held (lib/corner.sqf) and the burst would go into the wall. A throw stays open to him,
+			// so this is no matter of the "fire" resource.
+			&& { !([_unit] call bcombat_fnc_corner_down) }
 			// An initiative fire task on this shooter already lays the same burst (task_fire_engage, mode 1).
 			&& { !([_unit, _shooter] call bcombat_fnc_task_fires_at) }
 			&& { _ang < 75 || { _speed == 0 } }
@@ -1639,6 +1645,9 @@ bcombat_fnc_stance_set = {
 		case ([_unit] call bcombat_fnc_hop_active): {
 			_st = [_unit] call bcombat_fnc_hop_stance;
 		};
+
+		// The corner routine and its steps are measured on the knee.
+		case ([_unit] call bcombat_fnc_corner_seated): { _st = "Middle"; };
 
 		// move to cover stance override: keep the hop's gait stance across the gap between hop_end
 		// and task_move_to_cover waking up, and keep the requested moveStance ("Middle" on short post-launch runs).

@@ -7,7 +7,8 @@
 // command, rolls a die, waits, or writes a variable that a decision reads.
 //
 // bcombat_action_record is the level, a plain variable on each machine and no setting: 0 records nothing (shipped),
-// 1 writes every line but OPT, 2 also one OPT line for each option of each decision. At 0 each site that could write
+// 1 writes every line but OPT, HOLD and HTRY, 2 also one OPT line for each option of each decision and what a holder
+// could do (lib/blind_hold.sqf). At 0 each site that could write
 // costs one comparison of a number, and there is no handler and no variable on any soldier. A benchmark raises the
 // CBA event "bcombat_actionRecord" [level, label] on every machine and [0] at its end.
 //
@@ -22,11 +23,17 @@
 //   CLOSE  once for each id: how it ended and why, the body's times since OPEN, hits taken while it was open
 //   EFF    after an arrival: whether he is protected from the threat he fled, and whether he fired
 //   OPT    level 2: one option of a comparison
+//   HOLD   level 2: a look at a begun hold, with the rules that refuse a rise or a step to the edge (lib/blind_hold.sqf)
+//   HTRY   level 2: what a comparison for a holder offered, chose and did
+//   PEEK   the end of a voluntary look: what it rested on, when he was up, had a line, saw the enemy himself, was given him
+//          as a target and fired, in seconds from the choice, and what he did in the ten seconds after it
 //   END    the flush: every open action was closed as "open at end", so opened equals closed
 // "na" means not measured or never reached, never zero.
 //
 // Stage 1 records the run to cover. bcombat_fnc_owner_log hands over the cover activity's transitions, so the words
 // are the decision log's and every way through bcombat_fnc_task_move_to_cover is covered without a call of its own.
+// The corner routine (lib/corner.sqf) opens, steps and closes its own: one record for the way to the spot and one for
+// each turn, which ends "up" when he came out and "called off" when he did not.
 
 bcombat_action_record = 0;
 bcombat_action_version = 1;
@@ -36,7 +43,9 @@ bcombat_action_table = [
 	["cover run", "move", ["incoming fire", "hit", "request", "reconsider"], "arrived", 3],
 	["contact cover", "move", ["contact"], "arrived", 3],
 	["halt cover", "move", ["halt"], "arrived", 3],
-	["voluntary move", "move", ["position"], "arrived", 3]
+	["voluntary move", "move", ["position"], "arrived", 3],
+	["corner seat", "body", ["corner seat"], "arrived", 3],
+	["corner turn", "body", ["corner turn"], "up", 3]
 ];
 // Edges of the four margin buckets of a WIN entry, in points of the comparison.
 bcombat_action_margin_edges = [5, 20, 50];
@@ -51,6 +60,14 @@ bcombat_action_fields = [
 	["CLOSE", ["id", "time", "result", "reason", "body", "left", "replacedBy", "hits"], ["any05", "near05", "near2", "slowBefore", "slowAfter"]],
 	["EFF", ["id", "after", "protectedLanding", "protectedAfter", "lastRound"]],
 	["OPT", ["id", "time", "soldier", "action", "option", "score", "terms"]],
+	["HOLD", ["machine", "time", "soldier", "moment", "policy", "body", "enemy", "others", "view", "rise", "edge"],
+		["trigger", "halt", "waypointless", "leader", "episode", "left", "gap"],
+		["stance", "level", "sinceShotAt", "sinceFired", "command", "task", "sinceView"],
+		["today", "todaySeen", "todayDanger", "threat", "ownSeen", "squadSeen", "listAge", "squadView", "error", "accepted", "distance"],
+		["freshest", "dated", "inView", "byRise", "byEdge"], ["place", "kneeling"], ["refused", "place", "kneeling"], ["refused", "place", "kneeling"]],
+	["HTRY", ["machine", "time", "soldier", "target", "release", "seen", "source", "options", "winner", "actual", "blind", "why"]],
+	["PEEK", ["machine", "time", "soldier", "trigger", "report", "pose", "distance", "seconds", "steps", "rounds", "drift", "why", "after"],
+		["raised", "reached", "line", "seen", "order", "round"], ["alive", "holds", "moved", "rounds", "hits", "seen"]],
 	["END", ["machine", "time", "opened", "closed"]]
 ];
 
@@ -360,4 +377,68 @@ bcombat_fnc_action_effect = {
 		if (_fired >= _at) then { _round = _fired - _at; };
 	};
 	["EFF", _id, time - _at, _landing, _after, _round] call bcombat_fnc_action_write;
+};
+
+// --- A voluntary look ---
+// Kept beside the look itself in the fire task's state, only while records are written. "seen" is the soldier's own sight time, which a
+// heard shot sets as well. "drift" is how far the enemy stood from the place he looked at when he was given him as a target.
+bcombat_fnc_action_look = {
+	params ["_unit", "_state"];
+	(_state get "opening") params ["", "", "_point", ["_trigger", ""], ["_report", -1]];
+	private _record = createHashMapFromArray [["from", time], ["enemy", _state get "enemy"], ["point", _point], ["trigger", _trigger], ["report", _report], ["rounds", 0], ["hits", 0]];
+	_record set ["distance", _unit distance2D (_record get "point")];
+	_state set ["lookRecord", _record];
+	_unit setVariable ["bcombat_look_record", _record];
+	_record set ["events", [
+		["Fired", _unit addEventHandler ["Fired", { ["rounds", _this select 0] call bcombat_fnc_action_look_count; }]],
+		["Hit", _unit addEventHandler ["Hit", { ["hits", _this select 0] call bcombat_fnc_action_look_count; }]]
+	]];
+};
+
+bcombat_fnc_action_look_count = {
+	params ["_what", "_unit"];
+	private _record = _unit getVariable "bcombat_look_record";
+	if (isNil "_record") exitWith {};
+	_record set [_what, (_record get _what) + 1];
+	if (_what == "rounds" && { !("round" in _record) }) then { _record set ["round", time - (_record get "from")]; };
+};
+
+bcombat_fnc_action_look_note = {
+	params ["_state", "_what"];
+	private _record = _state get "lookRecord";
+	if (_what in _record) exitWith {};
+	_record set [_what, time - (_record get "from")];
+	if (_what == "order") then { _record set ["drift", (_record get "enemy") distance2D (_record get "point")]; };
+};
+
+bcombat_fnc_action_look_watch = {
+	params ["_unit", "_state"];
+	private _record = _state get "lookRecord";
+	// The task drops the opening once he fires, and the place moves with what he knows until then.
+	if ("opening" in _state) then { _record set ["point", (_state get "opening") select 2]; };
+	private _seen = ((_unit targetKnowledge (_record get "enemy")) select 2) - (_record get "from");
+	if (_seen > 0 && { !("seen" in _record) }) then { _record set ["seen", _seen]; };
+};
+
+bcombat_fnc_action_look_end = {
+	params ["_unit", "_state", "_why"];
+	[_unit, _state] call bcombat_fnc_action_look_watch;
+	private _record = _state deleteAt "lookRecord";
+	private _look = _state get "look";
+	private _after = [3, 4] apply { ["na", (_look select _x) - (_look select 2)] select ((_look select _x) >= 0) };
+	private _line = ["PEEK", clientOwner, time, _unit, _record get "trigger", _record get "report", _look select 0,
+		_record get "distance", time - (_record get "from"),
+		[_after select 0, _after select 1, _record getOrDefault ["line", "na"], _record getOrDefault ["seen", "na"], _record getOrDefault ["order", "na"], _record getOrDefault ["round", "na"]],
+		_record get "rounds", _record getOrDefault ["drift", "na"], _why];
+	{ _record set _x; } forEach [["rounds", 0], ["hits", 0]];
+	[{
+		params ["_unit", "_record", "_line", "_from", "_at"];
+		if (isNull _unit) exitWith {};
+		{ _unit removeEventHandler _x; } forEach (_record get "events");
+		if ((_unit getVariable ["bcombat_look_record", createHashMap]) isEqualRef _record) then { _unit setVariable ["bcombat_look_record", nil]; };
+		if (bcombat_action_record <= 0) exitWith {};
+		_line pushBack [parseNumber alive _unit, parseNumber ([_unit, "move"] call bcombat_fnc_owner_holds), _unit distance2D _from, _record get "rounds", _record get "hits",
+			parseNumber ((_unit targetKnowledge (_record get "enemy")) select 2 > _at)];
+		_line call bcombat_fnc_action_write;
+	}, [_unit, _record, _line, getPosASL _unit, time], 10] call CBA_fnc_waitAndExecute;
 };

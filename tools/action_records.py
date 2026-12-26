@@ -51,9 +51,12 @@ OBSERVED_SINCE = 4
 # Results in the order a table prints them.
 RESULTS = ("arrived", "called off", "refused", "replaced", "dead", "changed machine", "open at end")
 NOT_ADMITTING = {"taken over"}
+# Lines that are no part of an action: of level 2 a look at a holder and a comparison made for him (tools/blind_holds.py), of
+# level 1 a voluntary look once it is over (tools/voluntary_looks.py).
+LOOKS = ("HOLD", "HTRY", "PEEK")
 # The kinds of line this reader counts from or passes over, each with the place of its machine: a field of its own, or
 # the first half of the action's id.
-MACHINE_LINES = {"DEF", "ACT", "FLD", "WIN", "END"}
+MACHINE_LINES = {"DEF", "ACT", "FLD", "WIN", "END", *LOOKS}
 ACTION_LINES = {"OPEN", "LEG", "CLOSE", "EFF", "OPT"}
 # Seconds of mission time round an END in which the flush was still running. It is scheduled code: 0.08 s was seen, and
 # a frame gains at most 0.1 s.
@@ -80,6 +83,8 @@ class Stretch:
         self.actions: dict[str, dict[str, Any]] = {}
         self.wins: dict[tuple[str, str, str, str], list] = {}
         self.table: dict[str, list] = {}
+        # Level 2: the looks at holds and the comparisons made for holders, read by tools/blind_holds.py.
+        self.looks: list[tuple[str, dict[str, Any]]] = []
         self.late: list[str] = []
         self.unread: dict[str, int] = defaultdict(int)
         if self.version not in VERSIONS:
@@ -105,6 +110,14 @@ class Stretch:
                 had[2] = [a + b for a, b in zip(had[2], e["marginBuckets"])]
             return
         rec = self.named(line)
+        if kind in LOOKS:
+            nested = 1
+            for name, value in rec.items():
+                if isinstance(value, list) and nested < len(self.fields[kind]):
+                    rec[name] = self.named(line, nested, value)
+                    nested += 1
+            self.looks.append((kind, rec))
+            return
         ident = rec["id"]
         if kind == "OPEN":
             if ident in self.actions:

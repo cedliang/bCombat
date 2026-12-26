@@ -170,7 +170,8 @@ bcombat_fnc_lean_enter = {
 // bcombat_lean_restore on this machine, until the animation has been seen out of the adjusted states
 // (bcombat_fnc_lean_confirm). Nothing is issued over a body bCombat no longer owns: a player or remote control, an
 // incapacitated or dead soldier, or a pose that is no longer the lean (a mission or engine animation, a vehicle).
-// Those release the record. Under a mission animation lock the record waits, with no command, for the guard.
+// Those release the record. While a mission has claimed the body (an animation lock, a captive), carries him, or Zeus
+// has him, the record waits, with no command, for the guard.
 // Only where the soldier is local: a remote one keeps the public record for its owner's guard.
 bcombat_fnc_lean_exit = {
 	params ["_unit", ["_reason", ""], ["_attempt", 0]];
@@ -196,7 +197,7 @@ bcombat_fnc_lean_exit = {
 		[{ format ["lean release unit=%1 pose=%2 anim=%3 reason=%4", _unit, _lean select 0, _anim, _reason] }, 7] call bcombat_fnc_debug;
 		false
 	};
-	if !(_unit checkAIFeature "ANIM") exitWith {
+	if ([_unit] call bcombat_fnc_body_claimed || { [_unit] call bcombat_fnc_body_taken }) exitWith {
 		private _logged = (_unit getVariable ["bcombat_owner_log", []]) select { _x select 1 == "lean" };
 		if (_logged isEqualTo [] || { ((_logged select -1) select 2) != "deferred" }) then {
 			[_unit, "lean", "deferred", "", _reason] call bcombat_fnc_owner_log;

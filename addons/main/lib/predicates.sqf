@@ -72,6 +72,16 @@ bcombat_fnc_may_open_fire = {
 
 // True when the mission has locked _unit's FIREWEAPON. bCombat's own line-of-fire lock does not count: its
 // snapshot records that FIREWEAPON was enabled before bCombat took it; a mission lock under it records nothing.
+// Is one of these AI features off by somebody else's hand? What a fire task or its pause has switched off for itself is no lock.
+bcombat_fnc_feature_locked = {
+	params ["_unit", "_features"];
+	(_features findIf {
+		private _feature = _x;
+		!(_unit checkAIFeature _feature)
+			&& { ["bcombat_task_ai_state", "bcombat_stop_ai_state"] findIf { _feature in ((_unit getVariable [_x, [[]]]) select 0) } < 0 }
+	}) >= 0
+};
+
 bcombat_fnc_fire_locked_by_mission = {
 	params ["_unit"];
 	!(_unit checkAIFeature "FIREWEAPON")
@@ -171,6 +181,13 @@ bcombat_fnc_body_claimed = {
 	params [["_unit", objNull, [objNull]]];
 
 	captive _unit || { !(_unit checkAIFeature "ANIM") }
+};
+
+// True while he is attached to something, as a carried or dragged man is, or Zeus has his body.
+bcombat_fnc_body_taken = {
+	params [["_unit", objNull, [objNull]]];
+
+	!isNull attachedTo _unit || { !isNull (_unit getVariable ["BIS_fnc_moduleRemoteControl_owner", objNull]) }
 };
 
 // True when a soldier is physically and mission-script permitted to reposition.
@@ -494,9 +511,26 @@ bcombat_fnc_is_command_busy = {
 // borrows neither movement nor permission to interrupt a different target.
 bcombat_fnc_may_raise_in_cover = {
 	params ["_unit", "_enemy", ["_walking", false]];
-	private _hold = [_unit] call bcombat_fnc_cover_hold;
+	[_unit, _walking] call bcombat_fnc_raise_in_cover_free && { [_unit, _enemy] call bcombat_fnc_may_look_at }
+};
+
+// The half that asks about the target. A blind look (lib/blind_hold.sqf) was chosen because he does not see the target
+// he was given, so while it runs another assignment does not end it.
+bcombat_fnc_may_look_at = {
+	params ["_unit", "_enemy", ["_blind", false]];
 	private _assigned = assignedTarget _unit;
 	private _focus = getAttackTarget _unit;
+	(isNull _assigned || { _assigned == _enemy } || { _blind } || { [_unit, _enemy] call bcombat_fnc_blind_looking })
+		&& { isNull _focus || { _focus == _enemy } || { _blind } || { [_unit, _enemy] call bcombat_fnc_blind_looking } }
+		&& { alive _enemy && { [_unit, _enemy] call bcombat_fnc_is_enemy } }
+		&& { !([_unit, _enemy] call bcombat_fnc_is_target_ignored) }
+		&& { !([_unit, _enemy] call bcombat_fnc_lof_is_protected) }
+};
+
+// The half that asks about him, his hold and his orders.
+bcombat_fnc_raise_in_cover_free = {
+	params ["_unit", ["_walking", false]];
+	private _hold = [_unit] call bcombat_fnc_cover_hold;
 	bcombat_allow_initiative && { bcombat_allow_cover }
 		&& { [_unit] call bcombat_fnc_is_ai_unit } && { local group _unit }
 		&& { !([_unit] call bcombat_fnc_is_player_led) }
@@ -517,11 +551,6 @@ bcombat_fnc_may_raise_in_cover = {
 		&& { _unit checkAIFeature "TARGET" }
 		&& { _unit checkAIFeature "AUTOTARGET" || { "AUTOTARGET" in ((_unit getVariable ["bcombat_task_ai_state", [[]]]) select 0) } }
 		&& { toUpper unitPos _unit in ["AUTO", toUpper (_unit getVariable ["bcombat_stance", ""])] }
-		&& { isNull _assigned || { _assigned == _enemy } }
-		&& { isNull _focus || { _focus == _enemy } }
-		&& { alive _enemy && { [_unit, _enemy] call bcombat_fnc_is_enemy } }
-		&& { !([_unit, _enemy] call bcombat_fnc_is_target_ignored) }
-		&& { !([_unit, _enemy] call bcombat_fnc_lof_is_protected) }
 };
 
 // A low-level walk cannot rely on unitReady. An owned STOP is

@@ -181,6 +181,9 @@ bcombat_fnc_on_unit_local = {
 		[_unit] call bcombat_fnc_task_clear;
 		// No brake on a soldier this machine no longer moves; bcombat_hop_ai_state stays for a return, as below.
 		[_unit, "remote", false] call bcombat_fnc_hop_stop;
+		[_unit, "remote"] call bcombat_fnc_corner_release;
+		[_unit, "remote"] call bcombat_fnc_step_stop;
+		_unit setVariable ["bcombat_step_interval", nil];
 		_unit setVariable ["bcombat_route", nil];
 		[_unit] call bcombat_fnc_stride_lost;
 		[_unit] call bcombat_fnc_suppression_reset;

@@ -165,7 +165,7 @@ bcombat_fnc_initiative_opening = {
 };
 
 bcombat_fnc_opening_commit = {
-	params ["_unit","_target","_point","_stance","_fails","_trigger","_winner","_spot"];
+	params ["_unit","_target","_point","_stance","_fails","_trigger","_winner","_spot",["_sighting",-1]];
 	if (_winner == "edge") exitWith {
 		private _pos = _spot select 0;
 		private _edge = createHashMapFromArray [
@@ -181,9 +181,38 @@ bcombat_fnc_opening_commit = {
 	};
 	if !(_winner in ["Middle", "Up"] || { [_winner] call bcombat_fnc_lean_is_pose }) exitWith { "" };
 	private _plan = [_winner, _stance, _point, _trigger];
+	// The time of the squad's sighting a blind look acts on (lib/blind_hold.sqf).
+	if (_sighting >= 0) then { _plan pushBack _sighting; };
 	if !([_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_target, 1, _plan]] call bcombat_fnc_task_set) exitWith { "" };
 	_unit setVariable ["bcombat_initiative", [time, _fails + 1, "fire"]];
 	"fire"
+};
+
+// Busy or ordered: nothing to add. A bCombat cover hold is the one STOP the layer may act from, because
+// bCombat owns it. An engine ATTACK that left the soldier standing silent through a lull is a stall, not
+// an order: in team fights it is the commonest idle state (bench_lull).
+bcombat_fnc_initiative_busy = {
+	params ["_unit","_holdingCover"];
+	private _cmd = currentCommand _unit;
+	behaviour _unit != "COMBAT"
+		|| { [_unit] call bcombat_fnc_has_task }
+		|| { [_unit] call bcombat_fnc_is_stopped }
+		|| { [_unit, true] call bcombat_fnc_is_command_busy }
+		|| { !(_cmd in ["", "ATTACK"] || { _cmd == "STOP" && { _holdingCover } }) }
+		|| { vectorMagnitude (velocity _unit) >= 0.5 }
+		|| { [_unit] call bcombat_fnc_scout_active }
+		// Hidden behind a corner he is in the hands of its own routine.
+		|| { [_unit] call bcombat_fnc_corner_down }
+		|| { !canFire _unit }
+		|| { !([_unit] call bcombat_fnc_is_in_detail_range) }
+		// Every action aims to engage, so hold-fire, a FIREWEAPON lock or a line-of-fire inhibit means do nothing. So do
+		// mission TARGET/AUTOTARGET locks: no bCombat task or stop (which own those flags) is running here.
+		|| { !([_unit] call bcombat_fnc_may_open_fire) }
+		|| { !(_unit checkAIFeature "FIREWEAPON") }
+		|| { !(_unit checkAIFeature "TARGET") }
+		|| { !(_unit checkAIFeature "AUTOTARGET") }
+		|| { _unit getVariable ["bcombat_lof_blocked", false] }
+		|| { (_unit ammo (currentWeapon _unit)) <= 0 }
 };
 
 // _struck: the holder's own round has just stopped in his cover (bcombat_fnc_lean_struck). That is something to
@@ -200,30 +229,9 @@ bcombat_fnc_initiative_offer = {
 	private _stance = [_unit] call bcombat_fnc_stance_get;
 	_s set ["stance",_stance];
 
-	// Busy or ordered: nothing to add. A bCombat cover hold is the one STOP the layer may act from, because
-	// bCombat owns it. An engine ATTACK that left the soldier standing silent through a lull is a stall, not
-	// an order: in team fights it is the commonest idle state (bench_lull).
 	private _cmd = currentCommand _unit;
 	private _engineAttack = _cmd == "ATTACK";
-	if (
-		behaviour _unit != "COMBAT"
-		|| { [_unit] call bcombat_fnc_has_task }
-		|| { [_unit] call bcombat_fnc_is_stopped }
-		|| { [_unit, true] call bcombat_fnc_is_command_busy }
-		|| { !(_cmd == "" || { _engineAttack } || { _cmd == "STOP" && { _holdingCover } }) }
-		|| { vectorMagnitude (velocity _unit) >= 0.5 }
-		|| { [_unit] call bcombat_fnc_scout_active }
-		|| { !canFire _unit }
-		|| { !([_unit] call bcombat_fnc_is_in_detail_range) }
-		// Every action aims to engage, so hold-fire, a FIREWEAPON lock or a line-of-fire inhibit means do nothing. So do
-		// mission TARGET/AUTOTARGET locks: no bCombat task or stop (which own those flags) is running here.
-		|| { !([_unit] call bcombat_fnc_may_open_fire) }
-		|| { !(_unit checkAIFeature "FIREWEAPON") }
-		|| { !(_unit checkAIFeature "TARGET") }
-		|| { !(_unit checkAIFeature "AUTOTARGET") }
-		|| { _unit getVariable ["bcombat_lof_blocked", false] }
-		|| { (_unit ammo (currentWeapon _unit)) <= 0 }
-	) exitWith { "" };
+	if ([_unit,_holdingCover] call bcombat_fnc_initiative_busy) exitWith { "" };
 
 	private _bold = _s get "bold";
 	private _level = _s get "level";

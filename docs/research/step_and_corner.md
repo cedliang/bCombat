@@ -261,7 +261,7 @@ bCombat as shipped, in RED: the order was `ATTACK` at the end in 17 of 32 lanes,
 
 ## The mission to watch
 
-[`probes/step_and_corner/StepAndCorner.VR`](probes/step_and_corner/StepAndCorner.VR). It needs no mod. With CBA and bCombat loaded the choice "bCombat's own hold" works as well.
+[`probes/step_and_corner/StepAndCorner.VR`](probes/step_and_corner/StepAndCorner.VR). It needs no mod. With CBA and bCombat loaded, "Who fights there" also offers bCombat without the routine and, in a build that has it, [bCombat's own corner routine](../plans/corner_routine.md) in place of the prototype.
 
 1. Copy the folder `StepAndCorner.VR` into the `missions` folder of your Arma profile, on Windows `Documents\Arma 3\missions` (with a named profile `Documents\Arma 3 - Other Profiles\<name>\missions`). Under Proton that is inside the game's prefix, `steamapps/compatdata/107410/pfx/drive_c/users/steamuser/`.
 2. Start Arma 3 with CBA and bCombat.

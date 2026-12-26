@@ -54,6 +54,7 @@ call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\combat_order.
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\hop.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\route.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\lean.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\step.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\hearing.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\grenades.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\grenade_evade.sqf";
@@ -66,6 +67,8 @@ call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\position.sqf"
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\halt.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\contact.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\voluntary.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\blind_hold.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\corner.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\maintenance.sqf";
 
 // Register authoritative CBA Settings (synced across Server / HC / Clients / JIP)

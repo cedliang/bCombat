@@ -963,8 +963,26 @@ private _catDiagAdv = ["bCombat Advanced", "Diagnostics"];
 // -----------------------
 // DEV FEATURES (between releases only)
 // -----------------------
-// None at present. A dev feature is work in progress on master: one switch for a whole line of work, named
-// bcombat_dev_<line>, labelled "Dev:", off by default and in a section of its own, ["bCombat Dev", "Dev Features"], which
-// is a local _catDev here. With every switch off the mod behaves as the last release with its fixes. A line adds to its own
+// Work in progress on master: one switch for a whole line of work, named bcombat_dev_<line>, labelled "Dev:" and off
+// by default. With every switch here off the mod behaves as the last release with its fixes. A line adds to its own
 // switch and never registers a second one. Before a release each switch is dissolved: its behaviour becomes the mod's,
 // a normal setting or an "Experimental:" one, or it is removed. No release ships a setting from this section.
+private _catDev = ["bCombat Dev", "Dev Features"];
+
+[
+	"bcombat_dev_body",
+	"CHECKBOX",
+	["Dev: Body", "Work in progress: fighting from a corner. Off by default, and nothing changes while it is off. On, a soldier who holds cover at the corner of a house or the end of a wall kneels just inside the edge, comes out by a lean or a single step, fires a burst and goes back, again and again for as long as he holds that cover. Needs Driven Movement. Not for missions: its behaviour changes from one build to the next, and the switch is gone before the next release."],
+	_catDev,
+	false,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_dev_cover",
+	"CHECKBOX",
+	["Dev: Cover", "Work in progress on what a soldier decides while he holds cover. Off by default, and nothing changes while it is off. On, a soldier in cover who sees no enemy uses what his own squad has seen: he rises for a look where his spot shows the place, and otherwise goes back to his squad once waiting no longer pays. Not for missions: its behaviour changes from one build to the next, and the switch is gone before the next release."],
+	_catDev,
+	false,
+	1
+] call CBA_fnc_addSetting;

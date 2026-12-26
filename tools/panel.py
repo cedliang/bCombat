@@ -283,7 +283,7 @@ def run_panel(args: argparse.Namespace) -> int:
         for item in getattr(args, name) or ():
             options += ["--" + name.replace("_", "-"), item]
     if args.action_records:
-        options += ["--action-records", args.action_records]
+        options += ["--action-records", args.action_records] + (["--action-trace"] if args.action_trace else [])
     run_tests.side_setups(args, run_tests.parse_forced_settings(args.force_setting))  # refuse a bad option here, once
     state = {"id": uuid.uuid4().hex[:8], "started_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"), "members": members,
              "plan": split_blocks(args.pairs, args.block) if rule else [args.pairs], "rule": asdict(rule) if rule else None,
@@ -324,6 +324,7 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("--force-setting", "--base-setting", "--head-setting"):
         run.add_argument(name, action="append", metavar="NAME=VALUE", help="As for `ab`.")
     run.add_argument("--action-records", choices=["both", "base", "head", "none"], help="As for `ab`.")
+    run.add_argument("--action-trace", action="store_true", help="As for `ab`.")
     read = commands.add_parser("read", help="Print the tables and the state of the rule from the blocks on disk.")
     read.add_argument("panel", help="The panel's id.")
     args = parser.parse_args(argv)

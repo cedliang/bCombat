@@ -68,6 +68,7 @@ private _tests = [
 	["test_hc_attack_codex", "tests\test_hc_attack_codex.sqf"],
 	["test_hc_steady_travel", "tests\test_hc_steady_travel.sqf"],
 	["test_hc_action_records", "tests\test_hc_action_records.sqf"],
+	["test_hc_corner", "tests\test_hc_corner.sqf"],
 	["test_hc_skill_baseline", "tests\test_hc_skill_baseline.sqf"],
 	["test_mp_hearing", "tests\test_mp_hearing.sqf"],
 	["test_mission_compat", "tests\test_mission_compat.sqf"],
@@ -121,6 +122,16 @@ private _tests = [
 	["test_upright_start", "tests\test_upright_start.sqf"],
 	["test_screened_stop", "tests\test_screened_stop.sqf"],
 	["test_walk_arrival", "tests\test_walk_arrival.sqf"],
+	["test_step", "tests\test_step.sqf"],
+	["test_corner_find", "tests\test_corner_find.sqf"],
+	["test_corner", "tests\test_corner.sqf"],
+	["test_corner_moment", "tests\test_corner_moment.sqf"],
+	["test_corner_guard", "tests\test_corner_guard.sqf"],
+	["test_corner_others", "tests\test_corner_others.sqf"],
+	["test_corner_orders", "tests\test_corner_orders.sqf"],
+	["test_corner_permission", "tests\test_corner_permission.sqf"],
+	["test_corner_handover", "tests\test_corner_handover.sqf"],
+	["test_step_limits", "tests\test_step_limits.sqf"],
 	["test_cover_slope", "tests\test_cover_slope.sqf"],
 	["test_cover_slot", "tests\test_cover_slot.sqf"],
 	["test_attack_cover", "tests\test_attack_cover.sqf"],
@@ -133,7 +144,9 @@ private _tests = [
 	["test_overlay_paths", "tests\test_overlay_paths.sqf"],
 	["test_long_frame_retry", "tests\test_long_frame_retry.sqf"],
 	["test_long_frame_landing", "tests\test_long_frame_landing.sqf"],
-	["test_action_records", "tests\test_action_records.sqf"]
+	["test_action_records", "tests\test_action_records.sqf"],
+	["test_blind_hold_trace", "tests\test_blind_hold_trace.sqf"],
+	["test_blind_hold", "tests\test_blind_hold.sqf"]
 ];
 
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the

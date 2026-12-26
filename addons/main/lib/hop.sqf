@@ -1416,6 +1416,8 @@ bcombat_fnc_hop_may_brake = {
 // Arma takes up an animation order at the soldier's next update, up to 0.2 s later, and names it then in AnimChanged.
 // Until then nothing shows it, and any stop erases it (VR probes). So a pose sent 0.3 to 0.5 s after the claim can still
 // be lost. Frameworks send theirs together with the claim. switchMove raises no AnimChanged, but shows at once.
+// Also when he has been attached to something or taken by a remote-control module meanwhile. Nothing would end the stride
+// after his release, and a brake that waited for the release would replace a pose given to him then (VR probes).
 bcombat_fnc_hop_let_go = {
 	params ["_unit", "_hop"];
 

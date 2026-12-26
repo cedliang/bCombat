@@ -292,6 +292,7 @@ bcombat_fnc_owner_release = {
 	(_record get "claims") deleteAt _resource;
 	if (_resource == "move") then {
 		[_unit, "release"] call bcombat_fnc_cover_unpause;
+		[_unit] call bcombat_fnc_corner_release;
 		private _cover = _record get "cover";
 		// Without its snapshot cover_unpause leaves a lock on record, and a later one would then cap nothing. For a soldier
 		// this machine has just lost it stays: bcombat_fnc_cover_lock_forget still has to read it (unit.sqf).
@@ -304,6 +305,7 @@ bcombat_fnc_owner_release = {
 		_cover deleteAt "holdAt";
 		_cover deleteAt "review";
 		_cover deleteAt "looks";
+		_cover deleteAt "blindFrom";
 		_cover deleteAt "edge";
 		_cover deleteAt "leans";
 		_cover deleteAt "routeGroup";
@@ -929,6 +931,12 @@ bcombat_fnc_cover_note_look = {
 	_cover set ["looks", _looks];
 };
 
+// Since when he has had no view of an enemy at this stop (lib/blind_hold.sqf). It goes with the claim of his next cover move.
+bcombat_fnc_cover_note_blind = {
+	params ["_unit", "_from"];
+	((_unit getVariable "bcombat_owner") get "cover") set ["blindFrom", _from];
+};
+
 // Count leans on this stop. Each restore leaves a sideways residual (lib/lean.sqf).
 bcombat_fnc_cover_note_lean = {
 	params ["_unit"];
@@ -1063,6 +1071,7 @@ bcombat_fnc_cover_claim_move = {
 	if (_sharedRoute) then { _cover set ["routeGroup", group _unit]; };
 	if (_priorMove isEqualTo []) then { _cover deleteAt "routeGroup"; };
 	_cover deleteAt "looks";
+	_cover deleteAt "blindFrom";
 	_cover deleteAt "edge";
 	_cover deleteAt "leans";
 	_cover deleteAt "holdAt";
@@ -1145,6 +1154,7 @@ bcombat_fnc_cover_hold_begin = {
 		} else {
 			[_unit, _hold] call bcombat_fnc_cover_attack_watch;
 		};
+		[_unit] call bcombat_fnc_corner_consider;
 	};
 	true
 };

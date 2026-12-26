@@ -81,7 +81,7 @@ SCW_choices = [
 	["stopBy", ["move", "switch"], ["played (one jump more)", "switched (at once, the pose snaps)"], "A step stops"],
 	["enemy", ["quiet", "firing"], ["does nothing", "fires back (nobody can be hurt)"], "Enemy"],
 	["mode", ["YELLOW", "RED"], ["YELLOW", "RED"], "Combat mode"],
-	["who", ["routine", "arma", "bcombat"], ["the routine", "Arma alone", "bCombat's own hold"], "Who fights there"]
+	["who", ["routine", "mod", "bcombat", "arma"], ["the prototype", "bCombat's corner routine", "bCombat without it", "Arma alone"], "Who fights there"]
 ];
 SCW_label = { params ["_choice"]; _choice params ["_key", "_values", "_words", "_title"]; format ["   %1: %2", _title, _words select (_values find (SCW_options get _key))] };
 { _x params ["_title", "_what", "_arg"]; player addAction [_title, { (_this select 3) params ["_code", "_args"]; [missionNamespace getVariable _code, _args] call SCW_start; }, [_what, [_arg]], 20 - 0.1 * _forEachIndex, false, false]; } forEach [

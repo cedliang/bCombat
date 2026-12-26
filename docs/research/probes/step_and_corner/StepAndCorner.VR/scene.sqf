@@ -178,7 +178,7 @@ SCW_place = {
 		if (_best isNotEqualTo []) then { _u setPosASL _best; _u setDir (_best getDir _where); };
 		sleep 0.5;
 	};
-	if ((SCW_options get "who") != "bcombat") then { { [_x] call SCW_ownHands; } forEach [_u, _e]; };
+	if !((SCW_options get "who") in ["bcombat", "mod"]) then { { [_x] call SCW_ownHands; } forEach [_u, _e]; };
 	// The scene tells him where the enemy is, as a squadmate's report would. From then on he believes what he sees.
 	_u reveal [_e, 4];
 	if ((SCW_options get "enemy") == "firing") then { _e reveal [_u, 4]; (group _e) setCombatMode "RED"; };
@@ -272,7 +272,48 @@ SCW_fight = {
 			[format ["%1: bCombat's own hold (%2), its lean setting on", _words, ["refused", "begun"] select (_holds isEqualTo true)]] call SCW_say;
 			SCW_status = "bCombat's hold";
 		};
-		case (_who == "bcombat"): { ["bCombat is not loaded"] call SCW_say; };
+		// The same hold with the dev feature on: bCombat seats him itself, kneeling, and takes the turns.
+		case (_who == "mod" && { SCW_modLoaded } && { !isNil "bcombat_fnc_corner_state" }): {
+			private _saved = bcombat_dev_body;
+			bcombat_dev_body = true;
+			_u setUnitPos "AUTO";
+			_u setUnitPosWeak "Middle";
+			_u setVariable ["bcombat_stance", "Middle"];
+			private _at = getPosATL _u;
+			[_u, _at, "incoming fire", -1] call bcombat_fnc_cover_begin;
+			[_u, leader _u, _at, []] call bcombat_fnc_cover_claim_move;
+			[_u, "move", ["STOP", _at]] call bcombat_fnc_owner_note_issued;
+			[_u] call bcombat_fnc_cover_end_move;
+			[_u, time + 120, time + 120, 4, _e] call bcombat_fnc_cover_hold_begin;
+			private _r = _u getVariable ["bcombat_corner", createHashMap];
+			[format ["%1: bCombat's corner routine, 120 s of cover", _words]] call SCW_say;
+			private _told = 0;
+			while { _run == SCW_run && { !("result" in _r) } && { time - _t0 < 120 } } do {
+				private _state = _r getOrDefault ["state", "none"];
+				SCW_status = switch (_state) do {
+					case "ask": { "looks for a corner: " + (_r get "why") };
+					case "wait"; case "seat": { "seating" };
+					case "hold": { ["hidden", "hidden, no turn: " + (_r get "why")] select ((_r get "why") != "") };
+					case "out": { "coming out" };
+					case "fire": { "out" };
+					case "away": { "his own fight" };
+					default { "going back" };
+				};
+				private _spot = _r getOrDefault ["offer", createHashMap];
+				if ("out" in _spot) then { SCW_marks = [["anchor", _spot get "anchor", [0.3, 1, 0.3, 1]], ["out", _spot get "out", [1, 0.85, 0.2, 1]], ["", _where, [1, 0.3, 0.3, 1]]]; };
+				if ((_r getOrDefault ["turns", 0]) > _told) then {
+					_told = _r get "turns";
+					[format ["turn %1 by the %2: %3 rounds, back because of ""%4""", _told, _r get "method", _r get "rounds", _r get "backWhy"]] call SCW_say;
+				};
+				sleep 0.05;
+			};
+			bcombat_dev_body = _saved;
+			if (_run == SCW_run) then {
+				[format ["bCombat's routine ended: %1, after %2 turns", _r getOrDefault ["result", "time"], _r getOrDefault ["turns", 0]]] call SCW_say;
+				SCW_status = "ended: " + (_r getOrDefault ["result", "time"]);
+			};
+		};
+		case (_who in ["bcombat", "mod"]): { ["bCombat is not loaded, or it has no corner routine"] call SCW_say; };
 		case (count _offer == 0): {
 			[format ["%1: the routine does not serve here (%2). He fights as before", _words, _refused]] call SCW_say;
 			SCW_status = "no corner: " + _refused;

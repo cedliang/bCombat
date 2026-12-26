@@ -46,7 +46,7 @@ Way that leads back does not count: a man who goes to and fro and ends where he 
 
 - `checkVisibility` = 1 does not say that he will see and fire. Beyond 50 m a soldier who comes out little and soon after he hid stays blind: a lean 3 s after the last test takes 14 s. The benchmarks show such men as passive, with a free line.
 - A "current" sight in `targetKnowledge` (seen in this moment) can be stale by up to 20 s. A man who has gone 0.65 m back behind a wall goes on counting as seeing for up to 13.5 s. Code that takes the age of the last sighting for a sign that he sees someone now is wrong there.
-- The clock can be kept from outside. The last test is known when his sight is renewed, and his own movement and the time do the rest. The enemy's movement is not known to him and must not be used. It only makes the test come sooner. The corner routine in work keeps such a clock and comes out when a test is due.
+- The clock can be kept from outside. The last test is known when his sight is renewed, and his own movement and the time do the rest. The enemy's movement is not known to him and must not be used. It only makes the test come sooner. The [corner routine](../plans/corner_routine.md) keeps such a clock and comes out when a test is due.
 - Larger displacement is worth more than time: one step of 0.65 to 0.75 m is 7 s, a lean 3 s. A man who changes his place by 2 m is always tested anew.
 
 ## Limits
