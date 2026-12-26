@@ -546,3 +546,19 @@ on a given order has slowed. Check those returns in play.
   existing suppression sites. No command was added. The new calls,
   eligibility, hold state and timing are behavioural. No change to
   the cover solver, corner search or attack control.
+
+### The coordinator's review of cover in combat, 26 December 2026
+
+**Merged to `master` behind `bcombat_dev_cover`** (`5d914aa4`), under the standing word for finished work behind a dev switch. Built in 38 minutes of a 90-minute budget.
+
+**Read.** The whole mod diff. With the dev switch off every new branch is closed: the admission, the hold in place, the renewal and the posture each ask `bcombat_fnc_halt_combat_allowed` or the `haltPoint` field that only it sets, and the changed signatures default to the old behaviour (the hold-in-place path of Dev: Body passes −1 where the halt epoch now goes, as before; the adoption of a Contact hold now names the quiet window and threat it used to inherit). The mechanical part, the weak stance request and its restore as two functions, is a commit of its own. Knowledge: the place is the soldier's own estimate or a squad mate's (`targetKnowledge`, `findNearestEnemy`, `targets`), of any age for shelter only; fire, Contact and voluntary positioning keep their clocks. A squad on hold fire keeps the old rules altogether.
+
+**Gate.** One suite pass by the builder after its last edit, on the code that `master` then had (no change under `addons/` or `tools/` since): 140 of 142, `test_hc_locality` passed, no script errors. `test_cover_run_interrupted` and `test_attack_cover` failed and each passed alone once; both run with the dev switch off, where this build changes nothing by the reading above, so they are written down as seen once and not pursued. `hemtt check` clean and the reader tests run by the coordinator on the merged tip.
+
+**What it does, in the builder's figures.** In 24 town fights of 150 s, both dev switches on, only `bcombat_halt_combat` changed: contact time still in the open 46.4% to 42.5% (−3.9 points [−6.5, −1.3]), contact time in a hold 10.7% to 20.0% (+9.3 [6.3, 12.3]), Halt holds per fight 7.8 to 17.5, corner turns 1.1 to 2.8 (+1.7 [0.3, 3.0]). No harm line was crossed: ground gained −2.8 m [−8.7, 3.0], sustained stops unchanged, dead −0.75 [−3.4, 1.9]. Eight hits in all Halt time cannot rank the postures. At the wall in VR four soldiers hold where they stand, kneel, stay through two renewals, go prone 0.6 to 0.9 s after rounds pass, kneel again after 12 s and leave 1.4 to 2.8 s after a waypoint.
+
+**The warning, sized.** Holds that last more than five seconds after the gap to the leader starts to grow rose from 0.9 to 2.9 a fight. There are also more than twice as many holds (94 and 210), so most of the rise is more holds under the same rule. In 30 of the 37 long spells the squad's leader was dead or there was no safe leader to follow, which is Arma's time without a leader ([study](../research/leaderless_squad.md)) and not a hold kept against an order. A living leader walked off twice and the follower came 5.8 and 6.0 s later, both from ordinary trips, neither renewed. So nothing shows a soldier held back from an order by the new rules; what it shows is that more soldiers are in a hold when the old delays apply. **To watch in play:** whether soldiers come along when the squad moves on.
+
+**Not shown by any of this:** minutes of quiet. The fights are 150 s and the VR clocks are shortened; whether Arma keeps a placeable estimate of an enemy for five real minutes, which the renewal needs, is open. The scene the maintainer photographed is the test: a squad idle in COMBAT beside a wall.
+
+**Left as it is:** the spread along the wall (the four stood within 1.25 m of it and the slot did not pack them, so the radii stay); the soldier lying still under an attack order at 74 m (an attack over a hidden order is still refused a first STOP, and the screenshot cannot say which case it was).
