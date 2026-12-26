@@ -118,6 +118,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_contact_cover_hold": 12.0,
     "test_contact_cover_guards": 10.0,
     "test_wall_route": 22.0,
+    "test_hop_ends": 37.0,
     "test_house_walls": 11.0,
     "test_halt_cover": 30.0,
     "test_halt_position": 9.0,

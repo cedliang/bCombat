@@ -1,0 +1,551 @@
+# Room for a body at the ends of a run
+
+[Reachable cover](../decision_roadmap.md#reachable-cover) · 27 December 2026 · Base `f4abdeb3`
+
+## Decision and scope
+
+A man can start beside a house wall and run to cover at another.
+An enclosing Geometry box can forbid the move even on clear ground.
+Find which objects do this before changing the test. Keep conservative
+boxes wherever a wall can be invisible to a ray. Keep the movement
+owner, arrival, orders, steering, live brake and hand-back.
+
+## Evidence before implementation
+
+The [route comparison](wall_route.md) recorded two flags per shortened
+reply, without the object, depth or actual surfaces. Re-reading the on
+arm gave 1,124 outdoor replies with an intersection, including retries.
+289 had only the start in a widened rectangle, 350 only the goal and
+243 both. At exterior house destinations the numbers were 103, 87 and
+57 of 332. Of 122 outdoor timeouts, 82 had an intersection in the first
+shortened reply and 63 an end in a rectangle. At house walls it was
+21 of 29 among 31 timeouts. A route reply by itself says nothing about
+which hop was refused or where its runner braked.
+
+Use one new observation on the unmodified base with both dev switches
+on, the same three towns and four slots. Inspect the ends at the time
+of the actual refusal and the live block. Keep a separate count of
+refusals for other reasons. A short clear ray alone cannot establish
+free ground. Look for a positive return on the same object as well as
+room for the body.
+
+### What really lies at the ends
+
+Twelve 150 s fights in Sofia, Neochori and Kavala, slots 1, 3, 4, 6.
+The mission sampled each top-level hop probe refusal, including launch
+attempts, and each live check that returned “blocked”. A repeat probe
+counts again. The start is where he stands when checked, including at
+a brake. The goal is the hop destination. Recollect the nearby boxes
+and use the actual box test at both feet, with 0.4 m for a regular
+probe and 0.25 m for a route start or live brake. An off-route check
+uses 0.4 m. A route may only be checking the first strides. A goal in
+a box need not be what stopped him on that frame.
+
+| Events | Start only | Goal only | Both | Neither | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All refusals and blocks | 1,148 | 689 | 989 | 1,230 | 4,056 |
+| Obstacle, off the route or blocked | 845 | 377 | 772 | 542 | 2,536 |
+
+The second row comprises 2,126 obstacle refusals, 161 off-route
+refusals and 249 blocks. It leaves out wounds, stance, distance,
+occupancy and other guards. On these 2,536 events there were 3,107
+end/object pairs. Overlapping objects count separately.
+
+At an end cast 0.35 m each way along and across the leg, in both
+directions at 0.3, 0.8, 1.3 and 1.7 m above terrain, in GEOM, FIRE
+and VIEW. Read the actual object's returns. Drop five rays at centre
+and offsets of 0.25 m. Run the existing kneeling and standing
+capsules on the central 0.6 m with boxes omitted. A return through
+the body, a failed capsule or ground more than 0.35 m up counts as
+tight. This can include a neighbour. Report a roof or a raised
+endpoint separately where otherwise clear. Of the rest require
+positive returns on the object in GEOM and FIRE in a fan of eight
+rays at 0.65 m out to 3.5 m. Otherwise mark uncertain. Always keep
+a clear-looking wall or fence uncertain. “Free” means evidence of
+room at his feet, without certifying any approach.
+
+| Kind | Start | Goal | Free (%) | Tight | Roof/floor | Uncertain | Median box x × y × z, m | Median depth, m |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Enterable house or shop | 557 | 419 | 697 (71%) | 134 | 4 | 141 | 13.92 × 13.98 × 11.51 | 0.93 |
+| Tree or bush | 889 | 525 | 364 (26%) | 189 | 0 | 861 | 8.14 × 7.16 × 8.64 | 0.81 |
+| Shed or garage | 181 | 70 | 119 (47%) | 44 | 11 | 77 | 14.67 × 6.60 × 6.61 | 0.27 |
+| Unfinished building | 56 | 24 | 59 (74%) | 10 | 1 | 10 | 16.97 × 20.34 × 10.16 | 1.39 |
+| Damaged building | 23 | 34 | 18 (32%) | 34 | 0 | 5 | 10.03 × 16.24 × 11.33 | 1.85 |
+| Wall | 29 | 166 | 0 | 180 | 0 | 15 | 7.99 × 0.52 × 2.27 | 0.13 |
+| Gate or fence | 17 | 0 | 0 | 11 | 0 | 6 | 5.89 × 0.84 × 3.19 | 0.27 |
+| Other | 43 | 74 | 16 (14%) | 80 | 0 | 21 | 1.95 × 0.80 × 0.82 | 0.26 |
+
+No rocks observed. The gate was `Land_Stone_Gate_F`. Unclassed terrain
+objects use their mesh names. Depth is distance to the nearest side of
+the widened box in model space. The [reader](../research/probes/town_corners/ends.py)
+exports the class, mesh, dimensions, depth, individual ray and capsule
+results for every overlap including the other refusals. Across all
+4,257 overlaps, houses had room in 895 of 1,385. Trees had room in
+406 of 1,770 with 1,083 uncertain.
+
+For the geometric events the house split was **383/557 starts** and
+**314/419 goals** free. Take just the first house observation per
+action and end and it is 64/83 and 65/72. Of the 100 tight house
+goals, 86 were on room trips. The outdoor house observations had
+684 free of 794, with 48 tight. The more obvious solver issue is the
+156 tight wall-object goals. These numbers count attempts. Repeated
+asks on the same bad goal can dominate a class.
+
+The house capsules both fitted in 852/976. In the cross and longitudinal
+tests 93 house overlaps gave a return in all three layers, ten more in
+FIRE and VIEW alone. In the radial test GEOM saw the house 936 times
+and FIRE 835. One common free overlap was `Land_i_House_Big_01_V2_F`
+(123). Another was `Land_u_House_Small_02_V1_F` (72). The two ficus
+meshes alone accounted for 1,207 overlaps. Under a tree the rectangle
+includes the crown and a negative return often has no nearby trunk
+to confirm it. No shed or unfinished building gave a body return in
+the short cross and longitudinal tests. Their clear fractions alone
+are insufficient reason to change their guard.
+
+## Proposed change, before implementation
+
+Test real surfaces at **either** end only for the surveyed families
+of enterable Altis houses and shops. In VR, for example, the west
+wall of `Land_i_House_Small_02_V1_F` is about 4.02 m from its origin
+against a Geometry extent of 5.72 m. A man 0.85 m off it is still
+inside the box. Leave the box solid for every other object, including
+sheds, trees, thin walls and fences. No separate exit step. The same
+test can serve both ends. A real obstruction vetoes the move and
+leaves it to the ordinary fallback. No change to the solver.
+
+Use the existing rectangle clip in the common hop box check. Only
+a clipped portion touching an end may be reconsidered. Keep it in
+a shallow strip along one side. Test the whole portion for a body,
+including both directions and the layers that saw what GEOM missed,
+cross sections, downward checks and overhead cover. Keep the same
+test on the original probe, route and live heading. Retain clearance
+in the middle of a path and refuse to cut right through a house.
+All the other checks, commands, steering, interruption, locality,
+speed and braking stay. Dev: Body plus `bcombat_hop_house_ends`
+controls this comparison. No new setting.
+
+### Comparison set before the fights
+
+Use the same four slots and three towns, both dev switches and route
+repair on in both arms, 150 s per fight. Compare driven starts newly
+possible, arrivals per started trip overall, blocked and to exterior
+walls, seconds from first order to arrival and men stationary at
+expiry. Report rooms separately. A start is an ordered move with
+0.5 m progress towards the goal. Use paired 95% intervals as in the
+route study. For means use Student with eleven degrees of freedom,
+for pooled ratios a paired delete-one jackknife with the same multiplier.
+
+**No sampled passage through an object is acceptable.** Inspect each
+case by object. Other harm lines are more than 20% more hits per
+100 ordered trips, one second more exposure per sampled start, one
+more man per fight with a stop over ten seconds on a failed trip,
+10 m less ground, 1.5 more dead per fight or one fewer frame/s.
+Compare the on hit rate against 1.2 times off. Count harm only on
+a whole interval, and report unresolved crossings. Measure the new
+test's mean, 95th percentile and maximum cost.
+
+## Implementation and verification
+
+[hop.sqf](../../addons/main/lib/hop.sqf) alone in the addon.
+`bcombat_hop_house_ends` defaults true. In `bcombat_fnc_hop_boxes_clear`
+the existing clip gives the interval inside each body-height box.
+Both switches must be on. Only a cached hop lane of half-width 0.25
+or 0.4 m with a hit at an end can ask `bcombat_fnc_hop_house_clear`.
+The separate short step, a route's extra turning room and a chord
+through a rectangle with both ends outside retain the old test.
+Clearing one house continues to the next object.
+
+The object must be a live enterable house in the small house, big
+house, stone house or shop model families observed on Altis. Match
+the intact and unfinished-interior variants of these meshes by prefix.
+Do not extend that to a generic building, a construction site, an
+addon room, a damaged building or a shed. The entire leg must stay
+on the outer side of a line 2.25 m in from the same face. Test up to
+8 m of overlap. Otherwise leave the rectangle in force.
+
+The ordinary upright GEOM capsule runs with an empty box list to
+avoid calling the exception recursively. Its two-sided rays still
+see the world. Cross the shoulders at four heights at intervals of
+at most 0.35 m, with three downward samples for roofs and low solid
+features. FIRE and VIEW also test the two cross sections at the ends
+and three longitudinal lines at all four heights, in both directions,
+against this object. The real leg needs open sky. Extra stopping
+ground needs full body clearance, not clearance over a high eave.
+These checks are additional to the same live tests for men, terrain
+and obstacles. A negative ray on an arbitrary mesh is never enough.
+The family list limits the inference from the town and VR evidence.
+It does not certify every variant in every state of damage.
+
+**Room to stop.** The first version checked only to the end. A
+runner finishing a planned turn past steps touched the wall with
+the side of his body. A uniform 0.4 m extra was still short. A
+uniform 0.8–0.85 m with sky above the whole extension rejected a
+clear recess. A vertical survey of the shop found a wall 0.87 m
+beyond the chosen place and an eave almost 8 m up just 0.55 m
+beyond it. With those lengths the rejected straight move could
+take a detour, brake and hand over to an engine walk that entered
+the building. The alternative with a lower check beyond the goal
+still saw a shoulder touch at the end of the turn.
+
+Full legs now have the ordinary 0.4 m solid margin. The route probe
+and route watch both test the longer 1.3 m stopping ground already
+used for the upright run, since they see only the next strides of a
+turning move. The probe and watch call the same function with the
+same allowance for the movement they test. There is no change to
+when an animation brakes or how the task handles a refusal. The
+[command inventory](../command_ownership.md) records the admission
+condition. No new issuer or change to release.
+
+### VR evidence
+
+[The fixture](../../tools/test_harness/bcombat_test.VR/tests/test_hop_ends.sqf)
+uses two raised houses, `Land_i_House_Small_02_V1_F` and
+`Land_i_House_Big_01_V1_F`, and a raised `Land_i_Shop_02_V1_F`.
+In each case the building is 10 cm up. A separate ray survey found
+the door, glazing and west porch supports. The first “along”
+fixture began on a low doorstep visible in FIRE and VIEW. That
+line is now an explicit refusal. The run starts on the clear side.
+
+For the forced approaches, first refuse the unsafe line in place,
+then put the house out of the way, still in the collection. Once the
+soldier is moving, return the house to its place in front of him.
+Only the fixture moves the object. The actual live watch must stop
+the running soldier. A dry refusal alone would not demonstrate that.
+
+| Focused test | Result | s | Travelled m | Samples |
+| --- | --- | ---: | ---: | ---: |
+| Along the wall past the window | Arrived | 2.19 | 4.18 | 21 |
+| To another wall of the same house | Arrived by route | 6.87 | 22.11 | 41 |
+| To the opposite house | Arrived | 3.22 | 6.37 | 27 |
+| Past two doorsteps | Arrived by route | 4.38 | 12.12 | 29 |
+| Into the shop recess | Arrived | 2.29 | 4.73 | 21 |
+| Along the porch | Arrived | 3.45 | 6.37 | 27 |
+| Square to the wall | Braked | 2.70 | 5.02 | 24 |
+| Shallow angle | Braked | 1.50 | 1.33 | 18 |
+| Corner | Braked | 2.59 | 4.61 | 25 |
+| Open doorway | Braked | 2.16 | 3.44 | 22 |
+| Porch post | Braked | 2.33 | 3.85 | 22 |
+| Window | Braked | 2.53 | 4.61 | 24 |
+| Into the inset wall | Braked | 2.79 | 5.02 | 24 |
+
+Zero contacts in 325 changes of position. Every frame through the
+brake, test the chord since the previous sample and 0.25 m either
+side of the new centre on both horizontal axes, at four heights
+in GEOM, FIRE and VIEW in both directions. This is independent of
+the rectangle decision. The task's ordinary 2 m arrival applies
+with no threat point. The longest trip reached the far side in
+22.11 m for a straight distance of only 5.7 m. The repair does
+not make the route short.
+
+A thin concrete wall, a man, PATH, MOVE and a player group without
+permission still prevent the move. Either switch off restores the
+box refusal. The development logs in `.hemttout/ends` are `first.rpt`,
+`stride.rpt`, `margin.rpt`, `step.rpt` and `eave.rpt`. These failed
+while establishing the stopping rule above. The focused pass is
+`route_stop.rpt`. The surface surveys are `map.rpt` and `landing.rpt`.
+
+### Failed passage gate and additional guard
+
+The first full pair failed the absolute safety line. In Sofia slot 6
+with the change on, hop 14 of action `2:23` crossed
+`wired_fence_8m_f.p3d` while braking. At choice the man was running
+at 3.58 m/s, motion 30° off the line, in an upright diagonal run.
+An 8 m launch started. The old probe also admitted it. At the third
+change of position his centre passed through the fence. It was
+already braking as blocked. A fresh map replay found the two GEOM
+faces at 0.20 and 0.45 m along that chord at three heights, and the
+local coordinate across the fence went from −0.20 to +0.18 m.
+The rectangle was never exempt. A check along the new heading
+does not bound the stride he is already taking.
+
+The off arm also had three thin centre-plane crossings with GEOM
+hits. Neochori slot 6 hop 27 was `city_8m_f.p3d`. Sofia slot 6
+hops 38 and 81 were `city2_4m_f.p3d` and
+`concrete_smallwall_8m_f.p3d`. The latter was only knee high at
+that point. Count even an entry that has not yet left the far face.
+There was a GEOM contact against `i_house_big_01_v2_f.p3d` in
+Neochori slot 1 hop 48 in the off arm. The on arm had no GEOM
+house contacts. The damaged `stone_8md_f.p3d` also returned FIRE
+and VIEW in Sofia slot 1 on hops 30, 49, 51 and 66 on, and slot 3
+on 30 and 76 off, without a GEOM hit. Some of these sit beyond the
+end of its shortened Geometry box. One return off was a basketball
+court. Sight-only foliage and weapon returns are in the raw logs.
+
+This first build gave 594/849 → 623/886 arrivals, walls 81/137 →
+110/148 (+15.20 points [2.55, 27.85]). There were 97 newly admitted
+hops in 84 trips. Even a favourable wall result cannot pass a failed
+safety line. Keep the observations and the full tables separately
+under `.hemttout/ends` in `towns`, `comparison.txt` and `verify.rpt`.
+Addon `aa12111a9f540151f1c1df2859a3d35593f192ee4d2807b6af9075e185a58885`.
+
+**Before the correction.** Keep the same comparison switch and harm
+lines. Before admission, at actual launch and in the live watch, also
+test the space a moving soldier can carry on through in the direction
+of his velocity. Keep the rectangle for thin obstacles. Do not change
+the way he is told to turn or stop. Add a fence beside a clear line to
+VR. Compare the corrected build in its own matched pair, never pooling
+the two builds or reusing earlier controls.
+
+### Carried motion
+
+The thin-only velocity check caught the fence case in VR, but a
+different timing of the turn past the two doorsteps still let the
+shoulder touch a house. That failed run is `carry.rpt`. So use the
+*same* full-leg box check across all the cached obstacles on this
+extra line, including its house clearance. Thin objects always keep
+the original rectangle. The body can be heading one way and still
+travelling another.
+
+`bcombat_fnc_hop_stride_clear` checks the horizontal velocity from
+the ordinary moving threshold, 1.2 m/s. Project four 0.2 s steps to
+cover the interval to the next check, the blend and the stop. Limit
+the projection to the remaining straight distance plus 0.4 m. Check
+in the probe, again after the scheduler handoff before claiming the
+move, and in the running watch after the order check. A veto means
+the existing obstacle or blocked result. No separate steering,
+braking, timer, plan or command. This is an additional admission
+condition under the same switch and is part of the treatment in
+the final pair.
+
+The new VR control puts the end of a net fence 0.7 m beside the
+planned lane. A measured-speed input of 3.58 m/s along that lane
+passes. At 30° to the lane the projected stride hits the rectangle.
+The velocity is an input to a test, never imposed on a soldier.
+
+The final focused run is `projected.rpt`. All six travel cases and
+seven forced stops passed with zero sampled contact, including the
+turn that failed the thin-only check. In table order the travel
+times were 2.10, 7.20, 2.94, 4.59, 2.39 and 3.42 s. The forced
+stops took 2.50, 1.64, 2.60, 1.83, 1.90, 2.53 and 2.30 s.
+
+### Reading the safety line
+
+The final VR run measured 308 changes of position with no contact.
+The fence check supplies a velocity vector to the clearance function
+and leaves the soldier's speed alone. The moving wall cases separately
+exercise the live stop. A control chord through `Land_CncWall4_F`
+registered GEOM, FIRE, VIEW and a centre-plane crossing (`sensor.rpt`).
+This is a positive control for this fixture. It cannot establish ray
+coverage across every face of that class.
+
+In both arms trace each hop through the final frame of braking before
+release, sampling changes of position over 1 mm. Test the centre chord
+in both directions at 0.30, 0.8, 1.3 and 1.7 m, in GEOM, FIRE and
+VIEW. Independently check the middle plane of every thin rectangle
+at body height up to 1.25 m thick and at least 1.5 m long in the
+collection. Check every flag by mesh. A GEOM or thin-plane crossing
+is a veto even if the animation was already braking. Do not equate
+a sight line through leaves or a weapon with walking through a wall.
+The map replay uses rounded world positions. It cannot overturn an
+observed live crossing. This is sampled centre movement, not every
+point of his limbs and equipment. It does not cover Arma's walking
+after hand-back.
+
+In the first enabled arm's Kavala slot 6 a hold review and hold
+sample appeared 0.02 s after the action recorder ended. The generic
+reader rejects a machine record outside the window. The local probe
+reader discards these two kinds only within the normal 0.5 s flush
+interval after END on this pair. The shared reader is unchanged.
+
+## Final comparison
+
+Twenty-four 150 s fights on a single corrected addon. Both dev
+switches and the checked route around a footprint on, varying only
+`bcombat_hop_house_ends`. Pair by town and slot. These are different
+fights from the failed safety check. No filtering by outcome. The
+additional carried-motion guard is part of the repair, so the pair
+cannot estimate the effect of that guard separately.
+
+### Passage
+
+| Arm | Hops | Changed positions | Driven metres | GEOM entries | Also crossed a thin middle plane |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Box | 677 | 9,515 | 5,334 | 3 | 2 |
+| Surface | 801 | 10,899 | 5,996 | **0** | **0** |
+
+All three control hits happened while braking as blocked. On the
+empty map, the recorded chords again hit the same GEOM surfaces.
+
+| Town, slot, hop | Object | What was seen |
+| --- | --- | --- |
+| Kavala 1, 27 | `Land_Stone_Gate_F` | Centre entered one face, without crossing the middle plane |
+| Neochori 3, 34 | `wired_fence_8m_f.p3d` | Centre passed the far side of the narrow box |
+| Sofia 1, 38 | `wall_tin_4_2.p3d` | Centre passed the middle plane and ended that step within the box |
+
+On the enabled arm 41 hops had at least one return in FIRE or
+VIEW. The objects were ficus bushes and trees, oleander, palms,
+rifles, a court surface and a damaged stone wall. In Sofia slot 6,
+hop 43 had a low return on `bc_court_f.p3d`, which has a point
+Geometry box. Hop 54 had a low return on `stone_8md_f.p3d`, where
+the damaged wall's solid section ends at local x −1.96 and the
+observed chord runs from x −1.35 to −0.81 in the gap. Neither gave
+a GEOM hit. These findings clear the **sampled** veto on this run.
+They are no guarantee against a rare collision, especially in a
+turn with an animation still blending.
+
+### Which journeys changed
+
+The mission matched each accepted plan by identity at hop start.
+It replayed the dry request with the original box and without the
+new velocity guard. Same supplied route points. A different planner
+might never have supplied those points. These are paired **requests**,
+not a second simulation of the same fight.
+
+| Delivery | Box | Surface |
+| --- | ---: | ---: |
+| Ordered trips | 1,059 | 1,158 |
+| Trips with a driven leg | 571 (53.9%) | 642 (55.4%) |
+| Hops arriving under their own controller | 351/677 | 337/801 |
+| Hops ending blocked | 253/677 | 404/801 |
+| Still running at the end | 12 | 15 |
+| Outdoor timeouts stationary | 61/115 (53.0%) | 85/139 (61.2%) |
+| Distinct men stationary at outdoor expiry per fight | 4.42 | 5.75 |
+
+The driven share moved +1.52 points [−4.15, 7.20]. One off-arm hop
+had no current action id. Include it in the passage and hop counts
+only. Stationary means horizontal speed under 0.5 m/s at expiry,
+before cleanup. Stationary timeouts changed +8.11 points [−1.16,
+17.38] or +2.00 per fight [−0.27, 4.27]. The change in distinct men
+was +1.33 [−0.59, 3.26]. These differ from the much longer stops
+in the harm lines.
+
+Of 801 surface hops, **88** had a refusal in the original probe.
+79 were obstacle, seven off the route, one a man and one no room
+to blend. The last two are uncertain because the probe can span
+frames or choose a different first leg. Of the 88, 49 had route
+points. 39 arrived, 40 blocked, three ended on orders, two were
+wounded, two died and two were still running. These were 81
+distinct trips. Of 79 that progressed, **63 eventually arrived**,
+including 28/34 wall trips. Two were legs on trips to a room.
+A hop's block does not end the cover task.
+
+### Did more trips arrive?
+
+Differences are surface minus box with paired 95% intervals. Seconds
+are from first movement order to arrival on successful starts.
+
+| Destination or approach | Box | Surface | Arrival change, points | Seconds off → on | Seconds change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All | 583/852 | 641/950 | −0.95 [−4.60, 2.69] | 7.08 → 6.95 | −0.13 [−0.79, 0.53] |
+| Blocked | 258/482 | 261/519 | −3.24 [−6.62, 0.15] | 9.79 → 9.59 | −0.20 [−1.32, 0.93] |
+| Exterior house walls | 99/148 | 103/148 | +2.70 [−6.45, 11.86] | 6.59 → 6.37 | −0.22 [−1.40, 0.96] |
+| Blocked to walls | 50/89 | 43/83 | −4.37 [−17.49, 8.74] | 7.90 → 8.15 | +0.25 [−0.91, 1.40] |
+| Rooms | 75/157 | 76/171 | −3.33 [−14.98, 8.33] | 16.95 → 15.23 | −1.71 [−4.07, 0.64] |
+
+| Town | All off → on | Blocked off → on | Walls off → on | Rooms off → on |
+| --- | ---: | ---: | ---: | ---: |
+| Sofia | 252/347 → 292/393 | 112/193 → 118/202 | 26/42 → 21/37 | 18/41 → 18/42 |
+| Neochori | 219/326 → 210/334 | 102/187 → 92/192 | 43/63 → 39/61 | 38/67 → 41/74 |
+| Kavala | 112/179 → 139/223 | 44/102 → 51/125 | 30/43 → 43/50 | 19/49 → 17/55 |
+
+The wall rate rose markedly in Kavala and fell in the other two
+places. Neither the overall nor blocked share shows improvement.
+The earlier loss of 12 points on rooms did not recur at that size
+on the mean, but it remains within the interval. This comparison
+changes a different part of travel. It cannot decide whether the
+earlier loss was chance.
+
+### Harm and cost
+
+| Measure | Box | Surface | Change | Line | Result |
+| --- | ---: | ---: | ---: | --- | --- |
+| Solid passage or entry | 3 | 0 | — | Any on | None seen |
+| Hits per 100 orders | 39.47 | 32.47 | −7.00 [−16.66, 2.66] | +20% relative | Excluded |
+| Exposed s per sampled start | 1.93 | 2.22 | +0.29 [−0.08, 0.66] | +1 s | Excluded overall |
+| Distinct men with long stops per fight | 3.33 | 4.00 | +0.67 [−0.56, 1.89] | +1 | Unresolved |
+| Attacker ground, m | 45.66 | 45.57 | −0.09 [−9.86, 9.68] | −10 | Narrowly excluded |
+| Dead per fight | 9.92 | 9.00 | −0.92 [−3.21, 1.37] | +1.5 | Excluded |
+| Frames/s | 54.89 | 54.20 | −0.69 [−2.15, 0.77] | −1 | Unresolved |
+
+Hits were 418/1,059 and 376/1,158. Against 1.2 times off, the
+change was −14.90 [−25.63, −4.17] per 100. The exposure sample
+covered 846 and 944 starts respectively. Test screening at 1.2 m
+against the original perceived point from order through closure,
+including failures. On blocked approaches alone exposure rose from
+2.47 to 3.05 s (+0.58 [0.06, 1.10]). A second of extra exposure
+there remains possible. At exterior house walls it moved from 2.15
+to 1.93 s (−0.22 [−0.81, 0.37]). Long stops use the earlier wall
+study's rule after failed starts.
+
+| Same-frame calls on | Calls | Mean ms | 95th percentile ms | Maximum ms |
+| --- | ---: | ---: | ---: | ---: |
+| House test including early exits | 35,399 | 0.245 | 2.00 | 6.00 |
+| Of those, accepted | 4,571 | 1.615 | 3.00 | 6.00 |
+| Carried motion including nested house checks | 26,480 | 0.194 | 1.01 | 6.00 |
+
+There were 318 velocity vetoes, including repeat checks. Exclude
+542 calls spanning frames from timings because they include suspension.
+The clock resolves roughly a millisecond. Do not add the nested
+costs. Neither helper ran with the variable off. The town observer
+itself adds work in both arms.
+
+## Checks and handoff
+
+Static check, unbinarized build and all six harness self-test stages
+passed. The final addon hash below is also the one from the test
+build. Ground at 5600,7850 passed at a radius of 46 m against 136
+other tests. Eight had no ground on the saved map. Of 62 local
+reader tests, 61 passed and one existing test skipped for the absent
+corner-place evaluator. The old route comparison reproduced byte
+for byte.
+
+**Suite.** One full run with clients, 144/145 passed, no skips,
+zero script errors. Locality and the new VR test passed. The old
+`test_wall_route` failed its one-corner case. The new check allowed
+the short two-leg hop, which braked and handed over. He arrived but
+never took the planned route. That fixture required the planned
+route and equated entry into the zero-width enclosing box with
+passage through the wall.
+
+Changed the fixture after the suite. Preserve all three original
+tests on the original box rule and add the same one-corner run with
+the new test, requiring driven motion, arrival and no actual centre
+passage. The single isolated run with a client passed. Original
+routes took 4.25, 5.75 and 5.32 s. The surface case took 4.87 s,
+with a hand-back after a block, 1.94 m short at arrival. No change
+to the addon after the suite. No second suite. Logs are `suite.rpt`
+and `wall_route.rpt` under `.hemttout/ends`.
+
+**Separate finding.** In the final surface Sofia slot 6, action
+`2:138` was closed twice. The independent wall record shows hold 72
+beginning at 152.872 s. The first close is “arrived, holding” at
+152.87 s. The flush closed the same action as “open at end” at
+152.89 s with identical movement fields, 142 opens and 143 closes.
+In [action.sqf](../../addons/main/lib/action.sqf)
+`bcombat_fnc_action_flush` iterates a snapshot which can contain
+a move closed during the loop. Keep the witnessed arrival once.
+The probe reader accepts this correction only with the independent
+hold, matching fields, timing and exact surplus in the final count.
+The raw logs, shared action reader and recorder are unchanged.
+
+[Reproduction instructions](../research/probes/town_corners/README.md#a-hop-end-inside-a-rectangle).
+The new work used 12 diagnostic fights, 24 on the failed safety
+build and a separate 24 after the repair. All completed. The maps
+used to verify flagged chords had no fight. Hash the complete log
+files in file name order within each arm.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Diagnostic logs | `74596e3289efc6e1204882e7dc4b1d97c4c2d6b76f02dc45b542c78bab621194` |
+| Diagnostic addon | `70b0b4e428fb6bac90c3fc5f2b32d7dd68b035ab8828750d471dbad1a58a1f03` |
+| Final addon | `f522e232f7f150faa39603d968d88f65a7cb60cef8a59c896cce765292e627ab` |
+| Box logs | `74845e91209c9b4b34f0dc4d2bbfc009ab36993e3a10eeddbbb25c5c3f83d80f` |
+| Surface logs | `50b267490af00dd30f076d82ca1b834f4e875788633862038e1dbe28c63a55e7` |
+
+**Decision for review.** Keep experimental. The observed house
+overlaps include genuine free ground and the repair got soldiers
+there without a sampled solid crossing on the final build. But
+more hops ended blocked, no general gain in arrival rate follows,
+and the sample cannot exclude a cost in frames or long stops. No
+human playtest. The correction protects against the earlier fence
+case by design, but these are new fights. They cannot reproduce
+each man's exact animation history.
+
+**Next action.** Measure the first refusal after a new admission.
+Separate a new obstruction on the actual stride from an old turn
+that could never clear, and from the extra stopping margin taking
+a clear path away near the goal. The difference between 39 direct
+hop arrivals and 63 eventual trip arrivals matters. For the solver,
+carry the 156 tight wall-object goals separately from the free
+ground beside a house. Do not widen the exception to trees or
+thin barriers.

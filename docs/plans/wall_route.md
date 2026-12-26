@@ -443,7 +443,7 @@ blocked trips and the loss of room arrivals warrant particular care.
 There were no repairs on room trips. A change in which men go indoors
 or what happens to them later in the fight could affect that result.
 
-**Next action.** At the first failing end, record which object contains
+**Next action.** [Room at the ends](hop_ends.md). At the first failing end, record which object contains
 it, how far inside the widened footprint it lies, and what the full
 body rays and downward checks meet. Distinguish an enclosing rectangle
 over free ground from a genuinely occupied spot. Where the destination

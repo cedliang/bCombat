@@ -1,8 +1,9 @@
-// Crossing a footprint in a reply, then three real requests with no
-// prescribed route. The house sits 10 cm up as in the house wall test.
+// Crossing a footprint in a reply, then three real requests with the
+// original boxes. Repeat the first lane with surface clearance. The
+// house sits 10 cm up as in the house wall test.
 private _saved = [bcombat_dev_body, bcombat_route_bypass, bcombat_allow_driven_movement,
 	bcombat_allow_steady_travel, bcombat_degradation_distance, bcombat_danger_max_distance,
-	bcombat_allow_smoke_grenades, bcombat_allow_halt_cover, bcombat_allow_initiative];
+	bcombat_allow_smoke_grenades, bcombat_allow_halt_cover, bcombat_allow_initiative, bcombat_hop_house_ends];
 bcombat_dev_body = true;
 bcombat_route_bypass = true;
 bcombat_allow_driven_movement = true;
@@ -23,6 +24,8 @@ removeAllWeapons _enemy;
 {
 	_x params ["_case", "_from", "_to", "_bends"];
 	private _fence = _case == "fence";
+	private _surface = _case == "free end";
+	bcombat_hop_house_ends = _surface;
 	private _at = _mid vectorAdd [0,0,[0.1,0] select _fence];
 	private _object = createVehicle [["Land_i_House_Small_02_V1_F","Land_Net_Fence_8m_F"] select _fence,_at,[],0,"CAN_COLLIDE"];
 	_object setDir 0;
@@ -122,18 +125,42 @@ removeAllWeapons _enemy;
 	private _crossed = false;
 	private _last = getPosASL _u;
 	private _route = [];
+	private _ran = false;
 	private _end = [{
 		private _hop = _u getVariable ["bcombat_hop",createHashMap];
+		if ("start" in _hop) then { _ran = true; };
 		if ("route" in _hop) then { _route = _hop get "route"; };
 		private _cur = getPosASL _u;
-		if !([_u,_last,_cur,0,_boxes,true] call bcombat_fnc_hop_boxes_clear) then { _crossed = true; };
+		if (_surface) then {
+			// A short bend can now pass inside the box. Test against
+			// the independent surfaces through the full trip instead.
+			if (_last distance2D _cur > 0.001) then {
+				{
+					private _z = [0,0,_x];
+					private _a = _last vectorAdd _z;
+					private _b = _cur vectorAdd _z;
+					{
+						private _lod = _x;
+						if ([[_a,_b],[_b,_a]] findIf {
+							(lineIntersectsSurfaces (_x + [_u,objNull,true,4,_lod,"NONE"])) findIf { _object in (_x select [2,2]) } >= 0
+						} >= 0) then { _crossed = true; };
+					} forEach ["GEOM","FIRE","VIEW"];
+				} forEach [0.3,0.8,1.3,1.7];
+			};
+		} else {
+			if !([_u,_last,_cur,0,_boxes,true] call bcombat_fnc_hop_boxes_clear) then { _crossed = true; };
+		};
 		_last = _cur;
 		([_u,"arrived"] call BCT_ownerLastEntry) isNotEqualTo [] || { ([_u,"holding"] call BCT_ownerLastEntry) isNotEqualTo [] }
 	}, 14, 0.03] call BCT_waitUntil;
 	diag_log format ["[BCOMBAT_TEST] INFO route %1 seconds=%2 route=%3 left=%4 log=%5",_case,time - _atOrder,_route,_u distance2D _goal,[_u] call BCT_ownerEntries];
 	[_end && { _u distance2D _goal <= 2.3 }, _case + " arrives in the lee"] call BCT_assertTrue;
-	[_route isNotEqualTo [], _case + " driven along a route"] call BCT_assertTrue;
-	if (!_fence) then {
+	if (_surface) then {
+		[_ran,"a free end still gets driven travel"] call BCT_assertTrue;
+	} else {
+		[_route isNotEqualTo [], _case + " driven along a route"] call BCT_assertTrue;
+	};
+	if (!_fence && { !_surface }) then {
 		// The probe refreshes the first point to his feet at launch.
 		[(_route select [1]) isEqualTo (_way select [1]), _case + " follows the checked way round the house"] call BCT_assertTrue;
 	};
@@ -142,11 +169,13 @@ removeAllWeapons _enemy;
 } forEach [
 	["one",[-9,-3,0],[-2,5,0],1],
 	["two",[-2,-6,0],[-2,5,0],2],
-	["fence",[-1,-11,0],[-1,2,0],1]
+	["fence",[-1,-11,0],[-1,2,0],1],
+	["free end",[-9,-3,0],[-2,5,0],1]
 ];
 
 [[_enemy]] call BCT_cleanup;
-_saved params ["_dev","_enabled","_drive","_steady","_detail","_danger","_smoke","_halt","_initiative"];
+_saved params ["_dev","_enabled","_drive","_steady","_detail","_danger","_smoke","_halt","_initiative","_ends"];
+bcombat_hop_house_ends = _ends;
 bcombat_allow_initiative = _initiative;
 bcombat_allow_halt_cover = _halt;
 bcombat_allow_smoke_grenades = _smoke;
