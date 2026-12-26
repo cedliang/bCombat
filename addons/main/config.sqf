@@ -963,8 +963,26 @@ private _catDiagAdv = ["bCombat Advanced", "Diagnostics"];
 // -----------------------
 // DEV FEATURES (between releases only)
 // -----------------------
-// None at present. A dev feature is work in progress on master: one switch for a whole line of work, named
-// bcombat_dev_<line>, labelled "Dev:", off by default and in a section of its own, ["bCombat Dev", "Dev Features"], which
-// is a local _catDev here. With every switch off the mod behaves as the last release with its fixes. A line adds to its own
+// Work in progress on master: one switch for a whole line of work, named bcombat_dev_<line>, labelled "Dev:" and off
+// by default. With every switch here off the mod behaves as the last release with its fixes. A line adds to its own
 // switch and never registers a second one. Before a release each switch is dissolved: its behaviour becomes the mod's,
 // a normal setting or an "Experimental:" one, or it is removed. No release ships a setting from this section.
+private _catDev = ["bCombat Dev", "Dev Features"];
+
+[
+	"bcombat_dev_body",
+	"CHECKBOX",
+	["Dev: Body", "Work in progress on fighting from where a soldier is: when a hold in cover begins, who may use a corner, and what he does there. Off by default, and nothing changes while it is off. Not for missions: its behaviour changes from one build to the next, and the switch is gone before the next release."],
+	_catDev,
+	false,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_dev_cover",
+	"CHECKBOX",
+	["Dev: Cover", "Work in progress on where a soldier stops: which places count as cover and what a place is worth. Off by default, and nothing changes while it is off. Not for missions: its behaviour changes from one build to the next, and the switch is gone before the next release."],
+	_catDev,
+	false,
+	1
+] call CBA_fnc_addSetting;
