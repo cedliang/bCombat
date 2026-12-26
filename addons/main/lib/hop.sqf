@@ -19,6 +19,9 @@
 
 // Dev: Body. Check the surface at an end inside a known house's enclosing box.
 bcombat_hop_house_ends = true;
+// Dev: Body. Check the step before giving a runner a new heading.
+// With only house ends enabled keep their original velocity watch.
+bcombat_hop_stride_check = true;
 
 // Length a hop may cover, in metres (both legs of a corner hop together).
 bcombat_hop_min_dist = 1.5;
@@ -334,8 +337,8 @@ bcombat_fnc_hop_boxes_clear = {
 	}) < 0
 };
 
-// The heading he has just taken can clear the end of a fence while
-// the stride he brought into the turn still carries him through it.
+// Before taking over a moving soldier his current stride can carry
+// him through a fence even if the planned leg clears its end.
 // Allow four 0.2 s steps (reaction, blend and stop), bounded at the
 // destination by the usual solid margin. Use the same full leg
 // test here too: the turn at a house can carry him into its wall.
@@ -349,6 +352,32 @@ bcombat_fnc_hop_stride_clear = {
 	private _reach = (_speed * 0.8) min ((_from distance2D _spot) + 0.4);
 	private _ahead = _from vectorAdd (_velocity vectorMultiply (_reach / _speed));
 	[_unit, _from, _ahead, 0.4, _boxes, true] call bcombat_fnc_hop_boxes_clear
+};
+
+// The next simulation step follows the facing just requested. Test
+// that step and the stop before turning him. At a bend the next aim
+// can reverse the turn. If the vertex is more than one turn away,
+// check the two limiting directions of the stop too.
+bcombat_fnc_hop_turn_clear = {
+	params ["_unit", "_velocity", "_heading", "_vertex", "_slide", "_boxes"];
+
+	private _speed = vectorMagnitude [_velocity select 0, _velocity select 1, 0];
+	if (_speed < bcombat_hop_moving_speed) exitWith { true };
+	private _carry = [0, 0, 0] getDir _velocity;
+	if (abs (((_heading - _carry + 540) mod 360) - 180) < 1) exitWith { true };
+
+	private _from = getPosASL _unit;
+	private _knee = _from vectorAdd ([sin _heading, cos _heading, 0] vectorMultiply (_speed * 0.2));
+	if !([_unit, _from, _knee, 0.25, _boxes, true] call bcombat_fnc_hop_boxes_clear) exitWith { false };
+	private _limit = bcombat_hop_turn_rate * 0.2;
+	private _directions = [_heading];
+	if (abs ((((_unit getDir _vertex) - _carry + 540) mod 360) - 180) > _limit) then {
+		_directions append [_heading - _limit, _heading + _limit];
+	};
+	(_directions findIf {
+		private _tip = _knee vectorAdd ([sin _x, cos _x, 0] vectorMultiply _slide);
+		!([_unit, _knee, _tip, 0.25, _boxes, true] call bcombat_fnc_hop_boxes_clear)
+	}) < 0
 };
 
 // True when a GEOM surface crosses the segment, cast both ways: a ray finds only faces turned towards it. Without _men
@@ -824,7 +853,7 @@ bcombat_fnc_hop_probe = {
 			};
 		};
 		if (_geo != "") exitWith { _geo };
-		if (bcombat_dev_body && { bcombat_hop_house_ends } && {
+		if (bcombat_dev_body && { bcombat_hop_house_ends || bcombat_hop_stride_check } && {
 			!([_unit, _toASL, _boxes, velocity _unit] call bcombat_fnc_hop_stride_clear)
 		}) exitWith { "obstacle" };
 		// Men, steps and water are looked for as far as his longest stop goes, solid things not: most cover has one half a
@@ -1063,6 +1092,15 @@ bcombat_fnc_hop_steer = {
 			_hop set ["turnAt", _now];
 		};
 	};
+	// Leave the old heading in place. Wake the normal watch on this
+	// frame so a superseding order still takes precedence over a block.
+	if (_correct && { !_starting && bcombat_dev_body && bcombat_hop_stride_check } && {
+		!([_unit, velocity _unit, _dir + (_hop get "moveOff"), (_hop get "path") select (_hop get "leg"),
+			_hop get "slide", _hop get "boxes"] call bcombat_fnc_hop_turn_clear)
+	}) exitWith {
+		_hop set ["turnBlocked", true];
+		_hop set ["nextCheck", _now];
+	};
 	// Restore an intervening engine turn even on a tick with zero elapsed time.
 	if (_correct) then { _unit setVectorDir [sin _dir, cos _dir, 0]; };
 	if (_starting && _ready) then {
@@ -1148,7 +1186,7 @@ bcombat_fnc_hop_start = {
 		["no room to blend", ""] select ([_unit, _path select 0, _moveOff] call bcombat_fnc_hop_can_join)
 	};
 	if (_whyNot != "") exitWith { createHashMapFromArray [["result", _whyNot]] };
-	if (bcombat_dev_body && { bcombat_hop_house_ends } && {
+	if (bcombat_dev_body && { bcombat_hop_house_ends || bcombat_hop_stride_check } && {
 		!([_unit, _plan get "dest", _plan get "boxes", velocity _unit] call bcombat_fnc_hop_stride_clear)
 	}) exitWith { createHashMapFromArray [["result", "obstacle"]] };
 	if (_onStart isNotEqualTo [] && { !((_onStart select 1) call (_onStart select 0)) }) exitWith {
@@ -1438,8 +1476,11 @@ bcombat_fnc_hop_check = {
 	// After the question for an order: one that came in the same moment is kept only by a run that ends for it.
 	if (isForcedWalk _unit) exitWith { "forced walk" };
 	if (_now >= (_hop get "deadline")) exitWith { "timeout" };
-	if (bcombat_dev_body && { bcombat_hop_house_ends } && {
-		!([_unit, _hop get "dest", _hop get "boxes", velocity _unit] call bcombat_fnc_hop_stride_clear)
+	if (bcombat_dev_body && {
+		if (bcombat_hop_stride_check) exitWith { _hop getOrDefault ["turnBlocked", false] };
+		bcombat_hop_house_ends && {
+			!([_unit, _hop get "dest", _hop get "boxes", velocity _unit] call bcombat_fnc_hop_stride_clear)
+		}
 	}) exitWith { "blocked" };
 	private _arrive = _hop get "arrive";
 	if (_last && { _arrive isNotEqualTo [] } && { (_hop get "animAt") >= 0 } && {
