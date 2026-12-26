@@ -95,6 +95,47 @@ def panel_searches():
     return source.encode() + (HERE / "panel.sqf").read_bytes()
 
 
+def house_observer():
+    """Private ray budget, same recogniser. Also keep the old six-place comparison."""
+    def function(module, name):
+        text = (HERE.parents[3] / "addons/main/lib" / (module + ".sqf")).read_text()
+        start = text.index(f"bcombat_fnc_{name} = {{")
+        return text[start:text.index("\n};", start) + 3].replace("bcombat_fnc_" + name, "HP_" + name)
+
+    question = function("corner", "corner_place")
+    busy = " || { bcombat_corner_frame == diag_frameNo && { _ownFrame != diag_frameNo } }"
+    charge = "bcombat_corner_frame = diag_frameNo;"
+    if question.count(busy) != 1 or question.count(charge) != 1:
+        raise ValueError("unexpected corner frame guard")
+    question = question.replace(busy, "").replace(charge, "")
+    # Reproduce a missing transition and see what a half-step grid
+    # brackets over the same 4.8 metres. Log the second bracket at depth.
+    grid = function("corner", "corner_find")
+    edge = function("corner", "corner_at_edge")
+    brace = '"no edge" call _fail;'
+    if grid.count("private _count = 8;") != 1 or edge.count(brace) != 1:
+        raise ValueError("edge sampler changed")
+    grid = (grid.replace("private _count = 8;", "private _count = round (2.4 / _apart);")
+            .replace("bcombat_fnc_corner_at_edge", "HP_corner_at_edge")
+            .replace("_found apply { _x select 2 }", '[_states joinString "", _found apply { _x select 2 }]'))
+    edge = edge.replace(brace, brace + ' _corner set ["bracket", [_face,_standoff,'
+                        '[_lo call _along] call _covered,[_hi call _along] call _covered]];')
+    # Obtain the actual raw samples, before the first rejection. The live
+    # evaluator is called separately on the same arguments for its return.
+    samples, _ = function("cover", "cover_eval_outdoor").split("private _bestScore = 0;")
+    if "_candidatePoints pushBackUnique" not in samples or "joinString" not in grid:
+        raise ValueError("outdoor or grid sampler changed")
+    samples += "_candidatePoints\n};"
+    copies = "\n".join((question, grid, edge, samples))
+    if any(word in copies for word in ("setVariable", "bcombat_corner_frame", "random ", "diag_log")):
+        raise ValueError("side effect in private observer")
+    # Only the older shortlist question needs the old private offer.
+    old = panel_searches().decode()
+    old = old[:old.index("TC_cover_collect = {")] + old[old.index("TC_corner_free = {"):]
+    old = old[:old.index("TC_queue = {")] + old[old.index("TC_testPlace = {"):old.index("TC_scan = {")]
+    return old.encode() + copies.encode() + b"\n" + (HERE / "houses.sqf").read_bytes()
+
+
 def observer(activity=False, arm=None):
     # Matching the actual threat list matters when every point failed the cheap
     # line check. The normal weapon query warms two caches. Use private copies.
@@ -200,6 +241,7 @@ def main():
     parser.add_argument("--arm", choices=list("BCD"), help="also enables activity and search observations")
     parser.add_argument("--halt-panel", action="store_true", help="four Dev Cover arms from one working build")
     parser.add_argument("--body-panel", action="store_true", help="three Body and Cover arms from one working build")
+    parser.add_argument("--houses", choices=("base", "all"), help="house geometry or live refusal sample")
     parser.add_argument("--places", action="store_true", help="four corner place arms from one working build")
     parser.add_argument("--activity", action="store_true", help="add the open-ground and movement observations")
     parser.add_argument("--town", choices=list(ORIGINS), action="append")
@@ -208,12 +250,16 @@ def main():
     args = parser.parse_args()
     if args.mode == "fight" and not args.slots:
         parser.error("name the fight slots to run")
-    panel = PLACE_ARMS if args.places else BODY_ARMS if args.body_panel else HALT_ARMS if args.halt_panel else ()
-    if panel and (args.arm or args.mode != "fight" or sum((args.halt_panel, args.body_panel, args.places)) > 1):
+    panels = [arms for flag, arms in ((args.places, PLACE_ARMS), (args.body_panel, BODY_ARMS),
+                                      (args.halt_panel, HALT_ARMS), (args.houses, (args.houses,))) if flag]
+    panel = panels[0] if panels else ()
+    if panel and (args.arm or args.mode != "fight" or len(panels) > 1):
         parser.error("select one panel for fights without --arm")
-    if args.places and (args.activity or not set(args.slots) <= {1, 3, 4, 6}):
-        parser.error("--places uses its own observer and slots 1, 3, 4 and 6")
-    args.activity = args.activity or bool(args.arm or (panel and not args.places))
+    places = bool(args.places or args.houses)
+    allowed_slots = {1, 3} if args.houses == "all" else {1, 3, 4, 6}
+    if places and (args.activity or not set(args.slots) <= allowed_slots):
+        parser.error(f"this study uses its own observer and slots {sorted(allowed_slots)}")
+    args.activity = args.activity or bool(args.arm or (panel and not places))
     if args.activity and (args.mode != "fight" or any(PANEL[i - 1].endswith("-") for i in args.slots)):
         parser.error("--activity requires observed fight slots")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -229,8 +275,7 @@ def main():
             parser.error("no events to replay")
     else:
         arms = panel or (args.arm,)
-        flags = {"places": True} if args.places else {}
-        missions = [(town, i, fight(town, i, arm, **flags)) for i in args.slots for town in towns for arm in arms]
+        missions = [(town, i, fight(town, i, arm, places=places)) for i in args.slots for town in towns for arm in arms]
     labels = list(panel) * (len(missions) // len(panel)) if panel else [args.arm] * len(missions)
     logs = [(args.out / arm if panel else args.out) / f"{town}-{i}.rpt"
             for (town, i, _), arm in zip(missions, labels)]
@@ -248,7 +293,9 @@ def main():
         cfg = harness.frame_server_config(harness.SERVER_CFG_PATH, 60, root)
         cfg.write_bytes(cfg.read_bytes().replace(b"bcombat_test.VR", b"bcombat_test.Altis"))
         tasks, metadata = [], []
-        if args.places:
+        if args.houses:
+            observed = house_observer()
+        elif args.places:
             observed = (HERE / "places.sqf").read_bytes()
         else:
             observed = observer(args.activity, labels[0]) if args.mode == "fight" else None

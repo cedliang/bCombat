@@ -339,3 +339,63 @@ test subtract 1.5 times the base rate instead of the base rate at
 each step. An interval spanning zero leaves the specified harm unresolved.
 The ordinary fight measures and counts per fight use the earlier
 twelve-pair calculation.
+
+## Refused ends and the outside of enterable houses
+
+[Count and interpretation](../../town_corners.md#refused-ends-and-the-outside-of-enterable-houses).
+Use the unmerged build at `7ae17654` with this probe and an empty output
+directory. Keep the earlier four-arm logs separate. From the repository
+root, with a queue session and a plain-language label already set, run
+
+```sh
+D=docs/research/probes/town_corners
+O=.hemttout/end-study
+python3 "$D/run.py" fight --houses all --slots 1 3 --out "$O"
+python3 "$D/run.py" fight --houses base --slots 1 3 4 6 --out "$O"
+python3 "$D/houses.py" .hemttout/places/towns "$O"
+python3 -m unittest discover -s "$D" -p 'test*.py'
+```
+
+`houses.py` reads the saved 48 fights, six live refusal fights and
+twelve house fights. It checks settings, layout, slots, addon identity,
+look budgets, results per house and completed search identities. Each
+arm's digest uses file-name order. The first Sofia slot of each new arm
+was a pilot. It has the primary measurements. Subsequent slots also
+have the `supplement` mark, the rechecked bracket at lean distance and
+the answers for house samples dropped in cheap selection. A fresh run
+includes these extra fields in every fight.
+
+**Live observation.** As in the place panel, temporary mission wrappers
+call each original once and pass its result back unchanged. Keep references
+to the collector inputs, pool and selected tuple. During pricing capture
+the actual first `corner_find` list, before any lane calls, and the
+challenger and its gap to the leader. Identify a winner by tuple identity.
+The observed reply wins over any reason. When blank, report the first
+side in the returned order, resolving the silent reach, bounds and
+occupancy checks in the order used by `corner_place`. A refusal before
+any sweep is grouped as permission unless the place itself failed.
+No extra call to the live pricing, detail cache, reservation maintenance
+or frame charge. No order, reveal or write to the soldier or the group.
+
+**Extra geometry.** At most one search a frame, in order. Run it as soon
+as the solver returns if that frame is free. The base, anchor, area,
+radii, movement context and any collected reservations come from that
+search. Positions of other men, current permissions and buildings can
+change while queued. The old six-place question uses the private offer
+and cheap line check from the preceding panel. Rank the same options by
+score less the actual corner term, retaining enumeration order for ties.
+Deduplicate positions before taking six. This removes the credit, leaving
+the live path and stance budgets intact.
+
+For the house count, the runner extracts `corner_place` without the
+shared frame guard and charge. Retain all other checks, including the
+read-only occupancy snapshot. Check existing legal finalists to first
+success. Within the outdoor object radius take every living House with
+a first building position as defined by the collector. Ask
+`cover_eval_outdoor` directly as a hard source, with ends enabled,
+on private arguments. This only returns candidate data. Keep hard
+results within the travel and order limits. A separate copy of the
+point generator exposes the samples before the cheap score. Count the
+first failure in order of ground, area, travel, orders, reservation,
+occupancy, clearance and protection. Reuse each returned answer in the
+supplementary count. Never send a man to any of the extra places.

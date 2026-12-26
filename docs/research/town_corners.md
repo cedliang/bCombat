@@ -835,3 +835,277 @@ order None, Body, All, sorted by file name within each.
 
 - Addon SHA-256 `b4bf238352649b0cf1952873c6ec6301ab82d1596834d3daf34a7d9770e7b6fe`
 - Logs SHA-256 `af08e9caf1ee63053bf799249dec84ab4cfbd349ab2c968fd7eb16826624a14f`
+
+## Refused ends and the outside of enterable houses
+
+[Build record](../plans/corner_places.md) · [Probe and reproduction](probes/town_corners/README.md#refused-ends-and-the-outside-of-enterable-houses) · 26 December 2026
+
+**At Halt the missing end seldom lies on an enterable house.** Where
+nothing in the existing pool worked, a house added one direct corner
+and nine watches in 538 searches. Under fire there were 160 additional
+openings in 728 searches, often requiring a long trip. Of 20 extra
+ends refused for lack of an edge in a separate live sample, 15 had
+another solid surface nearby.
+
+### What survives in the four arms
+
+The saved 48 fights identify every answer to `corner_place`. A look
+here is one question about a destination, before anyone moves. A watch
+is a possible lane. Neither is an action by a holder.
+
+| Arm and search | Calls | Fight | Watch | Blank | Credited winner, fight / watch |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| halt, at halt | 346 | 11 | 21 | 314 | 10 / 17 |
+| all, at halt | 265 | 9 | 16 | 240 | 9 / 12 |
+| fire, under fire | 116 | 4 | 9 | 103 | 4 / 6 |
+| all, under fire | 122 | 11 | 16 | 95 | 11 / 13 |
+| Total | 849 | 35 | 62 | 752 | 34 / 48 |
+
+No calls in base or with the evade intent. Of the 44 selected extra ends,
+two won with fight and three with watch. Of the rest, **ten searches
+spent neither look**, five in each arm. Seven searches made one blank
+call, 22 made two. Those 51 answers have no place identifier. Nothing
+in the saved calls distinguishes a miss on the chosen end from a miss
+on a different finalist. The later debug lines concern the holder,
+possibly at a different point against a different enemy. They cannot
+supply the missing 752 reasons.
+
+Under fire only a challenger gets the question. Match the 40 positive
+answers to the scored options of the same soldier at the same time.
+Remove the term to recover the deficit to the previous leader. All
+15 direct corners won with five points. **19 of 25 watches won with
+three**. Median deficits were 3.24 points for winning corners, 0.39 for
+winning watches, 4.01 for losing watches. The last six trailed by
+3.26–4.83. Three of the six were actually shorter trips. Approach,
+protection, path and direction also affect value. The signed change in
+straight trip had median −0.23 m for the 15 and +0.28 m for the 19.
+
+### What stopped a live look
+
+Six fresh fights in all, one each way per town. Of 334 Halt requests
+and 600 reactive searches, the solver made 158 calls. Record the actual
+reply, and for a blank take the first side returned by `corner_find`
+in reach order. The pre-sweep guards are grouped. A call can find a
+lane after the direct attempt fails. Count that once as watch. The
+last two columns are subsets of the first.
+
+| Reply or first refusal | Halt | Under fire | Extra end | Chosen extra end |
+| --- | ---: | ---: | ---: | ---: |
+| fight | 1 | 2 | 0 | 0 |
+| watch | 7 | 5 | 1 | 1 |
+| no edge | 66 | 21 | 20 | 7 |
+| not permitted before the sweep | 18 | 4 | 3 | 0 |
+| no room to hide | 9 | 1 | 2 | 0 |
+| no line past the edge | 8 | 3 | 1 | 0 |
+| no face | 6 | 4 | 1 | 1 |
+| soft cover | 2 | 0 | 0 | 0 |
+| taken | 0 | 1 | 0 | 0 |
+| Total calls | 117 | 41 | 28 | 9 |
+
+No first refusal of too far, out of bounds, off terrain or no room to
+come out. Pricing itself skips feet over 0.35 m off terrain. Of **12**
+extra ends selected in this sample, nine were asked. Two had engagement
+status ineligible and the search never reached pricing. One had a
+clear firing stance. Its only look went to an ordinary challenger
+4.15 points behind and found no edge. These are examples of what the
+old records cannot distinguish.
+
+**Is the wall continuous?** At the nearer end of the object's long box,
+probe a one-metre radius at 0.35, 0.75 and 1.10 m with 12 diameters
+at each height, ignoring that object, men and ground. Another solid
+surface is evidence of adjacency. It need not be a continuation in
+the same direction. A gap between rays or an inaccurate box can also
+miss one. Count observations, including repeated walls.
+
+| Why no edge at an extra end | Another surface | Apparently free | Of these, chosen (adjoining / free) |
+| --- | ---: | ---: | ---: |
+| Screened across every reachable sample | 8 | 0 | 3 / 0 |
+| No sample screened at all three heights | 4 | 4 | 0 / 1 |
+| Transition lost on moving to lean distance | 3 | 1 | 2 / 1 |
+| Total | 15 | 5 | 5 / 2 |
+
+The sweep goes 2.4 m each side in 0.3 m steps until shut. The screen
+must lie within 3 m on all three rays towards the point. At four free
+ends the centre rays missed even out to 6 m. No complete screen appeared
+at 0.15 m spacing either. The Halt test only needs a hard obstruction
+somewhere on the line at 0.60 m. At the fifth free end the two lower
+rays met a face about 0.85 m away, the top ray missed, and covered
+samples to the sides gave an edge which failed the second bracket.
+The finer grid still had transitions there. Its final bracket was
+not recorded in that pilot. Across all 16 missing initial transitions,
+the finer grid added one, at an adjoining object. In the two later
+losses at lean distance where both bracket ends were logged, both
+were open at 1.30 m standoff. Both still failed on the finer grid.
+There is little evidence here for changing the spacing.
+
+### Who got the one look under fire
+
+The [earlier 496 opportunities](#was-an-end-within-reach-when-he-chose)
+were in other fights. To put opportunity, call and winner in the same
+search, repeat the earlier test on the first six distinct places in
+score order before the credit. Keep the actual stance and path work.
+Include moves from hits and incoming fire with a point (397 of 405).
+A direct corner here must pass the old cheap line test and full offer.
+The old lane test can succeed after a wider set of refusals than the
+live price admits.
+
+| Intent | Moves | Leader already has either | Only another has either | Neither | In the other-only cases, look / matched place / credited / won |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| evade | 284 | 42 | 98 | 144 | 0 / 0 / 0 / 0 |
+| fight | 113 | 11 | 39 | 63 | 16 / 6 / 5 / 4 |
+| Both | 397 | 53 | 137 | 207 | 16 / 6 / 5 / 4 |
+
+Of the 39, four never reached pricing, two found the frame busy and
+17 reached a free frame without a call. The latter still require detail
+range and a blind or blocked hard challenger within five points that
+passes all guards. The logs do not split those checks. Ten of the 16
+calls went to a different place. Of the six matches one was taken,
+both fights and two watches won, and a watch 4.62 points behind lost.
+Thus only **6/137** of the earlier kind of openings got the matching
+look. Even within fight it was **6/39**. The five credits measure a
+much narrower opportunity than simply spotting a nearby edge.
+
+### The outside of an enterable house
+
+Twelve fresh base fights. Both dev switches on, all three place variables
+off. At Halt 172 of 749 requests stopped because the soldier was
+already covered. Use the 577 that reached collection. Including the
+vetoes as hypothetical searches gives 132 passes, two fights and
+11 watches in 749. Of those, 710 had no existing answer and 125
+had a house place in that subset, with the same 13 positive answers.
+Under fire 49 of 1,229 searches lacked a point. Leave those out. Keep
+empty pools, moves that lost to other actions, and both fight and evade. A geometry answer on evade does not confer
+permission to price a corner.
+
+Use each search's own perceived point. Test existing eligible places
+with the full question to the first success. For every enterable house
+in the outdoor object radius ask the outdoor evaluator as for a hard
+obstacle, including ends. Ask all these houses separately, without
+displacing other objects from the live list capped at 16. A build
+sharing those 16 places could do worse. Count a pass for a returned
+hard place inside the travel, area and order limits. The table counts
+**searches**, each at most once per column. Fight and watch can occur at different places
+in one search. “Missing” means no eligible place returned by today's
+solver answered either way.
+
+| Searches | N | House in radius | Pass | Fight | Watch | Either | Added trip in m, lower quartile / median / upper quartile (pairs) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Halt | 577 | 291 (50.4%) | 92 (15.9%) | 1 (0.2%) | 9 (1.6%) | 10 (1.7%) | −2.93 / −0.55 / 0.87 (9) |
+| Halt, missing | 538 | 263 (48.9%) | 85 (15.8%) | 1 (0.2%) | 9 (1.7%) | 10 (1.9%) | −2.93 / −0.55 / 0.87 (9) |
+| Under fire | 1,180 | 958 (81.2%) | 907 (76.9%) | 79 (6.7%) | 263 (22.3%) | 320 (27.1%) | 4.09 / 10.37 / 16.49 (239) |
+| Under fire, missing | 728 | 514 (70.6%) | 481 (66.1%) | 49 (6.7%) | 124 (17.0%) | 160 (22.0%) | 5.28 / 10.45 / 16.63 (112) |
+| Of these, fight intent | 311 | 218 (70.1%) | 202 (65.0%) | 26 (8.4%) | 44 (14.1%) | 63 (20.3%) | 6.89 / 12.82 / 17.23 (32) |
+
+Added trip is the shortest straight horizontal trip from the start to
+a positive house place less the trip to the legal live winner. Leave
+it undefined without that winner. Among the missing searches 317 Halt
+and 413 reactive had a live destination. The 145 Halt and 157 reactive
+searches with no eligible finalist at all supplied **zero** positives.
+Restricting the missing row to those with an eligible finalist gives
+10/393 and 160/571. Of the 112 comparable reactive trips only 27
+would add at most 5 m. Restrict further to fight intent and that is
+four of 32. Of the 11 moves with a direct corner, two would add at
+most 5 m. The median extra trip for those 11 was 10.62 m.
+
+| Town | Missing Halt searches with a new answer | Missing under-fire searches with a new answer |
+| --- | ---: | ---: |
+| Sofia | 1/200 | 48/447 |
+| Neochori | 5/209 | 27/128 |
+| Kavala | 4/129 | 85/153 |
+
+All four Kavala Halt successes were in one fight. In that town the
+under-fire yield ranged from 11/29 to 34/44. Repeated searches share
+soldiers, houses and lines. The town mix matters.
+
+### Where the house places went
+
+There were 387 house visits at Halt and 7,166 under fire. Classify each
+raw outdoor sample once, before the cheap score. The first failed test
+in this diagnostic order gets it. Orders include permission at the
+destination. Halt needs hard protection on the line at 0.60 m, incoming
+fire needs close protection there. The full evaluator still chooses its
+ordinary winner before the final Halt travel check.
+
+| Raw samples | Total | Outside area | Travel | Reserved | Occupied | Not clear | Not protected | Pass | Returned and legal |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Halt | 1,197 | 960 | 42 | 0 | 8 | 31 | 2 | 154 | 102 |
+| Under fire | 22,010 | 0 | 3,185 | 148 | 182 | 2,459 | 2,088 | 13,948 | 3,600 |
+
+No extra rejection by water, slope or orders. Only elongated objects
+at least 3 m long and at least twice as long as wide generate explicit
+tips. Other large boxes get the radial lee and two points at ±30°.
+The evaluator's additional tip itself still has the Halt travel cap,
+even when called with reactive arguments. Only five returned Halt
+places and three reactive places carried the extra-end mark. Just one
+of those eight gave a watch. These are places beside a house. The
+actual edge may belong to a neighbouring object.
+
+**Before cheap selection.** The eleven fights after the pilot also
+tested every passing sample discarded by the evaluator. Among missing
+searches, retaining all of them raised the number with either answer
+from 10 to 13 of 486 at Halt and from 154 to 316 of 669 under fire.
+With all samples, two and 90 respectively had a direct corner. This
+is an upper bound within the sampled geometry. It ignores the price
+of the trip and the work of evaluating so many places.
+
+**Inside, above and around the house.** A box can run over a porch or
+beside steps. A ray up from head height met the same building at five
+Halt and 719 reactive samples still up for clearance. Five and 540
+of those failed clearance. In the eleven later fights one and 185
+respectively also met the same house in four horizontal directions
+within 14 m. This suggests enclosure but cannot distinguish a room,
+a doorway and a covered recess. It overlaps the first failures above.
+Doors were left as found. There is no evidence here about opening one.
+
+Outdoor feet are set to terrain. That makes the 0.35 m test easy to
+pass even where the walkable surface is raised. At the returned places
+a downward ray found a surface facing up between 0.35 and 1.70 m above
+31 reactive places, none positive. A roof was detected over 40, seven
+positive. Neither flag occurred at a returned Halt place. Of the 10
+positive Halt places and 380 positive reactive places a knee or chest
+ray straight from the start was obstructed at two and 267 respectively.
+Only 59 of the 160 additional reactive searches had any positive
+place clear of all three warnings. These tests can indicate a detour.
+No hypothetical destination was ordered or path-planned, so no place
+is proved reachable or unreachable. A route and arrival check on
+loaded ground, including open and shut doors, would have to follow.
+
+### Reading and limits
+
+**Neither a larger end bonus nor treating houses like other hard
+objects looks promising for Halt.** The leash rules out most house
+samples. A nearby wall often continues, and even a free end can lack
+height. Under fire the existing places deserve attention first. Most
+of the earlier opportunities fall outside the pricing question, and
+the bonus usually wins when the answer is positive. House places
+look worth investigating only for a short, clear approach in dense
+streets. Compare the cost of actually getting there and the turns
+delivered. A possible watch can stay empty for the entire hold.
+
+All 18 new fights passed on the unmerged build `7ae17654`, with the
+same addon digest as the saved 48. Same three layouts and 150 s, slots
+1 and 3 for all, 1, 3, 4 and 6 for base. No repeats. Scored move
+counts matched the ordinary action records by trigger per fight.
+No reported script diagnostics. The startup content and animation
+warnings also appear in the older logs.
+
+Extra geometry ran for at most one search per frame. All queues
+drained. Of 934 all and 1,978 base observations, 777 and 1,626 ran
+on the search frame. The greatest lags were seven and six frames.
+The actual call and first refusal were captured synchronously. For
+house observations restricted to no lag, missing searches gained
+10/512 at Halt and 106/524 under fire. Permissions, other men and
+reservations can change while waiting. Extra scan time in ms was
+7.0 / 29 / 61 for all and 30.5 / 107 / 190 for base (mean / 95th
+percentile / maximum). In base 138 scans exceeded 100 ms. Mean frame
+rates across fights ranged from 54.2 to 59.7 in all and 49.9 to 60.1
+in base. Simulation to wall ratios rounded to 0.99–1.00. The probe
+does not change a choice or issue an order, but that cost can affect
+the fight. These are geometry counts, with no test of changed behaviour.
+
+Saved logs in `.hemttout/places/towns` match the [build record](../plans/corner_places.md).
+New logs in `.hemttout/end-study`, SHA-256 in file-name order per arm.
+
+- Addon `d0708043320ac5a27b1633ee6d3fd5b99a6c97bcdbdfab5d5a700a06bbaaf250`
+- All `cf2227473ff15784f212067477f4882064e77181fee8a8c4537e55a1229998a6`
+- Base `f01d2edfd79e59bd29b1375d84a801c5c72755ab6506222a3665232ca1e2c68c`

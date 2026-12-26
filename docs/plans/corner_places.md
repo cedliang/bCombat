@@ -465,3 +465,9 @@ offers the edge against the point he actually faces. In particular
 compare the full answer with the routine's cheap filter before
 spending more rays. No human playtest is claimed. The separate
 locality failure still needs the coordinator's review.
+
+### Follow-up count
+
+See [refused ends and the outside of enterable houses](../research/town_corners.md#refused-ends-and-the-outside-of-enterable-houses)
+for the saved answers, a separate sample of first refusals and the
+additional places available without changing a destination or a weight.
