@@ -454,9 +454,10 @@ bcombat_fnc_opening_probe = {
 bcombat_fnc_opening_view = {
 	params ["_unit", "_enemy", "_state"];
 	if !([_unit] call bcombat_fnc_peek_reached) exitWith { 0 };
-	private _look = _state getOrDefault ["look", [0, 0, 0, 0, 0, 0]];
+	// The times of the look are kept for the action records only (bcombat_fnc_task_set). Nothing he does may ask them.
+	private _look = _state getOrDefault ["look", []];
 	if ("lookRecord" in _state) then { [_unit, _state] call bcombat_fnc_action_look_watch; };
-	if (_look select 4 < 0) then { _look set [4, time]; };
+	if (_look isNotEqualTo [] && { _look select 4 < 0 }) then { _look set [4, time]; };
 	(_state getOrDefault ["opening", []]) params ["", "", ["_point", []], "", ["_sighting", -1]];
 	if (_point isEqualTo []) exitWith { 0 };
 	if ([_unit, ASLToAGL _point] call bcombat_fnc_relativeDirTo >= 90) exitWith { 0 };
@@ -465,8 +466,9 @@ bcombat_fnc_opening_view = {
 	if (_view <= bcombat_visibility_threshold || { aimPos _enemy distance2D _point > ([2, bcombat_blind_look_drift] select (_sighting >= 0)) }) exitWith { 0 };
 	if ("lookRecord" in _state) then { [_state, "line"] call bcombat_fnc_action_look_note; };
 	if (_sighting >= 0 && { !([_unit, _enemy, _state getOrDefault ["visible", false]] call bcombat_fnc_blind_sighted) }) exitWith { 0 };
-	if (_look select 5 < 0) then {
-		_look set [5, time];
+	if !("sawAt" in _state) then {
+		_state set ["sawAt", time];
+		if (_look isNotEqualTo []) then { _look set [5, time]; };
 		// He rose for this: time to bring the weapon to bear and fire.
 		if (_sighting >= 0) then { _state set ["engageUntil", (_state get "engageUntil") max (time + bcombat_blind_fire_seconds)]; };
 	};

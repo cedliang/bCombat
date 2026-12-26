@@ -15,6 +15,7 @@
 //       own rules. An open line to where an enemy he was given really is, unknown to him, keeps him from no look.
 //   C9: a look on a squadmate's sighting ends with the comparison that chose it.
 //   C11: a look on a squadmate's sighting makes the enemy his target once he has seen him himself, and not on a clear line alone.
+//   C13: if he sees him late in the look he still gets his seconds to fire, whether action records are kept or not.
 //   C10: when the hold is over nothing of the clock is left on record.
 (call compile preprocessFileLineNumbers "tests\blind_hold_helpers.sqf") params ["_make", "_begin"];
 private _saved = [bcombat_blind_compare, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_contact_cover, bcombat_fnc_blind_sight_age];
@@ -242,31 +243,38 @@ isNil {
 [[_u, _mate, _e] + _objects] call BCT_cleanup;
 
 // C11: the enemy stands still, so that Arma brings no sight of him by itself while the test holds it back.
-([[7725, 6275, 0]] call _make) params ["_u", "_mate", "_e", "_objects"];
-[[{ ([_mate, _e] call _age) >= 0 && { ([_mate, _e] call _age) < 1 } }, 10] call BCT_waitUntil, "C11 the squadmate sees the enemy"] call BCT_assertTrue;
-isNil {
-	call _ready;
-	BCT_blindOwn = [_u, bcombat_fnc_blind_seen_ago, -1];
-	bcombat_fnc_blind_seen_ago = { BCT_blindOwn select 2 };
-	[_u, objNull, true, false, true] call bcombat_fnc_initiative_try;
-	private _opening = (_u getVariable ["bcombat_fire_state", createHashMap]) getOrDefault ["opening", []];
-	[_opening param [4, -1] >= 0, format ["C11 he looks on the squadmate's sighting: %1", _opening]] call BCT_assertTrue;
-};
-private _given = { (_u getVariable ["bcombat_fire_state", createHashMap]) getOrDefault ["visible", false] };
-private _clear = { ([_u, _e] call bcombat_fnc_visibility) > bcombat_visibility_threshold && { [_u] call bcombat_fnc_peek_reached } };
-[[_clear, 6] call BCT_waitUntil, "C11 fixture, he is up with a clear line"] call BCT_assertTrue;
-[[_given, 3, 0.05] call BCT_waitUntil, false, "C11 not his target on a clear line alone"] call BCT_assertEqual;
-[call _clear && { [_u] call bcombat_fnc_has_task }, "C11 fixture, the line and the look are still there"] call BCT_assertTrue;
-BCT_blindOwn set [2, 0.5];
-[[_given, 2, 0.05] call BCT_waitUntil, "C11 his target once he has seen him himself"] call BCT_assertTrue;
-BCT_blindOwn set [2, 4];
-sleep 1.5;
-[call _given, "C11 a man out of his sight for 4 s stays his target"] call BCT_assertTrue;
-BCT_blindOwn set [2, 7];
-[[{ !(call _given) }, 3, 0.05] call BCT_waitUntil, "C11 and not after 7 s"] call BCT_assertTrue;
-isNil _still;
-bcombat_fnc_blind_seen_ago = BCT_blindOwn select 1;
-[[_u, _mate, _e] + _objects] call BCT_cleanup;
+{
+	([[7725, 6275, 0]] call _make) params ["_u", "_mate", "_e", "_objects"];
+	[[{ ([_mate, _e] call _age) >= 0 && { ([_mate, _e] call _age) < 1 } }, 10] call BCT_waitUntil, "C11 the squadmate sees the enemy"] call BCT_assertTrue;
+	isNil {
+		call _ready;
+		[_x, "test_blind_hold"] call bcombat_fnc_action_set;
+		BCT_blindOwn = [_u, bcombat_fnc_blind_seen_ago, -1];
+		bcombat_fnc_blind_seen_ago = { BCT_blindOwn select 2 };
+		[_u, objNull, true, false, true] call bcombat_fnc_initiative_try;
+		private _opening = (_u getVariable ["bcombat_fire_state", createHashMap]) getOrDefault ["opening", []];
+		[_opening param [4, -1] >= 0, format ["C11 he looks on the squadmate's sighting: %1", _opening]] call BCT_assertTrue;
+	};
+	private _given = { (_u getVariable ["bcombat_fire_state", createHashMap]) getOrDefault ["visible", false] };
+	private _clear = { ([_u, _e] call bcombat_fnc_visibility) > bcombat_visibility_threshold && { [_u] call bcombat_fnc_peek_reached } };
+	[[_clear, 6] call BCT_waitUntil, "C11 fixture, he is up with a clear line"] call BCT_assertTrue;
+	[[_given, 3, 0.05] call BCT_waitUntil, false, "C11 not his target on a clear line alone"] call BCT_assertEqual;
+	// He sees him late: the look has less than two seconds left.
+	private _left = { ((_u getVariable ["bcombat_fire_state", createHashMap]) getOrDefault ["engageUntil", -1]) - time };
+	[[{ call _left < 2 }, 12, 0.05] call BCT_waitUntil && { call _clear } && { [_u] call bcombat_fnc_has_task }, "C11 fixture, the line and the look are still there"] call BCT_assertTrue;
+	BCT_blindOwn set [2, 0.5];
+	[[_given, 2, 0.05] call BCT_waitUntil, "C11 his target once he has seen him himself"] call BCT_assertTrue;
+	[call _left > bcombat_blind_fire_seconds - 1, format ["C13 seen late he has time to fire, with action records at %1: %2 s left", _x, call _left]] call BCT_assertTrue;
+	BCT_blindOwn set [2, 4];
+	sleep 1.5;
+	[call _given, "C11 a man out of his sight for 4 s stays his target"] call BCT_assertTrue;
+	BCT_blindOwn set [2, 7];
+	[[{ !(call _given) }, 3, 0.05] call BCT_waitUntil, "C11 and not after 7 s"] call BCT_assertTrue;
+	isNil _still;
+	bcombat_fnc_blind_seen_ago = BCT_blindOwn select 1;
+	[0, ""] call bcombat_fnc_action_set;
+	[[_u, _mate, _e] + _objects] call BCT_cleanup;
+} forEach [0, 2];
 
 bcombat_blind_compare = _saved select 0;
 bcombat_degradation_distance = _saved select 1;
