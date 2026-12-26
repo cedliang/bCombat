@@ -592,7 +592,7 @@ bcombat_fnc_building_position = {
 	_eval select 0
 };
 
-// Evaluates one outdoor obstacle candidate and returns nil or [_posAGL, _obj, 2, _meta, _score].
+// The finalists for one outdoor obstacle, each [score, [posAGL, object, 2, meta]].
 bcombat_fnc_cover_eval_outdoor = {
 	params [
 		"_obj",
@@ -609,7 +609,7 @@ bcombat_fnc_cover_eval_outdoor = {
 		["_ctx", []], ["_slots", false]
 	];
 
-	if (isNull _obj) exitWith { nil };
+	if (isNull _obj) exitWith { [] };
 
 	private _bbox = boundingBoxReal [_obj, "FireGeometry"];
 	_bbox params ["_bMin", "_bMax"];
@@ -627,7 +627,7 @@ bcombat_fnc_cover_eval_outdoor = {
 		_dz = (_bMax select 2) - (_bMin select 2);
 	};
 
-	if (_dx <= 0.05 || { _dy <= 0.05 } || { _dz <= 0.05 }) exitWith { nil };
+	if (_dx <= 0.05 || { _dy <= 0.05 } || { _dz <= 0.05 }) exitWith { [] };
 
 	private _cx = ((_bMin select 0) + (_bMax select 0)) * 0.5;
 	private _cy = ((_bMin select 1) + (_bMax select 1)) * 0.5;
@@ -642,16 +642,16 @@ bcombat_fnc_cover_eval_outdoor = {
 	private _exposedHeight = (_topASL select 2) - _groundZ;
 	private _bottomClearance = ((_botASL select 2) - _groundZ) max 0;
 
-	if (_bottomClearance > 0.6 || { _exposedHeight < 0.65 } || { _exposedHeight >= 30 }) exitWith { nil };
+	if (_bottomClearance > 0.6 || { _exposedHeight < 0.65 } || { _exposedHeight >= 30 }) exitWith { [] };
 
 	private _isElongated = _maxDim >= 2.0 && { (_maxDim / (_minDim max 0.05)) >= 2.0 };
-	if (_isElongated && { _minDim < 0.12 }) exitWith { nil };
-	if (!_isElongated && { _minDim < 0.30 || { _maxDim < 0.45 } }) exitWith { nil };
+	if (_isElongated && { _minDim < 0.12 }) exitWith { [] };
+	if (!_isElongated && { _minDim < 0.30 || { _maxDim < 0.45 } }) exitWith { [] };
 
 	// Check model path so vegetation bushes placed outside nearestTerrainObjects never get hard-cover credit.
 	private _isBushModel = (toLower ((getModelInfo _obj) param [1, ""])) find "\bush\" >= 0;
 	private _allowHard = _isHardSource && { !_isBushModel };
-	if (!_hasAnchor && { !_allowHard }) exitWith { nil };
+	if (!_hasAnchor && { !_allowHard }) exitWith { [] };
 
 	// Generate candidate leeward ASL points (up to 3 slots for elongated walls / large rocks so squadmates can share cover).
 	private _candidatePoints = [];
@@ -837,12 +837,12 @@ bcombat_fnc_cover_eval_outdoor = {
 				["threatASL", _threatASL],
 				["score", _score], ["parts", _parts]
 			];
-			_bestCandidate = [_candAGL, _obj, 2, _meta, _score];
+			_bestCandidate = [_score, [_candAGL, _obj, 2, _meta]];
 		};
 	} forEach _candidatePoints;
 
-	if (isNil "_bestCandidate") exitWith { nil };
-	_bestCandidate
+	if (isNil "_bestCandidate") exitWith { [] };
+	[_bestCandidate]
 };
 
 // Short radial reverse-slope / ditch defilade fallback in open terrain using fast terrainIntersectASL.
@@ -1080,14 +1080,8 @@ bcombat_fnc_cover_collect = {
 
 		{
 			private _eval = [_x select 1, true, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach, _ctx, _slots] call bcombat_fnc_cover_eval_outdoor;
-			if (!isNil "_eval") then {
-				private _score = _eval select 4;
-				private _ret = [_eval select 0, _eval select 1, _eval select 2, _eval select 3];
-				_finalists pushBack [_score, _ret];
-				if (_score > _bestScore) then {
-					_bestScore = _score;
-				};
-			};
+			{ _bestScore = _bestScore max (_x select 0); } forEach _eval;
+			_finalists append _eval;
 		} forEach _hardList;
 
 		// Soft terrain bushes (only evaluated when threat direction is known and no close hard cover already won comfortably).
@@ -1096,14 +1090,8 @@ bcombat_fnc_cover_collect = {
 			if (count _bushes > 6) then { _bushes resize 6; };
 			{
 				private _eval = [_x, false, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach, _ctx] call bcombat_fnc_cover_eval_outdoor;
-				if (!isNil "_eval") then {
-					private _score = _eval select 4;
-					private _ret = [_eval select 0, _eval select 1, _eval select 2, _eval select 3];
-					_finalists pushBack [_score, _ret];
-					if (_score > _bestScore) then {
-						_bestScore = _score;
-					};
-				};
+				{ _bestScore = _bestScore max (_x select 0); } forEach _eval;
+				_finalists append _eval;
 			} forEach _bushes;
 		};
 
