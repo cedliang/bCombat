@@ -702,3 +702,11 @@ the absent corner-place evaluator skipped.
 | Addon | `66ec23120569c021e784b2827844f26192fb5038b906a27da82f6c1f400467d6` |
 | Released settings logs in file name order | `3dcc54dfc3b9f32709806e75e48ec97e3206e48772f2aa37399bcbf66f26e5aa` |
 | Object-coordinate replay | `13cf9779c7fd7a79679823e9857207ff1bcab9951b851df9741a85348314c671` |
+
+### The coordinator's reading of the count, 26 December 2026
+
+On `master` as research (Codex's second session, 16 of 40 minutes, no mod change; reader tests run by the coordinator).
+
+- **It happens as released.** With both dev switches off, six contacts of a driven soldier's centre with solid geometry in twelve fights and 5,800 driven metres, about one in every two fights of 24 against 24. Three were thin barriers; one crossed a barrier's middle plane (the end of a wire fence). All six came while the hop was already braking, five of them in a turn, with his velocity about 34° off his new facing when the braking began. The depths are small: the city wall entry was a centimetre.
+- **The stride check as built is not the answer yet.** Replayed on these six it would have braked earlier in two and missed the fence and the city wall. Replayed on the 707 clean hops it would have refused two and braked 234 sooner, among them 82 of the 327 that arrived. So it catches a third of the cases and interrupts a quarter of clean arrivals. That also explains why the house-end test, which gained 15 points of wall arrivals in its first form, gained nothing once the check was added.
+- **So:** the check is not proposed as normal behaviour. It is on `master` behind Dev: Body under the house-end variable, where it costs driven moves; it is to be given a variable of its own and reworked to test the path through the turn, from the carried velocity to the new facing, with a separate case for the straight stop. Target: every turning case of this count braked before contact in replay, and clean arrivals interrupted in under one in twenty. The fault itself is small and is recorded as one of released Driven Movement; the repair stays behind Dev: Body until it is cheap.
