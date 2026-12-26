@@ -11,6 +11,7 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | `lib/debug.sqf` | `bcombat_fnc_debug` (lazy, level-gated), stats, dev overlay. A routine registers itself for the overlay with `bcombat_fnc_routine_register`: a name and one function that returns the step a soldier is at and the routine's places. The overlay then shows it with nothing more to write |
 | `lib/predicates.sqf` | **The guards**: `in_scope` (master toggle + allowed lists), `is_active`, `is_ai_unit`, `can_reposition`, `may_open_fire`, `fire_locked_by_mission`, `can_escalate`, `is_player_led`, `in_formation`, `is_command_busy`, detail-range LOD |
 | `lib/geometry.sqf` | Visibility (`checkVisibility`), `targetKnowledge` wrappers, threat anchor, incoming-fire bearing, FIRE-LOD occlusion, LOF helpers |
+| `lib/memory.sqf` | What a soldier remembers of enemies he or his squad has seen: the place and the time of each sighting as they were, for 180 s, on the soldier and on his squad (only with `bcombat_dev_body`). `bcombat_fnc_memory_note` writes where a sighting is confirmed anyway, `bcombat_fnc_memory_known` is the one way to read, and gives a direction and no place once a sighting is older than `bcombat_initiative_memory_seconds`. An entry's enemy may be dead without the soldier knowing: do not ask the object ([plan](../../docs/plans/watching_corner.md#the-memory)) |
 | `lib/weapons.sqf` | Cached config lookups (range, MG, silencer, throwables) |
 | `lib/unit.sqf` | `save_ai_state` / `restore_ai_state`, skill snapshot, init and locality lifecycle |
 | `lib/owner.sqf` | The per-soldier owner record `bcombat_owner`: claims on engine resources, the admission rule every action asks (`owner_may_act`), the cover activity's move and hold, the hearing scout's hold, and the decision log (`bcombat_owner_log`, debug level 70) |
@@ -34,6 +35,7 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | `lib/initiative.sqf` | Initiative in lulls: per-soldier disposition, the one-action picker (fire, suppress, shift, handback) |
 | `lib/contact.sqf` | Experimental voluntary cover on fresh contact, admission costs and ongoing eligibility |
 | `lib/corner.sqf` | Fighting from a corner: recognises one beside a holder, seats him inside its edge and takes turns out of it (only while Driven Movement is on; `bcombat_corner_routine`). Also against the other enemies his squad has seen (`bcombat_corner_ask_squad`), as an option of the blind holder's comparison ([plan](../../docs/plans/corner_known_enemies.md)) |
+| `lib/corner_watch.sqf` | Watching from a corner: for a holder refused one for its line, a lane towards a sighting under 30 s old, past the end of his cover (only with `bcombat_dev_body`). Gives `corner.sqf` a point in the lane in place of an enemy, and its state "look" ([plan](../../docs/plans/watching_corner.md)) |
 | `lib/halt.sqf` | Halt posture (and its opt-in for player squads): when a halted squad's soldiers take cover near their slots (the move and hold are `task_move_to_cover`'s) |
 | `lib/maintenance.sqf` | Periodic sweep (chase, combat actions, halt posture, initiative) |
 

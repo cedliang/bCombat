@@ -17,12 +17,13 @@
 //   "hold"   hidden at the spot
 //   "out"    comes out                                                (task)
 //   "fire"   out, free to fire. Arma aims and fires                   (task)
+//   "look"   out, and watches a lane where an enemy may come (lib/corner_watch.sqf, only with bcombat_dev_body)  (task)
 //   "back"   goes back: leaves the lean, or stops a step half way     (task)
 //   "fix"    steps to the spot                                        (task)
 //   "away"   another task had him. Back to "watch" if the hold still stands
 // What a mission, a player or a setting may take back at any time is asked in every frame from "wait" to "fix", before anything else
 // (bcombat_fnc_corner_judge): a lock, an order, a stance, another behaviour, a leader who is a player, hold fire, the end of the hold.
-// From "seat" to "fix", but not in "fire", his fire is held as long as nobody he knows of has him in view (bcombat_fnc_corner_guard).
+// From "seat" to "fix", but not in "fire" and "look", his fire is held as long as nobody he knows of has him in view (bcombat_fnc_corner_guard).
 // He goes to the corner to fight from it and not to hide there: a place just inside an edge hides him from one enemy, the middle
 // of a face from many (docs/plans/corner_routine.md#results-and-handoff).
 //
@@ -383,6 +384,11 @@ bcombat_fnc_corner_threats = {
 		if (!(_x isKindOf _kind) || { !alive _x } || { captive _x } || { !([_unit, _x] call bcombat_fnc_is_enemy) } || { [_unit, _x] call bcombat_fnc_is_target_ignored }) then { continue };
 		private _raw = _unit targetKnowledge _x;
 		private _knowledge = [_raw, time] call bcombat_fnc_knowledge_from_raw;
+		// His own old sight does not count against him while a squadmate has the enemy in view: one who never saw him would do.
+		if (bcombat_dev_body && { bcombat_corner_ask_squad } && { (_knowledge select 1) >= bcombat_initiative_memory_seconds }) then {
+			private _view = [_unit, _x] call bcombat_fnc_squad_view_age;
+			if (_view >= 0) then { _knowledge set [1, _view]; };
+		};
 		([_unit, _knowledge] call bcombat_fnc_anchor_from_knowledge) params ["_valid", "_anchor", "_error"];
 		if (!_valid || { (_knowledge select 1) >= bcombat_initiative_memory_seconds }) then { continue };
 		([_unit, _x, _raw, _anchor] call bcombat_fnc_position_evidence) params ["_seen", "_point", "", "_source"];
@@ -458,6 +464,7 @@ bcombat_fnc_corner_age = {
 // The enemies his corner is about, the first first: the one it was found against as long as his squad has seen him lately, else those he fights.
 bcombat_fnc_corner_about = {
 	params ["_r", "_unit", ["_most", 1]];
+	if (_r call bcombat_fnc_corner_is_watch) exitWith { [_r, _unit, _most] call bcombat_fnc_corner_watch_about };
 	private _for = _r get "for";
 	private _list = [_unit, _r get "hold"] call bcombat_fnc_corner_enemies;
 	if (!isNull _for && { bcombat_corner_ask_squad } && { ([_unit, _for] call bcombat_fnc_corner_age) select 0 >= 0 }) then { _list = [_for] + _list; };
@@ -608,6 +615,8 @@ bcombat_fnc_corner_sight = {
 bcombat_fnc_corner_face = {
 	params ["_r", "_unit", "_enemy"];
 	if (_enemy isEqualTo (_r get "enemy")) exitWith {};
+	// He watches a lane and not a man.
+	if (isNull _enemy) exitWith { _r set ["enemy", objNull]; _r set ["current", false]; };
 	private _last = (_unit targetKnowledge _enemy) select 2;
 	_r set ["enemy", _enemy];
 	_r set ["testAt", [time, _last] select (_last > time - 20)];
@@ -655,11 +664,11 @@ bcombat_fnc_corner_state = {
 };
 
 // True while the routine moves him, in its own task.
-bcombat_fnc_corner_acting = { (_this call bcombat_fnc_corner_state) in ["seat", "out", "fire", "back", "fix"] };
+bcombat_fnc_corner_acting = { (_this call bcombat_fnc_corner_state) in ["seat", "out", "look", "fire", "back", "fix"] };
 
 // True from the moment he is to be seated until the routine lets go of him. He kneels (bcombat_fnc_stance_set), and the
 // pause of an engine ATTACK leaves him to the routine (bcombat_fnc_cover_attack_check).
-bcombat_fnc_corner_seated = { (_this call bcombat_fnc_corner_state) in ["wait", "seat", "hold", "out", "fire", "back", "fix"] };
+bcombat_fnc_corner_seated = { (_this call bcombat_fnc_corner_state) in ["wait", "seat", "hold", "out", "look", "fire", "back", "fix"] };
 
 // True while the routine keeps him hidden, from when he is seated until he is out. No initiative of his own meanwhile
 // (bcombat_fnc_initiative_offer), and his fire is held.
@@ -752,12 +761,13 @@ bcombat_fnc_corner_kneel = {
 	private _tag = _unit getVariable ["bcombat_stance", ""];
 	private _now = toUpperANSI (unitPos _unit);
 	if (_now == "MIDDLE" && { _tag == "Middle" }) exitWith { true };
-	if !(_now in ["AUTO", "MIDDLE", toUpperANSI _tag]) exitWith { false };
+	// Arma can change a weak kneel to Down while the tag still says Middle. A strong Down survives the weak request below.
+	if !(_now in ["AUTO", "MIDDLE", toUpperANSI _tag] || { bcombat_dev_body && { _tag == "Middle" } && { _now == "DOWN" } }) exitWith { false };
 	_unit setUnitPosWeak "Middle";
 	_r set ["stance", true];
 	_unit setVariable ["bcombat_stance", "Middle"];
 	if (toUpperANSI (unitPos _unit) == "MIDDLE") exitWith { true };
-	// The order was a mission's that is spelled as bCombat's last own. Arma keeps the weak one beneath it, so that goes now.
+	// Arma keeps the weak request beneath a mission order, even one spelled as bCombat's last own. Withdraw it now.
 	[_r, _unit] call bcombat_fnc_corner_unkneel;
 	false
 };
@@ -1014,12 +1024,13 @@ bcombat_fnc_corner_note_barred = {
 // _late: seconds he would be out before Arma looks for this enemy, for a step and a lean. He shows himself that much longer.
 // Beyond bcombat_corner_look he goes back before that, and sees the enemy only if he moves or fires meanwhile, so what the turn
 // is worth goes down to bcombat_corner_blind_share of it.
+// _worth: of a turn's gain, 1 against an enemy, less for a look at a lane where nobody may be (lib/corner_watch.sqf).
 bcombat_corner_out_share = 0.45;
 bcombat_corner_age_share = 0.25;
 bcombat_corner_look = 5;
 bcombat_corner_blind_share = 0.6;
 bcombat_fnc_corner_choice = {
-	params ["_level", "_bold", "_seen", "_dry", "_side", "_lean", ["_late", [0, 0]]];
+	params ["_level", "_bold", "_seen", "_dry", "_side", "_lean", ["_late", [0, 0]], ["_worth", 1]];
 	private _recover = _level * (0.4 - 0.2 * _bold);
 	private _options = [["wait", 2 + _recover]];
 	private _age = ([_seen, 15] select (_seen < 0)) min bcombat_initiative_memory_seconds;
@@ -1027,7 +1038,7 @@ bcombat_fnc_corner_choice = {
 		(bcombat_corner_worth get (_x + " " + _side)) params ["", "_cells", "_share"];
 		private _wait = _late select (_x == "lean");
 		if (_wait > bcombat_corner_look) then { _share = _share * bcombat_corner_blind_share; _wait = 0; };
-		_options pushBack [_x, bcombat_cover_fight_engage_bonus * _share * (1 - bcombat_corner_age_share * _age / bcombat_initiative_memory_seconds)
+		_options pushBack [_x, _worth * bcombat_cover_fight_engage_bonus * _share * (1 - bcombat_corner_age_share * _age / bcombat_initiative_memory_seconds)
 			- 3 - 0.2 * _cells * (1 + _wait / 3) - 2 * _dry + _recover * (1 - bcombat_corner_out_share)];
 	} forEach (["step", "lean"] select [0, [1, 2] select _lean]);
 	[([_options] call bcombat_fnc_utility_best) select 0, _options]
@@ -1039,7 +1050,8 @@ bcombat_fnc_corner_barred = {
 	params ["_r", "_unit", "_enemy"];
 	private _given = [assignedTarget _unit, getAttackTarget _unit] select { !isNull _x && { _x != _enemy } };
 	private _blind = bcombat_corner_ask_squad && { _given isNotEqualTo [] } && { !([_unit, _given] call bcombat_fnc_blind_in_view_of_his) };
-	if !([_unit] call bcombat_fnc_raise_in_cover_free && { [_unit, _enemy, _blind] call bcombat_fnc_may_look_at }) exitWith { "not permitted" };
+	private _may = if (_r call bcombat_fnc_corner_is_watch) then { [_unit] call bcombat_fnc_corner_watch_permitted } else { [_unit, _enemy, _blind] call bcombat_fnc_may_look_at };
+	if !([_unit] call bcombat_fnc_raise_in_cover_free && { _may }) exitWith { "not permitted" };
 	if ((_unit getVariable ["bcombat_lean", []]) isNotEqualTo []) exitWith { "leaning" };
 	// A hold without a leader has a speed limit and a review of its own, which would run beside the steps.
 	if ([_unit] call bcombat_fnc_cover_locked) exitWith { "no leader" };
@@ -1065,6 +1077,7 @@ bcombat_fnc_corner_turn_barred = {
 		case (_seated && { ([_unit] call bcombat_fnc_step_pose) != "Middle" }): { "pose" };
 		case !([_offer get "out", _point, _unit] call bcombat_fnc_corner_line_open): { "no line" };
 		case !([_unit, _point, false, _enemy, _offer get "out"] call bcombat_fnc_is_lof_clear): { "friend in the line" };
+		case (_r call bcombat_fnc_corner_is_watch): { [_r, _unit] call bcombat_fnc_corner_watch_barred };
 		default { "" };
 	}
 };
@@ -1121,9 +1134,10 @@ bcombat_fnc_corner_judge = {
 	params ["_r", "_unit", "_state"];
 	private _late = time - ((_r get "hold") select 4);
 	// What is left of a hold past its cap belongs to the hold's own review, not to the routine.
-	if (_late >= ([0, bcombat_corner_home_seconds] select (_state in ["out", "fire", "back", "fix"]))) exitWith { [_r, "hold at its cap"] call bcombat_fnc_corner_end; true };
+	if (_late >= ([0, bcombat_corner_home_seconds] select (_state in ["out", "look", "fire", "back", "fix"]))) exitWith { [_r, "hold at its cap"] call bcombat_fnc_corner_end; true };
 	if !([_unit] call bcombat_fnc_corner_seated) exitWith { false };
 	private _why = [_unit, call bcombat_fnc_corner_commands] call bcombat_fnc_step_locked;
+	private _checkKneel = false;
 	if (_why == "") then {
 		private _stance = toUpperANSI (unitPos _unit);
 		_why = switch (true) do {
@@ -1134,7 +1148,11 @@ bcombat_fnc_corner_judge = {
 			case (behaviour _unit != "COMBAT"): { "not in combat" };
 			case (!(_unit checkAIFeature "COVER")): { "COVER lock" };
 			// Before his kneel a stance of bCombat's own may still stand.
-			case (!(_stance in ["AUTO", "MIDDLE"]) && { _state != "wait" || { _stance != toUpperANSI (_unit getVariable ["bcombat_stance", ""]) } }): { "mission stance" };
+			case (!(_stance in ["AUTO", "MIDDLE"]) && { _state != "wait" || { _stance != toUpperANSI (_unit getVariable ["bcombat_stance", ""]) } }): {
+				if (!bcombat_dev_body) exitWith { "mission stance" };
+				_checkKneel = true;
+				""
+			};
 			default { "" };
 		};
 	};
@@ -1143,9 +1161,11 @@ bcombat_fnc_corner_judge = {
 		_r set ["boundAt", time + bcombat_corner_bounds_every];
 		private _offer = _r get "offer";
 		if !([_unit, ASLToAGL (_offer get "anchor")] call bcombat_fnc_can_move_to_cover) then { _why = "out of bounds"; };
-		_confined = _state in ["out", "fire"] && { !([_unit, ASLToAGL (_offer get "out")] call bcombat_fnc_can_move_to_cover) };
+		_confined = _state in ["out", "look", "fire"] && { !([_unit, ASLToAGL (_offer get "out")] call bcombat_fnc_can_move_to_cover) };
 	};
 	if (_why == "" && { "foreign" in _r }) then { _why = "order under attack"; };
+	// Only after the movement checks. The stance resolver itself asks for Middle while seated.
+	if (_why == "" && { _checkKneel } && { !([_r, _unit] call bcombat_fnc_corner_kneel) }) then { _why = "mission stance"; };
 	if (_why != "") exitWith { [_r, _why] call bcombat_fnc_corner_give_way; true };
 	if ("last" in _r) exitWith { false };
 	_why = switch (true) do {
@@ -1155,7 +1175,7 @@ bcombat_fnc_corner_judge = {
 		default { "" };
 	};
 	if (_why == "") exitWith { false };
-	if !(_state in ["out", "fire", "back", "fix"]) exitWith { [_r, _why] call bcombat_fnc_corner_end; true };
+	if !(_state in ["out", "look", "fire", "back", "fix"]) exitWith { [_r, _why] call bcombat_fnc_corner_end; true };
 	_r set ["last", _why];
 	if (_state in ["back", "fix"]) exitWith { [_r, false] call bcombat_fnc_corner_hush; false };
 	[_r, _unit, _why] call bcombat_fnc_corner_back;
@@ -1178,7 +1198,7 @@ bcombat_fnc_corner_tick = {
 	if !(([_unit] call bcombat_fnc_cover_hold) isEqualRef (_r get "hold")) exitWith { [_r, "hold over"] call bcombat_fnc_corner_end; };
 	[_r, _unit] call bcombat_fnc_corner_sight;
 	if ([_unit] call bcombat_fnc_step_active) then { [_r, _unit] call bcombat_fnc_corner_keep; };
-	if (_state in ["wait", "seat", "hold", "out", "fire", "back", "fix"] && { [_unit, _r get "before"] call bcombat_fnc_step_sent }) exitWith { [_r, "sent"] call bcombat_fnc_corner_give_way; };
+	if (_state in ["wait", "seat", "hold", "out", "look", "fire", "back", "fix"] && { [_unit, _r get "before"] call bcombat_fnc_step_sent }) exitWith { [_r, "sent"] call bcombat_fnc_corner_give_way; };
 	switch (_state) do {
 		case "ask": { [_r, _unit] call bcombat_fnc_corner_tick_ask; };
 		case "watch": { [_r, _unit] call bcombat_fnc_corner_tick_watch; };
@@ -1186,6 +1206,7 @@ bcombat_fnc_corner_tick = {
 		case "seat": { [_r, _unit] call bcombat_fnc_corner_tick_seat; };
 		case "hold": { [_r, _unit] call bcombat_fnc_corner_tick_hold; };
 		case "out"; case "fire": { [_r, _unit, _state == "fire"] call bcombat_fnc_corner_tick_out; };
+		case "look": { [_r, _unit] call bcombat_fnc_corner_tick_look; };
 		case "back": { [_r, _unit] call bcombat_fnc_corner_tick_back; };
 		case "fix": { [_r, _unit] call bcombat_fnc_corner_tick_fix; };
 		case "away": { [_r, _unit] call bcombat_fnc_corner_tick_away; };
@@ -1205,7 +1226,8 @@ bcombat_fnc_corner_tick_ask = {
 	params ["_r", "_unit"];
 	_r set ["next", time + 1];
 	private _queue = _r get "queue";
-	if ((_r get "asks") >= bcombat_corner_asks && { _queue isEqualTo [] }) exitWith { [_r, "no corner"] call bcombat_fnc_corner_end; };
+	private _lanes = _r getOrDefault ["lanes", []];
+	if ((_r get "asks") >= bcombat_corner_asks && { _queue isEqualTo [] } && { _lanes isEqualTo [] }) exitWith { [_r, "no corner"] call bcombat_fnc_corner_end; };
 	if ([_unit] call bcombat_fnc_has_task || { !([_unit] call bcombat_fnc_cover_at_hold) }) exitWith {
 		[_r, "not looked", "busy or not at his cover"] call bcombat_fnc_corner_noted;
 		_r set ["next", time + 0.3];
@@ -1221,19 +1243,28 @@ bcombat_fnc_corner_tick_ask = {
 	// One frame places the enemies and drops those no corner could show him, each of the next ones looks for a corner against one of
 	// them, up to two hundred rays: one soldier a frame on a machine for either.
 	if (bcombat_corner_frame == diag_frameNo) exitWith { _r set ["next", time]; };
+	if (_queue isEqualTo [] && { _lanes isNotEqualTo [] }) exitWith {
+		bcombat_corner_frame = diag_frameNo;
+		[_r, _unit] call bcombat_fnc_corner_tick_lane;
+	};
 	if (_queue isEqualTo []) exitWith {
 		bcombat_corner_frame = diag_frameNo;
 		_queue = [_unit, _r get "hold"] call bcombat_fnc_corner_asks;
 		if (_queue isEqualTo []) exitWith {
 			[_r, "not looked", "no threat placed"] call bcombat_fnc_corner_noted;
 			if ((_r get "asks") == 0) then { _r set ["why", "no threat placed"]; };
+			[_r, _unit] call bcombat_fnc_corner_lanes_ask;
 		};
 		private _foot = getPosASL _unit;
-		_queue = (_queue select { [_unit, _foot, _x select 1] call bcombat_fnc_corner_hope }) select [0, bcombat_corner_ask_most];
+		private _placed = count _queue;
+		_queue = _queue select { [_unit, _foot, _x select 1] call bcombat_fnc_corner_hope };
+		_r set ["lineless", count _queue < _placed];
+		_queue = _queue select [0, bcombat_corner_ask_most];
 		// A sweep without a look costs little: it does not count, and the next one comes sooner.
 		if (_queue isEqualTo []) exitWith {
 			[_r, _unit, "no line past the edge"] call bcombat_fnc_corner_none;
 			_r set ["next", time + bcombat_corner_ask_again];
+			[_r, _unit] call bcombat_fnc_corner_lanes_ask;
 		};
 		{ _r set _x; } forEach [["queue", _queue], ["asks", (_r get "asks") + 1], ["askAt", time], ["next", time]];
 	};
@@ -1246,11 +1277,17 @@ bcombat_fnc_corner_tick_ask = {
 			private _bearing = _unit getDir (_threat select 1);
 			_queue = _queue select { abs ([_unit getDir (_x select 1), _bearing] call bcombat_fnc_step_angle) >= bcombat_corner_ask_apart };
 			_r set ["queue", _queue];
+		} else {
+			_r set ["lineless", true];
 		};
 		if (_queue isNotEqualTo []) exitWith { _r set ["next", time]; };
 		[_r, _unit, _why] call bcombat_fnc_corner_none;
+		// A house stands before them: perhaps there is a lane to watch.
+		if (_r get "lineless") then { [_r, _unit] call bcombat_fnc_corner_lanes_ask; };
 	};
 	_r set ["queue", []];
+	_r set ["kind", "fight"];
+	_r deleteAt "laneAt";
 	_r set ["for", _threat select 0];
 	[_r, _unit, _threat select 0] call bcombat_fnc_corner_face;
 	[_r] call bcombat_fnc_corner_unreserve;
@@ -1308,6 +1345,7 @@ bcombat_fnc_corner_tick_watch = {
 	if (_why != "") exitWith {
 		[_r, _unit, _why, "corner seat"] call bcombat_fnc_corner_note_barred;
 		if (_why == "in view of another") then { _r set ["next", time + 2]; };
+		if (_why == "no threat placed" && { _r call bcombat_fnc_corner_is_watch }) exitWith { [_r, _unit, "sighting too old"] call bcombat_fnc_corner_watch_over; };
 		if (_why == "not covered") then { [_r, "ask", 0 max ((_r get "askAt") + bcombat_corner_ask_every - time)] call bcombat_fnc_corner_set; };
 	};
 	if (_score <= _stay) exitWith {
@@ -1325,12 +1363,17 @@ bcombat_fnc_corner_tick_watch = {
 
 // The corner as an option in the comparison of a blind holder (bcombat_blind_offers), at the score of a turn there.
 bcombat_fnc_corner_blind_offer = {
-	params ["_s"];
+	params ["_s", "_blind"];
 	private _unit = _s get "unit";
 	private _r = _unit getVariable "bcombat_corner";
 	if (isNil "_r" || { !([_r, _unit] call bcombat_fnc_corner_watching) }) exitWith {};
 	([_r, _unit] call bcombat_fnc_corner_bid) params ["_why", "", "_score", "_stay"];
 	if (_why != "" || { _score <= _stay }) exitWith {};
+	// The score counts what is left of his recovery while he is out. Once he is calm enough to leave, the comparison pays
+	// nothing for that ("recover" is 0), so it must not pay the corner for it either.
+	if (bcombat_dev_body && { [_unit, _blind get "hold"] call bcombat_fnc_blind_may_leave }) then {
+		_score = _score - (_unit getVariable ["bcombat_suppression_level", 0]) * (0.4 - 0.2 * ([_unit] call bcombat_fnc_initiative_disposition)) * (1 - bcombat_corner_out_share);
+	};
 	(_s get "options") pushBack ["corner", _score, _r, bcombat_fnc_corner_blind_commit];
 };
 bcombat_fnc_corner_blind_commit = {
@@ -1354,8 +1397,11 @@ bcombat_fnc_corner_go = {
 bcombat_fnc_corner_weigh = {
 	params ["_r", "_unit", "_point", "_seen"];
 	private _offer = _r get "offer";
+	// For a lane an old sighting is worth nearly as much as a new one: it loses a twelfth at 30 s, where a turn loses a quarter.
+	private _watch = _r call bcombat_fnc_corner_is_watch;
+	if (_watch) then { _seen = _seen / 3; };
 	[_unit getVariable ["bcombat_suppression_level", 0], [_unit] call bcombat_fnc_initiative_disposition, _seen, _r get "dry", _offer get "side", _offer get "lean",
-		["step", "lean"] apply { [_r, _unit, _point, _x] call bcombat_fnc_corner_due }] call bcombat_fnc_corner_choice
+		["step", "lean"] apply { [_r, _unit, _point, _x] call bcombat_fnc_corner_due }, [1, bcombat_corner_look_worth] select _watch] call bcombat_fnc_corner_choice
 };
 
 bcombat_fnc_corner_tick_wait = {
@@ -1382,7 +1428,7 @@ bcombat_fnc_corner_tick_wait = {
 	if ((_r get "fired") < 0) then {
 		_r set ["fired", _unit addEventHandler ["Fired", {
 			private _r = (_this select 0) getVariable "bcombat_corner";
-			if (isNil "_r" || { !((_r get "state") in ["out", "fire", "back"]) }) exitWith {};
+			if (isNil "_r" || { !((_r get "state") in ["out", "look", "fire", "back"]) }) exitWith {};
 			_r set ["rounds", (_r get "rounds") + 1];
 			if ((_r get "rounds") == 1) then { [_r, "first round"] call bcombat_fnc_corner_act_leg; };
 		}]];
@@ -1464,6 +1510,7 @@ bcombat_fnc_corner_tick_hold = {
 	if ([_unit] call bcombat_fnc_has_task) exitWith {};
 	private _threat = ([_r, _unit] call bcombat_fnc_corner_about) param [0, []];
 	_r set ["against", _threat];
+	if (_threat isEqualTo [] && { _r call bcombat_fnc_corner_is_watch }) exitWith { [_r, _unit, "sighting too old"] call bcombat_fnc_corner_watch_over; };
 	if (_threat isEqualTo []) exitWith {
 		if (time >= (_r get "turnAt")) then { [_r, _unit, "no threat placed"] call bcombat_fnc_corner_note_barred; };
 	};
@@ -1497,6 +1544,10 @@ bcombat_fnc_corner_tick_hold = {
 		_seen = _since;
 		_r set ["against", _others select _index];
 		[_r, _unit, _other] call bcombat_fnc_corner_face;
+	};
+	// The man who came down his lane has gone from it.
+	if (_barred == "no line" && { bcombat_dev_body } && { "laneAt" in _r } && { !(_r call bcombat_fnc_corner_is_watch) }) then {
+		{ _r set _x; } forEach [["kind", "watch"], ["cueAt", time + 1], ["cue", [_enemy, _point, time - (_seen max 0)]]];
 	};
 	if (_barred != "") exitWith {
 		_r set ["turnAt", time + 0.5];
@@ -1587,7 +1638,7 @@ bcombat_fnc_corner_tick_out = {
 	_r set ["fireAt", time];
 	private _due = [_r, _unit, _r get "point"] call bcombat_fnc_corner_due;
 	_r set ["patience", if (_due > bcombat_corner_look) then { bcombat_corner_patience } else { bcombat_corner_patience max (_due + 1) }];
-	[_r, "fire"] call bcombat_fnc_corner_set;
+	[_r, ["fire", "look"] select (_r call bcombat_fnc_corner_is_watch)] call bcombat_fnc_corner_set;
 };
 
 bcombat_fnc_corner_back = {
@@ -1607,7 +1658,7 @@ bcombat_fnc_corner_back = {
 // him from that fire, his cover is a step away: he goes back to it instead. True if he does.
 bcombat_fnc_corner_duck = {
 	params ["_unit", "_placed", "_point"];
-	if !(([_unit] call bcombat_fnc_corner_state) in ["out", "fire"]) exitWith { false };
+	if !(([_unit] call bcombat_fnc_corner_state) in ["out", "look", "fire"]) exitWith { false };
 	private _r = _unit getVariable "bcombat_corner";
 	if (!_placed || { !([(_r get "offer") get "anchor", _point, _unit] call bcombat_fnc_corner_covered) }) exitWith { false };
 	[_r, _unit, "incoming fire"] call bcombat_fnc_corner_back;
@@ -1648,6 +1699,12 @@ bcombat_fnc_corner_tick_fix = {
 		if ((_r get "method") == "lean") then { (_r get "offer") set ["lean", false]; };
 		_r set ["dry", (_r get "dry") + 1];
 	};
+	// A look that showed nobody. One that brought him under fire is no better.
+	private _watch = _r call bcombat_fnc_corner_is_watch;
+	if (_watch && { _rounds == 0 } && { _why in ["nobody", "hit", "suppressed", "incoming fire"] }) then {
+		if (_why == "nobody" && { (_r get "method") == "lean" }) then { (_r get "offer") set ["lean", false]; };
+		_r set ["dry", (_r get "dry") + 1];
+	};
 	if (_rounds > 0) then { _r set ["dry", 0]; };
 	_r set ["backAt", time];
 	_r set ["checkAt", time + 1];
@@ -1665,6 +1722,7 @@ bcombat_fnc_corner_tick_fix = {
 		[_r, false] call bcombat_fnc_corner_hush;
 		[_r, "away", 0.5] call bcombat_fnc_corner_set;
 	};
+	if (_watch && { (_r get "dry") >= bcombat_corner_looks_empty }) then { [_r, _unit, "nobody came"] call bcombat_fnc_corner_watch_over; };
 	if ((_r get "dry") >= 3) then { [_r, "nobody found"] call bcombat_fnc_corner_end; };
 	[_r, _unit] call bcombat_fnc_corner_give;
 };

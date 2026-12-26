@@ -9,6 +9,8 @@
 //   E4: With bcombat_corner_ask_squad off he looks against the enemy he fights and stays where he is.
 //   E5: The second enemy is dead: the corner is no longer his.
 //   E6: An enemy whom nobody in his squad has had in view is not asked about, unless reports are let in.
+//   E7: One he saw himself 40 or 70 s ago is asked about while a squadmate has him in view (bcombat_dev_body), and not without that.
+//   E8: The score he brings to a blind holder's comparison leaves out his recovery where that comparison does (bcombat_dev_body).
 
 private _saved = [bcombat_corner_ask_squad, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades];
 bcombat_degradation_distance = -1;
@@ -134,6 +136,57 @@ private _count = {
 };
 private _asked = [[false] call _count, [true] call _count];
 [_asked select 0 == 0 && { _asked select 1 >= 1 }, format ["E6 enemies known by a report alone: %1 without leave, %2 with it", _asked select 0, _asked select 1]] call BCT_assertTrue;
+
+// --- E7 ---
+// His own sight of every enemy is _age seconds old. _view: the squadmate's view counts.
+private _old = {
+	params ["_dev", "_age", "_view"];
+	private _counted = 0;
+	isNil {
+		private _names = ["bcombat_dev_body", "bcombat_fnc_knowledge_from_raw", "bcombat_fnc_squad_view_age", "bcombat_fnc_corner_enemies"];
+		private _was = _names apply { missionNamespace getVariable _x };
+		BCT_cornerOwn = [_was select 1, _age];
+		bcombat_dev_body = _dev;
+		bcombat_fnc_corner_enemies = { [] };
+		bcombat_fnc_knowledge_from_raw = { private _k = _this call (BCT_cornerOwn select 0); _k set [1, BCT_cornerOwn select 1]; _k };
+		if (!_view) then { bcombat_fnc_squad_view_age = { -1 }; };
+		private _lane = _lanes select 0;
+		_counted = { (_x select 0) == (_lane get "e") } count ([_lane get "u", [_lane get "e"]] call bcombat_fnc_corner_threats);
+		{ missionNamespace setVariable [_x, _was select _forEachIndex]; } forEach _names;
+	};
+	_counted
+};
+[[[false, 40, true] call _old, [true, 40, true] call _old, [true, 70, true] call _old, [true, 40, false] call _old, [true, 10, false] call _old], [0, 1, 1, 0, 1],
+	"E7 his own old sight: as released, 40 s, 70 s, with no squadmate's view, and a fresh one"] call BCT_assertEqual;
+
+// --- E8 ---
+private _brings = {
+	params ["_dev", "_calm"];
+	private _offered = [];
+	isNil {
+		private _names = ["bcombat_dev_body", "bcombat_fnc_corner_watching", "bcombat_fnc_corner_bid", "bcombat_fnc_blind_may_leave", "bcombat_fnc_initiative_disposition"];
+		private _was = _names apply { missionNamespace getVariable _x };
+		private _unit = _lanes select 0 get "u";
+		private _level = _unit getVariable ["bcombat_suppression_level", 0];
+		BCT_cornerCalm = _calm;
+		bcombat_dev_body = _dev;
+		bcombat_fnc_corner_watching = { true };
+		bcombat_fnc_corner_bid = { ["", "lean", 12, 6] };
+		bcombat_fnc_blind_may_leave = { BCT_cornerCalm };
+		bcombat_fnc_initiative_disposition = { 0.5 };
+		_unit setVariable ["bcombat_corner", createHashMap];
+		_unit setVariable ["bcombat_suppression_level", 20];
+		private _options = [];
+		[createHashMapFromArray [["unit", _unit], ["options", _options]], createHashMapFromArray [["hold", []]]] call bcombat_fnc_corner_blind_offer;
+		_offered = _options apply { round (10 * (_x select 1)) };
+		_unit setVariable ["bcombat_corner", nil];
+		_unit setVariable ["bcombat_suppression_level", _level];
+		{ missionNamespace setVariable [_x, _was select _forEachIndex]; } forEach _names;
+	};
+	_offered
+};
+[[[false, true] call _brings, [true, false] call _brings, [true, true] call _brings], [[120], [120], [87]],
+	"E8 the corner's score: as released, while recovery counts, and once he is calm enough to leave"] call BCT_assertEqual;
 [_all select { !isNull _x }] call BCT_cleanup;
 
 // --- E3, E4 ---
