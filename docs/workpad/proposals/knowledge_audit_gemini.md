@@ -2,6 +2,8 @@
 
 **Unreviewed proposal.** Written by Gemini (neon, xhigh) on 26 December 2026, reading `master` at `bcd22aca` without running anything. Nobody has checked it against the code or a run. Treat every statement as a claim to be tested, and its file and line numbers as of that commit. Filed for the builder who takes the work up. [Index](README.md)
 
+**Checked by Codex on 26 December,** claim by claim: [the check](knowledge_audit_check_codex.md). Read that before acting on anything here.
+
 **The question put to it:** Every site in the mod where the actual position, direction or state of an enemy enters a decision, with what justifies it and a verdict; and where the mod is stricter than a player's knowledge.
 
 ---
