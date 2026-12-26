@@ -383,6 +383,11 @@ bcombat_fnc_corner_threats = {
 		if (!(_x isKindOf _kind) || { !alive _x } || { captive _x } || { !([_unit, _x] call bcombat_fnc_is_enemy) } || { [_unit, _x] call bcombat_fnc_is_target_ignored }) then { continue };
 		private _raw = _unit targetKnowledge _x;
 		private _knowledge = [_raw, time] call bcombat_fnc_knowledge_from_raw;
+		// His own old sight does not count against him while a squadmate has the enemy in view: one who never saw him would do.
+		if (bcombat_dev_body && { bcombat_corner_ask_squad } && { (_knowledge select 1) >= bcombat_initiative_memory_seconds }) then {
+			private _view = [_unit, _x] call bcombat_fnc_squad_view_age;
+			if (_view >= 0) then { _knowledge set [1, _view]; };
+		};
 		([_unit, _knowledge] call bcombat_fnc_anchor_from_knowledge) params ["_valid", "_anchor", "_error"];
 		if (!_valid || { (_knowledge select 1) >= bcombat_initiative_memory_seconds }) then { continue };
 		([_unit, _x, _raw, _anchor] call bcombat_fnc_position_evidence) params ["_seen", "_point", "", "_source"];
