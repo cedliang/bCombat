@@ -502,7 +502,7 @@ bcombat_fnc_owner_on_command_changed = {
 				((_claim param [2, []]) param [0, ""]) == "STOP"
 				// Under the lock he has no STOP to lose. bcombat_fnc_cover_lock_review looks for a new order.
 				&& { !([_x] call bcombat_fnc_cover_locked) }
-				&& { !(currentCommand _x in ["STOP", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]) }
+				&& { !(currentCommand _x in bcombat_engine_stop_attack_commands) }
 				&& { diag_frameNo - (_claim select 3) > bcombat_owner_own_frames }
 			) then {
 				[_x, _claim select 0, "released", "none", "new order"] call bcombat_fnc_owner_log;
