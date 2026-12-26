@@ -682,6 +682,8 @@ bcombat_fnc_corner_consider = {
 		["seats", 0], ["hide", false], ["down", false], ["open", false], ["guardAt", 0], ["against", []], ["turns", 0], ["dry", 0], ["backAt", time], ["turnAt", 0], ["checkAt", 0], ["pulseAt", 0], ["boundAt", 0], ["viewer", objNull], ["skip", 0], ["reserved", []], ["arrival", expectedDestination _unit], ["stance", false], ["rounds", 0], ["handle", scriptNull], ["fired", -1]
 	];
 	_unit setVariable ["bcombat_corner", _r];
+	// Nobody asks for the routine of a soldier who was deleted while it was silent. It would leave this one without a handler.
+	if (bcombat_corners findIf { [_x] call bcombat_fnc_corner_silent } >= 0) then { call bcombat_fnc_corners_restart; };
 	bcombat_corners pushBack _r;
 	if (bcombat_corner_pfh < 0) then { bcombat_corner_pfh = [bcombat_fnc_corners_tick, 0] call CBA_fnc_addPerFrameHandler; };
 };
@@ -884,12 +886,14 @@ bcombat_fnc_corner_rescue = {
 	// The end of a routine that never brought him to the corner is not in the log otherwise.
 	if ((_r get "seats") == 0) then { [_unit, "corner", "ended", "none", "fell silent"] call bcombat_fnc_owner_log; };
 	[_r, "fell silent"] call bcombat_fnc_corner_end;
-	if (bcombat_corners isNotEqualTo []) then {
-		[bcombat_corner_pfh] call CBA_fnc_removePerFrameHandler;
-		{ _x set ["tickAt", time]; } forEach bcombat_corners;
-		bcombat_corner_pfh = [bcombat_fnc_corners_tick, 0] call CBA_fnc_addPerFrameHandler;
-	};
+	if (bcombat_corners isNotEqualTo []) then { call bcombat_fnc_corners_restart; };
 	true
+};
+// A new handler for those who have a routine, with a fresh note for each.
+bcombat_fnc_corners_restart = {
+	[bcombat_corner_pfh] call CBA_fnc_removePerFrameHandler;
+	{ _x set ["tickAt", time]; } forEach bcombat_corners;
+	bcombat_corner_pfh = [bcombat_fnc_corners_tick, 0] call CBA_fnc_addPerFrameHandler;
 };
 
 // An order, a lock or a grenade came: he is given over where he is. The evasion of a grenade releases the hold as a rule

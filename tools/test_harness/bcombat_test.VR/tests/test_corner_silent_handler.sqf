@@ -11,6 +11,8 @@
 //   control Left alone nothing is said of silence and he takes his turns.
 //   gone    Both handlers are taken from CBA. One soldier is let go, another goes on with a handler that is set up anew, and so
 //           does one whose hold begins afterwards.
+//   deleted Both are taken from CBA, and the only soldier who had a routine and a step is deleted before anybody asks for him. The next
+//           one's routine runs, and nothing of the first is left.
 private _names = ["bcombat_degradation_distance", "bcombat_allow_grenades", "bcombat_allow_halt_cover"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
 bcombat_degradation_distance = -1;
@@ -173,6 +175,26 @@ isNil { [_later] call BCT_cornerHold; };
 [[{ ((_later get "record") get "turns") >= 1 }, 25, 0.05] call BCT_waitUntil, "gone: a routine that begins afterwards runs. " + ([_later] call BCT_cornerState)] call BCT_assertTrue;
 [_all] call BCT_cleanup;
 [[{ bcombat_corners isEqualTo [] && { bcombat_corner_pfh == -1 } && { bcombat_step_pfh == -1 } }, 5] call BCT_waitUntil, "gone: no routine and no handler is left"] call BCT_assertTrue;
+
+// --- deleted ---
+_lanes = [[["deleted"], ["next", "corner", -1]], [3200, 5200, 0]] call compile preprocessFileLineNumbers "tests\corner_fixture.sqf";
+_all = [];
+{ _all append ([_x get "u", _x get "e"] + (_x get "things")); } forEach _lanes;
+{ [[_x get "u", 8] call BCT_waitUnitInit, "unit init"] call BCT_assertTrue; } forEach _lanes;
+[[_lanes] call _ready, "deleted: every soldier kneels under his STOP"] call BCT_assertTrue;
+_lanes params ["_first", "_next"];
+isNil { [_first] call BCT_cornerHold; };
+[[{ ([_first get "u"] call bcombat_fnc_corner_state) == "seat" && { [_first get "u"] call bcombat_fnc_step_active } }, 15, 0.02] call BCT_waitUntil, "deleted fixture: he is on his way"] call BCT_assertTrue;
+isNil {
+	{ [_x] call CBA_fnc_removePerFrameHandler; } forEach [bcombat_corner_pfh, bcombat_step_pfh];
+	deleteVehicle (_first get "u");
+};
+sleep 1.5;
+[[count bcombat_corners, count bcombat_steps], [1, 1], "deleted fixture: nobody has asked for him"] call BCT_assertEqual;
+isNil { [_next] call BCT_cornerHold; };
+[[{ ((_next get "record") get "turns") >= 1 }, 25, 0.05] call BCT_waitUntil, "deleted: the next one's routine runs. " + ([_next] call BCT_cornerState)] call BCT_assertTrue;
+[_all select { !isNull _x }] call BCT_cleanup;
+[[{ bcombat_corners isEqualTo [] && { bcombat_steps isEqualTo [] } && { bcombat_corner_pfh == -1 } && { bcombat_step_pfh == -1 } }, 5] call BCT_waitUntil, "deleted: no routine, step or handler is left"] call BCT_assertTrue;
 
 BCT_csReal = nil;
 BCT_csLanes = nil;

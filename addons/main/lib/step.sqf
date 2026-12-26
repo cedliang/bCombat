@@ -233,6 +233,8 @@ bcombat_fnc_step_start = {
 	if ((_step get "result") == "" && { [_unit, _step get "before"] call bcombat_fnc_step_sent }) then { _step set ["result", "sent"]; };
 	if ((_step get "result") != "") exitWith { _step };
 	_unit setVariable ["bcombat_step", _step];
+	// The step of a soldier who was deleted while the handler was silent, as in bcombat_fnc_corner_consider.
+	if (bcombat_steps findIf { [_x] call bcombat_fnc_step_silent } >= 0) then { call bcombat_fnc_steps_restart; };
 	bcombat_steps pushBack _step;
 	if (bcombat_step_pfh < 0) then { bcombat_step_pfh = [bcombat_fnc_steps_tick, 0] call CBA_fnc_addPerFrameHandler; };
 	_step
@@ -246,7 +248,9 @@ bcombat_fnc_step_silent = {
 bcombat_fnc_step_lost = {
 	params ["_unit"];
 	[_unit, "fell silent"] call bcombat_fnc_step_stop;
-	if (bcombat_steps isEqualTo []) exitWith {};
+	if (bcombat_steps isNotEqualTo []) then { call bcombat_fnc_steps_restart; };
+};
+bcombat_fnc_steps_restart = {
 	[bcombat_step_pfh] call CBA_fnc_removePerFrameHandler;
 	{ _x set ["tickAt", time]; } forEach bcombat_steps;
 	bcombat_step_pfh = [bcombat_fnc_steps_tick, 0] call CBA_fnc_addPerFrameHandler;
