@@ -46,7 +46,7 @@ def outcome(f):
     line, _, see, shot = f.return_times()
     memory = [x for x in ls if x.basis == "memory"]
     seen = [x for x in memory if x.found]
-    after = [x for x in ls if x.basis == "report" and any(0 < x.begin - m.end + 5 <= FOLLOWS and x.uid != m.uid for m in seen)]
+    after = [x for x in ls if x.basis == "report" and any(m.begin < x.begin <= m.end + FOLLOWS and x.uid != m.uid for m in seen)]
     r = dict(memory=len(memory), found=len(seen), back=sum(not x.quiet for x in memory), backFound=sum(x.found and not x.quiet for x in memory),
              report=sum(x.basis == "report" for x in ls), follow=len(after), all=len(ls), held=holder_seconds(f), looks=ls,
              contact=bool(f.data["sight"]) and f.data["sight"][0][0] < f.lull)

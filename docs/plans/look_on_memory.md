@@ -68,6 +68,35 @@ With a corner beside him the same enemy of memory can be the routine's lane cue 
 
 **What would close it.** If looks on memory show a man less than one time in ten in fights where the enemy does come back, the worth is wrong or the memory's place is no guide, and the window goes back to 30 s with part 1 kept.
 
+## The measure in fights (written before the fights, 27 December 2026)
+
+**Two measures,** both with Dev: Body and Dev: Cover on in both arms.
+
+1. **An early return** ([quiet-spell probe](../research/probes/quiet_spell/README.md), `--look`): eight men at a town post, a column that breaks off contact, is out of sight and comes back 50, 80 or 115 s after breaking off, from the places it left. Three towns, both sides, matched pairs, the three variables off against on. For the end of a hold, the same scene with a MOVE order to the post after 120 s and no return.
+2. **Town fights, 24 against 24,** 150 s, `master` against the branch, for the three fight lines. No lull is arranged there. What it can show is harm.
+
+**Intended:**
+
+| What | Intended |
+| --- | --- |
+| Looks on memory a fight | At least one in most fights that had contact, against none |
+| Share that showed a man, after the return | At least one in ten. Below that the window goes back to 30 s with part 1 kept, as the plan says. Before the return nobody is there to be seen, so the share over all looks is given beside it and decides nothing |
+| Return to the squad's first sighting | Shorter. The figure this is for |
+| Looks and turns on a report within 30 s of a look on memory that showed a man | More than none |
+
+**Harm, with sizes:**
+
+| What | Harm |
+| --- | --- |
+| Hits taken while looking, a look | Looks on memory more than half above the looks on a report |
+| Holds after the squad's order to move | The last release more than 5 s later |
+| Looks a holder-minute | Above four |
+| Town: attacker progress | 10 m less |
+| Town: attackers' sustained stops | 5 points more |
+| Town: dead, both sides together | 1.5 more a fight |
+
+**Reading.** By the interval of the paired difference (whole pairs resampled, 95%). Harm stands when the interval lies beyond the line, is ruled out when it lies inside, and is unresolved otherwise.
+
 ## Results and handoff
 
 **Next action** — Not built. Both things it waited for are on `master`: the repair of the lean and the slow look (Dev: Body) and [cover for as long as the squad is in combat](own_halt_cover.md#cover-for-as-long-as-the-squad-is-in-combat-design-26-december-2026) (Dev: Cover), which gives the holds that last through a quiet spell. **The count is running** on `quiet_spell`, together with a count of what cover in combat does over five real minutes. The build follows the count, on one branch.
