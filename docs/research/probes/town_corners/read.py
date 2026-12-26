@@ -106,6 +106,7 @@ class Fight:
     impacts: list = field(default_factory=list)
     hold_after: dict = field(default_factory=dict)
     voluntary: list = field(default_factory=list)
+    observed_only: set = field(default_factory=set)
 
 
 def reconcile(events, samples, landings):
@@ -134,7 +135,21 @@ def reconcile(events, samples, landings):
     return repeats
 
 
-def read(path):
+def backstop_holds(fight, actions, roster, landings):
+    """A fallback CLOSE can coexist with an observed hold. Preserve the recorded outcome."""
+    holds = [(i, e["who"], e["at"]) for i, e in fight.events.items() if e["kind"] == "hold"]
+    sampled = {(s[7], s[2]) for s in fight.samples.values() if s[7]}
+    for action in actions:
+        opened, closed = action["open"], action["close"]
+        if (opened["trigger"], closed["result"], closed["reason"]) != ("halt", "called off", "no reason given"):
+            continue
+        uid, t = roster[opened["soldier"]], closed["time"]
+        matches = [i for i, who, at in holds if who == uid and abs(t - at) < .01 and (i, uid) in sampled]
+        if len(matches) == 1 and not any(uid == who and abs(t - at) < .1 for who, at in landings):
+            fight.observed_only.add(opened["id"])
+
+
+def read(path, audit=None):
     lines = path.read_text(errors="replace").splitlines()
     meta = json.loads(lines[0])
     require(meta["ok"] and meta["slot"] and meta["fps"] == 60, f"{path}: failed or wrong mission")
@@ -228,7 +243,12 @@ def read(path):
                                              for e in result.events.values()), "stay counts disagree")
     result.extra["holding actions"] = len(landings)
     result.extra["starts"] = sum(e["kind"] == "hold" for e in result.events.values())
-    require(Counter(who for who, _ in landings) == Counter(e["who"] for e in result.events.values() if e["kind"] == "hold"),
+    if meta.get("arm") and result.extra["starts"] > len(landings):
+        backstop_holds(result, stretch.actions.values(), roster, landings)
+        result.extra["backstop holds"] = len(result.observed_only)
+    extra_holds = Counter(roster[stretch.actions[i]["open"]["soldier"]] for i in result.observed_only)
+    by_soldier = Counter(e["who"] for e in result.events.values() if e["kind"] == "hold")
+    require(Counter(who for who, _ in landings) + extra_holds == by_soldier,
             f"{path}: holding actions and observed starts disagree per soldier")
     for (_, trigger, answer, winner), (n, *_) in stretch.wins.items():
         if trigger == "corner hold" and answer != "not looked":
@@ -236,6 +256,8 @@ def read(path):
             result.extra["closed holds offered"] += n * (answer != "no corner")
         if trigger == "corner offer" and answer == "nothing eligible" and winner == "no line past the edge":
             result.extra["failed line tests"] += n
+    if audit:
+        audit(result, lines, data, stretch.actions.values(), roster)
     return result
 
 

@@ -213,6 +213,7 @@ TC_batch = {
 		private _man = _x;
 		private _who = _man getVariable "BTF_uid";
 		_ids pushBack _who;
+		if (!isNil "TC_watch") then { [_man,_who] call TC_watch; };
 		private _hit = TC_incoming select _who;
 		private _contact = time - _seen <= 30 || { time - _hit <= 15 };
 		private _velocity = velocity _man;
@@ -248,6 +249,7 @@ TC_batch = {
 				};
 				if (_detail && { _screen != 1 }) then {
 					[_man,_who,_sec,_moving,_point,_walking,count _live] call TC_activity;
+					if (!_moving && { !isNil "TC_funnel" }) then { [_man,_who,_sec] call TC_funnel; };
 				};
 			};
 		};
@@ -272,6 +274,7 @@ TC_frame = {
 TC_start = {
 	params ["_roster"];
 	TC_men = +_roster;
+	if (!isNil "TC_settings") then { call TC_settings; TC_clocks = TC_men apply { [] }; };
 	if (!isNil "TC_activityStart") then { call TC_activityStart; };
 	TC_open = createHashMap;
 	TC_moves = TC_men apply { ["unknown",[],[]] };
@@ -303,6 +306,10 @@ TC_start = {
 
 TC_stop = {
 	removeMissionEventHandler ["EachFrame",TC_handler];
+	if (!isNil "TC_settings") then {
+		call TC_settings;
+		{ [_x,_forEachIndex] call TC_watch; } forEach TC_men;
+	};
 	if (!isNil "TC_activityStop") then { call TC_activityStop; };
 	["bcombat_actionLine",TC_tap] call CBA_fnc_removeEventHandler;
 	{ _x removeEventHandler ["Suppressed",TC_handlers select _forEachIndex]; } forEach TC_men;

@@ -27,7 +27,47 @@ def anchors(town):
     return [[int(a) - ox + x, int(b) - oy + y, 0] for a, b in POINT.findall(SCENE.read_text())]
 
 
-def observer(activity=False):
+def passive_searches():
+    """Evaluate candidate geometry against a private snapshot. Never maintain the live timers or reservations."""
+    copies = {"movement": ["group_halt_state"], "cover": ["cover_blacklist_purge", "cover_collect", "find_cover_pos"],
+              "utility": ["cover_situation", "cover_pool", "cover_choose"], "position": ["position_moves"]}
+    source = "TC_position_frame = -1; TC_position_scans = 0;\n"
+    for lib, names in copies.items():
+        module = subprocess.check_output(["git", "show", f"{REF}:addons/main/lib/{lib}.sqf"], text=True)
+        for name in names:
+            start = module.index(f"bcombat_fnc_{name} = {{")
+            source += module[start:module.index("\n};", start) + 3] + "\n"
+    for names in copies.values():
+        for name in names:
+            source = source.replace("bcombat_fnc_" + name, "TC_" + name)
+    for old, new in [
+        ('_grp setVariable ["bcombat_halt", [_since, _epoch, _wpNow, _stood]];', ''),
+        ('_grp setVariable ["bcombat_cover_blacklist", _filtered];', ''),
+        ("bcombat_debug_enable", "false"),
+        ("bcombat_position_frame", "TC_position_frame"), ("bcombat_position_scans", "TC_position_scans"),
+        ("[_unit, _priority] call bcombat_fnc_owner_may_act", "true"),
+        ("[_unit] call bcombat_fnc_initiative_disposition", '_unit getVariable ["bcombat_disposition",0.5]'),
+    ]:
+        if old not in source:
+            raise ValueError(f"cannot isolate {old}")
+        source = source.replace(old, new)
+    # Save the last successful stage in the private Contact comparison.
+    for marker, code in [
+        ("_pool set [4, (_pool select 4) select {",
+         '_s set ["rawSlots",count (_pool select 4)];\n'
+         '\t\t_s set ["longEnough",{ _unit distance2D ((_x select 1) select 0) >= bcombat_halt_min_travel } count (_pool select 4)];\n\t\t'),
+        ("\t\t_pool\n\t};\n\tprivate _radius = bcombat_cover_radius;",
+         '\t\t_s set ["filteredSlots",count (_pool select 4)];\n'),
+    ]:
+        if source.count(marker) != 1:
+            raise ValueError("unexpected Contact pool")
+        source = source.replace(marker, code + marker)
+    if "setVariable" in source or "random " in source:
+        raise ValueError("side effect in private search")
+    return source.encode() + (HERE / "funnel.sqf").read_bytes()
+
+
+def observer(activity=False, arm=None):
     # Matching the actual threat list matters when every point failed the cheap
     # line check. The normal weapon query warms two caches. Use private copies.
     source = "TC_optic = createHashMap; TC_range = createHashMap;\n"
@@ -40,10 +80,12 @@ def observer(activity=False):
                      ("bcombat_fnc_corner_asks", "TC_asks")]:
         source = source.replace(old, new)
     extra = (HERE / "activity.sqf").read_bytes() if activity else b""
+    if arm:
+        extra += passive_searches()
     return source.encode() + (HERE / "observe.sqf").read_bytes() + extra
 
 
-def fight(town, slot):
+def fight(town, slot, arm=None):
     locations = anchors(town)
     if len(locations) != 11:
         raise ValueError("Altis scene anchors changed")
@@ -52,10 +94,17 @@ def fight(town, slot):
     variant = PANEL[slot - 1]
     scenario = "altis_village_24v24_" + variant[0]
     start = f'BCB_scenarioManifest = [[BCT_currentTest, "{scenario}"]];\n'
+    if arm:
+        start += 'bcombat_debug_levels = [0,4,30];\n'
+        if arm in ("B", "D"):
+            start += 'bcombat_allow_contact_cover = true;\n'
+        if arm in ("C", "D"):
+            start += 'bcombat_halt_radius = [20,20]; bcombat_halt_max_travel = 20;\n'
     if not variant.endswith("-"):
         start += 'BCT_actionRecordsAsked = 2;\ncall compile preprocessFileLineNumbers "observe.sqf";\n'
         marker = "\t[createHashMapFromArray [\n"
-        assert source.count(marker) == 1
+        if source.count(marker) != 1:
+            raise ValueError("unexpected Contact pool")
         source = source.replace(marker, "\t[_allUnits] call TC_start;\n" + marker)
         source = source.replace("]] call BTF_runObservedFight;", "]] call BTF_runObservedFight;\n\tcall TC_stop;")
     return (start + source + "\ntrue\n").encode()
@@ -96,6 +145,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["survey", "fight", "replay", "nearby"])
     parser.add_argument("--fights", type=Path)
+    parser.add_argument("--arm", choices=list("BCD"), help="also enables activity and search observations")
     parser.add_argument("--activity", action="store_true", help="add the open-ground and movement observations")
     parser.add_argument("--town", choices=list(ORIGINS), action="append")
     parser.add_argument("--slots", nargs="+", type=int, choices=range(1, 9))
@@ -103,6 +153,7 @@ def main():
     args = parser.parse_args()
     if args.mode == "fight" and not args.slots:
         parser.error("name the fight slots to run")
+    args.activity = args.activity or bool(args.arm)
     if args.activity and (args.mode != "fight" or any(PANEL[i - 1].endswith("-") for i in args.slots)):
         parser.error("--activity requires observed fight slots")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -117,7 +168,7 @@ def main():
         if not missions:
             parser.error("no events to replay")
     else:
-        missions = [(town, i, fight(town, i)) for i in args.slots for town in towns]
+        missions = [(town, i, fight(town, i, args.arm)) for i in args.slots for town in towns]
     logs = [args.out / f"{town}-{i}.rpt" for town, i, _ in missions]
     if len(set(logs)) != len(logs) or any(log.exists() for log in logs):
         parser.error("duplicate mission or existing output")
@@ -135,15 +186,15 @@ def main():
                      "mission.sqm": (harness.HARNESS_DIR / "worlds/Altis/mission.sqm").read_bytes(),
                      "cba_settings.sqf": b""}
             if slot and not PANEL[slot - 1].endswith("-"):
-                files["observe.sqf"] = observer(args.activity)
+                files["observe.sqf"] = observer(args.activity, args.arm)
             pbo = root / str(n) / "probe.Altis.pbo"
             packed = harness.pack_pbo(harness.MISSION_SRC_DIR, pbo, overrides=files)
             tasks.append((harness.ShardSpec(n, ["test_probe"], False, 240), pbo, f"t{n}", built.mod_dir))
             metadata.append(dict(run=run, build=built.revision, mod=digest, mission=packed, town=town,
-                                 slot=slot, variant=PANEL[slot - 1] if slot else "", fps=60, activity=args.activity))
+                                 slot=slot, variant=PANEL[slot - 1] if slot else "", fps=60, activity=args.activity, arm=args.arm))
         ns = argparse.Namespace(image=harness.DEFAULT_IMAGE, volume=harness.DEFAULT_VOLUME, verbose=False,
                                 timeout=600, jobs="auto")
-        results = harness.dispatch(ns, run, tasks, world="Altis", server_cfg=cfg)
+        results = harness.dispatch(ns, run, tasks, world="Altis", server_cfg=cfg, max_live=12 if args.arm else None)
         for path, result, meta in zip(logs, results, metadata):
             report = harness.merge_reports([result], expected_tests=["test_probe"])
             meta["ok"] = report.is_success() and report.passed == ["test_probe"]
