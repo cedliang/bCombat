@@ -289,8 +289,8 @@ def run(node: Node, harness, args, run_id: str, tasks, *, paired, server_cfg, wo
     label = os.environ.get("BCOMBAT_ARMA_LABEL") or " ".join([Path(sys.argv[0]).name, *sys.argv[1:]])
     job = {
         "run_id": run_id, "world": world, "paired": paired, "pair_order": pair_order, "max_live": max_live, "silence": SILENCE, "beat": BEAT,
-        "args": {"image": args.image, "volume": args.volume, "verbose": bool(args.verbose), "timeout": args.timeout,
-                 "jobs": getattr(args, "jobs", None), "limit_fps": getattr(args, "limit_fps", None), "idle_fps": getattr(args, "idle_fps", None)},
+        # Whatever `dispatch` may read. What is no plain value belongs to the caller.
+        "args": {k: v for k, v in vars(args).items() if k != "on" and (v is None or type(v) in (str, int, float, bool))},
         "env": {"BCOMBAT_ARMA_SESSION": f"{os.uname().nodename}/{calling}", "BCOMBAT_ARMA_LABEL": f"from {os.uname().nodename}: {label}",
                 **{k: os.environ[k] for k in ("BCOMBAT_ARMA_QUIET", "BCOMBAT_ARMA_BACKGROUND") if k in os.environ}},
         "launch": harness.CONTAINER_LAUNCH_SCRIPT, "server_cfg": names[server_cfg], "entries": list(entries),
