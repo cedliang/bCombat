@@ -302,3 +302,9 @@ Down ended the routine at once and no kneel came back beneath it.
 With Body off the control still gave up both places on a tagged Down.
 Passed alone and in the full suite, 142 of 142 including locality, no
 script errors. The four town fights were diagnostic, before the repair.
+
+### Played by the maintainer, 26 December 2026
+
+`master` at `8556bae2` with Dev: Body on, in a town on Altis. **"Master feels good overall, rough edges aside."** The look seems fine. Corners are used not much more than before, "more than 1.30, I think". No order to his own squad was ignored. Men died while looking and it seemed reasonable: "they fired, and died as active participants in a gunfight, where they were contributing as well". He has seen both known rough edges: the lean that is blocked and becomes a step, and the seconds from a lane to the look. Both are being repaired on `corner_rough_edges`.
+
+**Asked for next:** the look for information in the corner routine on a soldier's own initiative, and a look on memory: where he ducked for suppression or incoming fire and is no longer suppressed, he looks again where he remembers the enemy.
