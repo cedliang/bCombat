@@ -100,6 +100,12 @@ class Fight:
     extra: Counter = field(default_factory=Counter)
     events: dict = field(default_factory=dict)
     done: list = field(default_factory=list)
+    samples: dict = field(default_factory=dict)
+    times: dict = field(default_factory=dict)
+    activity: dict = field(default_factory=dict)
+    impacts: list = field(default_factory=list)
+    hold_after: dict = field(default_factory=dict)
+    voluntary: list = field(default_factory=list)
 
 
 def reconcile(events, samples, landings):
@@ -165,8 +171,17 @@ def read(path):
             if rounds:
                 require(turns[ident] == (int(rounds[1]) > 0), f"inconsistent fire for {ident}")
     data = defaultdict(list)
+    previous = {}
     for record in records(lines):
         data[record[0]].append(record)
+        # Use stream order, even for a death immediately after a sample in the
+        # same frame. Mission timestamps cannot distinguish those two records.
+        if record[0] == "second":
+            previous[record[2]] = record[1]
+        elif record[0] == "impact":
+            result.impacts.append((*record, previous.get(record[1], -1)))
+        elif record[0] == "event" and record[2] == "hold":
+            result.hold_after[record[1]] = previous.get(record[3], -1)
     result.done, = data["done"]
     require(result.done[1] == 900 and result.done[3] == 0, "lost slots or decision events")
     batches = {(row[1], row[2]) for row in data["batch"]}
@@ -177,6 +192,19 @@ def read(path):
         expected.update((sec, uid) for uid in members)
     result.counts, observed, result.extra = census(data["second"], turns)
     require(expected == observed, "missing or extra observations")
+    result.samples = {(r[1], r[2]): r for r in data["second"]}
+    result.times = {(s, q): at + result.done[-1] for _, s, q, at, _ in data["batch"]}
+    if meta.get("activity"):
+        result.activity = {(r[1], r[2]): r for r in data["activity"]}
+        wanted = {k for k, row in result.samples.items() if classify(row, turns) in (UNHELD[0], UNHELD[2])}
+        require(len(data["activity"]) == len(wanted) and wanted == result.activity.keys(), "missing or duplicate activity")
+        for k, detail in result.activity.items():
+            require(len(detail) == 20 and len(detail[18]) in (0, 9), "bad activity record")
+            require(len(detail[19]) == (6 if result.samples[k][6] == 0 else 0), "screen and activity disagree")
+            require(detail[13] == (detail[12] in ("ATTACK", "ATTACKFIRE", "ATTACK AND FIRE")), "unknown attack order")
+        require(all(r[3] in ("hit", "death") for r in result.impacts), "bad impact")
+        result.voluntary = [(roster[a["open"]["soldier"]], a["open"]["time"], a["open"]["trigger"])
+                            for a in stretch.actions.values() if a["open"]["trigger"] in ("halt", "contact", "position")]
     result.extra.update({"alive": len(expected), "turns": len(turns), "fired": sum(turns.values())})
     result.extra["up"] = sum(stretch.actions[k]["close"]["result"] == "up" for k in turns)
     for _, event, kind, who, at, start, point, source, n, held in data["event"]:
@@ -346,12 +374,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--replay", type=Path)
+    parser.add_argument("--activity", action="store_true")
+    parser.add_argument("--nearby", type=Path, help="include the sampled nearby ground replay in --activity")
     args = parser.parse_args()
     fights = panel(args.directory)
     observed = [f for f in fights if f.done]
     require(observed and all(f.counts.total() for f in observed), "no observations or fight without contact")
     groups = {t: [f for f in observed if f.meta["town"] == t] for t in sorted({f.meta["town"] for f in observed})}
     groups["All"] = observed
+    if args.activity:
+        import activity
+        activity.report(groups, args.nearby)
+        return
     table(groups)
     variation(groups)
     if args.replay:

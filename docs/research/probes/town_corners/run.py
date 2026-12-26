@@ -27,7 +27,7 @@ def anchors(town):
     return [[int(a) - ox + x, int(b) - oy + y, 0] for a, b in POINT.findall(SCENE.read_text())]
 
 
-def observer():
+def observer(activity=False):
     # Matching the actual threat list matters when every point failed the cheap
     # line check. The normal weapon query warms two caches. Use private copies.
     source = "TC_optic = createHashMap; TC_range = createHashMap;\n"
@@ -39,7 +39,8 @@ def observer():
                      ("bcombat_fnc_weapon_max_range", "TC_weapon"), ("bcombat_fnc_corner_threats", "TC_threats"),
                      ("bcombat_fnc_corner_asks", "TC_asks")]:
         source = source.replace(old, new)
-    return source.encode() + (HERE / "observe.sqf").read_bytes()
+    extra = (HERE / "activity.sqf").read_bytes() if activity else b""
+    return source.encode() + (HERE / "observe.sqf").read_bytes() + extra
 
 
 def fight(town, slot):
@@ -77,25 +78,42 @@ def replay(directory, towns):
             yield town, 0, ("TC_events = " + data + ";\n").encode() + (HERE / "replay.sqf").read_bytes()
 
 
+def nearby(directory, towns):
+    import activity
+    import read
+    jobs = {town: [] for town in towns}
+    for (town, slot, sec, uid), row in activity.sample(read.panel(directory)):
+        if town in jobs:
+            start, point = row[-1][-2:]
+            jobs[town].append([int(slot), int(sec), int(uid), read.key(row), list(map(float, start)), list(map(float, point))])
+    for town, samples in jobs.items():
+        if samples:
+            data = "[\n" + ",\n".join(json.dumps(s, allow_nan=False) for s in samples) + "\n]"
+            yield town, 0, ("TC_sample = " + data + ";\n").encode() + (HERE / "nearby.sqf").read_bytes()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["survey", "fight", "replay"])
+    parser.add_argument("mode", choices=["survey", "fight", "replay", "nearby"])
     parser.add_argument("--fights", type=Path)
+    parser.add_argument("--activity", action="store_true", help="add the open-ground and movement observations")
     parser.add_argument("--town", choices=list(ORIGINS), action="append")
     parser.add_argument("--slots", nargs="+", type=int, choices=range(1, 9))
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
     if args.mode == "fight" and not args.slots:
         parser.error("name the fight slots to run")
+    if args.activity and (args.mode != "fight" or any(PANEL[i - 1].endswith("-") for i in args.slots)):
+        parser.error("--activity requires observed fight slots")
     args.out.mkdir(parents=True, exist_ok=True)
     towns = args.town or list(ORIGINS)
     if args.mode == "survey":
         grid = json.dumps([[town, anchors(town)] for town in towns])
         missions = [("survey", 0, ("TC_grid = " + grid + ";\n").encode() + (HERE / "survey.sqf").read_bytes())]
-    elif args.mode == "replay":
+    elif args.mode in ("replay", "nearby"):
         if not args.fights:
             parser.error("supply --fights DIR to replay the recorded events")
-        missions = list(replay(args.fights, towns))
+        missions = list((nearby if args.mode == "nearby" else replay)(args.fights, towns))
         if not missions:
             parser.error("no events to replay")
     else:
@@ -117,12 +135,12 @@ def main():
                      "mission.sqm": (harness.HARNESS_DIR / "worlds/Altis/mission.sqm").read_bytes(),
                      "cba_settings.sqf": b""}
             if slot and not PANEL[slot - 1].endswith("-"):
-                files["observe.sqf"] = observer()
+                files["observe.sqf"] = observer(args.activity)
             pbo = root / str(n) / "probe.Altis.pbo"
             packed = harness.pack_pbo(harness.MISSION_SRC_DIR, pbo, overrides=files)
             tasks.append((harness.ShardSpec(n, ["test_probe"], False, 240), pbo, f"t{n}", built.mod_dir))
             metadata.append(dict(run=run, build=built.revision, mod=digest, mission=packed, town=town,
-                                 slot=slot, variant=PANEL[slot - 1] if slot else "", fps=60))
+                                 slot=slot, variant=PANEL[slot - 1] if slot else "", fps=60, activity=args.activity))
         ns = argparse.Namespace(image=harness.DEFAULT_IMAGE, volume=harness.DEFAULT_VOLUME, verbose=False,
                                 timeout=600, jobs="auto")
         results = harness.dispatch(ns, run, tasks, world="Altis", server_cfg=cfg)
