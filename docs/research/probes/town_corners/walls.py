@@ -34,8 +34,9 @@ def method(legs):
 
 
 def sample(f, data, actions, roster):
-    dev = f.arm.startswith("dev-")
-    enabled = f.arm.endswith("-on")
+    route_pair = f.arm in ("before", "after")
+    dev = route_pair or f.arm.startswith("dev-")
+    enabled = route_pair or f.arm.endswith("-on")
     require(data["settings"] == [["settings", dev, dev, enabled, True]] * 2, "wrong switches")
     (_, start, t0), = data["begin"]
     (_, stop, count), = data["end"]

@@ -456,3 +456,54 @@ roof at the original destination on closure, the same house overhead
 every 0.2 s during travel and at closure, height above terrain and the
 last chord to the destination. Roof is a geometry test including eaves.
 Ordinary action records supply the check of protection on arrival.
+
+### Following the way to cover
+
+[Diagnosis, repair and comparison](../../../plans/wall_route.md).
+Use the original four wall directories for the first count. The two
+additional modes both use the working tree. Set the local queue session
+and a label before the fights. Use an empty destination for new logs.
+
+```sh
+D=docs/research/probes/town_corners
+O=.hemttout/route/towns
+mkdir -p "$O"
+python3 "$D/routes.py" .hemttout/walls/towns regular-on regular-off dev-on dev-off --failures .hemttout/route/saved.csv
+python3 "$D/run.py" fight --routes observe --slots 1 3 --out "$O"
+python3 "$D/routes.py" "$O" observe --failures .hemttout/route/observe.csv
+python3 "$D/run.py" fight --routes compare --slots 1 3 4 6 --out "$O"
+python3 "$D/routes.py" "$O" compare
+python3 "$D/test_routes.py"
+```
+
+In old logs only exterior wall trips have a measured approach. The
+other approaches are unknown. The extra observation uses ordinary
+settings and measures the knee and chest rays for every trip.
+`route_probe.py` instruments the current bend filters in memory, leaving
+the evaluation order and full-check budget intact. On a brake, replay
+only the collision part of the last sweep. No observer orders movement.
+A request whose points never came can still go through the probe with
+an empty answer. A bend search there means it probed a straight trip
+again. A first geometric answer can be a clear immediate lane. Record
+response time when the answer is first observed in mission time.
+
+The optional failure export gives one row per unsuccessful started
+trip, identified within each town, slot and arm by action id. Empty
+fields mean no observation. Way length and delay describe the first
+usable reply, the route label summarises all replies. The direction
+sample comes from outdoor deadline expiry where available, otherwise
+closure. Still, attack, pending and planning times are seconds, the
+last three overlapping subsets of still time. Planning means within
+a second of a native path event. A reflected path on the other side
+of the straight line is a deliberately narrow test for a screened way.
+
+The paired comparison turns both dev switches on. Only
+`bcombat_route_bypass` differs. Both arms inspect up to six legs of the
+original shortened way. Count a repair once for each nonempty return,
+a hop only if it started with that exact request's points, and a trip
+only once even if the controller tried again. From the first order,
+sample horizontal speed and screening at 1.2 m against the original
+perceived point at intervals of about 0.1 s. Count exposure for all
+sampled starts, including those that fail. The separate arrival clock
+runs from 0.5 m of progress to an arrival. The original wall observer
+supplies hits per ordered trip and distinct men with long stops.
