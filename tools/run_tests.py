@@ -52,14 +52,14 @@ if __package__:
     from . import warm_pool
     from .benchmark_analysis import manifest as artifacts
     from .benchmark_analysis.tables import comparison_cells, format_summary, summarize_values
-    from .harness_scheduler import Admission, Capacity, exclusive, host_capacity, resources
+    from .harness_scheduler import Admission, Cancelled, Capacity, exclusive, host_capacity, resources
 else:
     import benchmark_clock
     import run_conditions as conditions
     import warm_pool
     from benchmark_analysis import manifest as artifacts
     from benchmark_analysis.tables import comparison_cells, format_summary, summarize_values
-    from harness_scheduler import Admission, Capacity, exclusive, host_capacity, resources
+    from harness_scheduler import Admission, Cancelled, Capacity, exclusive, host_capacity, resources
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HARNESS_DIR = REPO_ROOT / "tools" / "test_harness"
@@ -361,6 +361,8 @@ class ShardResult:
     cpu_seconds: float | None = None
     # The kernel's own memory peak for the container, cached files included. Read for runs with a benchmark clock.
     peak_bytes: int | None = None
+    # The machine that ran it (run_conditions.environment), or None for this one.
+    environment: dict | None = None
 
 
 def _utc_now() -> str:
@@ -1612,6 +1614,12 @@ def describe_observed(observed: dict) -> str:
     return "; ".join(parts) or "no frame measurements"
 
 
+def container_name_of(run_id: str, spec: ShardSpec, label: str | None, multi_shard: bool) -> str:
+    if label:
+        return f"bcombat-test-{run_id}-{label}"
+    return f"bcombat-test-{run_id}-s{spec.index}" if multi_shard else f"bcombat-test-{run_id}"
+
+
 def _run_single_shard(
     spec: ShardSpec,
     *,
@@ -1632,16 +1640,13 @@ def _run_single_shard(
     launch_index: int | None = None,
     limit_fps: int | None = None,
     clock: dict | None = None,
+    lifetime: int | None = None,
 ) -> ShardResult:
-    """Execute one test shard in an isolated Docker container and parse its RPT output."""
-    if label:
-        container_name = f"bcombat-test-{run_id}-{label}"
-        prefix = f"[{label}] "
-    else:
-        container_name = (
-            f"bcombat-test-{run_id}-s{spec.index}" if multi_shard else f"bcombat-test-{run_id}"
-        )
-        prefix = f"[S{spec.index}] " if multi_shard else ""
+    """Execute one test shard in an isolated Docker container and parse its RPT output.
+
+    With `lifetime` the container ends by itself after so many seconds, whatever became of this program."""
+    container_name = container_name_of(run_id, spec, label, multi_shard)
+    prefix = f"[{label}] " if label else f"[S{spec.index}] " if multi_shard else ""
     hc_count = "1" if spec.use_hc else "0"
     # Docker writes the container ID here, which locates its cgroup for CPU and memory stalls.
     cid_dir = Path(tempfile.mkdtemp(prefix="bcombat-cid-"))
@@ -1657,7 +1662,7 @@ def _run_single_shard(
         "--name",
         container_name,
         "--entrypoint",
-        "/bin/bash",
+        "timeout" if lifetime else "/bin/bash",
         "-w",
         "/arma3/server",
         *launch_env(hc_count, limit_fps),
@@ -1670,6 +1675,7 @@ def _run_single_shard(
         "-v",
         f"{pbo_path}:/arma3/server/mpmissions/{mission_mount}:ro",
         image,
+        *(["--kill-after=10", str(lifetime), "/bin/bash"] if lifetime else []),
         "-c",
         launch_script(clock),
     ]
@@ -1935,8 +1941,15 @@ def dispatch(
     world: str = "VR",
     pair_order: Sequence[tuple[int, tuple[int, int]]] | None = None,
     max_live: int | None = None,
+    cancel: threading.Event | None = None,
+    on_result=None,
+    outlive: int | None = None,
 ):
-    """Run (spec, pbo, label, mod_dir) tasks. Return in original order for reporting."""
+    """Run (spec, pbo, label, mod_dir) tasks. Return in original order for reporting.
+
+    Setting `cancel` stops the servers and the waiting, and raises Cancelled. It is also set when dispatch ends.
+    `on_result(index, result)` is called from a worker thread as each server ends, before the host's conditions are added.
+    With `outlive` each container ends by itself that many seconds after its deadline, should this program be killed."""
     host = host_capacity()
     limit = min(len(tasks), host.live)
     clock = getattr(args, "clock", None)
@@ -1959,7 +1972,7 @@ def dispatch(
     gate = Admission()
     # At twice the speed a real frame over 50 ms loses mission time, so everyone starts less while such a run is up.
     gate.quiet = gate.quiet or accelerated
-    cancel = threading.Event()
+    cancel = cancel or threading.Event()
     launch_lock = threading.Lock()
     launch_counter = [0]
     shared = dict(run_id=run_id, image=args.image, volume=args.volume, verbose=args.verbose, server_cfg=server_cfg,
@@ -1987,7 +2000,10 @@ def dispatch(
                                     margin=120 if paired else 60)
             result = results[index] = _run_single_shard(
                 spec, pbo_path=pbo, label=label, mod_dir=mod_dir, timeout=timeout,
-                on_ready=lambda: gate.ready(ticket), launch_index=launch_idx, **shared)
+                on_ready=lambda: gate.ready(ticket), launch_index=launch_idx, **shared,
+                **({"lifetime": timeout + outlive} if outlive is not None else {}))
+            if on_result and not cancel.is_set():
+                on_result(index, result)
             if clock and paired:
                 lines = results[index].captured_lines
                 refusal = next((s for s in lines if "[BC_CLOCK] refused " in s), None)
@@ -2008,8 +2024,11 @@ def dispatch(
                     done, pending = wait(pending, return_when=FIRST_COMPLETED)
                     for future in done:
                         future.result()
-                tickets = gate.acquire([1 + int(tasks[i][0].use_hc) for i in group],
-                                       kind=kind(tasks[group[0]][0]), world=world)
+                try:
+                    tickets = gate.acquire([1 + int(tasks[i][0].use_hc) for i in group],
+                                           kind=kind(tasks[group[0]][0]), world=world, cancel=cancel)
+                except Cancelled:
+                    break  # If one of the missions asked for it, its own error comes first.
                 for i, ticket in zip(group, tickets):
                     with launch_lock:
                         launch_counter[0] += 1
@@ -2017,6 +2036,8 @@ def dispatch(
                     pending.add(pool.submit(execute, i, ticket, launch_idx))
             for future in pending:
                 future.result()
+            if cancel.is_set():
+                raise Cancelled("The run was stopped")
         finally:
             cancel.set()
     # Order of admission, and the host during each test.
@@ -2062,7 +2083,7 @@ def record_history(args, run_id: str, results: Sequence[ShardResult], *, repeats
                   "boot_cpu_s": res.boot_cpu_seconds, "peak_gib": res.peak_gib, "peak_cores": res.peak_cores,
                   "started_utc": res.started_utc, "shard_timed_out": res.report.timed_out,
                   "plan": getattr(args, "plan_id", "lpt"),
-                  **frame_settings(args), **env}
+                  **frame_settings(args), **(res.environment or env)}
         for test in res.tests:
             rec = {k: v for k, v in test.items() if k not in ("start_mono", "end_mono")}
             rec["time"] = round(now_wall - (now_mono - test["start_mono"]), 1)
