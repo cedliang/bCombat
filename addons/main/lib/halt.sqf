@@ -15,6 +15,8 @@ bcombat_halt_squad_date = true;
 bcombat_halt_own = true;
 bcombat_halt_own_seconds = 5;
 bcombat_halt_combat = true;
+bcombat_halt_keep = true;
+bcombat_halt_memory = true;
 bcombat_halt_quiet_seconds = 10;
 
 // The leader must have stood still with nowhere to go this long (s) before the squad counts as halted.
@@ -47,6 +49,70 @@ bcombat_halt_hold_max = [300, 120];
 // A halt hold's threat counts as lost after this long (s) without a sighting or being endangered by it: at least
 // bcombat_halt_threat_fresh more than the move asked, so a hold does not end as soon as it starts.
 bcombat_halt_threat_memory = 60;
+
+// A view can open and shut between two observations of the squad's
+// focus. Veto on a recent personal date too, even without a line now.
+// A heard shot can set that date: it can spare an attack, never buy one.
+bcombat_fnc_halt_quiet = {
+	params ["_unit"];
+	(([_unit] call bcombat_fnc_squad_eyes) findIf {
+		private _man = _x;
+		([_man getVariable ["bcombat_position_sight", []], _man getVariable ["bcombat_last_sight", []]] findIf {
+			_x isNotEqualTo [] && { (_x select 1) == group _man } && { time - (_x select 2) < bcombat_halt_quiet_seconds }
+		}) >= 0 || {
+			private _enemies = _man targets [true];
+			_enemies pushBackUnique (getAttackTarget _man);
+			_enemies = _enemies select { alive _x && { !captive _x } && { [_man, _x] call bcombat_fnc_is_enemy } };
+			// Also keep the blind hold's veto on an older personal contact
+			// down an open line while waiting for the engine sight retest.
+			(_enemies findIf {
+				private _ago = [_man, _x] call bcombat_fnc_blind_seen_ago;
+				_ago >= 0 && { _ago < bcombat_halt_quiet_seconds }
+			}) >= 0 || { [_man, _enemies] call bcombat_fnc_blind_in_view_of_his }
+		}
+	}) < 0
+};
+
+// ATTACK can hide an order. The pulse may expose it only while the old
+// duty still stands, and only on the same terms as a seated corner.
+bcombat_fnc_halt_may_keep = {
+	params ["_unit", "_hold", "_duty", "_epoch"];
+	private _anchor = _hold select 0;
+	bcombat_halt_keep && { _epoch >= 0 } && { time < (_hold select 4) && { (_hold select 8) < 0 } }
+		&& { (_duty select 4) select 3 }
+		&& { [_unit] call bcombat_fnc_halt_combat_allowed }
+		&& { [_unit, _duty] call bcombat_fnc_can_pause_attack }
+		&& { [_unit] call bcombat_fnc_corner_may_pulse }
+		&& { !([_unit] call bcombat_fnc_has_task) && { (_hold select 2) isEqualTo [] } }
+		&& { alive _anchor && { group _anchor == group _unit } }
+		&& { (_hold select 7) < 0 || { (_unit distance2D _anchor) - (_hold select 7) < 5 } }
+		&& { ([group _unit] call bcombat_fnc_group_halt_state) isEqualTo [true, _epoch] }
+		&& { [_unit] call bcombat_fnc_halt_quiet }
+};
+
+// Only admission to shelter may use this bearing. memory_known owns all
+// filters, including forgetTarget and the near limit. Trace an old bearing
+// to its recorded endpoint for the solver, never invent a range or put
+// a remembered point into target knowledge, fire or the renewal check.
+bcombat_fnc_halt_memory_point = {
+	params ["_unit", "_enemy"];
+	if (!bcombat_halt_memory || { !bcombat_dev_body } || { !([_unit] call bcombat_fnc_halt_combat_allowed) }
+		|| { !([_unit, _enemy] call bcombat_fnc_search_source_allowed) }) exitWith { [] };
+	private _known = [_unit] call bcombat_fnc_memory_known;
+	private _i = _known findIf { (_x select 0) == _enemy };
+	if (_i < 0) exitWith { [] };
+	(_known select _i) params ["", "_age", "", "_place", "_who"];
+	if (_place isEqualTo []) then {
+		{
+			if ((_x select 0) == _enemy && { (_x select 3) == _who } && { time - (_x select 2) == _age }) exitWith {
+				_place = +(_x select 1);
+			};
+		} forEach ((_unit getVariable ["bcombat_memory", []]) + ((group _unit) getVariable ["bcombat_memory", []]));
+	};
+	if (_place isEqualTo []) exitWith { [] };
+	_place set [2, (_place select 2) max (getTerrainHeightASL _place + 1.5)];
+	[_place, _age]
+};
 
 // An undated group report can justify shelter without giving him a personal
 // sighting. Change only the age of this private defensive estimate.
@@ -200,6 +266,7 @@ bcombat_fnc_halt_sweep = {
 	private _s = createHashMapFromArray [["raw", _raw], ["options", _options], ["report", true]];
 	[_unit, _target, false, _s] call bcombat_fnc_halt_try;
 	if !("haltSearch" in _s) exitWith { "" };
+	if ("haltMemory" in _s && { (([_unit, _s get "target"] call bcombat_fnc_halt_memory_point) param [0, []]) isNotEqualTo (_s get "point") }) exitWith { "" };
 	private _choice = [_options] call bcombat_fnc_utility_best;
 	private _actual = [_s, _choice] call bcombat_fnc_voluntary_commit;
 	[{ format ["position unit=%1 source=squad age=%2 offers=%3 winner=%4 actual=%5", _unit, _s get "age",
@@ -286,6 +353,15 @@ bcombat_fnc_halt_try = {
 	if (!_known || { !_combat && { _age < 0 || { _age >= bcombat_halt_threat_fresh } } }) exitWith { "" };
 	private _anchor = [_unit, _knowledge, _combat] call bcombat_fnc_anchor_from_knowledge;
 	private _report = _decision getOrDefault ["report", false];
+	private _memory = _combat && { !(_anchor select 0) } && { !_propose || { _report } } && { bcombat_halt_memory };
+	if (_memory) then {
+		private _old = [_unit, _threat] call bcombat_fnc_halt_memory_point;
+		if (_old isNotEqualTo []) then {
+			_anchor = [true, _old select 0];
+			_age = _old select 1;
+			if (_report) then { _decision set ["haltMemory", true]; };
+		};
+	};
 	if (_propose && { !_report }) then { _anchor set [1,_decision get "point"]; };
 	_anchor params ["_hasAnchor", "_threatASL"];
 	if (!_hasAnchor) exitWith { "" };
@@ -375,6 +451,7 @@ bcombat_fnc_halt_try = {
 			case (([_grp] call bcombat_fnc_group_halt_state) isNotEqualTo [_halted, _epoch]): { "halt ended" };
 			case (!_halted && { !([_unit] call bcombat_fnc_halt_own_ready) }): { "soldier moved" };
 			case (!alive _threat || { !([_unit, _threat] call bcombat_fnc_is_enemy) }
+				|| { _memory && { (([_unit, _threat] call bcombat_fnc_halt_memory_point) param [0, []]) isNotEqualTo _threatASL } }
 				|| { !_combat && { time - _now + _age >= bcombat_halt_threat_fresh } }
 				|| { _combat && { !([_unit] call bcombat_fnc_halt_combat_allowed) || { [_unit, _threat] call bcombat_fnc_is_target_ignored } } }
 				|| { time != _now && { (if (_squad) then { [_unit] call bcombat_fnc_halt_enemy } else { _unit findNearestEnemy _unit }) != _threat } }): { "threat changed" };

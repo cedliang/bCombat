@@ -138,6 +138,7 @@ private _tests = [
 	["test_cover_slope", "tests\test_cover_slope.sqf"],
 	["test_cover_slot", "tests\test_cover_slot.sqf"],
 	["test_attack_cover", "tests\test_attack_cover.sqf"],
+	["test_halt_keep", "tests\test_halt_keep.sqf"],
 	["test_attack_codex", "tests\test_attack_codex.sqf"],
 	["test_cover_decide", "tests\test_cover_decide.sqf"],
 	["test_evade_posture", "tests\test_evade_posture.sqf"],

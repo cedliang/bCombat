@@ -21,10 +21,12 @@
 //            "review"     [duty, plan] for a first incoming claim. Empty plan until ordinary expiry.
 //                         Discarding this record spends the opportunity. Never recreate it on a hold.
 //            "hold"       [anchor, destination, priorMove, holdUntil, maxHold, quiet, threat, anchorDist0,
-//                         coverWaitUntil], present exactly while cover holds the "move" claim. The first three are
+//                         coverWaitUntil]. The first three are
 //                         set with the claim, the rest on arrival (the cover hold): the earliest release, the cap, the
 //                         soldier's quiet window, the threat the move fled, the anchor's distance at arrival (-1
 //                         without one) and the covered rejoin's deadline (-1 while not waiting).
+//            "handback"   only [anchor, destination, priorMove] after leaving a combat Halt. The claim still
+//                         guards a pending STOP cleanup. No hold, spot or reservation survives.
 //            "trigger"    what asked for the move, for the decision log; kept until the move ends without a
 //                         claim or the claim is released
 //            "halt"       the group's halt epoch when the halt posture asked for the move
@@ -56,6 +58,8 @@
 //              dropped at once; otherwise a released or retained entry follows
 //   arrived    reached cover with no anchor or prior move to return to, so no hold
 //   holding    reached cover and stopped there. reason: the soldier's quiet window
+//   pulsed     interrupted ATTACK at a quiet Halt, restoring the individual mode in the same call
+//   ended      left a Halt position. The ordinary hand-back can still be pending
 //   released   the claim is let go. reason: the first hold condition that failed, or what let the soldier go
 //              (a cover hold: "threat lost", "order resumed", "leader moved off", or "covered" when a groupmate's
 //              fire covered the way back after the leader; for a halt hold: "squad moving" or
@@ -304,6 +308,7 @@ bcombat_fnc_owner_release = {
 			_cover deleteAt "lockOrder";
 		};
 		_cover deleteAt "hold";
+		_cover deleteAt "handback";
 		_cover deleteAt "episode";
 		_cover deleteAt "holdAt";
 		_cover deleteAt "review";
@@ -923,6 +928,23 @@ bcombat_fnc_cover_note_departure = {
 	[_unit, "cover", "departed", "none", "outside held position"] call bcombat_fnc_owner_log;
 };
 
+// Only the return obligation survives. Someone may still own the command
+// below ATTACK, or a stopped leader may have nobody safe to follow. Keep
+// the move claim until task_rejoin can tell, without keeping a fictitious
+// position, a reservation or a clock to renew.
+bcombat_fnc_cover_leave_halt = {
+	params ["_unit", "_hold"];
+	private _cover = (_unit getVariable "bcombat_owner") get "cover";
+	_cover set ["handback", _hold select [0,3]];
+	_cover deleteAt "hold";
+	_cover deleteAt "halt";
+	_cover deleteAt "episode";
+	[_unit] call bcombat_fnc_corner_release;
+	if ("haltPoint" in _cover) then { _cover deleteAt "haltPoint"; [_unit, _cover] call bcombat_fnc_cover_drop_stance; };
+	[_unit] call bcombat_fnc_cover_blacklist_release;
+	[_unit, "cover", "ended", "none", "left halt cover"] call bcombat_fnc_owner_log;
+};
+
 // A spent sight belongs to this stop, independent of initiative's backoff.
 // Remember only the most recent issue per focus, never its position.
 bcombat_fnc_cover_note_look = {
@@ -1080,6 +1102,7 @@ bcombat_fnc_cover_claim_move = {
 	_cover deleteAt "edge";
 	_cover deleteAt "leans";
 	_cover deleteAt "holdAt";
+	_cover deleteAt "handback";
 	_cover set ["hold", [_anchor, _destination, _priorMove]];
 	// A new hold logs its retained reasons afresh.
 	_cover deleteAt "retained";

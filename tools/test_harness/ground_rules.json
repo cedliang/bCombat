@@ -1,6 +1,7 @@
 {
   "about": "Tests that need more room than the others: no other test's soldiers within 750 m of them, because they wait for Arma's own attack order or measure a walked route, and the engine keeps state tied to a place after a fight there (docs/research/used_ground.md). Read by tools/ground_map.py.",
   "wide_ground": {
+    "test_halt_keep": "The quiet wall needs a real attack over a follower’s STOP.",
     "test_attack_codex": "Fails unless the engine gives each stopped or moving lane its own ATTACK.",
     "test_hc_attack_codex": "Runs test_attack_codex's lanes on the Headless Client, so it needs the same engine ATTACK.",
     "test_attack_cover": "Needs RED subordinates to take an engine ATTACK before it can judge cover moves under one.",
