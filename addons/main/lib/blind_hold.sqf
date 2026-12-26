@@ -189,7 +189,7 @@ bcombat_fnc_blind_situation = {
 };
 
 // He rises to see, so no higher than his eyes need. Where a kneel shows a prone man the place he does not stand up for it, not even
-// behind cover too high to fire over from one knee. What he does once he has seen the enemy is for the ordinary fire task.
+// behind cover too high to fire over from one knee. Whether he stands up once he has seen the enemy is asked then (bcombat_fnc_opening_to_fire).
 // Takes the rises of bcombat_fnc_cover_rises. A kneel that was refused for the weapon's sake is priced by what standing up shows of him.
 bcombat_fnc_blind_rises = {
 	params ["_unit", "_enemy", "_place", "_stance", "_rises"];

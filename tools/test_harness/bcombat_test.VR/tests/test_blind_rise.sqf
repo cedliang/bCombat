@@ -1,12 +1,17 @@
 // How far a holder without a view rises to look at a place that a squadmate has reported (lib/blind_hold.sqf): no higher than he has to.
 //   R1: Prone behind a fence that a kneel clears: he kneels and does not stand up in all that time, though from one knee
-//       his weapon does not clear it. The same behind a lower one that it clears.
+//       his weapon does not clear it.
 //   R2: The same after a look that found nobody.
 //   R3: Kneeling behind that fence he has the view already and rises for nothing.
 //   R4: Prone behind a barrier that only a standing man clears: he stands up.
 //   R5: Under a mission's order to stay down he does not rise at all.
+// And what he does once he has seen the enemy himself, from the kneel he took to look:
+//   R6: Behind the fence he stands up to fire, and not before. Behind the lower one he fires from his knee.
+//   R7: A mission orders him to kneel meanwhile: he does not stand, the look is over and the order stands.
+//   R8: Standing would not clear his weapon either: the look is over and he goes down.
+//   R9: A fight with the same enemy takes the look over: he does not stay on a knee from which he cannot fire.
 (call compile preprocessFileLineNumbers "tests\blind_hold_helpers.sqf") params ["_make", "_begin"];
-private _names = ["bcombat_degradation_distance", "bcombat_allow_initiative", "bcombat_allow_halt_cover", "bcombat_allow_contact_cover", "bcombat_corner_routine"];
+private _names = ["bcombat_degradation_distance", "bcombat_allow_initiative", "bcombat_allow_halt_cover", "bcombat_allow_contact_cover", "bcombat_corner_routine", "bcombat_fnc_blind_seen_ago"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
@@ -15,9 +20,16 @@ bcombat_allow_halt_cover = false;
 bcombat_allow_contact_cover = false;
 bcombat_corner_routine = false;
 
+// Beyond 50 m Arma may take 20 s to notice a man in plain view. So the test says when he has, and where he is to fire the enemy walks:
+// then Arma takes a second or two. [] for what he has really seen.
+BCT_brAgo = -1;
+BCT_brReal = bcombat_fnc_blind_seen_ago;
+bcombat_fnc_blind_seen_ago = { if (BCT_brAgo isEqualTo []) then { _this call BCT_brReal } else { BCT_brAgo } };
+
 private _all = [];
 {
-	_x params ["_label", "_site", "_wall", "_wallAt", "_holderAt", "_lies", "_expected"];
+	_x params ["_label", "_site", "_wall", "_wallAt", "_holderAt", "_lies", "_expected", ["_case", ""]];
+	BCT_brAgo = -1;
 	// Hides the enemy from him until he has his stance.
 	private _screen = createVehicle ["Land_CncWall4_F", _site vectorAdd _holderAt vectorAdd [0, 0.9, 0], [], 0, "CAN_COLLIDE"];
 	_screen setPosATL (_site vectorAdd _holderAt vectorAdd [0, 0.9, 0]);
@@ -76,23 +88,76 @@ private _all = [];
 	};
 	if (_lies) then {
 		[_said, "fire", _label + ": he takes the look"] call BCT_assertEqual;
-		private _up = [{ stance _u == (["STAND", "CROUCH"] select (_expected == "Middle")) }, 6] call BCT_waitUntil;
-		private _ended = [{ !([_u] call bcombat_fnc_has_task) }, 25] call BCT_waitUntil;
+		private _state = _u getVariable ["bcombat_fire_state", createHashMap];
+		private _goal = ["STAND", "CROUCH"] select (_expected == "Middle");
+		private _up = [{ stance _u == _goal }, 6] call BCT_waitUntil;
+		[_up, format ["%1: he rises (%2)", _label, BCT_brSeen]] call BCT_assertTrue;
+		private _peek = { _u getVariable ["bcombat_peek_stance", ""] };
+		private _over = { !([_u] call bcombat_fnc_has_task) };
+		if (_case in ["stands", "stays"]) then {
+			_e enableAI "ALL";
+			{ _e disableAI _x; } forEach ["TARGET", "AUTOTARGET", "AUTOCOMBAT", "FSM", "WEAPONAIM"];
+			_e setBehaviour "CARELESS";
+			_e forceWalk true;
+			_e doMove (_e getPos [30, 90]);
+		};
+		if (_case != "") then {
+			sleep 1.5;
+			[["STAND" in BCT_brSeen, _state getOrDefault ["visible", false], "opening" in _state], [false, false, true], _label + ": he kneels as long as he has not seen the enemy"] call BCT_assertEqual;
+			switch (_case) do {
+				case "ordered": { _u setUnitPos "MIDDLE"; };
+				case "slit": {
+					// A slit for the eyes of a man on one knee: above it a wall higher than a standing man.
+					private _board = createVehicle ["Land_CncWall4_F", _site, [], 0, "CAN_COLLIDE"];
+					_board enableSimulationGlobal false;
+					_board setPosATL (_site vectorAdd [0, 0.6, 1.15]);
+					_all pushBack _board;
+				};
+				case "fight": {
+					isNil {
+						[[_u, "bcombat_fnc_task_fire", bcombat_task_prio_hit_return_fire, [_e, 1]] call bcombat_fnc_task_set, _label + " fixture: the fight takes the look over"] call BCT_assertTrue;
+						[[(_u getVariable ["bcombat_fire_state", createHashMap]) isEqualRef _state, (call _peek) != "Middle"], [true, true], _label + ": he does not keep the kneel"] call BCT_assertEqual;
+					};
+				};
+			};
+			sleep 0.1;
+			if (_case != "fight") then { BCT_brAgo = [0.2, []] select (_case in ["stands", "stays"]); };
+		};
+		if (_case in ["stands", "stays"]) then {
+			private _to = [["CROUCH", "Middle"], ["STAND", "Up"]] select (_case == "stands");
+			private _fires = [{ _state getOrDefault ["visible", false] && { stance _u == (_to select 0) } }, 10] call BCT_waitUntil;
+			[[_fires, call _peek], [true, _to select 1], format ["%1: he has the enemy as his target and is up as far as he must be (%2)", _label, BCT_brSeen]] call BCT_assertEqual;
+			private _changes = [];
+			[{ _changes pushBackUnique (call _peek); call _over }, 25, 0.02] call BCT_waitUntil;
+			[_changes - [""], [_to select 1], _label + ": he does not go down and up again"] call BCT_assertEqual;
+			[_u getVariable ["bcombat_fire_time", -1] > 0, _label + ": he has fired"] call BCT_assertTrue;
+		};
+		if (_case == "fight") then { [{ (call _peek) == "Up" || { call _over } }, 4] call BCT_waitUntil; };
+		if (_case in ["ordered", "slit"]) then {
+			[[_over, 1.5] call BCT_waitUntil, _label + ": the look is over"] call BCT_assertTrue;
+			sleep 1.5;
+			[[call _peek, toUpperANSI (unitPos _u)], ["", ["AUTO", "MIDDLE"] select (_case == "ordered")], _label + ": his stance is no longer the look's"] call BCT_assertEqual;
+		};
+		if (_case == "") then { [[_over, 25] call BCT_waitUntil, _label + ": the look ends"] call BCT_assertTrue; };
 		removeMissionEventHandler ["EachFrame", _eye];
-		// Beyond 50 m Arma may take 20 s to notice a man in plain view, so his own sight is not asked for.
-		diag_log text format ["[blind rise] %1: stances %2, own sight %3", _label, BCT_brSeen, (_u targetKnowledge _e) select 2];
-		[[_up, _ended], [true, true], format ["%1: he rises and the look ends (%2)", _label, BCT_brSeen]] call BCT_assertEqual;
-		if (_expected == "Middle") then { ["STAND" in BCT_brSeen, format ["R1 he never stands up (%1)", BCT_brSeen]] call BCT_assertFalse; };
+		diag_log text format ["[blind rise] %1: stances %2, then %3", _label, BCT_brSeen, stance _u];
+		if (_goal == "CROUCH" && { !(_case in ["stands", "fight"]) }) then { ["STAND" in BCT_brSeen, format ["%1: he never stands up (%2)", _label, BCT_brSeen]] call BCT_assertFalse; };
 	};
 	bcombat_allow_initiative = false;
 } forEach [
 	["R1", [3300, 7000, 0], "Land_BagFence_Long_F", [0, 0, 0], [0, -1.6, 0], true, "Middle"],
-	["R1 lower", [3300, 7450, 0], "Land_CncBarrier_F", [0, 0, 0], [0, -1.6, 0], true, "Middle"],
 	["R3", [3300, 7150, 0], "Land_BagFence_Long_F", [0, 0, 0], [0, -1.6, 0], false, ""],
-	["R4", [3300, 7300, 0], "Land_HBarrier_3_F", [0, 0, -0.23], [0, -2.84, 0], true, "Up"]
+	["R4", [3300, 7300, 0], "Land_HBarrier_3_F", [0, 0, -0.23], [0, -2.84, 0], true, "Up"],
+	["R6", [3300, 7450, 0], "Land_BagFence_Long_F", [0, 0, 0], [0, -1.6, 0], true, "Middle", "stands"],
+	["R6 lower", [3300, 7600, 0], "Land_CncBarrier_F", [0, 0, 0], [0, -1.6, 0], true, "Middle", "stays"],
+	["R7", [3300, 7750, 0], "Land_BagFence_Long_F", [0, 0, 0], [0, -1.6, 0], true, "Middle", "ordered"],
+	["R8", [3300, 7900, 0], "Land_BagFence_Long_F", [0, 0, 0], [0, -1.6, 0], true, "Middle", "slit"],
+	["R9", [3300, 8050, 0], "Land_BagFence_Long_F", [0, 0, 0], [0, -1.6, 0], true, "Middle", "fight"]
 ];
 BCT_brWho = nil;
 BCT_brSeen = nil;
+BCT_brAgo = nil;
+BCT_brReal = nil;
 [_all select { !isNull _x }] call BCT_cleanup;
 { missionNamespace setVariable _x; } forEach _saved;
 bcombat_player_positions_until = -1;

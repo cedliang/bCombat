@@ -443,8 +443,8 @@ bcombat_fnc_opening_probe = {
 		[_unit] call bcombat_fnc_lean_permitted && { [_unit, _pose, _now, _enemy] call bcombat_fnc_lean_opening_intact }
 	};
 	(bcombat_stance_heights get _pose) params ["_muzzle", "_eye"];
-	// A man who only knelt to look need not be able to fire from there.
-	(_sighting >= 0 && { _pose == "Middle" } || { [_unit, _now, _muzzle, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear })
+	// A man who only knelt to look need not be able to fire from there, until he has seen the enemy (bcombat_fnc_opening_to_fire).
+	(_sighting >= 0 && { _pose == "Middle" } && { !("sawAt" in _state) } || { [_unit, _now, _muzzle, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear })
 		&& { ([_unit, "VIEW", _enemy] checkVisibility [(getPosASL _unit) vectorAdd [0,0,_eye], _now]) > bcombat_visibility_threshold }
 };
 
@@ -465,14 +465,43 @@ bcombat_fnc_opening_view = {
 	private _view = [_unit, _enemy] call bcombat_fnc_visibility;
 	if (_view <= bcombat_visibility_threshold || { aimPos _enemy distance2D _point > ([2, bcombat_blind_look_drift] select (_sighting >= 0)) }) exitWith { 0 };
 	if ("lookRecord" in _state) then { [_state, "line"] call bcombat_fnc_action_look_note; };
-	if (_sighting >= 0 && { !([_unit, _enemy, _state getOrDefault ["visible", false]] call bcombat_fnc_blind_sighted) }) exitWith { 0 };
+	// Once seen he stays his for some seconds, also while the soldier stands up to fire at him.
+	if (_sighting >= 0 && { !([_unit, _enemy, "sawAt" in _state] call bcombat_fnc_blind_sighted) }) exitWith { 0 };
 	if !("sawAt" in _state) then {
 		_state set ["sawAt", time];
 		if (_look isNotEqualTo []) then { _look set [5, time]; };
 		// He rose for this: time to bring the weapon to bear and fire.
-		if (_sighting >= 0) then { _state set ["engageUntil", (_state get "engageUntil") max (time + bcombat_blind_fire_seconds)]; };
+		if (_sighting >= 0) then {
+			_state set ["engageUntil", (_state get "engageUntil") max (time + bcombat_blind_fire_seconds)];
+			if !([_unit, _state] call bcombat_fnc_opening_to_fire) then { _view = 0; };
+		};
 	};
 	_view
+};
+
+// He knelt to look at a place that a squadmate had reported, and has now seen the enemy himself. Asked once in a look, by its first
+// sighting. True: he can fire from there. Else he stands up if that clears his weapon and nothing forbids it, or the look is over and
+// he goes down. He never kneels again in the same look, and the next one has the pause of any other.
+bcombat_fnc_opening_to_fire = {
+	if (canSuspend) exitWith { [bcombat_fnc_opening_to_fire, _this] call CBA_fnc_directCall };
+	params ["_unit", "_state"];
+	private _enemy = _state get "enemy";
+	private _opening = _state getOrDefault ["opening", []];
+	_opening params [["_pose", ""], ["_base", ""], ["_point", []]];
+	if (_pose != "Middle" || { (_unit getVariable ["bcombat_peek_stance", ""]) != _pose }) exitWith { true };
+	private _clear = { [_unit, _point, _this, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear };
+	if (((bcombat_stance_heights get _pose) select 0) call _clear) exitWith { true };
+	// The kneel is bCombat's own weak one. A stance that a mission has set meanwhile refuses the stand here or in the raise.
+	private _up = ([_unit] call bcombat_fnc_cover_peek_stances) select { _x select 0 == "Up" };
+	if (_up isNotEqualTo [] && { [_unit, _state] call bcombat_fnc_held_fire_intact } && { (_up select 0 select 1) call _clear }
+		&& { ([_unit, "VIEW", _enemy] checkVisibility [(getPosASL _unit) vectorAdd [0, 0, _up select 0 select 2], _point]) > bcombat_visibility_threshold }
+		&& { [_unit, _state, _base, "Up"] call bcombat_fnc_task_fire_raise }) exitWith {
+		_opening set [0, "Up"];
+		_state deleteAt "knelt";
+		false
+	};
+	[_unit] call bcombat_fnc_peek_clear;
+	false
 };
 
 // One line of the decision log for a voluntary look, once it is over: seconds from the choice to the raise, to the pose and
@@ -548,6 +577,7 @@ bcombat_fnc_task_fire_update_peek = {
 			// Leave the native gaze and assignment alone until actual sight.
 			if ([_unit, _state, _base, _pose] call bcombat_fnc_task_fire_raise) then {
 				[_unit, _enemy] call bcombat_fnc_cover_note_look;
+				if (_pose == "Middle" && { ((_state get "opening") param [4, -1]) >= 0 }) then { _state set ["knelt", true]; };
 				if ("look" in _state) then { (_state get "look") set [3, time]; };
 			};
 		};
@@ -585,7 +615,11 @@ bcombat_fnc_task_fire_update_peek = {
 		private _peekCanSee = ([_unit, "VIEW", _enemy] checkVisibility [_peekEyeASL, if (_held) then { _threatASL } else { aimPos _enemy }]) > bcombat_visibility_threshold;
 		private _baseMuzzleZ = (bcombat_stance_heights get _baseStance) select 0;
 		private _baseBlocked = !([_unit, _threatASL, _baseMuzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear);
-		if (!_peekCanSee || { !_baseBlocked }) then {
+		// A kneel that was taken only to look, before a fight took the look over: he does not stay where he cannot fire.
+		private _useless = _state getOrDefault ["knelt", false]
+			&& { !([_unit, _threatASL, (bcombat_stance_heights get _curPeek) select 0, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear) };
+		if (!_peekCanSee || { !_baseBlocked } || { _useless }) then {
+			_state deleteAt "knelt";
 			[_unit] call bcombat_fnc_peek_clear;
 		};
 	};
@@ -1977,6 +2011,8 @@ bcombat_fnc_task_fire = {
 				if (time >= _t2 && { !_supActive }) exitWith { true };
 				if (time < _stopCheckDelay) exitWith { false };
 
+				// A soldier who stands up to fire has seen his enemy before the check above has.
+				_lastContact = _lastContact max (_state getOrDefault ["sawAt", 0]);
 				(_overwatch && { ((leader _unit) distance _unit) > (bcombat_overwatch_max_distance select 1) || { leader _unit == _unit } })
 					|| { !_supActive && { time - _lastContact > _dt } }
 					|| { !_supActive && { time >= (_t1 max _minEnd) } && { time - (_unit getVariable ["bcombat_fire_time", 0]) > _dt } }
