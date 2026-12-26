@@ -640,12 +640,25 @@ Built in this order, each distance behind its dev switch and played before the n
 
 Deferred again: the launcher routine, short rushes as a build, stand and fight at close range, the upright start and the run driven round a corner, distant and silenced fire, the commit history.
 
-**Open, for the maintainer, before the round starts.**
+**Answered by the maintainer, 26 December.**
 
-1. **May a corner be taken toward where an enemy would appear,** a street or a gap in the bearing of an enemy remembered, when his place itself is screened? It is the largest lever in the figures and a new kind of worth.
-2. **Soldiers of a squad a player leads** are shut out of every routine today. In or out?
-3. **How far from his slot** may a soldier of a free squad go for a corner of his own, and YELLOW against RED ([B4 in a few lines](#b4-in-a-few-lines)). A halted squad's soldiers stay within 8 m or 6 m of their slots today.
-4. **Which shape:** the streams above, or Gemini's alternative, places and geometry first and the decisions later.
+1. **A corner may be taken toward where an enemy would appear** when his place is screened: "I like the idea, and it is worth testing."
+2. **Soldiers of a squad a player leads use the routines:** "I don't see a reason not to." The player's orders keep their rank, as everywhere.
+3. **How far from his slot for a corner of his own:** the radii can grow. To be tried and judged by how it plays, "up to even 20 m". Today 8 m and 6 m.
+
+**Still open.** Restraint in YELLOW against closing in RED ([B4 in a few lines](#b4-in-a-few-lines)). The shape of the round: the maintainer asked how the coordinator's plan differs from Gemini's, which is answered below.
+
+**Where the coordinator's plan and Gemini's differ.**
+
+| | Gemini | The coordinator | Why |
+| --- | --- | --- | --- |
+| **What is built first** | Candidates and the worth of a place, with the hold in place. The look waits for two probes | Two writers side by side: the hold in place and the watching corner in one stream, candidates and worth in the other. The two probes are the watching corner's first step | At 56% of hold starts in the Altis village his cover already ends beside him; what is missing is a line, and no new candidate moves the house that screens it. Gemini's own [design of the watching corner](proposals/watching_corner_gemini.md) calls the line the first cause |
+| **The release** | Held until a hosted evening with Zeus and ACE and six repairs; the Cover switch not dissolved | v1.30 now as a checkpoint, the report look as an experimental option if the maintainer agrees, the hosted evening soon after, the six repairs checked by Codex and taken where real and small | Nobody outside depends on the mod before a Workshop publication, and the maintainer has played this build |
+| **The shape** | As an alternative: places and geometry all round, decisions as they are | Half of it: where he stands and where he stops come before any trip, and cover to cover is last | Gemini's point holds that every measured gain so far came from the body and no decision alone gained. The watching corner is a place as much as a decision |
+| **The common part of routines** | Drawn out first, as a mechanical change, before a second routine | Drawn out when the second routine is begun | The watching corner rewrites the same file first |
+| **Contact Cover** | Cannot be taken over by cover with no order, since it runs only while the leader moves | Not checked | To settle in the plan of the P stream |
+
+**What Gemini named that the plan now carries, each to be confirmed before it is built on:** seated squad mates in each other's line of fire, and two squads claiming one corner; a follower pulled off his corner when his leader moves a few metres; a hold ending at its longest time while its corner works; what thirty seated soldiers cost a frame; and, from its [audit](proposals/knowledge_audit_gemini.md), older paths that read where an enemy really is (the frag throw, the reaction to incoming fire, the peek of a man who is not in a hold). The lines it cites exist; how often and how much they matter is not sized.
 
 ## Queued, not started
 
@@ -801,10 +814,14 @@ Work the maintainer has asked for or agreed to, with nobody on it yet. Each is s
 | 28 | Merges of work behind a dev switch | **A standing word, 26 December:** the coordinator may merge such a branch into `master` without asking and reports it. Review, repairs and taking `master` in happen on the branch until it is ready; the merge is the last step. Merges are few, and each serves two ends: other branches can take `master`, and the maintainer can play it. Work with no dev switch, a default turned on, an adoption and a release are asked for as before |
 | 29 | The release | **v1.30** (26 December), once the adoption of both dev features is reviewed and merged |
 | 30 | When the next round starts | **After more planning** (26 December). Nothing of it starts on the release alone |
+| 31 | A corner toward where an enemy would appear, when his place is screened | **Yes, to be tested** (26 December) |
+| 32 | Routines for the soldiers of a squad a player leads | **Yes** (26 December): "I don't see a reason not to" |
+| 33 | How far from his slot a soldier of a free squad may go for a corner | **The radii may grow, by trial, up to about 20 m** (26 December); today 8 m and 6 m |
 
 **Open, for the maintainer.**
 
-- The four questions at the end of [Planned further](#planned-further-26-december).
+- Whether the look on a squad mate's report is adopted in v1.30 or ships as an experimental option ([the release](#the-streams-continued)).
+- YELLOW against RED, and the shape of the round ([Planned further](#planned-further-26-december)).
 - Whether [B4 in a few lines](#b4-in-a-few-lines) says what is wanted, above all the part on YELLOW and RED.
 - Which mods showed the behaviour the maintainer has in mind, if they are for Arma 3. How they drive the body is worth reading before assignment 4 measures.
 
@@ -882,3 +899,4 @@ Each with where it stands: the [second version of the position comparison](body_
 - **26 December 2026, the round planned further.** The maintainer's answers: v1.30, more planning before the round starts, the playtest was in Altis's towns, and a standing word for merges behind a dev switch (rows 28 to 30). Four causes of the routine's rarity on real ground read in the code, three of them found by Gemini's second opinion and confirmed. Cover to cover with no order placed as the B stream itself, over three distances. Three streams with their files and switches, the deferred items the coordinator would take in, and four questions for the maintainer. Seven design briefs are with Gemini; each answer is filed in [proposals](proposals/README.md) as it comes.
 - **26 December 2026, later.** Four more of Gemini's designs filed (memory, cover to cover with no order, real ground, the watching corner), summaries read. One statement of the coordinator's corrected from the first: what he remembers needs a dated point of the mod's own, since Arma's place for an unseen man who moved runs on.
 - **26 December 2026, later still.** Three more of Gemini's answers filed (the look for information, cover candidates on real ground, what can go wrong when the routines ship). One point of the last confirmed in the record and put to the maintainer: whether the look on a squad mate's report is adopted with the rest or ships as an experimental option.
+- **26 December 2026, the maintainer's answers.** The watching corner is to be tested, player-led squads get the routines, the radii may grow by trial to about 20 m (rows 31 to 33). The differences between the coordinator's plan and Gemini's written down. Gemini's audit of perceived knowledge and its design for several routines filed; the audit's cited lines exist, nothing of it is sized.
