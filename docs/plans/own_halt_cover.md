@@ -950,3 +950,20 @@ safety when the enemy comes back. Keep this behind the dev switch.
   callback's rescheduling is shared with the quiet watch. Its
   additional arguments carry behaviour. No separate move-only
   refactor. No change to the corner, solver or travel.
+
+### The coordinator's review of the stay at cover, 26 December 2026
+
+**Merged to `master` behind `bcombat_dev_cover`** under the standing word for finished work behind a dev switch. Built in 69 minutes of 110, all three parts.
+
+**Read.** The whole mod diff (`halt.sqf`, `owner.sqf`, `task.sqf`). The stay is a second answer of the hold's one attack watcher, on the corner routine's terms and its pulse, at most twice a second, only while the squad has had nobody in view for ten seconds, and an order found under the attack releases the hold. A halt hold whose soldier has left ends as "left halt cover"; only the pending hand-back is kept, without a spot, a reservation or a clock. The memory gives a direction for Halt admission only. With `bcombat_dev_cover` off every new branch is closed: the watcher's added parameters default to the old chain, and the hand-back field is set only by the gated path.
+
+**Gate.** `master` merged into the branch (the shard plan written again for both new tests), `hemtt check` and the self-test clean, and the suite once on the merged tip by the coordinator: 145 of 145, `test_hc_locality` passed, no script errors. The builder's own suite had failed `test_walk_arrival` once and passed it alone.
+
+**Reading of the figures** (the builder's; 18 lull fights on the corrected build, both dev switches, cover in combat and the memory on in both arms):
+
+- **The repair is the clear gain.** Halt hold-seconds away from the spot: 6 and 0, against 4,938 in the count. At a held spot 22.0% of living soldier-seconds without the stay and 30.3% with it, against 12.1% in the count: the record and the man now agree, and a soldier who has been walked off is admitted again where he stops.
+- **The stay itself is not shown to add to that.** +8.3 points [−8.4, +23.8] over all scenes; in the six scenes with the enemy returning 27.1% to 22.4% (−4.7 [−26.2, +15.6]). It is seldom needed: 35 pulses on 15 holds, 0.36 a holder-minute, the busiest hold 1.7. That is nowhere near a fight with the engine, and it also says Arma's attack order comes less often to a holder whose squad sees nobody than the count suggested once departed holds no longer linger on record.
+- **Leaving on a waypoint.** Median 0.02 s to movement without the stay and 4.11 s with it (+4.09 [+0.62, +4.95]), over the line of one second on the point estimate. Composition accounts for much: without the stay 11 of 23 were already moving under Arma's attack when the waypoint came, with it 3 of 20. Among those standing still +1.49 s [−0.35, +2.81]. Every holder was released within 3.0 s and moving within 6.9 s; nobody was held after 10 s. A soldier at cover starts later than one who is already walking in the open; whether that reads as slow is for play.
+- **The return.** 19 hits and 4 dead without the stay, 19 and 5 with it, against 23 and 42 returning enemies. Of the 19 hits with the stay, 17 were on standing soldiers outside a hold. The earlier warning is neither confirmed nor cleared.
+
+**Kept on, to be played.** The decision was the maintainer's on the count's evidence, the stay costs little where it acts, and the fights of the measure are too unequal to rank the arms. **To watch in play:** a squad in a quiet spell ordered on: do the men at cover come along promptly.
