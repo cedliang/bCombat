@@ -726,6 +726,9 @@ def check_poolable(runs: Sequence[dict[str, Any]], minimal_runs: Sequence[dict[s
     ba_manifest.check_clocks(inputs)
     if len({json.dumps(ba_manifest.frame_settings(meta), sort_keys=True) for _, meta in inputs}) > 1:
         raise ValueError("cannot pool runs with different frame settings")
+    hosts = {ba_manifest.run_host(meta): name for name, meta in inputs}
+    if len(hosts) > 1:
+        raise ValueError("cannot pool runs of different hosts: " + ", ".join(f"{name} ran on {host}" for host, name in hosts.items()))
     if (len(runs) > 1 and ba_manifest.accelerated(inputs[0][1]) and any(r["is_aa"] for r in runs)):
         raise ValueError("review each accelerated A/A separately")
     for what, value in (

@@ -65,6 +65,8 @@ def load(path: Path, args) -> list[dict]:
             continue
         if since and rec.get("time", 0) < since:
             continue
+        if args.host and rec.get("host") != args.host:
+            continue
         if args.rev and not str(rec.get("rev", "")).startswith(args.rev):
             continue
         if args.run and rec.get("run") not in args.run.split(","):
@@ -92,6 +94,10 @@ def compare(rows: list[dict], name: str) -> None:
     bad = [r for r in mine if r["verdict"] in ("fail", "missing")]
     good = [r for r in mine if r["verdict"] == "pass"]
     print(f"\n{name}: failed {len(bad)} of {len(bad) + len(good)}")
+    hosts = sorted({r.get("host") or "unknown" for r in mine})
+    if len(hosts) > 1:
+        print("  runs of several hosts together (--host reads one): " + ", ".join(
+            f"{h} failed {sum(r.get('host') == h for r in bad)} of {sum((r.get('host') or 'unknown') == h for r in bad + good)}" for h in hosts))
     print(f"  {'measure':<24} {'failing (median [range])':<36} passing")
     for label, get in MEASURES:
         b = [v for v in map(get, bad) if v is not None]
@@ -126,7 +132,7 @@ def runs(rows: list[dict]) -> None:
         fps = [r["perf"]["fps"] for r in recs if "fps" in r.get("perf", {})]
         start = time.strftime("%d %b %H:%M", time.localtime(min(r.get("time", 0) for r in recs)))
         print(f"{start} {run} r{rep} rev {recs[0].get('rev')} -k {recs[0].get('filter') or '(all)'} "
-              f"tests={len(recs)} failed={len(failed)} servers<= {workers} "
+              f"tests={len(recs)} failed={len(failed)} servers<= {workers} host={recs[0].get('host')} "
               f"min fps={min(fps) if fps else -1:.0f} {' '.join(failed)}")
 
 
@@ -172,6 +178,7 @@ def main(argv=None) -> int:
     parser.add_argument("--history", type=Path, default=DEFAULT)
     parser.add_argument("-k", dest="filter", help="comma-separated substrings of test names to compare")
     parser.add_argument("--since", type=float, help="only the last N hours")
+    parser.add_argument("--host", help="only runs on this host, named as in --on")
     parser.add_argument("--rev", help="only this revision prefix")
     parser.add_argument("--run", help="only these run IDs (comma-separated)")
     parser.add_argument("--runs", action="store_true", help="one line per run")

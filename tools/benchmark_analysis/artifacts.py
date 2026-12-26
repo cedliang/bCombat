@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .manifest import (
     SIDES, accelerated, chained, check_clocks, clock_lines, describe_forced, describe_missions,
-    excluded_pairs, forced_settings, frame_settings, read_manifest, side_setup,
+    excluded_pairs, forced_settings, frame_settings, read_manifest, run_host, side_setup,
 )
 from .tables import comparison_cells
 
@@ -421,7 +421,7 @@ def check_compatibility(runs: list[Run]) -> None:
             if main_pbos.setdefault(info["mod_sha256"], info["pbo_sha256"]) != info["pbo_sha256"]:
                 raise ValueError(f"{run.name} inconsistent main PBO digest for the same mod")
         # First, so that a run under other settings is refused for that reason. It changes the mission digest as well.
-        fields = {"settings": describe_forced(forced_settings(meta))}
+        fields = {"host": run_host(meta), "settings": describe_forced(forced_settings(meta))}
         fields.update({key: meta[key] for key in ("mission_sha256", "server_cfg_sha256")})
         fields.update({f"mission of a side with {side_setup(meta, side) or 'no setup of its own'}": own["mission_sha256"]
                        for side, own in meta.get("sides", {}).items()})

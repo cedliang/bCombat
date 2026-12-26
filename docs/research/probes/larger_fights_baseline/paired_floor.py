@@ -71,14 +71,15 @@ def values(log, row):
 
 
 def conditions(run):
-    """Frame settings and forced bCombat settings. Runs that differ in either are not each other's control."""
+    """Frame settings, forced bCombat settings and the host. Runs that differ in any are not each other's control."""
     try:
         meta = json.loads((run / 'manifest.json').read_text())['metadata']
     except (OSError, KeyError, ValueError):
         return 'conditions not recorded'
     frame = meta.get('frame') or {}
     forced = meta.get('forced_settings', {'bcombat_suppressive_fire_duration_infantry': '0.2'})  # Before the record, the suite's file.
-    return f"idle cap {frame.get('idle_fps') or 'stock'}, " + (', '.join(f'{k}={v}' for k, v in sorted(forced.items())) or 'shipped settings')
+    return f"idle cap {frame.get('idle_fps') or 'stock'}, " + (', '.join(f'{k}={v}' for k, v in sorted(forced.items())) or 'shipped settings') + (
+        f", on {meta['host']}" if 'host' in meta else '')
 
 
 def main():
@@ -95,7 +96,7 @@ def main():
     except (ValueError, OSError) as error:
         ap.error(str(error))
     if len({conditions(run) for run in args.runs}) > 1:
-        print('NOTE: these runs differ in frame cap or forced settings, so none is a control for another')
+        print('NOTE: these runs differ in frame cap, forced settings or host, so none is a control for another')
     for run in args.runs:
         rows = {(r['build'], r['scenario'], r['rep']): r for r in csv.DictReader((run / 'rows.csv').open())}
         excluded = manifest.excluded_pairs(metadata[run])

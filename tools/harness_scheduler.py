@@ -59,6 +59,10 @@ SWAP_EVERY = 5.0
 LOG_BYTES = 16 * 1024**2
 
 
+class Cancelled(RuntimeError):
+    """The run was stopped from outside while it waited or while its servers were up."""
+
+
 def cpu_ticks():
     fields = Path("/proc/stat").read_text().splitlines()[0].split()
     return sum(map(int, fields[1:9])), int(fields[4])
@@ -617,8 +621,9 @@ class Admission:
 
     # Asking and giving back ---------------------------------------------------------------------------------------------
 
-    def acquire(self, costs, *, kind="", world="VR", **mode):
+    def acquire(self, costs, *, kind="", world="VR", cancel=None, **mode):
         """Wait for the turn and the room of a group that starts together, and return one ticket for each of `costs`.
+        Setting the event `cancel` ends the waiting.
 
         A cost is the processes of one ticket: 1 for a server, 2 with a Headless Client. Waiting consumes no shard timeout.
         Do not keep a ticket that ends only once another is granted: two such programs would wait for each other for ever.
@@ -629,6 +634,8 @@ class Admission:
         request = Request(self, costs, kind=kind, world=world, **mode)
         try:
             while True:
+                if cancel and cancel.is_set():
+                    raise Cancelled("The run was stopped while it waited")
                 tickets = request.look()
                 if tickets:
                     return tickets
