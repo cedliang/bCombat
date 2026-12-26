@@ -151,7 +151,8 @@ private _tests = [
 	["test_blind_hold_trace", "tests\test_blind_hold_trace.sqf"],
 	["test_blind_rise", "tests\test_blind_rise.sqf"],
 	["test_blind_hold", "tests\test_blind_hold.sqf"],
-	["test_sight_memory", "tests\test_sight_memory.sqf"]
+	["test_sight_memory", "tests\test_sight_memory.sqf"],
+	["test_corner_watch", "tests\test_corner_watch.sqf"]
 ];
 
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the

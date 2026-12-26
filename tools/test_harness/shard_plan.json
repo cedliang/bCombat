@@ -194,7 +194,8 @@
     "test_corner",
     "test_corner_claims",
     "test_long_frame_landing",
-    "test_sight_memory"
+    "test_sight_memory",
+    "test_corner_watch"
    ]
   },
   {
@@ -356,6 +357,7 @@
   "test_blind_hold_trace": 12.0,
   "test_blind_rise": 85.0,
   "test_blind_hold": 53.0,
-  "test_sight_memory": 40.0
+  "test_sight_memory": 40.0,
+  "test_corner_watch": 75.0
  }
 }

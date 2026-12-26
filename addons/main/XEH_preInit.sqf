@@ -70,6 +70,7 @@ call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\contact.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\voluntary.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\blind_hold.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\corner.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\corner_watch.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\maintenance.sqf";
 
 // Register authoritative CBA Settings (synced across Server / HC / Clients / JIP)
