@@ -16,6 +16,7 @@ import run_tests as harness  # noqa: E402
 REF = "40f687544421f96606e44537bdee08ce78df87eb"
 ORIGINS = {"Sofia": (25690, 21270), "Neochori": (12465, 14335), "Kavala": (3400, 13150)}
 # Each orientation swaps the sides. One control per orientation, three observed.
+WALL_ARMS = ("regular-off", "regular-on", "dev-off", "dev-on")
 PLACE_ARMS = ("base", "halt", "fire", "all")
 BODY_ARMS = ("none", "body", "all")
 HALT_ARMS = ("off", "date", "own", "both")
@@ -179,7 +180,11 @@ def fight(town, slot, arm=None, *, places=False):
             # The older observers replay scoring. Never let a replay charge the live frame.
             start += ("bcombat_cover_corner_worth = false; bcombat_cover_end_spots = false; "
                       "bcombat_cover_corner_fire = false;\n")
-        if places:
+        if arm in WALL_ARMS:
+            dev = arm.startswith("dev-")
+            flags = {"bcombat_dev_body": dev, "bcombat_dev_cover": dev, "bcombat_cover_house_walls": arm.endswith("-on")}
+            start += "".join(f"{k} = {str(v).lower()};\n" for k, v in flags.items())
+        elif places:
             flags = {"bcombat_dev_body": True, "bcombat_dev_cover": True,
                      "bcombat_cover_corner_worth": arm in ("halt", "all"),
                      "bcombat_cover_end_spots": arm in ("halt", "all"),
@@ -241,6 +246,7 @@ def main():
     parser.add_argument("--arm", choices=list("BCD"), help="also enables activity and search observations")
     parser.add_argument("--halt-panel", action="store_true", help="four Dev Cover arms from one working build")
     parser.add_argument("--body-panel", action="store_true", help="three Body and Cover arms from one working build")
+    parser.add_argument("--walls", choices=("regular", "dev"), help="compare house walls off and on")
     parser.add_argument("--houses", choices=("base", "all"), help="house geometry or live refusal sample")
     parser.add_argument("--places", action="store_true", help="four corner place arms from one working build")
     parser.add_argument("--activity", action="store_true", help="add the open-ground and movement observations")
@@ -250,16 +256,17 @@ def main():
     args = parser.parse_args()
     if args.mode == "fight" and not args.slots:
         parser.error("name the fight slots to run")
-    panels = [arms for flag, arms in ((args.places, PLACE_ARMS), (args.body_panel, BODY_ARMS),
+    walls = tuple(a for a in WALL_ARMS if a.startswith(str(args.walls) + "-"))
+    panels = [arms for flag, arms in ((args.walls, walls), (args.places, PLACE_ARMS), (args.body_panel, BODY_ARMS),
                                       (args.halt_panel, HALT_ARMS), (args.houses, (args.houses,))) if flag]
     panel = panels[0] if panels else ()
     if panel and (args.arm or args.mode != "fight" or len(panels) > 1):
         parser.error("select one panel for fights without --arm")
     places = bool(args.places or args.houses)
     allowed_slots = {1, 3} if args.houses == "all" else {1, 3, 4, 6}
-    if places and (args.activity or not set(args.slots) <= allowed_slots):
+    if (places or walls) and (args.activity or not set(args.slots) <= allowed_slots):
         parser.error(f"this study uses its own observer and slots {sorted(allowed_slots)}")
-    args.activity = args.activity or bool(args.arm or (panel and not places))
+    args.activity = args.activity or bool(args.arm or (panel and not (places or walls)))
     if args.activity and (args.mode != "fight" or any(PANEL[i - 1].endswith("-") for i in args.slots)):
         parser.error("--activity requires observed fight slots")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -293,7 +300,11 @@ def main():
         cfg = harness.frame_server_config(harness.SERVER_CFG_PATH, 60, root)
         cfg.write_bytes(cfg.read_bytes().replace(b"bcombat_test.VR", b"bcombat_test.Altis"))
         tasks, metadata = [], []
-        if args.houses:
+        if walls:
+            clock = (HERE / "observe.sqf").read_text()
+            observed = clock[clock.index("TC_point = {"):clock.index("// Revisit a failed sweep")].encode()
+            observed += (HERE / "walls.sqf").read_bytes()
+        elif args.houses:
             observed = house_observer()
         elif args.places:
             observed = (HERE / "places.sqf").read_bytes()

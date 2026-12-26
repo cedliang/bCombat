@@ -399,3 +399,60 @@ point generator exposes the samples before the cheap score. Count the
 first failure in order of ground, area, travel, orders, reservation,
 occupancy, clearance and protection. Reuse each returned answer in the
 supplementary count. Never send a man to any of the extra places.
+
+## Outside house walls
+
+[Plan and paired results](../../../plans/house_walls.md). This comparison
+uses the ordinary single-result solver, independently of the earlier
+work on ends. It needs this working build. Both sides of each pair
+load the same addon. With a queue session and label set, start in the
+repository root and use a fresh output directory.
+
+```sh
+D=docs/research/probes/town_corners
+O=.hemttout/walls/towns
+python3 "$D/run.py" fight --walls regular --slots 1 3 4 6 --out "$O"
+python3 "$D/run.py" fight --walls dev --slots 1 3 4 6 --out "$O"
+python3 "$D/walls.py" "$O"
+python3 "$D/walls.py" "$O" --dev
+python3 "$D/test_walls.py"
+```
+
+The first pair leaves both dev switches off. The second enables both.
+Within each pair only `bcombat_cover_house_walls` varies. The off and on
+folders hold one file per site and slot. For each comparison hash off
+then on, sorted by file name within each. The reader checks the scene,
+settings, build digest, contact batches, action links and hold records.
+
+The mission samples the original contact clock at the same six squad
+offsets each second, using the same perceived point and close screen.
+It times the real Halt destination request and the reactive comparison
+when its search ran. The aggregate Halt cost includes the close-cover
+veto. The empty-search rate excludes it. A reactive search that found a
+place and lost to staying or pressing counts as finding a place.
+
+Read the selected tuple synchronously on the movement action. An outdoor
+place on an enterable house is a wall. A room keeps its indoor type.
+A voluntary position change using a Halt order counts as positioning.
+Record movements once, including a refusal before order. Distance is the
+horizontal distance to the selected goal. Use ordered trips as exposure
+to hits, moves that made 0.5 m of progress toward the goal for arrival
+rates. Native orders include both leader and follower orders. Distinguish
+trips using both methods by the first method used. An arrived action may
+lack a hold. Time each hold by its identity from first consideration to
+replacement, death, release or the end. Observe Hit events over 0.01
+before the reaction, including lethal ones.
+
+For started failures, follow horizontal speed below 0.5 m/s every frame.
+A stop can begin up to two seconds after closure. Stop following on death,
+a new movement order to cover, a hold, resumption after the grace period
+or end of observation. Report stops longer than ten seconds and the
+number of distinct soldiers within each fight. A closure reason explains
+the end of the task, not necessarily the soldier's subsequent behaviour.
+
+For wall trips, check straight clearance at knee and chest at choice and
+the roof over the soldier on arrival. In the dev sample also check the
+roof at the original destination on closure, the same house overhead
+every 0.2 s during travel and at closure, height above terrain and the
+last chord to the destination. Roof is a geometry test including eaves.
+Ordinary action records supply the check of protection on arrival.
