@@ -1,6 +1,9 @@
 // Logged separately from the one-second census. Only voluntary_commit charges
 // these clocks in the AI squads. No writes to a soldier, group or mod cache.
 TC_settings = {
+	if (!isNil "TC_bodyPanel") then {
+		["bodySettings",bcombat_dev_body,bcombat_dev_cover,bcombat_halt_squad_date,bcombat_halt_own,bcombat_halt_own_seconds] call TC_log;
+	};
 	if (!isNil "TC_haltPanel") then {
 		["haltSettings",bcombat_dev_cover,bcombat_halt_squad_date,bcombat_halt_own,bcombat_halt_own_seconds,bcombat_dev_body] call TC_log;
 	};

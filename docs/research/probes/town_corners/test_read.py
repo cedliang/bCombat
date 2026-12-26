@@ -40,7 +40,7 @@ class Census(unittest.TestCase):
     def test_turn_state_beats_stale_refusal_and_motion(self):
         row = self.sample[0]
         row[7:12] = [1, "out", "not permitted", -1, "2:8"]
-        for state in ("out", "fire", "back", "fix"):
+        for state in ("out", "look", "fire", "back", "fix"):
             row[8] = state
             self.assertEqual(read.classify(row, self.turns), "Turn with fire")
         row[11] = ""
@@ -294,6 +294,10 @@ class Arms(unittest.TestCase):
         self.assertEqual(self.r.n["halt", "open hold seconds"], 3)
         self.assertEqual(self.r.n["halt", "open offered seconds"], 2)
         self.assertEqual(self.r.n["halt", "open turn seconds"], 1)
+        r = arms.Result("all", halt_sources={(0, 5.397): "ordinary"})
+        arms.journeys(r, f, [a], {"man": 0}, {0: [(5.4, "4 m hard low hold")]},
+                      [list(range(15))], {(5, 0)}, {})
+        self.assertEqual(r.halt_landings, {(0, 5.397): 5})
 
     def test_backstop_requires_an_independent_sample(self):
         f = read.Fight({}, {}, [])
@@ -392,6 +396,109 @@ class OwnHalt(unittest.TestCase):
             self.assertEqual(b"bcombat_halt_squad_date = true" in mission, arm != "own")
             self.assertEqual(b"bcombat_dev_cover = true" in mission, arm != "off")
             self.assertNotIn(b"bcombat_halt_radius =", mission)
+
+
+class BodyPanel(unittest.TestCase):
+    def test_three_arms_and_private_queries(self):
+        import run
+        for name, body_on, cover_on in [("none", False, False), ("body", True, False), ("all", True, True)]:
+            scene = run.fight("Sofia", 1, name)
+            self.assertEqual(b"bcombat_dev_body = true" in scene, body_on)
+            self.assertEqual(b"bcombat_dev_cover = true" in scene, cover_on)
+            self.assertIn(b"bcombat_halt_own = true", scene)
+            self.assertIn(b"bcombat_halt_squad_date = true", scene)
+        observed = run.observer(True, "all")
+        self.assertEqual(observed, run.observer(True, "none"))
+        for unsafe in (b"setVariable", b"random ", b"call bcombat_fnc_cover_blacklist_purge",
+                       b"call bcombat_fnc_corner_offer", b"call bcombat_fnc_cover_collect"):
+            self.assertNotIn(unsafe, observed)
+        self.assertEqual(observed.count(b"call TC_cover_blacklist_purge"), 2)
+
+    def test_hold_in_place_is_a_stay_confirmed_by_its_owner(self):
+        f = read.Fight({}, {}, [], done=[2.5])
+        f.events = {1: dict(kind="stay", who=2, at=8.5, source="ready"), 2: dict(kind="hold", who=2, at=8.52)}
+        line = '[BTF_EVT] [6,"own",2,["cover","holding","hit","quiet"]]'
+        self.assertEqual(read.in_place_holds(f, [line], []), {2: 1})
+        self.assertFalse(read.in_place_holds(f, [line], [(2, 8.52)]))
+        self.assertFalse(read.in_place_holds(f, [], []))
+        f.events[1]["at"] = 7
+        self.assertFalse(read.in_place_holds(f, [line], []))
+
+    def test_unflushed_last_stay_needs_explicit_admission(self):
+        f = read.Fight({}, {}, [], done=[2.5])
+        f.events = {1: dict(kind="stay", who=2, at=152.1, source="ready"), 2: dict(kind="hold", who=2, at=152.12)}
+        line = ' L30: cover decision unit=man [152.1,""stay"",""holding here""]'
+        clock = ["clocks", 8, 2, "man"]
+        self.assertEqual(read.in_place_holds(f, [line], [], [clock]), {2: 1})
+        self.assertFalse(read.in_place_holds(f, [line], [], [clock, ["clocks", 8, 1, "man"]]))
+        self.assertFalse(read.in_place_holds(f, [line.replace("holding here", "stay without hold")], [], [clock]))
+
+    def test_look_and_round_count_once_on_the_originating_hold(self):
+        import body
+        f = read.Fight({}, {}, [])
+        f.events = {5: {"who": 2}}
+        f.samples = {(s, 2): ["second", s, 2, True, False, False, -2, 5, state, "", -1, "", ""]
+                     for s, state in enumerate(("watch", "wait", *body.STATES))}
+        records = {"kind": [["kind", s, 2, 5, "watch", True] for s, _ in f.samples],
+                   "cornerAction": [["cornerAction", "2:7", 5, 2, "watch"]],
+                   "edgeLeg": [["edgeLeg", "2:7", "out", "watch"], ["edgeLeg", "2:7", "sees", "fight"]]}
+        a = {"open": dict(id="2:7", trigger="corner turn", soldier="man"),
+             "legs": [dict(method=m) for m in ("out", "sees", "first round")]}
+        r = arms.Result("all")
+        r.n["seconds"] = r.gates["new holds"]["offered"] = len(f.samples)
+        body.corners(r, f, records, [a], {"man": 2}, {5: ("halt", False, "both")})
+        self.assertEqual(r.n["active"], 7)
+        self.assertEqual(r.n["new", "lane"], 7)
+        self.assertEqual(r.n["new", "seconds"], 9)
+        self.assertEqual(r.n["new", "turns"], 1)
+        self.assertEqual((r.n["looks"], r.n["saw"], r.n["met"], r.n["look fire"]), (1, 1, 1, 1))
+
+    def test_shortlist_filters_and_travel(self):
+        import body
+        rows = [[[5, 0, 0], False, "no edge", ""], [[0, 4, 0], True, "", "off"],
+                [[7, 0, 0], True, "", "off"], [[4, 0, 0], False, "", "not covered"]]
+        s = body.Search("all", "halt", "issued", "agreed", 4, 0, rows, 1, 2, [0, 0, 0])
+        self.assertEqual(s.hits("direct"), {1, 2})
+        self.assertEqual(s.hits("raw"), {0, 3})
+        self.assertEqual(s.hits("directions"), {0})
+        self.assertEqual(s.hits("offer"), {1, 2, 3})
+        self.assertEqual(s.outcome("direct"), "other")
+        self.assertEqual(s.outcome("lane"), "chosen")
+        self.assertEqual(s.outcome("either"), "chosen")
+        self.assertEqual(s.travel("direct"), (2, -1))
+        s.pick = -1
+        self.assertIsNone(s.travel("direct"))
+        self.assertEqual(s.outcome("lane"), "other")
+        s.rows = rows[3:]
+        self.assertEqual(s.outcome("direct"), "none")
+        self.assertEqual(s.outcome("lane"), "none")
+
+    def test_late_charge_while_the_benchmark_writes_its_summary(self):
+        lines = Path(__file__).with_name("sample_arms.txt").read_text().splitlines()
+        log = [lines[4], '[BC_ACT] ["END",2,4,1,1]', lines[4].replace("3.5", "4.1")]
+        clocks = list(read.records(lines))[3:4] + [["clocks", 4.2, 9, "extra", .5, [16.1, -1, -1]]]
+        r = arms.Result("all")
+        arms.attempts(r, log, clocks, [[], list(range(5))], set())
+        self.assertEqual(r.search_results, {(8, 3.5): "issued", (9, 16.1 - 12): "after end"})
+        self.assertEqual(r.n["halt", "issued trace"], 1)
+        self.assertEqual(r.n["halt", "charged"], 1)
+
+    def test_charged_search_needs_one_answer_even_when_empty(self):
+        import body
+        r = arms.Result("body", search_results={(1, 4): "no spot"})
+        search = ["search", ["replay", 1, 4, "rejected", 0, 0, 0, -1, .017], [], 0, 0]
+        data = {"panel": [["panel", 9000, 100, 2, 0]], "pending": [], "gap": [], "search": [search]}
+        body.searches(r, data, [], {})
+        self.assertEqual(r.n["replay", "no eligible"], 1)
+        self.assertEqual(r.scans, [])
+        other = arms.Result("body", search_results={(1, 4): "lost to advance"})
+        body.searches(other, data, [], {})
+        self.assertEqual(other.n["disagree"], 1)
+        self.assertEqual(other.scans, [])
+        for invalid in ([], [search, search]):
+            data["search"] = invalid
+            with self.assertRaises(ValueError):
+                body.searches(r, data, [], {})
 
 
 if __name__ == "__main__":

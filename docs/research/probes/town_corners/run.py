@@ -16,6 +16,7 @@ import run_tests as harness  # noqa: E402
 REF = "40f687544421f96606e44537bdee08ce78df87eb"
 ORIGINS = {"Sofia": (25690, 21270), "Neochori": (12465, 14335), "Kavala": (3400, 13150)}
 # Each orientation swaps the sides. One control per orientation, three observed.
+BODY_ARMS = ("none", "body", "all")
 HALT_ARMS = ("off", "date", "own", "both")
 PANEL = ("w", "e-", "e", "w", "w-", "e", "w", "e")
 SCENE = harness.MISSION_SRC_DIR / "bench/bench_teamfight_altis.sqf"
@@ -68,12 +69,38 @@ def passive_searches():
     return source.encode() + (HERE / "funnel.sqf").read_bytes()
 
 
+def panel_searches():
+    """Only the search and holder tests needed on this build. Never purge live claims."""
+    source = ""
+    for lib, names in (("cover", ("cover_blacklist_purge", "cover_collect")), ("corner", ("corner_free", "corner_offer"))):
+        module = (HERE.parents[3] / "addons/main/lib" / (lib + ".sqf")).read_text()
+        for name in names:
+            start = module.index(f"bcombat_fnc_{name} = {{")
+            source += module[start:module.index("\n};", start) + 3] + "\n"
+    for name in ("cover_blacklist_purge", "cover_collect", "corner_free", "corner_offer"):
+        source = source.replace("bcombat_fnc_" + name, "TC_" + name)
+    for old, new in [
+        ('_grp setVariable ["bcombat_cover_blacklist", _filtered];', ''),
+        ('[_unit, "holdAt", []] call bcombat_fnc_cover_field', '_place'),
+        ('bcombat_debug_enable', 'false'),
+    ]:
+        if old not in source:
+            raise ValueError(f"cannot isolate {old}")
+        source = source.replace(old, new)
+    if "setVariable" in source or "random " in source:
+        raise ValueError("side effect in private search")
+    return source.encode() + (HERE / "panel.sqf").read_bytes()
+
+
 def observer(activity=False, arm=None):
     # Matching the actual threat list matters when every point failed the cheap
     # line check. The normal weapon query warms two caches. Use private copies.
     source = "TC_optic = createHashMap; TC_range = createHashMap;\n"
     for lib, name in [("weapons", "weapon_max_range"), ("corner", "corner_threats"), ("corner", "corner_asks")]:
-        module = subprocess.check_output(["git", "show", f"{REF}:addons/main/lib/{lib}.sqf"], text=True)
+        if arm in BODY_ARMS:
+            module = (HERE.parents[3] / "addons/main/lib" / (lib + ".sqf")).read_text()
+        else:
+            module = subprocess.check_output(["git", "show", f"{REF}:addons/main/lib/{lib}.sqf"], text=True)
         start = module.index(f"bcombat_fnc_{name} = {{")
         source += module[start:module.index("\n};", start) + 3] + "\n"
     for old, new in [("bcombat_cache_optic_type", "TC_optic"), ("bcombat_cache_weapon_range", "TC_range"),
@@ -82,7 +109,10 @@ def observer(activity=False, arm=None):
         source = source.replace(old, new)
     extra = (HERE / "activity.sqf").read_bytes() if activity else b""
     if arm:
-        extra += passive_searches()
+        if arm in BODY_ARMS:
+            extra += (HERE / "funnel.sqf").read_bytes() + panel_searches()
+        else:
+            extra += passive_searches()
     return source.encode() + (HERE / "observe.sqf").read_bytes() + extra
 
 
@@ -101,6 +131,10 @@ def fight(town, slot, arm=None):
             start += 'bcombat_allow_contact_cover = true;\n'
         if arm in ("C", "D"):
             start += 'bcombat_halt_radius = [20,20]; bcombat_halt_max_travel = 20;\n'
+        if arm in BODY_ARMS:
+            flags = {"bcombat_dev_body": arm != "none", "bcombat_dev_cover": arm == "all",
+                     "bcombat_halt_squad_date": True, "bcombat_halt_own": True}
+            start += "TC_bodyPanel = true;\n" + "".join(f"{k} = {str(v).lower()};\n" for k, v in flags.items())
         if arm in HALT_ARMS:
             flags = {"bcombat_dev_cover": arm != "off", "bcombat_halt_squad_date": arm != "own",
                      "bcombat_halt_own": arm != "date"}
@@ -152,6 +186,7 @@ def main():
     parser.add_argument("--fights", type=Path)
     parser.add_argument("--arm", choices=list("BCD"), help="also enables activity and search observations")
     parser.add_argument("--halt-panel", action="store_true", help="four Dev Cover arms from one working build")
+    parser.add_argument("--body-panel", action="store_true", help="three Body and Cover arms from one working build")
     parser.add_argument("--activity", action="store_true", help="add the open-ground and movement observations")
     parser.add_argument("--town", choices=list(ORIGINS), action="append")
     parser.add_argument("--slots", nargs="+", type=int, choices=range(1, 9))
@@ -159,9 +194,10 @@ def main():
     args = parser.parse_args()
     if args.mode == "fight" and not args.slots:
         parser.error("name the fight slots to run")
-    if args.halt_panel and (args.arm or args.mode != "fight"):
-        parser.error("--halt-panel needs fights without --arm")
-    args.activity = args.activity or bool(args.arm) or args.halt_panel
+    panel = BODY_ARMS if args.body_panel else HALT_ARMS if args.halt_panel else ()
+    if panel and (args.arm or args.mode != "fight" or (args.halt_panel and args.body_panel)):
+        parser.error("select one panel for fights without --arm")
+    args.activity = args.activity or bool(args.arm or panel)
     if args.activity and (args.mode != "fight" or any(PANEL[i - 1].endswith("-") for i in args.slots)):
         parser.error("--activity requires observed fight slots")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -176,10 +212,10 @@ def main():
         if not missions:
             parser.error("no events to replay")
     else:
-        arms = HALT_ARMS if args.halt_panel else (args.arm,)
+        arms = panel or (args.arm,)
         missions = [(town, i, fight(town, i, arm)) for i in args.slots for town in towns for arm in arms]
-    labels = list(HALT_ARMS) * (len(missions) // 4) if args.halt_panel else [args.arm] * len(missions)
-    logs = [(args.out / arm if args.halt_panel else args.out) / f"{town}-{i}.rpt"
+    labels = list(panel) * (len(missions) // len(panel)) if panel else [args.arm] * len(missions)
+    logs = [(args.out / arm if panel else args.out) / f"{town}-{i}.rpt"
             for (town, i, _), arm in zip(missions, labels)]
     for path in logs:
         path.parent.mkdir(exist_ok=True)
@@ -189,7 +225,7 @@ def main():
     run = "town-" + uuid.uuid4().hex[:8]
     with tempfile.TemporaryDirectory(prefix="town-") as tmp:
         root = Path(tmp)
-        ref = harness.WORKTREE_REF if args.halt_panel else REF
+        ref = harness.WORKTREE_REF if panel else REF
         built = harness._prepare_ab_build("town", ref, root, harness.ab_checkout(), no_build=False)
         digest = hashlib.sha256((built.mod_dir / "addons/bcombat_main.pbo").read_bytes()).hexdigest()
         cfg = harness.frame_server_config(harness.SERVER_CFG_PATH, 60, root)
@@ -209,7 +245,7 @@ def main():
                                  slot=slot, variant=PANEL[slot - 1] if slot else "", fps=60, activity=args.activity, arm=labels[n - 1]))
         ns = argparse.Namespace(image=harness.DEFAULT_IMAGE, volume=harness.DEFAULT_VOLUME, verbose=False,
                                 timeout=600, jobs="auto")
-        results = harness.dispatch(ns, run, tasks, world="Altis", server_cfg=cfg, max_live=12 if args.arm or args.halt_panel else None)
+        results = harness.dispatch(ns, run, tasks, world="Altis", server_cfg=cfg, max_live=12 if args.arm or panel else None)
         for path, result, meta in zip(logs, results, metadata):
             report = harness.merge_reports([result], expected_tests=["test_probe"])
             meta["ok"] = report.is_success() and report.passed == ["test_probe"]

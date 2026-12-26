@@ -27,6 +27,9 @@ class Result:
     n: Counter = field(default_factory=Counter)
     figures: dict = field(default_factory=dict)
     halt_sources: dict = field(default_factory=dict)
+    halt_landings: dict = field(default_factory=dict)
+    search_results: dict = field(default_factory=dict)
+    scans: list = field(default_factory=list)
     personal_holds: list = field(default_factory=list)
     gates: dict = field(default_factory=lambda: defaultdict(Counter))
     attempts: dict = field(default_factory=lambda: defaultdict(Counter))
@@ -100,9 +103,10 @@ def journeys(r, f, actions, roster, requests, times, keys, issued):
         r.n[kind, "arrived"] += c["result"] == "arrived"
         source = None
         if kind == "halt" and r.halt_sources:
-            hits = [v for (who, t), v in r.halt_sources.items() if who == uid and abs(t - o["time"]) < .01]
+            hits = [key for key in r.halt_sources if key[0] == uid and abs(key[1] - o["time"]) < .01]
             require(len(hits) == 1, "ambiguous Halt source")
-            source, = hits
+            charge, = hits
+            source = r.halt_sources[charge]
             r.n[source, "request"] += 1
             r.n[source, "start"] += started
             r.n[source, "arrived"] += c["result"] == "arrived"
@@ -115,6 +119,8 @@ def journeys(r, f, actions, roster, requests, times, keys, issued):
                        and abs(c["time"] - e["at"]) < .10]
             require(len(matched) == 1 and matched[0] not in destinations, "ambiguous landing")
             destinations[matched[0]] = (kind, from_open, source)
+            if source:
+                r.halt_landings[charge] = matched[0]
             if source in ("own", "both"):
                 r.personal_holds.append((uid, c["time"] - f.done[-1], o["time"] - f.done[-1]))
             r.n[kind, "landed"] += 1
@@ -124,7 +130,7 @@ def journeys(r, f, actions, roster, requests, times, keys, issued):
     for row in f.samples.values():
         if row[7] in destinations and (row[3] or row[4]):
             kind, from_open, source = destinations[row[7]]
-            turn = row[8] in ("out", "fire", "back", "fix")
+            turn = row[8] in ("out", "look", "fire", "back", "fix")
             offered = turn or row[8] in ("watch", "wait", "seat", "away", "hold")
             if source:
                 r.n[source, "hold seconds"] += 1
@@ -137,6 +143,7 @@ def journeys(r, f, actions, roster, requests, times, keys, issued):
                 r.n[kind, prefix + "hold seconds"] += 1
                 r.n[kind, prefix + "turn seconds"] += turn
                 r.n[kind, prefix + "offered seconds"] += offered
+    return destinations
 
 
 def snapshots(r, keys, rows):
@@ -185,7 +192,7 @@ def charges(rows):
         prior[uid] = deadlines
 
 
-def observe(path, arm):
+def observe(path, arm, panel_audit=None):
     r = Result(arm)
 
     def audit(f, lines, data, actions, roster):
@@ -212,11 +219,15 @@ def observe(path, arm):
             r.n["waypoint"] += bool(d[5])
             r.n["free order"] += not (d[11] or d[12] or d[5])
             r.n["halt order"] += not d[11] and (d[12] != "MOVE" or d[14])
-        if data["haltSettings"]:
+        if data["haltSettings"] or data["bodySettings"]:
             setting = ["settings", True, False, True, [8, 6], 10, 3, [40, 25], -1, True, [0, 4, 30]]
-            flags = ["haltSettings", arm != "off", arm != "own", arm != "date", 5, False]
-            require(data["settings"] == [setting] * 2 and data["haltSettings"] == [flags] * 2, f"wrong switches in {path}")
-            halt_snapshots(r, keys, data["haltGate"])
+            if data["bodySettings"]:
+                flags = ["bodySettings", arm != "none", arm == "all", True, True, 5]
+                r.n["lanes"] = f.extra["lanes"]
+            else:
+                flags = ["haltSettings", arm != "off", arm != "own", arm != "date", 5, False]
+                halt_snapshots(r, keys, data["haltGate"])
+            require(data["settings"] == [setting] * 2 and data[flags[0]] == [flags] * 2, f"wrong switches in {path}")
             r.n["offers"] = f.extra["offers"]
             r.n["seats"] = sum(a["open"]["trigger"] == "corner seat" and a["close"]["result"] == "arrived"
                                for a in actions)
@@ -241,12 +252,14 @@ def observe(path, arm):
             issued = attempts(r, lines, data["clocks"], times, keys)
         else:
             r.gates["contact"]["off"] = len(keys)
-        journeys(r, f, actions, roster, requests, times, keys, issued)
-        if data["haltSettings"]:
+        destinations = journeys(r, f, actions, roster, requests, times, keys, issued)
+        if panel_audit:
+            panel_audit(r, f, data, actions, roster, destinations)
+        if data["haltSettings"] or data["bodySettings"]:
             require(len(r.halt_sources) == r.n["halt", "request"], "unmatched Halt request")
             for flag in ("date", "own"):
                 observed = r.n[flag, "request"] + r.n["both", "request"]
-                require(observed == r.n[flag + " issued"] and (not observed or arm in (flag, "both")),
+                require(observed == r.n[flag + " issued"] and (not observed or arm in (flag, "both", "all")),
                         f"inconsistent {flag} dispatch")
         if arm != "A":
             for kind in KINDS:
@@ -266,7 +279,14 @@ NO_MOVE = re.compile(r'"([\d.]+) \[bcombat .*? L4: halt no move unit=(.*?) threa
 def attempts(r, lines, clocks, times, keys):
     choices, failed = defaultdict(list), {}
     dated, personal = set(), set()
+    panel = r.arm in ("none", "body", "all")
+    end = None
     for line in lines:
+        # The scene can still produce decisions while writing its summaries.
+        # Stop at the action stretch, before the final observer clock read.
+        if panel and '[BC_ACT] ["END",' in line:
+            end = json.loads(line.split("[BC_ACT] ", 1)[1])[2]
+            break
         if " L30: position unit=" in line:
             match = DECISION.search(line)
             if match:
@@ -302,7 +322,7 @@ def attempts(r, lines, clocks, times, keys):
             continue
         uid, = owners[name]
         by_uid[uid].extend((name, *decision) for decision in decisions)
-        if r.arm in ("off", "date", "own", "both"):
+        if r.arm in ("off", "date", "own", "both", "none", "body", "all"):
             for when, _, _, actual in decisions:
                 if actual == "halt":
                     mask = int((name, when) in dated) + 2 * int((name, when) in personal)
@@ -310,6 +330,11 @@ def attempts(r, lines, clocks, times, keys):
         r.n["comparisons"] += sum(previous(times, uid, row[0]) in keys for row in decisions)
     issued = defaultdict(list)
     for uid, _, at, kind in charges(clocks):
+        if end is not None and at > end + .006:
+            if kind == "halt":
+                r.search_results[uid, at] = "after end"
+                r.n["after end"] += 1
+            continue
         r.n[kind, "charged"] += 1
         # A soldier who died before his next tick can have an object
         # description in the final clock read instead of his group label.
@@ -331,6 +356,8 @@ def attempts(r, lines, clocks, times, keys):
                 result = "no offer"
         if previous(times, uid, at) in keys:
             r.attempts[kind][result] += 1
+        if kind == "halt" and panel:
+            r.search_results[uid, at] = result
     return issued
 
 

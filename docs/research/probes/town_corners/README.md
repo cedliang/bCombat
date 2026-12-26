@@ -158,3 +158,109 @@ The shared comparison count includes all level 30 position decisions following a
 For all arms join an action OPEN to its roster number. Use the matching issued decision date when available because OPEN rounds to hundredths. When a clock and sample have the same mission date, use the prior tick. A free positioning trip takes Halt's trigger in `voluntary_commit`. Recover it by the word `position` in the matching requested cover intent within 30 ms of OPEN, adding `BTF_t0` to the relative owner event time. When the owner event is missing, require a unique new work clock and issued comparison for the same soldier within 10 ms of OPEN. Reject disagreement. An explicit `position` trigger is a held transfer. Report an issued leg, physical progress of 0.5 m towards the destination and arrival separately. Join a holding CLOSE to the same soldier's observed hold start within 100 ms to count its sampled contact, corner and turn time. Require an unambiguous match. In the new arms the reader also checks the number of decisions issued by mechanism against action OPENs. A Halt closed as “no reason given” can still have led to a hold. Count that hold separately only when its recorded start matches the same soldier within 10 ms, a subsequent sample names that hold and no holding CLOSE explains it. Preserve the recorded result.
 
 The four main shares partition contact seconds. Offered means unseated, seated means waiting, and turn includes the subset with fire. Action counts include unsampled turns. Attackers alive and total dead come from the 48 final unit summaries. Gain and sustained stops are the benchmark's attacker figures `aFwdM` and `aSustStp`. The latter counts samples from 4 s into a stop below 0.3 m/s. For each arm the reader compares slots 1 with 4 and 3 with 6 in each town. It also prints changes from A by exact slot. Pooled time shares weight by seconds, paired changes weight by fight.
+
+## Both dev switches in the towns
+
+Use the working build described in the [results](../../town_corners.md#both-dev-switches-in-the-towns),
+an empty output directory and the shared queue. From the repository root, with the queue session and a
+plain-language label already set, run
+
+```sh
+D=docs/research/probes/town_corners
+O=.hemttout/town-both
+python3 "$D/test_read.py"
+python3 "$D/run.py" fight --body-panel --slots 1 3 4 6 --out "$O"
+python3 "$D/body.py" "$O"
+```
+
+The three arms are interleaved by slot and town. Each arm has two fights each way at Sofia, Neochori
+and Kavala. `none` has both dev switches off, `body` enables Body alone and `all` enables both.
+The squad date and personal halt are both available with Cover. The switches, five seconds and ordinary
+radii are read back at both ends. Use an unchanged source tree during a run. The private queries for
+this panel are extracted from the same working sources. The reader requires twelve matched slots
+and one addon digest. The older modes still use their original queries.
+
+### Holds, turns and looks
+
+Keep the contact clock and work deadlines above. On this panel use the charge itself instead of
+repeating the three eligibility checks each second. End comparisons at the action END. A decision
+while the benchmark writes final summaries can change a clock after END. A soldier who stays and
+begins a hold where he stands has no travel action. For such an extra start require his `stay`
+in a ready or dominated search within 101 ms before the observation and a matching owner
+`holding` event within 10 ms of the decision. The latter uses the benchmark clock plus `BTF_t0`.
+In the last second the owner log may already have been drained. Accept the explicit
+“holding here” decision at the same time with a unique matching soldier name instead.
+Do not count it as a Halt arrival.
+
+Link the seat and turn OPENs to the live hold by identity. Count direct offers and lanes separately
+from their won entries. Count an arrived seat once, and every turn opened, including attempts that
+did not get out. A first-round leg credits that turn with fire. At the out leg a watching corner
+enters `look`. Its `sees` leg marks a change to fire, which can happen on a sighting or a shot.
+The kind has already changed to fight on a sighting. Count the union of a conversion and a round
+on that turn only once. Thus a look is a subset of turns and a look with fire is a subset of both.
+
+For active time use exactly `seat`, `hold`, `out`, `look`, `fire`, `back` and `fix`.
+The wider earlier count of time with an offer also includes `watch`, `wait` and `away`.
+Use the current kind for lane seconds, so a lane turned into a fight then counts as a direct
+corner. The retained reason is logged independently of the permission check. Read the
+level 30 comparison and personal dispatch as in the Halt study to attribute each move to
+ordinary Halt, the squad date alone, personal halt alone or both. Follow only the resulting hold.
+A later trip starts a separate record. For the delivery check join the
+search to its actual landing using the same charge, then count each landed hold with
+at least one active contact sample and each with at least one turn.
+
+### What the search could have chosen
+
+[The extra observer](panel.sqf) has three sources. They are kept separate in the log.
+
+- `halt` reads the real decision's from, point and chosen cover inside the synchronous OPEN
+  event, before the caller reserves it. This recovers the original spot, even if the approach
+  is subsequently aimed at an edge. The other finalists are private reconstructions. Repeat
+  collection and scoring with that snapshot and compare the first choice with the recorded one.
+  A free positioning trip that borrows the Halt trigger has a different winner.
+- `replay` is for a new charge with no such OPEN. A fruitless or losing search emits no event
+  with its inputs. On the first frame with a changed deadline, read his own attack target or
+  nearest known enemy, reconstruct his anchor and use his own sampled sight when the ordinary
+  comparison would. A squad date supplies only an age. Match the charge to the live comparison
+  within 3 ms and check whether it really offered Halt. This checks offer presence, not the
+  identity of an unlogged point. Exclude disagreements and report their number. A missing focus stays a gap.
+- `fire` takes the full scored pool, winner and anchor from the same synchronous comparison
+  as the old stay observer. Match it to a scored movement OPEN. Report incoming fire and hits.
+  An empty point gives no test. A choice includes moves that can still fail admission.
+
+Take existing finalists, including their actual limits on scoring path and engagement. These already
+pass the search area. Apply the Halt trip checks of 3 to 10 m, the type radius and permission at the
+destination to each Halt finalist. The original search takes its best score before these last
+checks. If it failed them, keep its eligible runners-up but record no pick. Under fire the search
+has its own bounds. Sort descending, break ties by enumeration order, keep distinct positions
+and test the first six. Record counts before the cap. Run at most one such set of recognition
+tests per frame. Delay is in frames since capture. People, reservations and even geometry can
+change while a job waits.
+
+Use the 0.3 m holder sweep with 2.2 m reach, using the candidate as the held place. A direct
+corner must pass the cheap line check and the offer. The reader also gives offers before the
+cheap check. No edge can include a failed second search at the chosen distance from the wall.
+No line past the edge means an end with room to hide but no trial position with open kneeling
+eye and muzzle lines. A failed cheap check alone establishes neither. With Body, try lanes
+only after direct failure. Count a raw lane if the lane finder returns a direction. To count
+as usable it must itself pass the offer, its anchor must hide him from the original point
+(the lane check called “not covered”) and a squadmate must not be watching the same lane.
+The reader calls raw directions and usable lanes after a bare offer refusal `directions`
+and `fallback`. With the cheap test applied as well, they are `raw` and `lane`.
+The sensitivity row `line` also requires a failed cheap line or an explicit no-line refusal.
+This is geometry against a single point. It neither requires a matching recent sight in memory
+nor guarantees that the live routine would ask about it.
+
+The copied reservation filter omits its group write. Private collection suppresses duplicate
+debug messages. Scoring changes only private options and metadata. The private offer uses that
+filter for occupancy and a hypothetical held place. The remaining knowledge, movement,
+corner geometry and lane tests read state or write local results. No mod function is replaced,
+no order or sighting is given, and the extra observer keeps its clocks and lists to itself.
+The live frame handler times the extra work, including captures, separately from the original
+census. These timings can include time lost to scheduling.
+
+For each set describe the chosen place, another only, or none of the places tested. A search
+with no pick can only contribute to the latter two. For alternatives to a real choice give
+both the shortest horizontal distance between destinations and the shortest new trip minus
+the chosen trip. These can use different alternatives. The latter can be negative. Use
+inclusive quartiles. These distances say nothing about an actual route.

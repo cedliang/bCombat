@@ -78,14 +78,14 @@ def handbacks(r, lines):
             r.n["follow moved"] += any(dist(before[-1], pos) >= 2 for pos in after)
 
 
-def panel(root):
+def panel(root, variants=HALT_ARMS, audit=None):
     expected = {(town, slot) for town in arms.SITES for slot in arms.SLOTS}
     groups, builds = {}, set()
-    for arm in HALT_ARMS:
+    for arm in variants:
         pairs = {}
         for path in (root / arm).glob("*.rpt"):
-            f = arms.observe(path, arm)
-            if f.personal_holds:
+            f = arms.observe(path, arm, audit)
+            if not audit and f.personal_holds:
                 handbacks(f, path.read_text(errors="replace").splitlines())
             key = f.town, f.slot
             require(key not in pairs and key in expected, f"unexpected or repeated slot {key}")

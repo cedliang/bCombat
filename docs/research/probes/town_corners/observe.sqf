@@ -23,7 +23,7 @@ TC_gate = {
 		case (time >= (_h select 4) && { currentCommand _man != "STOP" || { !([_man,_h] call bcombat_fnc_cover_extra_time) } }): { "expired" };
 		case ((_h param [8,-1]) >= 0): { "waiting for cover" };
 		case !([_man] call bcombat_fnc_cover_owns_stop): { "STOP unowned" };
-		case (([_man,"retained",""] call bcombat_fnc_cover_field) == "squad stopped"): { "squad stopped" };
+		case ((isNil "TC_bodyPanel" || { !bcombat_dev_body }) && { ([_man,"retained",""] call bcombat_fnc_cover_field) == "squad stopped" }): { "squad stopped" };
 		case !([_man] call bcombat_fnc_can_reposition): { "cannot reposition" };
 		case !([_man] call bcombat_fnc_may_open_fire): { "hold fire" };
 		case (_evade isNotEqualTo [] && { time < (_evade select 1) } && { _evade select 2 < 0 || { time - (_evade select 2) < bcombat_grenade_evade_after } }): { "grenade" };
@@ -121,6 +121,11 @@ TC_begin = {
 // Copy positions, never retain an editable reference to an option or its metadata.
 TC_line = {
 	private _tag = _this select 0;
+	if (_tag == "OPEN" && { !isNil "TC_bodyPanel" }) then { _this call TC_opened; };
+	if (_tag == "LEG" && { !isNil "TC_bodyPanel" } && { (_this select 4) in ["out","sees"] }
+		&& { !isNil "_r" } && { _r isEqualType createHashMap } && { "act" in _r }) then {
+		["edgeLeg",_this select 1,_this select 4,_r getOrDefault ["kind",""]] call TC_log;
+	};
 	if (_tag == "OPT" && { _this select 5 == "press" }) exitWith {
 		if (isNil "_options" || { isNil "_s" } || { isNil "_best" } || { !(_s isEqualType createHashMap) }) exitWith { TC_missed = TC_missed + 1; };
 		private _man = _s get "unit";
@@ -134,6 +139,9 @@ TC_line = {
 		if (_win == "stay") exitWith {
 			private _held = count ([_man] call bcombat_fnc_cover_hold) >= 9;
 			["stay",_who,_s get "base",_point,_source,_spots,_held] call TC_event;
+		};
+		if (!isNil "TC_bodyPanel" && { _s getOrDefault ["incoming",false] }) then {
+			["fire",_man,_who,time,_s get "base",_point,_options,(_best select 2) select 0] call TC_queue;
 		};
 		TC_pending set [_who,[time,_source,_spots,_point]];
 	};
@@ -232,7 +240,10 @@ TC_batch = {
 			_id = _track get "id";
 			private _r = _man getVariable ["bcombat_corner",createHashMap];
 			_state = _r getOrDefault ["state","ended"];
-			if (_state in ["out","fire","back","fix"]) then {
+			if (!isNil "TC_bodyPanel") then {
+				["kind",_sec,_who,_id,_r getOrDefault ["kind",""],([_man,"retained",""] call bcombat_fnc_cover_field) == "squad stopped"] call TC_log;
+			};
+			if (_state in ["out","look","fire","back","fix"]) then {
 				_act = (_r getOrDefault ["act",createHashMap]) getOrDefault ["id",""];
 			};
 			if (_state in ["ask","ended"]) then {
@@ -249,7 +260,7 @@ TC_batch = {
 				};
 				if (_detail && { _screen != 1 }) then {
 					[_man,_who,_sec,_moving,_point,_walking,count _live] call TC_activity;
-					if (!_moving && { !isNil "TC_funnel" }) then { [_man,_who,_sec] call TC_funnel; };
+					if (!_moving && { isNil "TC_bodyPanel" } && { !isNil "TC_funnel" }) then { [_man,_who,_sec] call TC_funnel; };
 				};
 			};
 		};
@@ -261,6 +272,7 @@ TC_batch = {
 TC_frame = {
 	if (isNil "BTF_t0" || { time - BTF_t0 >= 150 }) exitWith {};
 	private _start = diag_tickTime;
+	if (!isNil "TC_bodyPanel") then { call TC_panelFrame; };
 	{ _x call TC_follow; } forEach bcombat_corners;
 	while { TC_next < 900 && { time - BTF_t0 >= (TC_next + 0.5) / 6 } } do {
 		[floor (TC_next / 6),TC_next mod 6] call TC_batch;
@@ -274,6 +286,7 @@ TC_frame = {
 TC_start = {
 	params ["_roster"];
 	TC_men = +_roster;
+	if (!isNil "TC_bodyPanel") then { call TC_panelStart; };
 	if (!isNil "TC_settings") then { call TC_settings; TC_clocks = TC_men apply { [] }; };
 	if (!isNil "TC_activityStart") then { call TC_activityStart; };
 	TC_open = createHashMap;
@@ -306,6 +319,7 @@ TC_start = {
 
 TC_stop = {
 	removeMissionEventHandler ["EachFrame",TC_handler];
+	if (!isNil "TC_bodyPanel") then { call TC_panelStop; };
 	if (!isNil "TC_settings") then {
 		call TC_settings;
 		{ [_x,_forEachIndex] call TC_watch; } forEach TC_men;
