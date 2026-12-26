@@ -430,6 +430,13 @@ if (_hc > 0) then {
 	_waited = [_locked, _actedAt] call _leanLog;
 	[(_locked getVariable ["bcombat_lean", []]) isNotEqualTo [] && { !("restoring" in (_waited call _phases)) },
 		format ["no lean command on a captive %1", [animationState _locked, _waited]]] call BCT_assertTrue;
+	// The same where the first command has shown nothing and the second is running when he is taken.
+	isNil {
+		private _second = [time - bcombat_lean_restore_wait, "retry", "PlayerCrouch", 1];
+		_locked setVariable ["bcombat_lean_restore", _second];
+		[_locked, _second] call bcombat_fnc_lean_unconfirmed;
+	};
+	[(_locked getVariable ["bcombat_lean", []]) isNotEqualTo [], "the lean of a captive waits after a second command too"] call BCT_assertTrue;
 	_locked setCaptive false;
 	[[{ _locked call _neutral && { (_locked getVariable ["bcombat_lean", []]) isEqualTo [] } }, bcombat_features_clock + 3, 0.1] call BCT_waitUntil,
 		format ["the guard restores once he is free %1", [animationState _locked, [_locked, _actedAt] call _leanLog]]] call BCT_assertTrue;

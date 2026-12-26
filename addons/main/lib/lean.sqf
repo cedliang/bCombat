@@ -235,14 +235,15 @@ bcombat_fnc_lean_restored = {
 };
 
 // The restore did not show within bcombat_lean_restore_wait. One more command, chosen for the pose he is in now,
-// then the record is released whatever happens: never a pulse of commands.
+// then the record is released: never a pulse of commands. Not while somebody else has the body, for whom lean_exit lets it wait.
 bcombat_fnc_lean_unconfirmed = {
 	params ["_unit", "_restore"];
 	if (isNull _unit || { !((_unit getVariable ["bcombat_lean_restore", []]) isEqualRef _restore) }) exitWith {};
 	_unit setVariable ["bcombat_lean_restore", nil];
 	if (!local _unit) exitWith {};
 	[_unit, "lean", "unconfirmed", _restore select 2, animationState _unit] call bcombat_fnc_owner_log;
-	if ((_restore select 3) > 0) exitWith { _unit setVariable ["bcombat_lean", nil, true]; };
+	private _taken = [_unit] call bcombat_fnc_body_claimed || { isPlayer _unit } || { !isNull remoteControlled _unit } || { [_unit] call bcombat_fnc_body_taken };
+	if ((_restore select 3) > 0 && { !_taken }) exitWith { _unit setVariable ["bcombat_lean", nil, true]; };
 	[_unit, "retry", 1] call bcombat_fnc_lean_exit;
 };
 
