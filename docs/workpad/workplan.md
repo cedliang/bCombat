@@ -633,7 +633,7 @@ Built in this order, each distance behind its dev switch and played before the n
 
 | Item | How |
 | --- | --- |
-| **A hosted evening with Zeus and ACE** | The maintainer's evening, soon after v1.30. It does not hold the release while nobody outside depends on it; it does come before a Workshop publication |
+| **A hosted evening with Zeus and ACE** | **Deferred again by the maintainer, 26 December,** for a good while: work for the time before a Workshop release ([row 35](#what-is-decided-and-what-is-open)) |
 | **`claude/handback_keeps_order`** | Into C7, before P4 |
 | **The ambush bCombat's squad loses** | As a figure the panel reports on the release and after each merge, not as work |
 | **The second version of the position comparison** | It is P3 and P4 |
@@ -648,7 +648,14 @@ Deferred again: the launcher routine, short rushes as a build, stand and fight a
 2. **Soldiers of a squad a player leads use the routines:** "I don't see a reason not to." The player's orders keep their rank, as everywhere.
 3. **How far from his slot for a corner of his own:** the radii can grow. To be tried and judged by how it plays, "up to even 20 m". Today 8 m and 6 m.
 
-**Still open.** Restraint in YELLOW against closing in RED ([B4 in a few lines](#b4-in-a-few-lines)). The shape of the round: the maintainer asked how the coordinator's plan differs from Gemini's, which is answered below.
+**Settled the same day** (rows 34 to 37): the report look ships as normal behaviour; the hosted evening is deferred until nearer a Workshop release; the order of building stands; the shape is the coordinator's.
+
+**The shape chosen: one aim for the round, a squad in a town on a real map fights from its corners.** Everything in it answers to one standing figure, the share of soldiers in contact in a town who are at a place they can fight from and what they do there, with no more dead. So the round holds the first two distances of the table above and stops there:
+
+- **In:** R1 to R3; H1 to H4 (memory as far as the watching corner needs it, the hold in place, the watching corner with its look, the corner in a hold without a leader and for player-led squads, the squad's own blockers); P1 to P3 (candidates and the worth of a place) and P4 as its last step if the figure still asks for it; the repairs of the recogniser that real ground asks for (floors off the terrain, the standoff, enemies within 10 m), sized by R1.
+- **The round after:** cover to cover (P5), the low top with the posture in low cover (H5), short rushes, the routines' common part.
+
+**Still open.** Restraint in YELLOW against closing in RED ([B4 in a few lines](#b4-in-a-few-lines)): explained to the maintainer on 26 December, not yet answered. It is needed for the round after, not for this one.
 
 **Where the coordinator's plan and Gemini's differ.**
 
@@ -819,11 +826,14 @@ Work the maintainer has asked for or agreed to, with nobody on it yet. Each is s
 | 31 | A corner toward where an enemy would appear, when his place is screened | **Yes, to be tested** (26 December) |
 | 32 | Routines for the soldiers of a squad a player leads | **Yes** (26 December): "I don't see a reason not to" |
 | 33 | How far from his slot a soldier of a free squad may go for a corner | **The radii may grow, by trial, up to about 20 m** (26 December); today 8 m and 6 m |
+| 34 | The look on a squad mate's report in v1.30 | **Normal behaviour, on by default, no setting** (26 December): "reasonable mod behaviour". The maintainer's condition: he rises only as far as he needs to see over his cover toward the reported enemy, and does not stand where a kneel will do. By the coordinator's reading that holds (`bcombat_fnc_cover_rises`, `bcombat_fnc_opening_choice`: a kneel is priced at 3, a stand at 5, each plus the body shown; a standing man takes no such look); the adoption's builder confirms it with a test |
+| 35 | A hosted evening with Zeus and ACE | **Deferred for a good while** (26 December): work for the time before a Workshop release. It does not hold v1.30 |
+| 36 | The order of building, and the common part of routines | **As the coordinator proposed** (26 December): the hold in place and the watching corner beside candidates and the worth of a place; the routines' common part is drawn out only once a second routine shows what is common |
+| 37 | The shape of the round | **The coordinator's to choose** (26 December); the maintainer's one thought is that places and geometry may keep the work focused. **Chosen: one aim, a squad in a town on a real map fights from its corners,** judged by one standing figure. The round holds the first two distances. Cover to cover, the low top and short rushes are the round after |
 
 **Open, for the maintainer.**
 
-- Whether the look on a squad mate's report is adopted in v1.30 or ships as an experimental option ([the release](#the-streams-continued)).
-- YELLOW against RED, and the shape of the round ([Planned further](#planned-further-26-december)).
+- YELLOW against RED ([Planned further](#planned-further-26-december)); needed for the round after this one.
 - Whether [B4 in a few lines](#b4-in-a-few-lines) says what is wanted, above all the part on YELLOW and RED.
 - Which mods showed the behaviour the maintainer has in mind, if they are for Arma 3. How they drive the body is worth reading before assignment 4 measures.
 
@@ -903,3 +913,4 @@ Each with where it stands: the [second version of the position comparison](body_
 - **26 December 2026, later still.** Three more of Gemini's answers filed (the look for information, cover candidates on real ground, what can go wrong when the routines ship). One point of the last confirmed in the record and put to the maintainer: whether the look on a squad mate's report is adopted with the rest or ships as an experimental option.
 - **26 December 2026, the maintainer's answers.** The watching corner is to be tested, player-led squads get the routines, the radii may grow by trial to about 20 m (rows 31 to 33). The differences between the coordinator's plan and Gemini's written down. Gemini's audit of perceived knowledge and its design for several routines filed; the audit's cited lines exist, nothing of it is sized.
 - **26 December 2026, Codex's check.** Gemini's reading of the release checked claim by claim and filed. The recommendation on the report look changed to adopting as played. Seven faults and five more given to the adoption's builder to size and repair where small.
+- **26 December 2026, the round's shape.** The report look ships as normal behaviour; the hosted evening is deferred until nearer a Workshop release; the order of building stands (rows 34 to 37). The round is given one aim and one figure, a squad in a town fighting from its corners, and holds the first two distances; cover to cover, the low top and short rushes move to the round after.
