@@ -2,7 +2,7 @@
 // The source positions are rounded by the engine. Prefer the live
 // flags to a missed return in this independent replay.
 {
-	_x params ["_case","_model","_a","_b"];
+	_x params ["_case","_model","_a","_b",["_localA",[]],["_localB",[]]];
 	private _near = nearestTerrainObjects [ASLToAGL _a,[],45,false,true];
 	{
 		private _o = _x;
@@ -13,13 +13,24 @@
 		private _e = _o worldToModel (ASLToAGL _b);
 		_bb params ["_lo","_hi"];
 		if ([0,1] findIf { (_s select _x) < (_lo select _x)-5 || { (_s select _x)> (_hi select _x)+5 } } >= 0) then {continue};
+		// On the released runs match the object by both ends before
+		// recovering the less rounded chord in that object's axes.
+		private _start = _a;
+		private _end = _b;
+		if (_localA isNotEqualTo []) then {
+			if (_s distance _localA > 0.1 || { _e distance _localB > 0.1 }) then {continue};
+			_start = _o modelToWorldWorld _localA;
+			_end = _o modelToWorldWorld _localB;
+			_s = _o worldToModel (ASLToAGL _start);
+			_e = _o worldToModel (ASLToAGL _end);
+		};
 		private _row = [];
 		{
 			private _lod = _x;
 			private _at = [];
 			{
-				private _p = _a vectorAdd [0,0,_x];
-				private _q = _b vectorAdd [0,0,_x];
+				private _p = _start vectorAdd [0,0,_x];
+				private _q = _end vectorAdd [0,0,_x];
 				private _hits = [];
 				{
 					{

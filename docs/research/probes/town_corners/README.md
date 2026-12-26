@@ -590,3 +590,45 @@ and end are within the flush interval and the surplus in the end
 count agrees. This does not edit any log. See the handoff in the
 plan for the individual records. The final velocity guard is timed
 separately and can include a nested house check.
+
+### Driven strides with both dev switches off
+
+[Count and individual cases](../../../plans/hop_ends.md#driven-strides-in-released-behaviour).
+Set the queue session and a descriptive label. From the repository
+root, use an empty directory for each run. Only the first command
+starts fights. The last command can omit `--earlier` if the two
+older pairs are unavailable, and `--recast` to read just the live
+observations.
+
+```sh
+D=docs/research/probes/town_corners
+O=.hemttout/stride
+python3 "$D/run.py" fight --ends released --slots 1 3 4 6 --out "$O/towns"
+python3 "$D/run.py" crossings --fights "$O/towns" --out "$O/local"
+python3 "$D/strides.py" "$O/towns" --recast "$O/local/crossings-0.rpt" --earlier .hemttout/ends
+```
+
+`route_probe.py` builds mission copies of the current hop probe,
+start and watch. Each calls the existing stride check at its disabled
+gate and logs the answer privately. The original branch still decides.
+Match the dry plan by identity at launch. Exclude probes that never
+launched. A veto at more than one gate costs one hop at the first
+gate. The first stop request gives the brake frame, even if the final
+result later changes. A stop on the veto frame leaves no earlier
+braking time. Unfinished hops contribute only their observed movement.
+
+`released.sqf` uses the centre detector from `passages.sqf`. At a
+contact save the current and previous movement sample. At a brake
+save the velocity before the stop animation. Angles are unsigned in
+the horizontal plane. The fixed leg runs from the preceding vertex
+(or the launch position) to the active vertex. The direction to that
+vertex from the moving soldier is also logged. An angle of −1 means
+speed below 0.01 m/s.
+
+On the empty map the released run matches a terrain object by mesh
+and both local endpoints to 0.10 m. Recover the chord from those
+local positions. The earlier pairs keep their original world-coordinate
+replay. The five lists per layer give distances from the first point
+to hits in either direction at 0.30, 0.50, 0.80, 1.30 and 1.70 m.
+The static replay checks the surfaces. Only the live replay has the
+soldier's velocity, actual timing and cached obstacles.
