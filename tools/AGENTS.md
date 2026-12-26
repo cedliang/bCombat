@@ -43,7 +43,7 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
 - **Every invariant from `addons/main/AGENTS.md` that a change touches needs a test**, especially restoring AI state on every exit path (preemption, death, locality transfer, `bcombat_enable = false`).
 - Locality and multiplayer behaviour (HC transfer, hearing across machines) belongs in tests that run with `--hc`.
 - Avoid timing flakiness: wait on conditions with deadlines (`BCT_waitUntil`), not fixed sleeps, and give generous but bounded timeouts.
-- Prove a new or changed live test is stable with `--no-build -k <test> --repeat 10 --timeout 500`: ten independent copies with shared resource limits. Anything below 10/10 is a flake to fix before merging. Raise `--timeout` with the repeat count, because each copy runs slower under the extra load.
+- Prove a new or changed live test is stable with `--no-build -k <test> --repeat 10 --timeout 500`: ten independent copies with shared resource limits. Anything below 10/10 is a flake to fix before merging. Ten is enough: a failure seen once in a full suite is written down with its log and not chased with longer repeats ([how much checking](../docs/coordinator.md#how-much-checking)). Raise `--timeout` with the repeat count, because each copy runs slower under the extra load.
 - To diagnose a flake, log a per-frame trace (`currentCommand`, `animationState`, `expectedDestination`, the task state) from a spawned loop and print it only when the assertion fails. Debug logging and busy probes change timings and can hide the failure.
 - Fixture traps seen in practice:
   - Keep fixtures well inside the VR terrain. A wall placed at y = 8600 did not block `checkVisibility` (`test_initiative`, December 2026).

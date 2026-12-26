@@ -86,6 +86,17 @@ On takeover and before integration, check the first-parent history back to the l
 3. Give the maintainer a fixed playtest revision, representative scenes, expected observations, failure signs and a small set of debug levels on the AI owner. Preserve the tested revision while feedback comes in. When a fix changes it, explain what needs repeating.
 4. Integrate within the maintainer's authorisation. Record the actual landed revision and unresolved limits in the relevant plan or report. Update the [roadmap](decision_roadmap.md) when the project decision changes. Remove resolved work from the workpad index.
 
+### How much checking
+
+Agreed with the maintainer on 26 December 2026, after the adoption of two played dev features took most of a day.
+
+- **One gate.** The three tiers of the [verification workflow](../AGENTS.md#3-workflow-for-any-change) run once, on the final tip merged with `master`. A test that fails is run alone once more.
+- **A failure seen once is written down with its log** and looked at again if it shows a second time. Repeat runs confirm a repair of a test that failed often enough to show in ten or twenty runs. They do not settle a failure seen once: none in 60 only says the rate is below about one in twenty.
+- **Sort a review's findings before anything is built.** What the branch caused is repaired on the branch. What was there before is recorded, and built only if it was seen in play, breaks a mission or lies inside the feature at hand. One review round for a branch: the repairs of a review are read, not reviewed again by another reader.
+- **Behaviour that was played and measured needs no new comparison** when it is adopted or moved as it is.
+- **A builder has a time budget.** Past it the builder hands back and you decide. When a task grows beyond what the maintainer expected, say so then, with the choice to cut it.
+- **A release** takes the suite once on the merged tip, and the build, the self-test and the settings test on the version commit.
+
 ## Keeping the workpad useful
 
 You have editorial discretion over [`docs/workpad/`](workpad/README.md). Use it for comparisons, draft assignments, open questions and handover notes. Keep its README short enough to read at every takeover. Link longer material by subject. Update it at meaningful changes of direction, deliveries and stopping points.
