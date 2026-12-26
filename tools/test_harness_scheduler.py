@@ -44,6 +44,7 @@ class Host(sched.Machine):
         self.stall = self.memory_stall = 0.0
         self.swap = (0, 0.0)
         self.locks = {}
+        self.arma = None
 
     # What admission reads
     def now(self):
@@ -69,6 +70,11 @@ class Host(sched.Machine):
 
     def process(self, pid):
         return {1: ("/work/old", "python3 tools/run_tests.py")}.get(pid, ("", ""))
+
+    def arma_processes(self):
+        if self.arma is not None:
+            return self.arma
+        return sum(s.processes for s in self.servers), sum(s.memory for s in self.servers)
 
     # What happens on it
     def start(self, processes=1, cores=0.3, seconds=60, on_up=None, on_end=None):
@@ -330,6 +336,23 @@ class Queue(Simulated):
             self.assertEqual(machine.swapped(), (4 * GIB, 0.25), "zswap keeps some of it in memory")
             meminfo(16)
             self.assertEqual(machine.swapped(), (0, 0.0))
+
+    def test_arma_processes_counts_servers_and_memory_from_proc(self):
+        with tempfile.TemporaryDirectory() as temp:
+            machine = sched.Machine()
+            machine.proc = Path(temp, "proc")
+            self.assertEqual(machine.arma_processes(), (0, 0))
+            for pid, comm, words, rss in (
+                    (10, "rvMain", ["./arma3server_x64", "-limitFPS=60"], 1000),
+                    (11, "rvMain", ["bin/arma3server_x64", "-client"], 500),
+                    (12, "docker", ["docker", "run", "./arma3server_x64"], 9000),
+                    (13, "rvMain", ["./arma3server_x64"], None)):
+                (machine.proc / str(pid)).mkdir(parents=True)
+                (machine.proc / str(pid) / "comm").write_text(comm + "\n")
+                (machine.proc / str(pid) / "cmdline").write_bytes("".join(f"{w}\0" for w in words).encode())
+                if rss is not None:
+                    (machine.proc / str(pid) / "statm").write_text(f"{rss * 2} {rss} 0 0 0 0 0\n")
+            self.assertEqual(machine.arma_processes(), (2, 1500 * os.sysconf("SC_PAGE_SIZE")))
 
     def test_pressure_holds_servers_back_and_a_blind_kernel_lowers_the_share(self):
         up = [sched.Ticket("slot-a", 1, False, 0.0)]
@@ -931,6 +954,47 @@ class Command(Simulated):
             text = self.call("status")[1]
         for part in ("32 CPUs", "Held     3 server processes", "older checkout", "second", waiting.detail):
             self.assertIn(part, text)
+
+    def test_status_json_reports_arma_processes_and_held(self):
+        # An Arma process running outside the queue while the queue holds nothing.
+        self.host.start(1)
+        self.host.step(10)
+        state = json.loads(self.call("status", "--json")[1])
+        self.assertEqual(state["held"], [])
+        self.assertEqual(state["arma"], {"processes": 1, "held": 0, "memory": int(1.2 * GIB)})
+        text = self.call("status")[1]
+        self.assertIn("Held     0 server processes. 1 Arma processes are up and take 1.2 GiB. "
+                      "A warm pool or something outside the queue started the others.", text)
+
+        # Held places include plain tickets and an outer --servers place (its inner sub-* is not counted twice).
+        _, (plain,) = self.ask(self.gate("plain"), [2])
+        _, (place,) = self.ask(self.gate("cohort"), [4])
+        with patch.dict(os.environ, BCOMBAT_ARMA_HOLD=Path(place.name).name):
+            inner = self.gate("cohort")
+        _, (sub,) = self.ask(inner, [1])
+        self.host.arma = (7, 8 * GIB)
+        state = json.loads(self.call("status", "--json")[1])
+        self.assertEqual(state["arma"], {"processes": 7, "held": 6, "memory": 8 * GIB})
+        self.assertIn("Held     6 server processes. 7 Arma processes are up and take 8.0 GiB. "
+                      "A warm pool or something outside the queue started the others.", self.call("status")[1])
+
+        # When no more Arma processes are up than the queue holds, the warning stays off.
+        self.host.arma = (6, 7 * GIB)
+        state = json.loads(self.call("status", "--json")[1])
+        self.assertEqual(state["arma"], {"processes": 6, "held": 6, "memory": 7 * GIB})
+        text = self.call("status")[1]
+        self.assertIn("Held     6 server processes. 6 Arma processes are up and take 7.0 GiB.", text)
+        self.assertNotIn("outside the queue", text)
+
+        # An alone ticket's sentinel count is not counted as held server processes.
+        inner.release(sub)
+        self.gate("cohort").release(place)
+        self.gate("plain").release(plain)
+        _, (solo,) = self.ask(self.gate("solo"), [1], alone=True)
+        self.host.arma = (2, 2 * GIB)
+        state = json.loads(self.call("status", "--json")[1])
+        self.assertEqual(state["arma"], {"processes": 2, "held": 0, "memory": 2 * GIB})
+        self.gate("solo").release(solo)
 
     def test_status_says_how_much_room_is_left(self):
         """As many servers start as the status said."""
