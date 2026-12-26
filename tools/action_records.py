@@ -445,11 +445,12 @@ def _setups(paths: Sequence[Path]) -> list[str]:
     lines = []
     for path in (p for p in paths if p.is_dir()):
         meta = (manifest.read_manifest(path) or {}).get("metadata", {})
-        key = json.dumps([manifest.forced_settings(meta), [manifest.side_setup(meta, side) for side in manifest.SIDES]], sort_keys=True)
+        key = json.dumps([manifest.forced_settings(meta), [manifest.side_setup(meta, side) for side in manifest.SIDES],
+                          manifest.run_host(meta)], sort_keys=True)
         seen.setdefault(key, path.name)
         lines += [f"- {path.name} · {line}" for line in manifest.side_lines(meta)]
     if len(seen) > 1:
-        raise RecordError(f"{' and '.join(seen.values())} forced different settings or gave their sides different setups, "
+        raise RecordError(f"{' and '.join(seen.values())} forced different settings, gave their sides different setups or ran on different hosts, "
                           "read them one at a time")
     return lines
 
