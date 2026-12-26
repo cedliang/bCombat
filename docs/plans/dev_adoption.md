@@ -252,4 +252,10 @@ Waiting beat an ordinary rise or a walk to the edge in 0.1 comparisons a fight o
 
 ## Checks
 
-*To be filled in.*
+On the final code, 26 December 2026:
+
+- `hemtt check` and `hemtt build --no-bin` without a warning, the self-test with the release guard, and the nine `tools/test_*.py`.
+- Ten times each without a client, 170 of 170: `test_step`, `test_step_limits`, the ten corner tests, `test_blind_hold`, `test_blind_hold_trace`, `test_blind_rise`, `test_overlay_routines`, `test_c3_hop_guards`.
+- With a Headless Client: `test_hc_corner` 10 of 10, `test_hc_locality` 9 of 10 and then 26 of 26. The one failure began with the known fault of the harness, a walk along the wall that Arma does not start ([about 1 in 40](../research/suite_reliability.md)). The test then has him decide again, and he declined. Why he declined was not studied. The corner and the comparison are switched off in that test.
+- The whole suite with a Headless Client: passed, no script error.
+- `test_corner_silent_handler`, `test_corner_claims`, `test_hc_corner` K4 and `test_blind_rise` were each seen to fail on the code before the repair they are for.
