@@ -562,3 +562,25 @@ on a given order has slowed. Check those returns in play.
 **Not shown by any of this:** minutes of quiet. The fights are 150 s and the VR clocks are shortened; whether Arma keeps a placeable estimate of an enemy for five real minutes, which the renewal needs, is open. The scene the maintainer photographed is the test: a squad idle in COMBAT beside a wall.
 
 **Left as it is:** the spread along the wall (the four stood within 1.25 m of it and the slot did not pack them, so the radii stay); the soldier lying still under an attack order at 74 m (an attack over a hidden order is still refused a first STOP, and the screenshot cannot say which case it was).
+
+### At real length: the coordinator's reading of the count, 26 December 2026
+
+[The count](../research/quiet_spell.md) (Codex's first session, 43 of 100 minutes, no mod code): 18 town fights with 300 real seconds without a round near the observed squad, cover in combat off and on, six pairs where the enemy comes back and three where the squad gets a waypoint.
+
+**What holds up.**
+- **Arma keeps the place.** For all 198 pairs of defender and enemy with an earlier confirmed sighting the estimate was accepted through all 300 s, the oldest sight 363 s old. The open question of the build is answered for that case. Estimates with no confirmed sighting behind them often vanish (27 of 61).
+- **A hold begun where he stands is kept:** 1,300 of 1,365 such hold-seconds were at the spot (95%).
+- **Renewal works:** nine renewals, all by leaders (their cap is 120 s; a follower's 300 s falls at the end of the lull).
+- **The squad leaves when ordered:** 2.4 s in the median from the waypoint to movement in both arms, nobody held after 10 s.
+- **The kneel is taken where it applies** (68 of 75 quiet halt seconds where only the kneel cleared the screen), and it applies seldom.
+
+**What does not.**
+- **A hold reached by a trip is mostly not where the soldier is.** Of 4,448 such hold-seconds 773 were at the spot (17%). Of all 4,938 hold-seconds away from the spot, 4,505 were under Arma's attack order: the squad's leader, in Arma, sends a follower at a remembered enemy, an ordinary hold pauses that once and then lets him go (`bcombat_fnc_cover_attack_check`), and he walks off. **The build then keeps the hold on record because the squad is stopped**, where the old rule would have ended it as "threat lost": 403 hold-seconds away from the spot with the variable off, 4,938 with it on. Four renewals were refused for "no free hold" by men in that state, and one claim outlived its cap by 90 s. So "40% of the lull in a hold" overstates it: **at a held spot, 1.6% of living soldier-seconds with the variable off and 12.1% with it on; after five minutes none of 44 and six of 43.**
+- **Most idle time has no usable place.** Of 6,710 idle seconds in the open with the variable on, 1,365 had an accepted estimate; the rest had a last sight or the first contact only. The admission asks for a place Arma still gives with a small enough error; the soldier's own memory of where he last saw an enemy (`lib/memory.sqf`) is not asked.
+- **More men were hit when the enemy came back** with the variable on: 23 hit events against 7 in the first 30 s, seven men against five, six dead against one; three of the 23 while in a hold. The returning side was stronger in the on fights (15 against 9 in Sofia) and both sides ran the variable, so nothing is attributed. It is a warning to carry into the next measure.
+
+**Two things follow, and both wait for the maintainer's word on the first.**
+1. **Whether a holder in a quiet spell stays at his cover against Arma's attack order.** The corner routine already answers that order for a seated soldier (work plan, decision 5: the hold may break the attack "for a soldier seated by a routine, and for no longer than the hold's own rules keep him"). The count says that without the same for a quiet halt hold the build keeps few soldiers at cover. Proposed: while nobody in his squad has an enemy in view, a holder at his spot breaks the attack order as the corner does and stays; once an enemy is in view the ordinary rule applies, and closing with the enemy in RED stays a decision of the mod's own.
+2. **Repair inside the build, whatever is decided on 1:** a hold whose soldier has left the spot ends at once, so that the record and the man agree and he can be admitted again where he stops.
+
+A third, smaller: admission by the remembered place where Arma's estimate has gone.
