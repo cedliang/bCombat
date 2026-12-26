@@ -494,12 +494,13 @@ bcombat_fnc_cover_choose = {
 	};
 	// With only Press and no finalists there are no route or stance terms.
 	private _counts = [0,0];
+	private _places = [];
 	private _best = _options select 0;
 	private _cover = [];
 	if (count _options > 1 || { (_pool select 4) isNotEqualTo [] }) then {
 		private _contact = (_s get "trigger") == "contact";
 		_counts = [_s get "unit", _s get "enemy", _s get "intent", _pool, _options, _s get "stances",
-			if (_contact) then { [_s get "alert"] call bcombat_fnc_contact_cost } else { 0 }, _contact
+			if (_contact) then { [_s get "alert"] call bcombat_fnc_contact_cost } else { 0 }, _contact, _places
 		] call bcombat_fnc_cover_evaluate;
 		if (_contact) then {
 			_options = _options select { (_x select 0) != "cover" || { (((_x select 2) select 3) get "engage") != "" } };
@@ -514,6 +515,13 @@ bcombat_fnc_cover_choose = {
 			_options pushBack _smoke;
 			_best = [_options] call bcombat_fnc_utility_best;
 		};
+	};
+	// Price an end only after movement has won even against smoke. Keep
+	// the existing admission decision and smoke fallback exactly as made.
+	if (_places isNotEqualTo [] && { (_best select 0) == "cover" }) then {
+		_places call bcombat_fnc_cover_price_corners;
+		_best = [_options] call bcombat_fnc_utility_best;
+		_cover = _best;
 	};
 	[_best, _options, _cover, _counts, _s]
 };

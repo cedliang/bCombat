@@ -264,3 +264,78 @@ with no pick can only contribute to the latter two. For alternatives to a real c
 both the shortest horizontal distance between destinations and the shortest new trip minus
 the chosen trip. These can use different alternatives. The latter can be negative. Use
 inclusive quartiles. These distances say nothing about an actual route.
+
+## Pricing a place beside an end
+
+[Build and results](../../../plans/corner_places.md#results-and-handoff).
+Run from the study build with a fresh output directory, the shared queue session
+and a plain-language label set. Use the same addon and test mission for the
+whole panel.
+
+```sh
+D=docs/research/probes/town_corners
+O=.hemttout/places/towns
+python3 "$D/run.py" fight --places --slots 1 3 4 6 --out "$O"
+python3 "$D/places.py" "$O"
+python3 -m unittest discover -s "$D" -p 'test_*.py'
+```
+
+The 48 fights interleave base, halt, fire and all within each town and
+slot. Both dev switches stay on. Halt enables the extra end places and
+the two looks at a halt. Fire enables one look under fire. All enables
+both. Base disables all three parts. Aimed runs stay off. The reader
+checks the switches before and after each fight, the two admissions to
+Halt, the budgets, the fixture and a single addon digest. The logs digest
+is over the files in the above arm order and file name order within each.
+
+[The observer](places.sqf) runs only in this temporary mission. It times
+the real calls and makes no extra solver or recognition calls. For the
+duration of the fight it saves the original functions, forwards each
+call once and returns the original result. The original bodies still
+run on the original schedule. It logs no input to the mod. The timing
+wrappers and log traffic themselves cost time.
+
+- A Halt solve times the destination request including collection and
+  the close-cover veto. A reactive search times the common comparison
+  including competing responses when a pool was actually requested.
+  The reactive intent `fight` can get a corner bonus. Hits, close passes,
+  heavy suppression and unplaced fire normally give `evade`. Contact
+  Cover is off. The column for a single look measures a complete
+  `corner_place` call including guards and any lane work. Use the
+  nearest-rank 95th percentile. A short call can measure zero at the
+  resolution of the clock.
+- A solver winner need not go forward. On movement OPEN read the
+  actual voluntary winner while it is in scope, separating a free
+  positioning trip from Halt. For reactive moves read the winning option
+  from the action comparison. Count an end only for the additional
+  finalist. The original best can already be beside an end. Count a
+  start on 0.5 m of progress. Integrate horizontal movement once a
+  frame from the first order through CLOSE, including detours and
+  unsuccessful attempts. Report metres per ordered trip.
+- The first call to consider a corner identifies a new hold by its
+  actual array, including a hold begun where he stands. Link its
+  current movement action before the owner closes it. A stay can
+  have none. A new hold, release, death or end of recording stops
+  exposure. Loss of the hold is observed on the next frame at latest.
+  Measure all these seconds, including time out of contact. Read
+  routine state changes directly. Count an offer on entering watch,
+  a seat on an arrived seat action, a turn on its OPEN and a look
+  on entering look. A look is a subset of turns. A first-round leg
+  credits a turn with fire. Count a hold only once per stage.
+  Active time includes seat, hold, out, look, fire, back and fix.
+- A Hit over 0.01 is read on entry to the event handler, before
+  retaliation can replace the current action. Include lethal events
+  while the corresponding hold or ordered movement is still present.
+  A hit can already have lost that link. Hits count events, including
+  repeated injury, without attributing them to a particular enemy.
+  Under-fire holds include incoming rounds, hits and reconsiderations.
+  Split off stays in place to show the subset reached by travel.
+
+For a pooled rate, leave the same town and slot out of both arms in
+turn. The standard error of the change is the sample standard deviation
+of the twelve estimates times 11 divided by the square root of 12.
+Multiply by 2.201 for the interval half-width. For the hold-hit harm
+test subtract 1.5 times the base rate instead of the base rate at
+each step. An interval spanning zero leaves the specified harm unresolved.
+The ordinary fight measures and counts per fight use the earlier
+twelve-pair calculation.

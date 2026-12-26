@@ -124,6 +124,7 @@ private _tests = [
 	["test_walk_arrival", "tests\test_walk_arrival.sqf"],
 	["test_step", "tests\test_step.sqf"],
 	["test_corner_find", "tests\test_corner_find.sqf"],
+	["test_corner_places", "tests\test_corner_places.sqf"],
 	["test_corner", "tests\test_corner.sqf"],
 	["test_corner_moment", "tests\test_corner_moment.sqf"],
 	["test_corner_guard", "tests\test_corner_guard.sqf"],

@@ -211,6 +211,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_walk_arrival": 60.0,
     "test_step": 25.0,
     "test_corner_find": 4.0,
+    "test_corner_places": 12.0,
     "test_corner_claims": 6.0,
     "test_corner_silent_handler": 65.0,
     "test_corner": 55.0,

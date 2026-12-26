@@ -367,6 +367,62 @@ bcombat_fnc_corner_offer = {
 	[_offer, _why]
 };
 
+// Could he fight from the solver's spot when he gets there? No present hold,
+// order to stop, usable memory cue or firing opportunity is assumed. The only
+// shared write charges this frame. Only a second look in the same solve shares it.
+bcombat_fnc_corner_place = {
+	params ["_unit", "_place", "_point", ["_ownFrame", -1]];
+	if (!bcombat_dev_cover || { bcombat_corner_frame == diag_frameNo && { _ownFrame != diag_frameNo } }
+		|| { !(call bcombat_fnc_corner_allowed) } || { !([_unit] call bcombat_fnc_is_ai_unit) }
+		|| { !local group _unit } || { !([_unit] call bcombat_fnc_may_open_fire) }
+		|| { [_unit] call bcombat_fnc_fire_locked_by_mission }
+		|| { [_unit, ["TARGET", "AUTOTARGET"]] call bcombat_fnc_feature_locked }
+		|| { !(toUpperANSI unitPos _unit in ["AUTO", toUpperANSI (_unit getVariable ["bcombat_stance", ""])]) }
+		|| { [_unit] call bcombat_fnc_is_player_led && { !bcombat_dev_body || { [_unit] call bcombat_fnc_cover_locked } } }
+		|| { !([_unit, ASLToAGL _place] call bcombat_fnc_can_move_to_cover) }
+		|| { abs ((_place select 2) - getTerrainHeightASL _place) > 0.35 }) exitWith { "" };
+	bcombat_corner_frame = diag_frameNo;
+
+	// As in corner_free, but use a read-only snapshot. Never locate an
+	// opponent by finding his actual body at either of these points.
+	private _free = {
+		params ["_corner"];
+		private _taken = ([_unit, false] call bcombat_fnc_cover_blacklist_purge) select { (_x select 2) != _unit };
+		private _known = ((_unit targets [true, 0, [], bcombat_initiative_memory_seconds]) select {
+			_x isKindOf "CAManBase" && { alive _x } && { [_unit, _x] call bcombat_fnc_is_enemy }
+		}) apply { _unit targetKnowledge _x };
+		_known = (_known select { (_x select 0 || { _x select 1 }) && { (_x select 5) <= bcombat_corner_taken_error } }) apply { _x select 6 };
+		([_corner get "anchor", _corner get "out"] findIf {
+			private _at = _x;
+			[grpNull, _at, _taken] call bcombat_fnc_cover_is_reserved
+				|| { (_known findIf { _at distance2D _x < 1.5 }) >= 0 }
+				|| { ((ASLToAGL _at) nearEntities ["CAManBase", 2]) findIf {
+					_x != _unit && { alive _x } && { !([_unit, _x] call bcombat_fnc_is_enemy) } && { _at distanceSqr (getPosASL _x) < 2.25 }
+				} >= 0 }
+		}) < 0
+	};
+	private _usable = {
+		params ["_corner"];
+		(_corner get "why") == "" && { (_corner get "reach") <= bcombat_corner_catchment }
+			&& { (_corner get "out") distance2D _place <= bcombat_corner_place }
+			&& { (_corner get "anchor") distance2D _place <= bcombat_corner_place }
+			&& { [_unit, _corner] call bcombat_fnc_corner_in_bounds }
+			&& { [_corner] call _free }
+	};
+	private _edges = [_unit, _place, _point, 0.3] call bcombat_fnc_corner_find;
+	if (_edges findIf { [_x] call _usable } >= 0) exitWith { "fight" };
+	if (!bcombat_dev_body || { _edges findIf { (_x get "why") == "no line past the edge" && { (_x get "reach") <= bcombat_corner_catchment } } < 0 }) exitWith { "" };
+	private _lanes = [_unit, _place, _point] call bcombat_fnc_corner_lanes;
+	private _index = _lanes findIf {
+		private _at = _x;
+		([_unit, _place, _at, 0.3] call bcombat_fnc_corner_find) findIf {
+			[_x] call _usable && { [_x get "anchor", _point, _unit] call bcombat_fnc_corner_covered }
+				&& { !([_unit, _x, _at] call bcombat_fnc_corner_lane_taken) }
+		} >= 0
+	};
+	["", "watch"] select (_index >= 0)
+};
+
 // --- What he knows ---
 
 // The enemies of the list that he places well enough, in its order, _most of them: [enemy, ASL at aim height, seconds since he saw

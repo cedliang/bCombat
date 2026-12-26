@@ -16,6 +16,7 @@ import run_tests as harness  # noqa: E402
 REF = "40f687544421f96606e44537bdee08ce78df87eb"
 ORIGINS = {"Sofia": (25690, 21270), "Neochori": (12465, 14335), "Kavala": (3400, 13150)}
 # Each orientation swaps the sides. One control per orientation, three observed.
+PLACE_ARMS = ("base", "halt", "fire", "all")
 BODY_ARMS = ("none", "body", "all")
 HALT_ARMS = ("off", "date", "own", "both")
 PANEL = ("w", "e-", "e", "w", "w-", "e", "w", "e")
@@ -31,7 +32,9 @@ def anchors(town):
 
 def passive_searches():
     """Evaluate candidate geometry against a private snapshot. Never maintain the live timers or reservations."""
-    copies = {"movement": ["group_halt_state"], "cover": ["cover_blacklist_purge", "cover_collect", "find_cover_pos"],
+    # This pinned collector expects a single result (or nil) per obstacle.
+    copies = {"movement": ["group_halt_state"],
+              "cover": ["cover_blacklist_purge", "cover_eval_outdoor", "cover_collect", "find_cover_pos"],
               "utility": ["cover_situation", "cover_pool", "cover_choose"], "position": ["position_moves"]}
     source = "TC_position_frame = -1; TC_position_scans = 0;\n"
     for lib, names in copies.items():
@@ -116,7 +119,7 @@ def observer(activity=False, arm=None):
     return source.encode() + (HERE / "observe.sqf").read_bytes() + extra
 
 
-def fight(town, slot, arm=None):
+def fight(town, slot, arm=None, *, places=False):
     locations = anchors(town)
     if len(locations) != 11:
         raise ValueError("Altis scene anchors changed")
@@ -131,7 +134,17 @@ def fight(town, slot, arm=None):
             start += 'bcombat_allow_contact_cover = true;\n'
         if arm in ("C", "D"):
             start += 'bcombat_halt_radius = [20,20]; bcombat_halt_max_travel = 20;\n'
-        if arm in BODY_ARMS:
+        if not places and arm in BODY_ARMS + HALT_ARMS:
+            # The older observers replay scoring. Never let a replay charge the live frame.
+            start += ("bcombat_cover_corner_worth = false; bcombat_cover_end_spots = false; "
+                      "bcombat_cover_corner_fire = false;\n")
+        if places:
+            flags = {"bcombat_dev_body": True, "bcombat_dev_cover": True,
+                     "bcombat_cover_corner_worth": arm in ("halt", "all"),
+                     "bcombat_cover_end_spots": arm in ("halt", "all"),
+                     "bcombat_cover_corner_fire": arm in ("fire", "all")}
+            start += "".join(f"{k} = {str(v).lower()};\n" for k, v in flags.items())
+        elif arm in BODY_ARMS:
             flags = {"bcombat_dev_body": arm != "none", "bcombat_dev_cover": arm == "all",
                      "bcombat_halt_squad_date": True, "bcombat_halt_own": True}
             start += "TC_bodyPanel = true;\n" + "".join(f"{k} = {str(v).lower()};\n" for k, v in flags.items())
@@ -187,6 +200,7 @@ def main():
     parser.add_argument("--arm", choices=list("BCD"), help="also enables activity and search observations")
     parser.add_argument("--halt-panel", action="store_true", help="four Dev Cover arms from one working build")
     parser.add_argument("--body-panel", action="store_true", help="three Body and Cover arms from one working build")
+    parser.add_argument("--places", action="store_true", help="four corner place arms from one working build")
     parser.add_argument("--activity", action="store_true", help="add the open-ground and movement observations")
     parser.add_argument("--town", choices=list(ORIGINS), action="append")
     parser.add_argument("--slots", nargs="+", type=int, choices=range(1, 9))
@@ -194,10 +208,12 @@ def main():
     args = parser.parse_args()
     if args.mode == "fight" and not args.slots:
         parser.error("name the fight slots to run")
-    panel = BODY_ARMS if args.body_panel else HALT_ARMS if args.halt_panel else ()
-    if panel and (args.arm or args.mode != "fight" or (args.halt_panel and args.body_panel)):
+    panel = PLACE_ARMS if args.places else BODY_ARMS if args.body_panel else HALT_ARMS if args.halt_panel else ()
+    if panel and (args.arm or args.mode != "fight" or sum((args.halt_panel, args.body_panel, args.places)) > 1):
         parser.error("select one panel for fights without --arm")
-    args.activity = args.activity or bool(args.arm or panel)
+    if args.places and (args.activity or not set(args.slots) <= {1, 3, 4, 6}):
+        parser.error("--places uses its own observer and slots 1, 3, 4 and 6")
+    args.activity = args.activity or bool(args.arm or (panel and not args.places))
     if args.activity and (args.mode != "fight" or any(PANEL[i - 1].endswith("-") for i in args.slots)):
         parser.error("--activity requires observed fight slots")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -213,7 +229,8 @@ def main():
             parser.error("no events to replay")
     else:
         arms = panel or (args.arm,)
-        missions = [(town, i, fight(town, i, arm)) for i in args.slots for town in towns for arm in arms]
+        flags = {"places": True} if args.places else {}
+        missions = [(town, i, fight(town, i, arm, **flags)) for i in args.slots for town in towns for arm in arms]
     labels = list(panel) * (len(missions) // len(panel)) if panel else [args.arm] * len(missions)
     logs = [(args.out / arm if panel else args.out) / f"{town}-{i}.rpt"
             for (town, i, _), arm in zip(missions, labels)]
@@ -231,7 +248,10 @@ def main():
         cfg = harness.frame_server_config(harness.SERVER_CFG_PATH, 60, root)
         cfg.write_bytes(cfg.read_bytes().replace(b"bcombat_test.VR", b"bcombat_test.Altis"))
         tasks, metadata = [], []
-        observed = observer(args.activity, labels[0]) if args.mode == "fight" else None
+        if args.places:
+            observed = (HERE / "places.sqf").read_bytes()
+        else:
+            observed = observer(args.activity, labels[0]) if args.mode == "fight" else None
         for n, (town, slot, script) in enumerate(missions, 1):
             files = {"initServer.sqf": (HERE / "server.sqf").read_bytes(), "town.sqf": script,
                      "mission.sqm": (harness.HARNESS_DIR / "worlds/Altis/mission.sqm").read_bytes(),
