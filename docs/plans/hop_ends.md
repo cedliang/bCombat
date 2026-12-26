@@ -1173,3 +1173,14 @@ corner-place evaluator. The previous final box and surface report
 reproduced byte for byte. All 36 fights and three empty-map runs
 passed. The addon digest in the suite matches the paired build.
 No human playtest or integration.
+
+## The coordinator's review of the step before a heading, 26 December 2026
+
+**Merged behind Dev: Body under the standing word.** One variable, `bcombat_hop_stride_check`, on with the switch.
+
+- **Read:** the whole change to `hop.sqf`. Every new path asks for `bcombat_dev_body`. The check refuses a correction of heading or leaves the running watch to brake; it steers, turns and stops him no differently and admits nothing the other checks refuse. With the variable off and the house-end test on, the earlier watch on his carried velocity runs as before.
+- **Gate:** `master` merged in, `hemtt check` clean, and the suite once on the merged tip, on the second host because the queue here was full: 146 passed, none failed, no script errors, the locality test passed. The builder's own suite on its tip was 146 of 146 too.
+- **What it shows.** In 24 paired town fights with both dev switches on, the earlier watch had two contacts with solid things in 6,152 driven metres and this one none in 5,840. A driven move itself arrived in 53% against 43%, and was braked as blocked in 39% against 50%. The check costs less in all: 126 ms a fight against 454.
+- **What it does not show.** Trips to cover that arrive are unchanged, 68.3% against 68.6% [−5.5, +4.9]. No contact in 5,840 m bounds the rate at about one in 2,000 m, no better. Safety on the five turning contacts of the released count rests on a reconstruction of the step before the brake, since those logs did not keep it.
+- **Left as it is:** four driven moves in ten are still braked as blocked, 271 of 706, and this check accounts for 93 of them. What stops the rest is the next question of this line, and the recorder built here answers it without another build.
+- **Not yet played.**
