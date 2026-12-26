@@ -8,6 +8,7 @@ Three questions to plain Arma, engine 2.22.154089, on the VR map at 60 fps, 26 D
 python3 docs/research/probes/watching_corner/run.py unseen.sqf 8 --fps 60 --plain --set "SC_reps=16;" --out DIR
 python3 docs/research/probes/watching_corner/run.py unseen.sqf 6 --fps 60 --plain --set "SC_reps=12;SC_dwells=[14];SC_skill=0.3;" --out DIR
 python3 docs/research/probes/watching_corner/run.py gaze.sqf 8 --fps 60 --plain --out DIR
+python3 docs/research/probes/watching_corner/run.py gaze.sqf 4 --fps 60 --plain --set 'SC_bearings=[-15,-30,15,30];SC_knows=["told"];SC_aids=["once","kept"];SC_lanesOf=["still"];' --out DIR
 python3 docs/research/probes/watching_corner/run.py death.sqf 1 --fps 60 --plain --out DIR
 python3 docs/research/probes/watching_corner/read.py unseen DIR
 ```
@@ -60,13 +61,16 @@ Does he still see a second enemy, unknown to him, who appears in the lane at 30 
 
 | Hidden enemy at | Lean: once, kept, `doWatch` | Step |
 | --- | --- | --- |
+| 15° and 30°, closed side | 16, 16 of 16, not asked, all fired | the same |
+| 30°, open side | 8, 8, not asked, all fired | the same |
 | 45°, open side | 8, 8, 8, all fired | 8, 8, 8, all fired |
 | 45°, closed side | 0, 0, 8 without a round | 8, 8, 8, all fired |
 | 90°, open side | 8, 8, 0 | 8, 8, 0, those seen fired at |
 | 90°, closed side | 0, 0, 0 | 7, 8, 0, fired 1, 8, 0 |
 
-- With the hidden enemy within 45° on the open side the man in the lane is seen as soon as by a soldier who knows of nobody, and fired at 0 to 1 s later.
-- With him on the closed side the lean does not serve: the head turns towards him, back behind the edge. The step does.
+- **Up to 30° to either side a lean serves as well as a step.** The man in the lane is seen as soon as by a soldier who knows of nobody, and fired at within a second later.
+- At 45° that holds on the open side alone. On the closed side the lean does not serve, the step does. A corner that looks past a screen has the hidden enemy on the closed side as a rule.
+- Up to 30° the body needs no second turn: it stays on the lane by itself. Between 30 and 45° it begins to turn away.
 - **The 90° rows on the open side say less than they seem:** in all four cells with a sight most have it at the word itself, because the soldier had turned out of his corner while he was "hidden", before he was told to look.
 - `doWatch` holds the body as well as the turns do and gives nothing more. At 90° it is worse. It also has no end of its own.
 - In no look was the hidden enemy his assigned target at the word back.
@@ -81,4 +85,4 @@ So the engine's own record cannot serve as "what the soldier can know of a death
 
 ## Limits
 
-One man alone, on level ground, by day, with the harness's ordinary riflemen. Nobody shoots at him, and he is not suppressed. The enemy is unarmed, upright and in the open. Ranges of 30 and 75 m only. The hidden enemy is at 30 m, and only one is known. `gaze.sqf` gives no metres of the eye past the edge while he is out, so the lean on the closed side is explained from the head's turn, not measured.
+One man alone, on level ground, by day, with the harness's ordinary riflemen. Nobody shoots at him, and he is not suppressed. The enemy is unarmed, upright and in the open. Ranges of 30 and 75 m only. The rows with the enemy at 15° on the open side are left out: he was in view there. The hidden enemy is at 30 m, and only one is known. `gaze.sqf` gives no metres of the eye past the edge while he is out, so why the lean fails at 45° on the closed side is not measured. Probably the head turns towards the hidden enemy and takes the eye back behind the edge.
