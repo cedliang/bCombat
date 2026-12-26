@@ -19,3 +19,4 @@ When one is taken up, the builder's own record in `docs/plans/` says what of it 
 | [The look for information from a place with a routine](look_for_information_gemini.md) | Gemini, 26 December 2026 | The look for information, with the watching corner | Filed, summary read |
 | [Shipping the routines to everyone](ship_risk_gemini.md) | Gemini, 26 December 2026 | The release of v1.30 and the hosted evening | Filed, summary read |
 | [Places to take cover on real ground](cover_candidates_gemini.md) | Gemini, 26 December 2026 | Candidates: the outside corners of houses and the ends of walls | Filed, summary read |
+| [From one routine to several, and the low top](routine_architecture_gemini.md) | Gemini, 26 December 2026 | The second routine and the common part of routines | Filed, summary read |
