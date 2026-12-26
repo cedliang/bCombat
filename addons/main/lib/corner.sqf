@@ -843,12 +843,12 @@ bcombat_fnc_corner_end = {
 		bcombat_corner_pfh = -1;
 	};
 	private _unit = _r get "unit";
+	[_r] call bcombat_fnc_corner_unreserve;
 	if (isNull _unit) exitWith {};
 	[_r, _why] call bcombat_fnc_corner_break;
 	_r set ["state", "over"];
 	_unit setVariable ["bcombat_corner", nil];
 	if ((_r get "fired") >= 0) then { _unit removeEventHandler ["Fired", _r get "fired"]; };
-	[_r, _unit] call bcombat_fnc_corner_unreserve;
 	if (bcombat_action_record > 0) then { [_r, _unit, _why] call bcombat_fnc_corner_count; };
 	if (bcombat_action_record > 0 && { alive _unit }) then {
 		if ((_r get "asks") == 0) then { [_unit, "corner offer", "not looked", _r get "why"] call bcombat_fnc_action_count; };
@@ -920,7 +920,8 @@ bcombat_fnc_corner_yield = {
 // The spot and the place out, for as long as he is there: two men at one corner would step through each other.
 bcombat_fnc_corner_reserve = {
 	params ["_r", "_unit"];
-	[_r, _unit] call bcombat_fnc_corner_unreserve;
+	[_r] call bcombat_fnc_corner_unreserve;
+	_r set ["squad", group _unit];
 	private _ttl = (((_r get "hold") select 4) - time) max 0;
 	_r set ["reserved", ["anchor", "out"] apply {
 		private _all = [_unit, ASLToAGL ((_r get "offer") get _x), _ttl + 10, true] call bcombat_fnc_cover_blacklist_add;
@@ -928,11 +929,12 @@ bcombat_fnc_corner_reserve = {
 	}];
 };
 
-// Only the claims made here go. The hold's own can be on the same place.
+// Only the claims made here go. The hold's own can be on the same place. They lie with the squad he had when he made them, also once
+// he has been deleted or has joined another.
 bcombat_fnc_corner_unreserve = {
-	params ["_r", "_unit"];
+	params ["_r"];
 	private _mine = _r get "reserved";
-	private _group = group _unit;
+	private _group = _r getOrDefault ["squad", grpNull];
 	if (_mine isEqualTo [] || { isNull _group }) exitWith {};
 	_r set ["reserved", []];
 	_group setVariable ["bcombat_cover_blacklist", (_group getVariable ["bcombat_cover_blacklist", []]) select {
@@ -1244,7 +1246,7 @@ bcombat_fnc_corner_tick_ask = {
 	_r set ["queue", []];
 	_r set ["for", _threat select 0];
 	[_r, _unit, _threat select 0] call bcombat_fnc_corner_face;
-	[_r, _unit] call bcombat_fnc_corner_unreserve;
+	[_r] call bcombat_fnc_corner_unreserve;
 	_r set ["offer", _offer];
 	_r set ["why", ""];
 	if (bcombat_action_record > 0) then { [_unit, "corner offer", "won"] call bcombat_fnc_action_count; };
@@ -1353,7 +1355,7 @@ bcombat_fnc_corner_tick_wait = {
 	params ["_r", "_unit"];
 	_r set ["next", time + 0.1];
 	if (time - (_r get "since") > 5) exitWith {
-		[_r, _unit] call bcombat_fnc_corner_unreserve;
+		[_r] call bcombat_fnc_corner_unreserve;
 		[_r, "watch", 2] call bcombat_fnc_corner_set;
 	};
 	if ([_unit] call bcombat_fnc_has_task || { [_unit] call bcombat_fnc_grenade_evading }) exitWith {};
@@ -1391,7 +1393,7 @@ bcombat_fnc_corner_tick_seat = {
 	if !(_result in ["arrived", "there"]) exitWith {
 		[_r, "not seated: " + _result] call bcombat_fnc_corner_break;
 		_r set ["why", _result];
-		[_r, _unit] call bcombat_fnc_corner_unreserve;
+		[_r] call bcombat_fnc_corner_unreserve;
 		[_r, "ask", bcombat_corner_ask_every] call bcombat_fnc_corner_set;
 		[_r, _unit] call bcombat_fnc_corner_give;
 	};
@@ -1469,6 +1471,7 @@ bcombat_fnc_corner_tick_hold = {
 		if !([_offer get "anchor", _point, _unit] call bcombat_fnc_corner_covered) then {
 			_r set ["why", "not covered"];
 			[_r, false] call bcombat_fnc_corner_hush;
+			[_r] call bcombat_fnc_corner_unreserve;
 			[_r, "ask", 0 max ((_r get "askAt") + bcombat_corner_ask_every - time)] call bcombat_fnc_corner_set;
 		};
 	};

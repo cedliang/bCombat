@@ -129,7 +129,7 @@ private _eye = [{
 					private _counts = [call _count];
 					{ [_r, _u] call bcombat_fnc_corner_reserve; } forEach [1, 2];
 					_counts pushBack (call _count);
-					[_r, _u] call bcombat_fnc_corner_unreserve;
+					[_r] call bcombat_fnc_corner_unreserve;
 					_counts pushBack (call _count);
 					_lane set ["counts", _counts];
 				};
