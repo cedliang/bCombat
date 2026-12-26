@@ -35,6 +35,8 @@ Unreleased
 
 * **Developer Visual Overlays** now shows the path a soldier is on instead of a straight line to where he is going. A run that bCombat steers is a solid line with every bend, and a long one round obstacles is marked `direct route`. The path Arma planned for a soldier is dashed. Where no path is known the old straight line stays, but faint. The marker shows the metres left along the path.
 
+* **Developer Visual Overlays** now shows when a soldier is in a routine. The routine's name and the step he is at stand over his head in violet, and its places are marked on the ground and joined to him by a line. Today that is the corner routine and the look that rests on a squad mate's sighting, both parts of the development features, so with those off nothing new appears.
+
 * The variable behind **Developer Visual Overlays** is now `bcombat_diagnostic_overlays`. It was `bcombat_dev_mode`, which read like a switch for work in progress. The setting itself is unchanged: same place, off by default, for your own machine only. If you had it on, or force it in `cba_settings.sqf` or a config, set it again under the new name.
 
 * A soldier can no longer stay stuck at the end of a dash to cover. In rare cases, 2 of about 1,400 test missions, the part of bCombat that carries out the dash fell silent. The soldier then stood just short of his cover and took no orders to move. Now bCombat notices after about a second, sets him free, and he goes on to his cover if he still can, or follows an order given meanwhile. Why it falls silent is not known yet.

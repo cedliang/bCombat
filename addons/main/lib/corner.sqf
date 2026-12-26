@@ -1591,3 +1591,19 @@ bcombat_fnc_corner_tick_away = {
 	if ("anchor" in (_r get "offer") && { _unit distance2D ((_r get "offer") get "anchor") <= bcombat_corner_catchment }) exitWith { [_r, "watch"] call bcombat_fnc_corner_set; };
 	[_r, "ask", 0 max ((_r get "askAt") + bcombat_corner_ask_every - time)] call bcombat_fnc_corner_set;
 };
+
+// For the overlay (bcombat_fnc_routine_register): the state he is in and the two places of his corner. A soldier who still
+// looks for a corner, or whom another task has, is in no routine.
+["corner", {
+	params ["_unit"];
+	private _r = _unit getVariable "bcombat_corner";
+	if (isNil "_r") exitWith { [] };
+	private _state = _r get "state";
+	if (_state in ["ask", "away"]) exitWith { [] };
+	private _offer = _r get "offer";
+	private _places = [];
+	{
+		if (_x in _offer) then { _places pushBack [ASLToAGL (_offer get _x), ["corner", "out"] select _forEachIndex]; };
+	} forEach ["anchor", "out"];
+	[_state, _places]
+}] call bcombat_fnc_routine_register;

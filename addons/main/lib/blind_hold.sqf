@@ -543,3 +543,19 @@ bcombat_fnc_blind_trace_try = {
 	["HTRY", clientOwner, time, netId _unit, netId _target, _release, _seen, _source, _options apply { _x select [0, 2] }, _winner, _actual,
 		(_blind getOrDefault ["seconds", "na"]), _blind getOrDefault ["why", []]] call bcombat_fnc_action_write;
 };
+
+// For the overlay (bcombat_fnc_routine_register): a look that rests on a squadmate's sighting, from the choice until the fire
+// task ends, and the place the sighting names. "seen" once he has the man in view himself, which is when he is named his target.
+["look on a report", {
+	params ["_unit"];
+	if (!bcombat_dev_cover || { ([_unit] call bcombat_fnc_task_get_name) != "bcombat_fnc_task_fire" }) exitWith { [] };
+	private _state = _unit getVariable ["bcombat_fire_state", createHashMap];
+	(_state getOrDefault ["opening", []]) params ["", "", ["_point", []], "", ["_sighting", -1]];
+	if (_sighting < 0) exitWith { [] };
+	private _enemy = _state getOrDefault ["enemy", objNull];
+	private _step = "rising";
+	if ([_unit] call bcombat_fnc_peek_reached) then {
+		_step = ["up, not seen", "seen"] select (!isNull _enemy && { [_unit, _enemy, _state getOrDefault ["visible", false]] call bcombat_fnc_blind_sighted });
+	};
+	[_step, [[], [[ASLToAGL _point, "reported"]]] select (_point isNotEqualTo [])]
+}] call bcombat_fnc_routine_register;
