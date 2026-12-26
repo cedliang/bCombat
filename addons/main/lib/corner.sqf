@@ -1329,12 +1329,17 @@ bcombat_fnc_corner_tick_watch = {
 
 // The corner as an option in the comparison of a blind holder (bcombat_blind_offers), at the score of a turn there.
 bcombat_fnc_corner_blind_offer = {
-	params ["_s"];
+	params ["_s", "_blind"];
 	private _unit = _s get "unit";
 	private _r = _unit getVariable "bcombat_corner";
 	if (isNil "_r" || { !([_r, _unit] call bcombat_fnc_corner_watching) }) exitWith {};
 	([_r, _unit] call bcombat_fnc_corner_bid) params ["_why", "", "_score", "_stay"];
 	if (_why != "" || { _score <= _stay }) exitWith {};
+	// The score counts what is left of his recovery while he is out. Once he is calm enough to leave, the comparison pays
+	// nothing for that ("recover" is 0), so it must not pay the corner for it either.
+	if (bcombat_dev_body && { [_unit, _blind get "hold"] call bcombat_fnc_blind_may_leave }) then {
+		_score = _score - (_unit getVariable ["bcombat_suppression_level", 0]) * (0.4 - 0.2 * ([_unit] call bcombat_fnc_initiative_disposition)) * (1 - bcombat_corner_out_share);
+	};
 	(_s get "options") pushBack ["corner", _score, _r, bcombat_fnc_corner_blind_commit];
 };
 bcombat_fnc_corner_blind_commit = {
