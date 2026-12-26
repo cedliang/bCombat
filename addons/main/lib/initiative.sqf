@@ -145,9 +145,7 @@ bcombat_fnc_initiative_opening = {
 	// A lean still being restored keeps the body (lib/lean.sqf).
 	if ((_unit getVariable ["bcombat_lean", []]) isNotEqualTo []) exitWith { "" };
 	private _stance = [_unit] call bcombat_fnc_stance_get;
-	private _looks = [_unit, "looks", []] call bcombat_fnc_cover_field;
-	private _spent = _stance == "Up" || { _looks findIf { _x select 0 == _target && { (_raw select 2) <= (_x select 1) } } >= 0 };
-	if (_spent) exitWith { "" };
+	if (_stance == "Up" || { [_unit, _target, _raw select 2] call bcombat_fnc_look_spent }) exitWith { "" };
 	([_unit, _target, _raw, _point, _stance] call bcombat_fnc_cover_rises) params ["_view", "_age", "_rises", "_probes"];
 	private _hold = [_unit] call bcombat_fnc_cover_hold;
 	private _spot = [];
@@ -165,7 +163,7 @@ bcombat_fnc_initiative_opening = {
 };
 
 bcombat_fnc_opening_commit = {
-	params ["_unit","_target","_point","_stance","_fails","_trigger","_winner","_spot",["_sighting",-1]];
+	params ["_unit","_target","_point","_stance","_fails","_trigger","_winner","_spot",["_sighting",-1],["_share",-1]];
 	if (_winner == "edge") exitWith {
 		private _pos = _spot select 0;
 		private _edge = createHashMapFromArray [
@@ -183,8 +181,11 @@ bcombat_fnc_opening_commit = {
 	private _plan = [_winner, _stance, _point, _trigger];
 	// The time of the squad's sighting a blind look acts on (lib/blind_hold.sqf).
 	if (_sighting >= 0) then { _plan pushBack _sighting; };
+	// A look on memory keeps what it was worth when it was chosen: from now on his squad has looked.
+	if (_share >= 0) then { _plan pushBack _share; };
 	if !([_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_target, 1, _plan]] call bcombat_fnc_task_set) exitWith { "" };
 	_unit setVariable ["bcombat_initiative", [time, _fails + 1, "fire"]];
+	[_unit, -1, time] call bcombat_fnc_memory_note_eyes;
 	"fire"
 };
 

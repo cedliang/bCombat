@@ -313,6 +313,8 @@ bcombat_fnc_owner_release = {
 		_cover deleteAt "holdAt";
 		_cover deleteAt "review";
 		_cover deleteAt "looks";
+		_cover deleteAt "empties";
+		_cover deleteAt "cornerAt";
 		_cover deleteAt "blindFrom";
 		_cover deleteAt "edge";
 		_cover deleteAt "leans";
@@ -965,6 +967,25 @@ bcombat_fnc_cover_note_look = {
 	_cover set ["looks", _looks];
 };
 
+// How a look from this hold went, once it is over: [looks in a row that showed nobody, when the last look ended]. Over his cover and round
+// its corner count alike (bcombat_fnc_look_spent). A hold that is over already keeps nothing.
+bcombat_fnc_cover_note_seen = {
+	params ["_unit", "_found"];
+	if (!bcombat_dev_body || { !local _unit } || { ([_unit] call bcombat_fnc_cover_hold) isEqualTo [] }) exitWith {};
+	[_unit, -1, time] call bcombat_fnc_memory_note_eyes;
+	private _cover = (_unit getVariable "bcombat_owner") get "cover";
+	(_cover getOrDefault ["empties", [0, -1e6]]) params ["_count", "_at"];
+	// A sighting of his squad since then starts the count afresh.
+	if ((([_unit] call bcombat_fnc_memory_eyes) select 0) > _at) then { _count = 0; };
+	_cover set ["empties", [[_count + 1, 0] select _found, time]];
+};
+
+// When a corner was last looked for from this hold (bcombat_fnc_corner_return).
+bcombat_fnc_cover_note_corner = {
+	params ["_unit"];
+	((_unit getVariable "bcombat_owner") get "cover") set ["cornerAt", time];
+};
+
 // Since when he has had no view of an enemy at this stop (lib/blind_hold.sqf). It goes with the claim of his next cover move.
 bcombat_fnc_cover_note_blind = {
 	params ["_unit", "_from"];
@@ -1106,6 +1127,8 @@ bcombat_fnc_cover_claim_move = {
 	if (_sharedRoute) then { _cover set ["routeGroup", group _unit]; };
 	if (_priorMove isEqualTo []) then { _cover deleteAt "routeGroup"; };
 	_cover deleteAt "looks";
+	_cover deleteAt "empties";
+	_cover deleteAt "cornerAt";
 	_cover deleteAt "blindFrom";
 	_cover deleteAt "edge";
 	_cover deleteAt "leans";

@@ -8,6 +8,7 @@ import unittest
 import read
 import run
 import keep
+import look
 
 
 def rows():
@@ -173,6 +174,33 @@ class Reader(unittest.TestCase):
                 self.assertIn(b"bcombat_halt_combat = true", a)
                 self.assertIn(b"bcombat_halt_memory = true", a)
                 self.assertEqual(a.replace(b"bcombat_halt_keep = false", b"bcombat_halt_keep = true"), b)
+
+    def test_look_missions(self):
+        for slot, quiet in ((1, 40), (4, run.QUIET_MARCH)):
+            a, b = [run.mission("Sofia", slot, arm, False, quiet) for arm in (False, True)]
+            self.assertIn(f"QS_quiet = {quiet};".encode(), a)
+            self.assertIn(b"bcombat_halt_combat = true", a)
+            for name in run.LOOKS:
+                self.assertIn(f"{name} = false".encode(), a)
+                a = a.replace(f"{name} = false".encode(), f"{name} = true".encode())
+            self.assertEqual(a, b)
+
+    def test_looks(self):
+        f = self.read(rows())
+        f.march = False
+        f.data["rise"] = [[70, 0, "memory", 40, .5, "Middle", 1, 0, True, 3], [285, 0, "memory", 60, .8, "Up", 1, 1, True, 12],
+                          [295, 2, "blind", 1, -1, "Middle", 2, 1, True, 0]]
+        f.data["riseEnd"] = [[82, 0, False, 0], [297, 0, True, 1], [299, 2, False, 1]]
+        f.data["lane"] = [[300, 3, "watch", 45, "lean", 3, 2, True, 20], [310, 4, "fight", -1, "step", 4, -1, False, -1]]
+        f.data["laneEnd"] = [[305, 3, "watch", "nobody", 0], [312, 4, "fight", "burst", 3]]
+        f.data["hit"] = [[286, 0, "STAND", True], [296, 2, "CROUCH", True], [298, 0, "STAND", True]]
+        ls = look.looks(f)
+        self.assertEqual([(x.uid, x.way, x.basis, x.found, x.hits, x.quiet) for x in ls],
+                         [(0, "rise", "memory", True, 1, True), (2, "rise", "report", False, 1, False), (3, "lane", "memory", False, 0, False)])
+        r = look.outcome(f)
+        self.assertEqual([r[k] for k in ("memory", "found", "back", "backFound", "report", "follow")], [2, 1, 1, 0, 1, 1])
+        self.assertEqual(r["held"], 170)
+        self.assertEqual(look.interval([(1, 2), (2, 3), (7, 8)], sum, 50), "+3.00 [+3.00, +3.00]")
 
     def test_keep_comparison(self):
         f = self.read(rows())

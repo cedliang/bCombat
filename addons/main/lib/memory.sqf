@@ -14,13 +14,22 @@
 //
 // bcombat_fnc_memory_note writes, from where the mod sees a sighting confirmed anyway (geometry.sqf). bcombat_fnc_memory_known
 // is the one way to read. An entry is a place for bcombat_initiative_memory_seconds and after that only a direction, and the
-// reader is given no more than that.
+// reader is given no more than that. A look at where he was is the one exception (docs/plans/look_on_memory.md): it costs a few
+// seconds and nothing is fired, so it is given the old place.
 
 // Seconds until he forgets a sighting, and how many enemies he and his squad remember, the latest first.
 bcombat_memory_seconds = 180;
 bcombat_memory_most = 8;
 // An old sighting nearer than this (m) says nothing: a man who walked for half a minute can be on any side of him.
 bcombat_memory_near = 25;
+
+// A look on memory: a holder looks at where an enemy was seen after 30 s too (lib/blind_hold.sqf).
+if (isNil "bcombat_look_memory") then { bcombat_look_memory = true; };
+bcombat_fnc_look_memory_on = { bcombat_dev_body && { bcombat_look_memory } };
+// What it is worth of a look on a fresh report: nothing while his squad has had an enemy in view or has looked in the first number of
+// seconds, all of it from the second on. Of that so much is left when the memory is about to go.
+bcombat_look_memory_blind = [20, 60];
+bcombat_look_memory_least = 1/3;
 
 // _place is where _enemy was at _seen, already confirmed to be in the soldier's view. Same machine only.
 bcombat_fnc_memory_note = {
@@ -43,14 +52,42 @@ bcombat_fnc_memory_note = {
 		};
 		_x setVariable ["bcombat_memory", _list];
 	} forEach [_unit, group _unit];
+	[_unit, _seen, -1] call bcombat_fnc_memory_note_eyes;
 };
+
+// When his squad last had an enemy in view, and when one of them last began a look: [view, look], -1 for never. One pair on the
+// group. Nobody is told to look by it: it only makes a look worth less to the others for a while.
+bcombat_fnc_memory_note_eyes = {
+	params ["_unit", "_view", "_look"];
+	if (!bcombat_dev_body || { !local _unit }) exitWith {};
+	([_unit] call bcombat_fnc_memory_eyes) params ["_viewed", "_looked"];
+	(group _unit) setVariable ["bcombat_squad_eyes", [_viewed max _view, _looked max _look]];
+};
+bcombat_fnc_memory_eyes = {
+	params ["_unit"];
+	(group _unit) getVariable ["bcombat_squad_eyes", [-1, -1]]
+};
+
+// The share of a fresh report's worth that a look at a sighting of _age seconds has for him now.
+bcombat_fnc_memory_worth = {
+	params ["_unit", "_age"];
+	private _last = selectMax ([_unit] call bcombat_fnc_memory_eyes);
+	private _blind = if (_last < 0) then { _age } else { time - _last };
+	bcombat_look_memory_blind params ["_from", "_full"];
+	(linearConversion [_from, _full, _blind, 0, 1, true])
+		* (linearConversion [bcombat_initiative_memory_seconds, bcombat_memory_seconds, _age, 1, bcombat_look_memory_least, true])
+};
+
+// How far (m) he may have gone from there: half a metre for each second after which it is no place any more.
+bcombat_fnc_memory_error = { (((_this - bcombat_initiative_memory_seconds) max 0) / 2) };
 
 // The enemies he remembers, the latest first, each as
 //   [enemy, seconds since the sighting, bearing from _from, place ASL, who saw him]
-// The place is [] once it is older than bcombat_initiative_memory_seconds. An old one closer than bcombat_memory_near is left out.
+// The place is [] once it is older than bcombat_initiative_memory_seconds, but for _placed, which is for a look alone. An old one closer
+// than bcombat_memory_near is left out.
 // The enemy may be dead or gone from there, unknown to him: ask nothing of the object that he cannot know. He is only the name of the entry.
 bcombat_fnc_memory_known = {
-	params ["_unit", ["_from", []]];
+	params ["_unit", ["_from", []], ["_placed", false]];
 	if (!bcombat_dev_body || { isNull _unit } || { !local _unit }) exitWith { [] };
 	if (_from isEqualTo []) then { _from = getPosASL _unit; };
 	private _entries = [];
@@ -76,7 +113,7 @@ bcombat_fnc_memory_known = {
 		private _old = _age >= bcombat_initiative_memory_seconds;
 		if (_old && { _from distance2D _place < bcombat_memory_near }) then { continue };
 		_order pushBack [_age, count _known];
-		_known pushBack [_enemy, _age, _from getDir _place, [+_place, []] select _old, _who];
+		_known pushBack [_enemy, _age, _from getDir _place, [+_place, []] select (_old && { !_placed }), _who];
 	} forEach _entries;
 	_order sort true;
 	_order apply { _known select (_x select 1) }
@@ -107,5 +144,8 @@ bcombat_fnc_memory_death = {
 bcombat_fnc_memory_forget = {
 	params ["_unit"];
 	_unit setVariable ["bcombat_memory", nil];
-	if (!local group _unit) then { (group _unit) setVariable ["bcombat_memory", nil]; };
+	if (!local group _unit) then {
+		(group _unit) setVariable ["bcombat_memory", nil];
+		(group _unit) setVariable ["bcombat_squad_eyes", nil];
+	};
 };

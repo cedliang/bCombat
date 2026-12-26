@@ -564,6 +564,14 @@ bcombat_fnc_may_look_at = {
 		&& { !([_unit, _enemy] call bcombat_fnc_lof_is_protected) }
 };
 
+// The same for a look at where an enemy was seen (docs/plans/look_on_memory.md). The enemy himself is not asked: he may be dead or
+// gone, unknown to the soldier. The look may go on as long as the memory stands (bcombat_fnc_memory_known, bcombat_fnc_memory_death).
+bcombat_fnc_may_look_memory = {
+	params ["_unit", "_enemy", "_sighting"];
+	if (!(call bcombat_fnc_look_memory_on) || { [_unit] call bcombat_fnc_is_player_led && { !([_unit, _enemy] call bcombat_fnc_player_target_free) } }) exitWith { false };
+	([_unit, getPosASL _unit, true] call bcombat_fnc_memory_known) findIf { (_x select 0) == _enemy && { time - (_x select 1) > _sighting - 0.1 } } >= 0
+};
+
 // The half that asks about him, his hold and his orders.
 bcombat_fnc_raise_in_cover_free = {
 	params ["_unit", ["_walking", false]];

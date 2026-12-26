@@ -287,6 +287,7 @@ bcombat_fnc_maintenance_tick = {
 				if ([_unit] call bcombat_fnc_is_player_led) then {
 					if (bcombat_dev_body && { !_releasedNow } && { [_unit] call bcombat_fnc_cover_owns_stop }
 						&& { !([_unit] call bcombat_fnc_corner_seated) }) then {
+						isNil { [_unit] call bcombat_fnc_corner_return; };
 						[_unit, objNull, true, false, true] call bcombat_fnc_initiative_try;
 					};
 					if (bcombat_allow_player_group_halt_cover && { bcombat_allow_halt_cover } && { !_releasedNow }) then {
@@ -303,6 +304,7 @@ bcombat_fnc_maintenance_tick = {
 						|| { [_unit] call bcombat_fnc_halt_combat_allowed && { !isNull ([_unit] call bcombat_fnc_halt_enemy) } } }] call bcombat_fnc_halt_watch;
 				};
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
+				if (_holdingCover && { !_releasedNow }) then { isNil { [_unit] call bcombat_fnc_corner_return; }; };
 				[_unit, _enemy, _holdingCover, _releasedNow] call bcombat_fnc_try_combat_actions;
 				if (!_releasedNow && { !_holdingCover } && { isNull _enemy }) then { [_unit] call bcombat_fnc_unstuck_unit; };
 				// Last, because everything above needs him to read COMBAT. Whatever they started keeps him from planning.
