@@ -182,7 +182,8 @@ private _ask = {
 };
 bcombat_diagnostic_overlays = true;
 private _first = [_turner] call _ask;
-[[count _first, count (_first param [1, []])], [4, 4], format ["P7 the first reply carries the path (%1)", _first]] call BCT_assertEqual;
+// The sample sent is [suppression, label, move, onward, routine]: the path travels beside it.
+[[count _first, count (_first param [1, []])], [4, 5], format ["P7 the first reply carries the path (%1)", _first]] call BCT_assertEqual;
 [(_turner getVariable ["bcombat_debug_path", ["", []]]) select [0, 2], [_first param [2, "?"], (_first param [3, []]) param [1, ["?"]]], "P7 the viewer keeps it by name"] call BCT_assertEqual;
 private _second = [_turner] call _ask;
 [count _second, 3, "P7 the second only names it"] call BCT_assertEqual;

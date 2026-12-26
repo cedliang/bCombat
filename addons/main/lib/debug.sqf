@@ -252,11 +252,36 @@ bcombat_fnc_debug_hop_path = {
 	_path
 };
 
+// --- Routines ---
+// A routine is the how of one kind of place: the corner, the look on a squadmate's sighting, later others. Each one registers
+// itself here once, with a name and one function that says where a soldier stands in it. The overlay then writes the name
+// and the step over his head and marks the routine's places, so a new routine needs nothing more than its registration:
+//   ["corner", { params ["_unit"]; ... }] call bcombat_fnc_routine_register
+// The function runs on the soldier's own machine. It returns [] for a soldier who is not in the routine, and otherwise
+// [step, places]: the routine's own word for the step he is at, and its places as [[position AGL, label], ...], or [].
+bcombat_routines = [];
+bcombat_fnc_routine_register = {
+	params [["_name", "", [""]], ["_status", {}, [{}]]];
+	bcombat_routines = (bcombat_routines select { (_x select 0) != _name }) + [[_name, _status]];
+};
+
+// The routine a soldier is in, as [name, step, places], or [] for none. The first one registered that claims him.
+bcombat_fnc_routine_of = {
+	params [["_unit", objNull, [objNull]]];
+	private _found = [];
+	{
+		private _is = [_unit] call (_x select 1);
+		if (_is isNotEqualTo []) exitWith { _found = [_x select 0, _is select 0, _is param [1, []]]; };
+	} forEach bcombat_routines;
+	_found
+};
+
 // Sample on the AI owner, where currentCommand, task handles and cover state are authoritative.
-// Returns [suppression, label, move, onward, path]:
+// Returns [suppression, label, move, onward, path, routine]:
 //   move    [destination (AGL or the attacked man), kind, metres to go along the path or -1], [] when he goes nowhere
 //   onward  where Arma is to walk him once the hop that opens the move is over, [destination, kind], else []
 //   path    [true for bCombat's own, false for Arma's plan, points (AGL)], [] when none is known
+//   routine [name, step, places] of the routine he is in (bcombat_fnc_routine_of), [] for none
 bcombat_fnc_debug_unit_sample = {
 	params ["_unit"];
 	private _cmd = currentCommand _unit;
@@ -419,7 +444,7 @@ bcombat_fnc_debug_unit_sample = {
 	} else {
 		if (_moveInfo isNotEqualTo []) then { _moveInfo pushBack -1; };
 	};
-	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6%7%8%9%10", _cmd, _taskLabel, _danger, str _level + _alertLabel, _coverLabel, _pauseLabel, _lofLabel, _moveLabel, _logLabel, _decideLabel], _moveInfo, _onward, _path]
+	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6%7%8%9%10", _cmd, _taskLabel, _danger, str _level + _alertLabel, _coverLabel, _pauseLabel, _lofLabel, _moveLabel, _logLabel, _decideLabel], _moveInfo, _onward, _path, [_unit] call bcombat_fnc_routine_of]
 };
 
 // One batched request per observing client. Only owners of nearby soldiers reply.
@@ -513,6 +538,22 @@ bcombat_fnc_debug_draw_marker = {
 	drawIcon3D [_icon, _color, _at, 0.65, 0.65, 0, format ["%1 %2m", _kind, round _metres], 1, 0.028, "RobotoCondensed"];
 };
 
+// A soldier in a routine: its name and the step he is at over his head, and each of its places marked and joined to him.
+// Violet, which no move and no level of suppression uses.
+bcombat_fnc_debug_draw_routine = {
+	params ["_pos", "_routine"];
+	_routine params ["_name", "_step", ["_places", []]];
+	private _color = [0.75, 0.5, 1.0, 1.0];
+	drawIcon3D ["", _color, _pos vectorAdd [0, 0, 2.6], 0, 0, 0, format ["%1: %2", toUpper _name, _step], 2, 0.036, "RobotoCondensedBold"];
+	private _from = _pos vectorAdd [0, 0, 0.5];
+	{
+		_x params ["_at", ["_label", ""]];
+		private _mark = _at vectorAdd [0, 0, 0.2];
+		drawIcon3D ["\a3\ui_f\data\map\markers\military\box_ca.paa", _color, _mark, 0.45, 0.45, 0, _label, 1, 0.028, "RobotoCondensed"];
+		if (_from distance _mark > 0.6) then { drawLine3D [_from, _mark, _color, 4]; };
+	} forEach _places;
+};
+
 // A soldier's move: his path where one is known, a faint straight line for the rest, and the marker where he is going. The
 // marker shows the metres to go along the path. Without a path they are the straight distance.
 bcombat_fnc_debug_draw_move = {
@@ -585,7 +626,7 @@ bcombat_fnc_debug_balloons = {
 					if ((_camPos distanceSqr _pos) <= _maxDistSqr) then {
 						(_x getVariable ["bcombat_debug_sample", [-10, []]]) params ["_sampleTime", "_sample", ["_rev", ""]];
 						if (diag_tickTime - _sampleTime > 2) then { continue; };
-						_sample params ["_level", "_label", ["_moveInfo", []], ["_onward", []]];
+						_sample params ["_level", "_label", ["_moveInfo", []], ["_onward", []], ["_routine", []]];
 						private _color = switch (true) do {
 							case (fleeing _x): { [0.9, 0.0, 0.9, 0.95] };
 							case (_level == 0): { [1, 1, 1, 0.9] };
@@ -605,6 +646,7 @@ bcombat_fnc_debug_balloons = {
 						drawIcon3D ["\a3\ui_f\data\map\markers\military\dot_ca.paa", _color, _iconPos, 0.6, 0.6, 0, _label, 1, 0.032, "RobotoCondensed"];
 
 						if (_moveInfo isNotEqualTo []) then { [_x, _pos, _moveInfo, _onward, _rev] call bcombat_fnc_debug_draw_move; };
+						if (_routine isNotEqualTo []) then { [_pos, _routine] call bcombat_fnc_debug_draw_routine; };
 					};
 				};
 			} forEach (missionNamespace getVariable ["bcombat_debug_nearby", []]);

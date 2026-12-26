@@ -142,6 +142,7 @@ private _tests = [
 	["test_cover_path", "tests\test_cover_path.sqf"],
 	["test_steady_travel", "tests\test_steady_travel.sqf"],
 	["test_overlay_paths", "tests\test_overlay_paths.sqf"],
+	["test_overlay_routines", "tests\test_overlay_routines.sqf"],
 	["test_long_frame_retry", "tests\test_long_frame_retry.sqf"],
 	["test_long_frame_landing", "tests\test_long_frame_landing.sqf"],
 	["test_action_records", "tests\test_action_records.sqf"],
