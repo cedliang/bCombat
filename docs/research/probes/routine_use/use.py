@@ -115,7 +115,7 @@ def read(paths, side):
 
 
 def show(totals, scenes):
-    names = sorted(totals)
+    names = sorted(name for name in totals if totals[name]["records"] or totals[name]["holds"])  # not the end of a log, which has no scene
     print("| A fight | " + " | ".join(f"{name}, {totals[name]['fights']}" for name in names) + " |")
     print("| --- |" + " ---: |" * len(names))
 
