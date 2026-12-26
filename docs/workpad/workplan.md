@@ -834,7 +834,6 @@ Work the maintainer has asked for or agreed to, with nobody on it yet. Each is s
 
 **Open, for the maintainer.**
 
-- Whether [B4 in a few lines](#b4-in-a-few-lines) says what is wanted, above all the part on YELLOW and RED.
 - Which mods showed the behaviour the maintainer has in mind, if they are for Arma 3. How they drive the body is worth reading before assignment 4 measures.
 
 **The release** is v1.30, called by the maintainer on 26 December: after the adoption of both dev features.
