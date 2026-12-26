@@ -1,5 +1,5 @@
-// A holder without a view and what his squad has seen (lib/blind_hold.sqf, dev feature Cover).
-//   C0: with the feature off the hold ends as "threat lost" on his own knowledge, and he has nothing to compare.
+// A holder without a view and what his squad has seen (lib/blind_hold.sqf).
+//   C0: with bcombat_blind_compare off the hold ends as "threat lost" on his own knowledge, and he has nothing to compare.
 //   C1: on, a squadmate's contact keeps the threat alive, and he looks over his cover at the place: rises, sees, fires, comes
 //       down. The enemy walks: Arma takes ten seconds to see one who stands still (docs/research/probes/blind_hold).
 //   C2: a report 5 s old is acted on, one 40 s old is not and keeps no threat alive.
@@ -12,17 +12,17 @@
 //   C7: what the question costs.
 //   C8: a squadmate who is captive or unconscious dates nothing. A COVER lock, a TARGET lock and hold fire leave the threat to the hold's
 //       own rules. An open line to where an enemy he was given really is, unknown to him, keeps him from no look.
-//   C9: a look on a squadmate's sighting ends with the dev feature that chose it.
+//   C9: a look on a squadmate's sighting ends with the comparison that chose it.
 //   C11: a look on a squadmate's sighting makes the enemy his target once he has seen him himself, and not on a clear line alone.
 //   C10: when the hold is over nothing of the clock is left on record.
 (call compile preprocessFileLineNumbers "tests\blind_hold_helpers.sqf") params ["_make", "_begin"];
-private _saved = [bcombat_dev_cover, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_contact_cover, bcombat_fnc_blind_sight_age];
+private _saved = [bcombat_blind_compare, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_contact_cover, bcombat_fnc_blind_sight_age];
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_initiative = false;
 bcombat_allow_halt_cover = false;
 bcombat_allow_contact_cover = false;
-bcombat_dev_cover = false;
+bcombat_blind_compare = false;
 
 ([[7725, 6275, 0]] call _make) params ["_u", "_mate", "_e", "_objects"];
 private _age = _saved select 5;
@@ -77,7 +77,9 @@ isNil {
 	[[_u, objNull, true, false, true] call bcombat_fnc_initiative_try, "", "C0 off, nothing is compared"] call BCT_assertEqual;
 	[isNil { ((_u getVariable "bcombat_owner") get "cover") get "blindFrom" }, true, "C0 off, no clock runs"] call BCT_assertEqual;
 
-	bcombat_dev_cover = true;
+	bcombat_blind_compare = true;
+	// How a look went is kept for the action records only.
+	[1, "test_blind_hold"] call bcombat_fnc_action_set;
 	[call _reason, "", "C1 on, a squadmate's contact keeps the threat alive"] call BCT_assertEqual;
 	[(_u targetKnowledge _e) select 2 < 0, "C1 he has no sight of his own"] call BCT_assertTrue;
 	private _did = [_u, objNull, true, false, true] call bcombat_fnc_initiative_try;
@@ -87,16 +89,17 @@ isNil {
 	[(_opening param [2, [0, 0, 9]]) distance2D _e < 2 && { abs (((ASLToAGL (_opening param [2, [0, 0, 9]])) select 2) - 1.05) < 0.3 }, format ["C1 for a kneeling man at the place: %1", _opening]] call BCT_assertTrue;
 	private _running = [];
 	{
-		bcombat_dev_cover = _x;
+		bcombat_blind_compare = _x;
 		_running pushBack ([_u, _u getVariable ["bcombat_fire_state", createHashMap]] call bcombat_fnc_held_fire_intact);
 	} forEach [true, false];
-	bcombat_dev_cover = true;
-	[_running, [true, false], "C9 the look may go on while the dev feature is on"] call BCT_assertEqual;
+	bcombat_blind_compare = true;
+	[_running, [true, false], "C9 the look may go on while the comparison is on"] call BCT_assertEqual;
 	bcombat_allow_initiative = true;
 };
 [[{ stance _u == "STAND" }, 6] call BCT_waitUntil, "C1 he stands up"] call BCT_assertTrue;
 [[{ !([_u] call bcombat_fnc_has_task) }, 20] call BCT_waitUntil, "C1 the look ends"] call BCT_assertTrue;
 private _log = (_u getVariable ["bcombat_owner_log", []]) select { _x select 1 == "look" };
+[0, ""] call bcombat_fnc_action_set;
 diag_log format ["[blind hold] C1 %1", _log];
 [_log isNotEqualTo [] && { ((_log select -1) select 5) find "saw na" < 0 }, format ["C1 he saw the enemy: %1", _log]] call BCT_assertTrue;
 [((_log select -1) select 5) find "fired 1" >= 0, format ["C1 and fired: %1", _log]] call BCT_assertTrue;
@@ -255,7 +258,7 @@ isNil _still;
 bcombat_fnc_blind_seen_ago = BCT_blindOwn select 1;
 [[_u, _mate, _e] + _objects] call BCT_cleanup;
 
-bcombat_dev_cover = _saved select 0;
+bcombat_blind_compare = _saved select 0;
 bcombat_degradation_distance = _saved select 1;
 bcombat_allow_initiative = _saved select 2;
 bcombat_allow_halt_cover = _saved select 3;

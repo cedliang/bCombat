@@ -30,6 +30,11 @@ Play a familiar mission with the defaults. Watch a squad come under fire near a 
 
 **v1.29.1 repairs faults and adds no behaviour of its own.** A soldier gets his full aim and spotting distance back after suppression, which soldiers on a Headless Client almost never did. A soldier bCombat told to shoot obeys a later hold fire. Soldiers bCombat leaves alone, such as those you exclude or switch it off for, now act as plain Arma's. Planning a run to cover no longer stalls the game in a town or sets off **Civilian present** triggers. The [changelog](changelog.txt) lists the rest.
 
+**New since v1.29:**
+
+- **[Fighting from a corner](docs/plans/corner_routine.md).** Put a squad behind houses or walls with an enemy along the street. A soldier who holds cover beside the corner of a house or the end of a wall kneels just inside the edge, comes out by a lean or one step, fires a burst and goes back, again and again. Watch whether he comes out at sensible moments, and whether he gives way at once to an order or a grenade. It is not frequent: about one soldier in five who holds cover finds such a corner. It belongs to **Driven Movement**.
+- **[A look on a squad mate's word](docs/plans/blind_hold_return.md).** A soldier in cover who sees no enemy goes by what his own squad has seen. He may rise to look at the place where a squad mate has just seen someone, and he turns his weapon there only once he has seen the enemy himself. He holds his cover while the squad has contact and goes back once waiting no longer pays. It belongs to **Initiative in Lulls**.
+
 **New in v1.29:**
 
 - **[A better place to fight](docs/plans/voluntary_positioning_synthesis.md).** A soldier holding cover without a view can move to another position nearby, and again after a new sighting. At a settled AI-led halt with no active waypoint, a soldier behind a blind fence can seek a new firing angle even without an earlier cover order. The default search reaches 40 m for objects and 25 m for buildings. A shorter crossing through open ground can lose to a longer sheltered route. An exposed wall end can win when no sheltered angle is available. Watch the body at the shot and the return to orders. These moves need **Initiative in Lulls** and, for the free start, **Halt Cover**. **Experimental: Contact Cover** stays off, so a moving formation gains no new detour before it is fired on.
@@ -52,11 +57,11 @@ Open **Addon Options → bCombat** for feature switches. **bCombat Advanced** ho
 | Keep your AI closer to formation under fire | Turn off **Reactive Cover for Player Squads** under **Cover & Stance**. AI-led groups can still seek cover. |
 | Keep Arma's own cautious pace in COMBAT | Turn off **Long Strides in Combat** under **Cover & Stance**. To keep the squad tighter instead, raise **Long Strides Leader Pause** in the Advanced menu. |
 | Keep a squad in COMBAT after a fight until the mission changes it | Turn off **Give COMBAT Back After Contact** under **Core & Performance**. |
-| Keep cover decisions but use ordinary Arma movement for the whole trip | Turn off **Driven Movement** under **Cover & Stance**. |
+| Keep cover decisions but use ordinary Arma movement for the whole trip | Turn off **Driven Movement** under **Cover & Stance**. Soldiers then no longer fight from corners either. |
 | Keep short dashes but leave longer runs to cover to Arma | Turn off **Keep Moving Under Fire** under **Cover & Stance**. |
 | Keep patrols from leaving a scripted scene to check a sound | Turn off **Investigate Heard Gunfire** under **Awareness & Hearing**. Hearing stays on. For lost visual contacts, review **Pursue Hidden Targets (AI Squads)** separately. |
 | Try cover on sight before anyone shoots | Enable **Experimental: Contact Cover** under **Cover & Stance**. Leave **Reactive Cover Under Fire** on and **Cover Eligible Units** set to **All units**. This can slow an advance. |
-| Let riflemen lean round the end of a wall to fire | Enable **Experimental: Native Lean** under **Cover & Stance** and leave **Initiative in Lulls** on. Lean is off by default. It helps only a kneeling soldier holding cover within about half a metre of the end, and each lean leaves them about 0.2 m closer to it. |
+| Let riflemen who are not fighting from a corner lean round the end of a wall as well | Enable **Experimental: Native Lean** under **Cover & Stance** and leave **Initiative in Lulls** on. Lean is off by default. It helps only a kneeling soldier holding cover within about half a metre of the end, and each lean leaves them about 0.2 m closer to it. |
 
 **[Native ATTACK](docs/plans/attack_tactical_authority_synthesis.md#integration-on-master).** In AI-led squads, a hit, heavy suppression or a long dash to cover can prompt a soldier to break off an attack. For a short trip under light fire, the soldier normally keeps the attack active. Watch whether they find the enemy again after a detour.
 

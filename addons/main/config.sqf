@@ -351,7 +351,7 @@ private _catTargetingAdv = ["bCombat Advanced", "Targeting, Pursuit & Initiative
 [
 	"bcombat_allow_initiative",
 	"CHECKBOX",
-	["Initiative in Lulls", "When an AI-led soldier knows where an enemy is but has had nothing to react to for a few seconds, it takes one short action: fires or peeks from cover, lays a short suppressive burst, steps along cover to a firing angle, or (for an Engage-at-Will RED group leader with Auto-Targeting) hands its target back to the engine's ATTACK. During a cover hold it can look over a barrier towards a remembered contact. A crouched soldier at a free Halt can also try one short walk to a nearby right edge. On this playtest build, a soldier can cross to another angle after losing sight. A new sighting can justify another trip. With no active waypoint the search can reach the configured cover radii, including a free soldier at an enabled Halt. A clear end of a wall can leave the soldier exposed. Landing checks can start sooner than the ordinary lull delay. A blocked view alone does not start the delay for another attempt. Respects hold-fire, AI locks, and HOLD/GUARD/SENTRY waypoints."],
+	["Initiative in Lulls", "When an AI-led soldier knows where an enemy is but has had nothing to react to for a few seconds, it takes one short action: fires or peeks from cover, lays a short suppressive burst, steps along cover to a firing angle, or (for an Engage-at-Will RED group leader with Auto-Targeting) hands its target back to the engine's ATTACK. During a cover hold it can look over a barrier towards a remembered contact. A soldier in cover who sees no enemy goes by what his own squad has seen: he rises for a look at the place where a squad mate has just seen one, and goes back to the squad once waiting no longer pays. A crouched soldier at a free Halt can also try one short walk to a nearby right edge. On this playtest build, a soldier can cross to another angle after losing sight. A new sighting can justify another trip. With no active waypoint the search can reach the configured cover radii, including a free soldier at an enabled Halt. A clear end of a wall can leave the soldier exposed. Landing checks can start sooner than the ordinary lull delay. A blocked view alone does not start the delay for another attempt. Respects hold-fire, AI locks, and HOLD/GUARD/SENTRY waypoints."],
 	_catTargeting,
 	true,
 	1
@@ -482,7 +482,7 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_allow_driven_movement",
 	"CHECKBOX",
-	["Driven Movement", "bCombat moves a soldier's body itself where an order through Arma would be too slow. Under fire he dashes up to 12 m to cover, from rest or out of a run, upright or crouched, and takes one more stride where he would stop just short of it. He can also dash at the start or end of a longer move, and a clear voluntary route to a firing position can use one guarded stride up to 40 m. He is never faster than his animations. If the way becomes blocked, he brakes and returns to normal movement. Turn this off to leave all movement to Arma's own orders."],
+	["Driven Movement", "bCombat moves a soldier's body itself where an order through Arma would be too slow. Under fire he dashes up to 12 m to cover, from rest or out of a run, upright or crouched, and takes one more stride where he would stop just short of it. He can also dash at the start or end of a longer move, and a clear voluntary route to a firing position can use one guarded stride up to 40 m. With Initiative in Lulls on, a soldier in cover at the corner of a house or the end of a wall fights from that corner: he kneels just inside the edge, comes out by a lean or one step, fires a burst and goes back. He is never faster than his animations. If the way becomes blocked, he brakes and returns to normal movement. Turn this off to leave all movement to Arma's own orders and to keep soldiers in cover on their spot."],
 	_catCover,
 	true,
 	1
@@ -963,26 +963,8 @@ private _catDiagAdv = ["bCombat Advanced", "Diagnostics"];
 // -----------------------
 // DEV FEATURES (between releases only)
 // -----------------------
-// Work in progress on master: one switch for a whole line of work, named bcombat_dev_<line>, labelled "Dev:" and off
-// by default. With every switch here off the mod behaves as the last release with its fixes. A line adds to its own
+// None at present. A dev feature is work in progress on master: one switch for a whole line of work, named
+// bcombat_dev_<line>, labelled "Dev:", off by default and in a section of its own, ["bCombat Dev", "Dev Features"], which
+// is a local _catDev here. With every switch off the mod behaves as the last release with its fixes. A line adds to its own
 // switch and never registers a second one. Before a release each switch is dissolved: its behaviour becomes the mod's,
 // a normal setting or an "Experimental:" one, or it is removed. No release ships a setting from this section.
-private _catDev = ["bCombat Dev", "Dev Features"];
-
-[
-	"bcombat_dev_body",
-	"CHECKBOX",
-	["Dev: Body", "Work in progress: fighting from a corner. Off by default, and nothing changes while it is off. On, a soldier who holds cover at the corner of a house or the end of a wall kneels just inside the edge, comes out by a lean or a single step, fires a burst and goes back, again and again for as long as he holds that cover. Needs Driven Movement. Not for missions: its behaviour changes from one build to the next, and the switch is gone before the next release."],
-	_catDev,
-	false,
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_dev_cover",
-	"CHECKBOX",
-	["Dev: Cover", "Work in progress on what a soldier decides while he holds cover. Off by default, and nothing changes while it is off. On, a soldier in cover who sees no enemy uses what his own squad has seen: he rises for a look where his spot shows the place, and otherwise goes back to his squad once waiting no longer pays. Not for missions: its behaviour changes from one build to the next, and the switch is gone before the next release."],
-	_catDev,
-	false,
-	1
-] call CBA_fnc_addSetting;

@@ -1,4 +1,4 @@
-// Where the corner routine meets the rule that an order ends the pause a soldier makes to fire (dev feature Body). The routine
+// Where the corner routine meets the rule that an order ends the pause a soldier makes to fire. The routine
 // moves him under the STOP of his hold, by strides with a path to their mark. The soldiers hold cover as in test_corner.
 //   Q1: From the walk to the corner to the end of the hold nothing the routine does reads as an order, in YELLOW and in RED, where
 //       Arma puts an ATTACK over his STOP and the pulse takes it off.
@@ -8,9 +8,8 @@
 //   Q3: His hold ends and bCombat sends him back to his leader. That does not count as somebody else's order.
 //   Q4: A mission's forceSpeed 0 stays and he with it: on the step out and the step back it ends the routine, on the walk to the
 //       corner it ends the walk, and he is not sent again while it stands.
-private _names = ["bcombat_dev_body", "bcombat_degradation_distance", "bcombat_allow_initiative", "bcombat_allow_grenades", "bcombat_allow_halt_cover"];
+private _names = ["bcombat_degradation_distance", "bcombat_allow_initiative", "bcombat_allow_grenades", "bcombat_allow_halt_cover"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
-bcombat_dev_body = true;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_grenades = false;

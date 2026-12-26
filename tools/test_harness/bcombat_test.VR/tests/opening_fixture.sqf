@@ -1,7 +1,10 @@
 params ["_transferTo"];
 // An existing STOP, one real, personal view and then a blind crouch.
 // Exercise a fixed observation with a different physical target as a control.
-private _saved = [bcombat_degradation_distance,bcombat_allow_initiative,bcombat_allow_halt_cover];
+private _saved = [bcombat_degradation_distance,bcombat_allow_initiative,bcombat_allow_halt_cover,bcombat_corner_routine,bcombat_blind_compare];
+// The ordinary openings by themselves: a holder who fights from the corner, or weighs waiting, would do that instead.
+bcombat_corner_routine = false;
+bcombat_blind_compare = false;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_initiative = false;
@@ -114,7 +117,7 @@ isNil {
 	private _plan = _u getVariable ["bcombat_fire_state",createHashMap];
 	["opening" in _plan,"admission keeps the selected posture in the fire task"] call BCT_assertTrue;
 	// As shipped nobody reads how the look went, so nothing is kept of it. The rise below must do without.
-	[["look" in _plan,"lookRecord" in _plan],[bcombat_dev_cover || { bcombat_action_record > 0 },bcombat_action_record > 0],"a look keeps times only for a reader"] call BCT_assertEqual;
+	[["look" in _plan,"lookRecord" in _plan],[bcombat_action_record > 0,bcombat_action_record > 0],"a look keeps times only for a reader"] call BCT_assertEqual;
 	if ("opening" in _plan) then {
 		[[_u,"bcombat_fnc_task_fire",bcombat_task_prio_initiative,[_e,1]] call bcombat_fnc_task_set,"a duplicate cannot turn a look into direct fire"] call BCT_assertFalse;
 		_u disableAI "PATH";
@@ -301,3 +304,5 @@ if (_transferTo > 0) then {
 bcombat_degradation_distance = _saved select 0;
 bcombat_allow_initiative = _saved select 1;
 bcombat_allow_halt_cover = _saved select 2;
+bcombat_corner_routine = _saved select 3;
+bcombat_blind_compare = _saved select 4;

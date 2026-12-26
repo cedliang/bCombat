@@ -1,4 +1,4 @@
-// What the corner routine (lib/corner.sqf, dev feature Body) leaves alone or gives back when somebody else has a word in it. Each soldier
+// What the corner routine (lib/corner.sqf) leaves alone or gives back when somebody else has a word in it. Each soldier
 // holds cover near the corner of a house as in test_corner, and something happens to him in a state of the routine.
 //   H1: A short moveTo while he only knows of the corner. He is not sent to it, and the way is carried out as without the routine
 //       ("control").
@@ -11,9 +11,8 @@
 //   H7: A lean that has no room any more is left out of the comparison. If waiting beats the step he waits.
 //   H8: His claims to the two places go with the routine. The hold's own on the same place stays, and claims made twice do not add up.
 //   H9: An enemy who has him in view opens his fire also when more enemies than one look can ask are nearer, and it stays open.
-private _names = ["bcombat_dev_body", "bcombat_degradation_distance", "bcombat_allow_initiative", "bcombat_allow_grenades", "bcombat_allow_halt_cover", "bcombat_fnc_corner_weigh", "bcombat_fnc_corner_lean_free_now"];
+private _names = ["bcombat_degradation_distance", "bcombat_allow_initiative", "bcombat_allow_grenades", "bcombat_allow_halt_cover", "bcombat_fnc_corner_weigh", "bcombat_fnc_corner_lean_free_now"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
-bcombat_dev_body = true;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_grenades = false;

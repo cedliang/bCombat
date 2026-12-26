@@ -2,6 +2,8 @@
 
 For [the plan](../../../plans/corner_routine.md). A whole fight says little about a feature that one hold in six gets and that helps both sides. So the soldiers whom the routine would move are compared with each other in the same fights: a coin decides who is played as built and who goes on as without it.
 
+The scripts are of the time when the routine stood behind the dev features `bcombat_dev_body` and `bcombat_dev_cover`. Since the [adoption](../../../plans/dev_adoption.md) both lines are on by default and the two switches are gone. On such a build leave out the lines that read or set them, and the `--force-setting` below.
+
 - [arms.sqf](arms.sqf) — the coin. It is put at the end of `addons/main/lib/corner.sqf` in a scratch build and never committed there.
 - [known.sqf](known.sqf) — the same coin for corners against the other enemies he knows of ([plan](../../../plans/corner_known_enemies.md)), with the dev features Body and Cover both on. Read with `arms.py`, which then tells the corners apart by whom they are for, who sent him and who else could see him there, and with [known.py](known.py) for the looks, their cost and the turns.
 - [arms.py](arms.py) — hits dealt, hits taken, men killed and own death in the 30 s after the toss, with 95% intervals by soldier.

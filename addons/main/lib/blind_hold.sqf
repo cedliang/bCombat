@@ -3,21 +3,30 @@
 // ----------------------------------------
 // What a soldier who holds cover does about an enemy he does not see (docs/plans/blind_hold_return.md). Three parts.
 //
-// The squad's clock (dev feature Cover). A soldier's own targetKnowledge gives him the place of an enemy his squad has
+// The squad's clock (bcombat_blind_squad_clock). A soldier's own targetKnowledge gives him the place of an enemy his squad has
 // seen, but no time. The youngest sight time a living member of his own group holds dates it. Another squad's knowledge
 // is never asked. The engine's own list (targetsQuery) keeps a dead member's date, so it only sorts and prefilters.
 //
-// The comparison (dev feature Cover). While he is blind he weighs waiting, a look over or round his cover at a place his
+// The comparison (bcombat_blind_compare). While he is blind he weighs waiting, a look over or round his cover at a place his
 // squad has seen an enemy at, and going back to his duty. They join the options of bcombat_fnc_initiative_try. Another
-// module adds an option of its own through bcombat_blind_offers.
+// module adds an option of its own through bcombat_blind_offers. It belongs to Initiative in Lulls (bcombat_allow_initiative).
 //
 // The trace: at level 2 of the action records (lib/action.sqf) each look the mod takes at a begun hold writes one HOLD
 // line, and each comparison made for a holder one HTRY line. HOLD says why the hold ends or that it goes on, what he and
 // his squad know of the enemy, whether the enemy's place is in view, what a rise or a step to the edge would show, and
-// every rule that refuses them with the dev feature off, in the order the mod asks them. It gives no command, rolls no
+// every rule that refuses them without the comparison, in the order the mod asks them. It gives no command, rolls no
 // die and leaves no variable.
 //
 // All of it reads what the soldiers perceive, never where the enemy is.
+
+// Script variables, no settings: the parts that a benchmark or a playtest may want to tell apart.
+// A holder without a view weighs a look, waiting and going back.
+if (isNil "bcombat_blind_compare") then { bcombat_blind_compare = true; };
+// "Threat lost" does not end a hold while a living member of his squad has contact. Only together with the comparison, which is
+// what ends such a hold.
+if (isNil "bcombat_blind_squad_clock") then { bcombat_blind_squad_clock = true; };
+
+bcombat_fnc_blind_allowed = { bcombat_blind_compare && { bcombat_allow_initiative } };
 
 // Two heights for one place. bcombat_fnc_anchor_from_knowledge lifts it to 1.5 m above the ground at least, a standing
 // man's eye. This much lower are the eyes of a man who kneels there.
@@ -70,7 +79,7 @@ bcombat_fnc_blind_in_view_of_his = {
 // else objNull. A heard shot counts: it keeps the threat alive. Only where the comparison below can end the hold.
 bcombat_fnc_squad_contact = {
 	params ["_unit", ["_first", objNull]];
-	if (!bcombat_allow_initiative || { currentCommand _unit != "STOP" } || { behaviour _unit != "COMBAT" }
+	if (!bcombat_blind_squad_clock || { !(call bcombat_fnc_blind_allowed) } || { currentCommand _unit != "STOP" } || { behaviour _unit != "COMBAT" }
 		|| { !local group _unit } || { [_unit] call bcombat_fnc_is_player_led }
 		|| { !([_unit] call bcombat_fnc_is_in_detail_range) } || { !bcombat_allow_cover } || { !([_unit] call bcombat_fnc_may_open_fire) }
 		|| { !(_unit checkAIFeature "COVER") } || { !(_unit checkAIFeature "FIREWEAPON") } || { [_unit, ["TARGET", "AUTOTARGET"]] call bcombat_fnc_feature_locked }
@@ -125,7 +134,7 @@ bcombat_fnc_blind_dated = {
 bcombat_fnc_blind_looking = {
 	params ["_unit", "_enemy"];
 	private _state = _unit getVariable "bcombat_fire_state";
-	!isNil "_state" && { bcombat_dev_cover } && { (_state get "enemy") == _enemy } && { ((_state getOrDefault ["opening", []]) param [4, -1]) >= 0 }
+	!isNil "_state" && { call bcombat_fnc_blind_allowed } && { (_state get "enemy") == _enemy } && { ((_state getOrDefault ["opening", []]) param [4, -1]) >= 0 }
 		&& { !([_unit, [assignedTarget _unit, getAttackTarget _unit] select { !isNull _x && { _x != _enemy } }] call bcombat_fnc_blind_in_view_of_his) }
 };
 
@@ -548,7 +557,7 @@ bcombat_fnc_blind_trace_try = {
 // task ends, and the place the sighting names. "seen" once he has the man in view himself, which is when he is named his target.
 ["look on a report", {
 	params ["_unit"];
-	if (!bcombat_dev_cover || { ([_unit] call bcombat_fnc_task_get_name) != "bcombat_fnc_task_fire" }) exitWith { [] };
+	if (([_unit] call bcombat_fnc_task_get_name) != "bcombat_fnc_task_fire") exitWith { [] };
 	private _state = _unit getVariable ["bcombat_fire_state", createHashMap];
 	(_state getOrDefault ["opening", []]) params ["", "", ["_point", []], "", ["_sighting", -1]];
 	if (_sighting < 0) exitWith { [] };

@@ -1,12 +1,12 @@
 # Fighting from a corner: the driven step and the corner routine
 
-[Roadmap: what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · Built and through its tests, answered three outside reviews on 26 December 2026, not watched yet · Base `271fdcd8` · Work `claude/corner_routine`, since then together with the body's line on `claude/body_corner` ([the merged build](#the-merged-build), [after the body's adoption](#after-the-bodys-adoption))
+[Roadmap: what the body can deliver](../decision_roadmap.md#what-the-body-can-deliver) · **[Adopted](dev_adoption.md) on 26 December 2026**, on by default, after the maintainer played it. Built and through its tests, answered three outside reviews · Base `271fdcd8` · Work `claude/corner_routine`, since then together with the body's line on `claude/body_corner` ([the merged build](#the-merged-build), [after the body's adoption](#after-the-bodys-adoption))
 
 ## Decision and scope
 
 A soldier who holds cover behind the corner of a house sees nothing and hits nothing until his hold runs out, or he stands in the open past it. The outcome wanted: he hides a fixed distance inside the edge, comes out by a lean or one step, fires a burst and goes back, again and again, for as long as bCombat's own hold keeps him there.
 
-Two new parts, both behind the dev feature `bcombat_dev_body`. With it off nothing changes. Since the [body line was adopted](body_adoption.md) the switch stands for this routine alone, and both parts need **Driven Movement** (`bcombat_allow_driven_movement`, on by default) as well.
+Two new parts. Both need **Driven Movement** (`bcombat_allow_driven_movement`, on by default). Until the [adoption](dev_adoption.md) they stood behind the dev feature `bcombat_dev_body`, which is gone. Where the text below says so, read `bcombat_corner_routine`, and `bcombat_corner_ask_squad` for `bcombat_dev_cover`.
 
 - **The step** (`lib/step.sqf`): one short walk, played by script, that ends where it was asked to.
 - **The routine** (`lib/corner.sqf`): recognises a corner near him, seats him there and takes turns out of it.

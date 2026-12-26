@@ -1,4 +1,4 @@
-// What a mission, a player or a setting may take back from the corner routine at any time (lib/corner.sqf, dev feature Body). Each soldier
+// What a mission, a player or a setting may take back from the corner routine at any time (lib/corner.sqf). Each soldier
 // holds cover near the corner of a house as in test_corner, and something happens to him in a state of the routine.
 //   P1: Seated and hidden: a COVER lock, another behaviour, a mission's stance, a leader who is a player, a waypoint whose area ends
 //       elsewhere, hold fire, a TARGET lock, Allow Cover off. The routine is over within two frames, his fire is his own and his kneel is
@@ -13,9 +13,8 @@
 //       him, and when he sits past the edge. He lays down no suppressive fire into the wall.
 //   P8: A walk to the corner that fails gives his kneel back.
 
-private _names = ["bcombat_dev_body", "bcombat_degradation_distance", "bcombat_allow_initiative", "bcombat_allow_grenades", "bcombat_allow_halt_cover", "bcombat_allow_cover", "bcombat_fnc_is_player_led", "bcombat_fnc_step_turn", "bcombat_fnc_suppress"];
+private _names = ["bcombat_degradation_distance", "bcombat_allow_initiative", "bcombat_allow_grenades", "bcombat_allow_halt_cover", "bcombat_allow_cover", "bcombat_fnc_is_player_led", "bcombat_fnc_step_turn", "bcombat_fnc_suppress"];
 private _saved = _names apply { [_x, missionNamespace getVariable _x] };
-bcombat_dev_body = true;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_grenades = false;
@@ -175,7 +174,7 @@ isNil {
 	bcombat_allow_suppressive_fire = _tell select 0;
 	bcombat_allow_fire_back = _tell select 1;
 	bcombat_suppressive_fire_distance = _tell select 2;
-	bcombat_fnc_suppress = (_saved select 8) select 1;
+	bcombat_fnc_suppress = (_saved select 7) select 1;
 };
 [{ _lanes findIf {
 	private _states = (_cases select (_lanes find _x)) select 5;
@@ -190,7 +189,7 @@ isNil {
 };
 sleep 0.3;
 [_eye] call CBA_fnc_removePerFrameHandler;
-bcombat_allow_cover = (_saved select 5) select 1;
+bcombat_allow_cover = (_saved select 4) select 1;
 { diag_log text ("[BCT_CORNER] permission: " + ([_x] call _show)); } forEach _lanes;
 
 // --- P1, P2 ---

@@ -1,12 +1,12 @@
 # Corners against the other enemies he knows of
 
-[Fighting from a corner](corner_routine.md) · Built and through its test, 25 December 2026, not watched yet, needs `bcombat_dev_body` and `bcombat_dev_cover` · Base `claude/corner_routine` `8262b638` with `claude/blind_hold_assumed_1` `c116da01` merged · Work `claude/corner_known_enemies`
+[Fighting from a corner](corner_routine.md) · Built and through its test, 25 December 2026, [adopted](dev_adoption.md) on 26 December 2026, on by default · Base `claude/corner_routine` `8262b638` with `claude/blind_hold_assumed_1` `c116da01` merged · Work `claude/corner_known_enemies`
 
 ## Decision and scope
 
 The corner routine looks for a corner against one enemy only, the one Arma has the soldier fight. In fights 29% of the looks that found none would have found one against another enemy he can place, and with them more than twice as many holds have a corner. The outcome wanted: he uses the corner that is there, against whomever his squad has had in view, and no man pays for it with more hits than it brings.
 
-It needs both dev features, `bcombat_dev_body` for the routine and `bcombat_dev_cover` for a holder without a view, who may look at another enemy than the one he was given ([blind hold](blind_hold_return.md)). With either of them off the routine is as on `claude/corner_routine`. No setting is added.
+It is on by default and has a script variable of its own, `bcombat_corner_ask_squad`. When it was built it needed both dev features, `bcombat_dev_body` for the routine and `bcombat_dev_cover` for a holder without a view, who may look at another enemy than the one he was given ([blind hold](blind_hold_return.md)). With either of them off the routine is as on `claude/corner_routine`. No setting is added.
 
 ## Evidence before implementation
 

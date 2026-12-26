@@ -6,14 +6,12 @@
 if !([{ !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 } }, 10, 0.2] call BCT_waitUntil) exitWith {
 	["HC1 not connected"] call BCT_skip;
 };
-private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_grenades];
-bcombat_dev_body = true;
+private _saved = [bcombat_degradation_distance, bcombat_allow_grenades];
 bcombat_degradation_distance = -1;
 bcombat_allow_grenades = false;
 BCT_hcCornerSaved = nil;
 {
-	BCT_hcCornerSaved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_grenades];
-	bcombat_dev_body = true;
+	BCT_hcCornerSaved = [bcombat_degradation_distance, bcombat_allow_grenades];
 	bcombat_degradation_distance = -1;
 	bcombat_allow_grenades = false;
 } remoteExecCall ["call", owner HC1];
@@ -46,10 +44,8 @@ BCT_hcCornerReply = nil;
 	_u setVariable ["bcombat_stance", "Middle"];
 	[{ currentCommand _u == "STOP" && { ([_u] call bcombat_fnc_step_pose) == "Middle" } }, 14] call BCT_waitUntil;
 	private _lane = createHashMapFromArray [["label", "client"], ["origin", _origin], ["mirror", 1], ["mode", "YELLOW"], ["seconds", 40], ["u", _u], ["e", _e], ["rounds", 0], ["hits", 0], ["hidden", 0]];
-	private _devBefore = bcombat_dev_body;
 	isNil {
 		// A client that has just joined can get the settings of the server after the test has set its own.
-		bcombat_dev_body = true;
 		bcombat_degradation_distance = -1;
 		bcombat_allow_grenades = false;
 		[_lane] call BCT_cornerHold;
@@ -58,7 +54,7 @@ BCT_hcCornerReply = nil;
 	_lane set ["record", _r];
 	private _hushed = false;
 	[{ _hushed = _hushed || { [_u] call bcombat_fnc_corner_down }; (_r getOrDefault ["turns", 0]) >= 1 }, 30, 0.02] call BCT_waitUntil;
-	private _state = format ["%1, dev feature before the hold %2", [_lane] call BCT_cornerState, _devBefore];
+	private _state = [_lane] call BCT_cornerState;
 	isNil { [_u, "move"] call bcombat_fnc_owner_release; };
 	private _after = [_u] call BCT_hcCornerSay;
 	BCT_hcCornerReply = [_ready, _hushed, _r getOrDefault ["seats", 0], _r getOrDefault ["turns", 0], _after, _state];
@@ -121,15 +117,13 @@ BCT_hcCornerSaid = nil;
 BCT_hcCornerSay = nil;
 {
 	if (isNil "BCT_hcCornerSaved") exitWith {};
-	BCT_hcCornerSaved params ["_body", "_distance", "_grenades"];
-	bcombat_dev_body = _body;
+	BCT_hcCornerSaved params ["_distance", "_grenades"];
 	bcombat_degradation_distance = _distance;
 	bcombat_allow_grenades = _grenades;
 	BCT_hcCornerSaved = nil;
 } remoteExecCall ["call", owner HC1];
-_saved params ["_body", "_distance", "_grenades"];
+_saved params ["_distance", "_grenades"];
 bcombat_allow_grenades = _grenades;
 bcombat_degradation_distance = _distance;
-bcombat_dev_body = _body;
 { deleteVehicle _x; } forEach (_all select { !(_x isKindOf "CAManBase") });
 [_all select { _x isKindOf "CAManBase" }] call BCT_cleanup;

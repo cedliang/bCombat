@@ -1,5 +1,5 @@
 // The driven step (lib/step.sqf): one short walk played by script that ends at a mark. Each soldier holds cover on bCombat's own
-// STOP. The step asks for Driven Movement and no dev feature, so Dev: Body stays off and nothing else drives them.
+// STOP. The step asks for Driven Movement alone. The corner routine is off here, so nothing else drives them.
 //   T1: Steps of 0.4 to 2 m, kneeling and standing, in every direction: he ends at the mark, faces the way asked for, took
 //       no less time than the walk's animation needs, and nothing of his was switched off.
 //   T2: Refused before the first stride, and nothing changed: under each mission lock, a mission's stance, an order, captive,
@@ -11,10 +11,10 @@
 //   T4: What a mission locks in the middle of a stride stays locked: MOVE alone, and everything.
 //   T5: The caller's own stop, death and deletion in the middle of a stride. No handler is left when the last step is over.
 
-private _savedDev = bcombat_dev_body;
+private _savedRoutine = bcombat_corner_routine;
 private _savedDriven = bcombat_allow_driven_movement;
 private _savedDetail = bcombat_degradation_distance;
-bcombat_dev_body = false;
+bcombat_corner_routine = false;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 
@@ -239,7 +239,7 @@ sleep 3;
 [bcombat_steps isEqualTo [] && { bcombat_step_pfh == -1 }, "T5 no step and no handler is left"] call BCT_assertTrue;
 
 [_all select { !isNull _x }] call BCT_cleanup;
-bcombat_dev_body = _savedDev;
+bcombat_corner_routine = _savedRoutine;
 bcombat_allow_driven_movement = _savedDriven;
 bcombat_degradation_distance = _savedDetail;
 bcombat_player_positions_until = -1;

@@ -322,8 +322,10 @@ bcombat_fnc_task_set = {
 					_state set ["opening", _opening];
 					// Time of the choice, then of the raise, the pose and the sight of him: bcombat_fnc_opening_log.
 					// The decision log is short, so nobody but its readers has it written.
-					if (bcombat_dev_cover || { bcombat_action_record > 0 }) then { _state set ["look", [_opening select 0, _opening param [3, ""], time, -1, -1, -1]]; };
-					if (bcombat_action_record > 0) then { [_unit, _state] call bcombat_fnc_action_look; };
+					if (bcombat_action_record > 0) then {
+						_state set ["look", [_opening select 0, _opening param [3, ""], time, -1, -1, -1]];
+						[_unit, _state] call bcombat_fnc_action_look;
+					};
 					_state set ["lastIncoming", _unit getVariable ["bcombat_suppression_time", -1e6]];
 				};
 			};
@@ -402,8 +404,8 @@ bcombat_fnc_held_fire_intact = {
 		&& { currentCommand _unit == (_order select 2) }
 		&& { (group _unit call bcombat_fnc_group_get_waypoint) isEqualTo _waypoint }
 		&& { !("opening" in _state) || {
-			// A look on a squadmate's sighting ends with the dev feature that chose it.
-			(bcombat_dev_cover || { ((_state get "opening") param [4, -1]) < 0 })
+			// A look on a squadmate's sighting ends with the part that chose it.
+			(call bcombat_fnc_blind_allowed || { ((_state get "opening") param [4, -1]) < 0 })
 			&& { (_unit getVariable ["bcombat_suppression_time", -1e6]) == (_state get "lastIncoming") }
 				// The lean's own root motion is not a walk, nor is the way up of a blind look (from lying it carries him).
 				&& { [_unit, _state get "enemy", ((_state get "opening") param [4, -1]) >= 0
@@ -1295,7 +1297,7 @@ bcombat_fnc_cover_exit_reason = {
 	if !([_threat] call _isFresh) then { _threat = _unit findNearestEnemy _unit; };
 	private _fresh = [_threat] call _isFresh;
 	// The threat is not lost while a living member of his own squad has contact.
-	if (bcombat_dev_cover && { _quietNow } && { !_fresh }) then {
+	if (_quietNow && { !_fresh }) then {
 		private _known = [_unit, _hold param [6, objNull]] call bcombat_fnc_squad_contact;
 		if (!isNull _known) then { _threat = _known; _fresh = true; };
 	};

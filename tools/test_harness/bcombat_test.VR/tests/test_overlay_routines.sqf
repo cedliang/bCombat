@@ -4,10 +4,9 @@
 //   R2  a routine registered here claims its soldier only: name, step and places come back, in the sample and to a viewer
 //   R3  registering a name again replaces it, and the first routine that claims a soldier is the one shown
 //   R4  the corner routine: nothing while he looks for a corner or another task has him, its state and both places otherwise
-//   R5  the look on a squadmate's sighting: only during the fire task, only with the dev feature Cover on
+//   R5  the look on a squadmate's sighting: only during the fire task, only on a sighting
 //   R6  the drawing code runs, with places and without
 private _savedDev = bcombat_diagnostic_overlays;
-private _savedCover = bcombat_dev_cover;
 private _savedRoutines = +bcombat_routines;
 bcombat_diagnostic_overlays = false;
 
@@ -87,13 +86,9 @@ isNil {
 	private _task = _u getVariable "bcombat_task";
 	private _seen = [];
 	_u setVariable ["bcombat_fire_state", createHashMapFromArray [["enemy", objNull], ["opening", ["Up", "Middle", _point, "", time]]]];
-	bcombat_dev_cover = true;
 	_seen pushBack ([_u] call bcombat_fnc_routine_of);
 	_u setVariable ["bcombat_task", [BCT_orScript, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, []]];
 	_seen pushBack ([_u] call bcombat_fnc_routine_of);
-	bcombat_dev_cover = false;
-	_seen pushBack ([_u] call bcombat_fnc_routine_of);
-	bcombat_dev_cover = true;
 	// An ordinary opening has no sighting behind it.
 	_u setVariable ["bcombat_fire_state", createHashMapFromArray [["enemy", objNull], ["opening", ["Up", "Middle", _point]]]];
 	_seen pushBack ([_u] call bcombat_fnc_routine_of);
@@ -103,7 +98,7 @@ isNil {
 };
 terminate BCT_orScript;
 BCT_orScript = nil;
-[BCT_orSeen, [[], ["look on a report", "rising", [[ASLToAGL _point, "reported"]]], [], []], "R5 only during the fire task, with Cover on, on a sighting"] call BCT_assertEqual;
+[BCT_orSeen, [[], ["look on a report", "rising", [[ASLToAGL _point, "reported"]]], []], "R5 only during the fire task, on a sighting"] call BCT_assertEqual;
 
 // R6. A machine without a screen draws nothing, but a script error would show.
 isNil {
@@ -118,6 +113,5 @@ BCT_orPlace = nil;
 BCT_orRows = nil;
 BCT_orSeen = nil;
 bcombat_routines = _savedRoutines;
-bcombat_dev_cover = _savedCover;
 bcombat_diagnostic_overlays = _savedDev;
 [[_u, _other]] call BCT_cleanup;

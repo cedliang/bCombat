@@ -1,4 +1,4 @@
-// The corner routine (lib/corner.sqf), behind the dev feature Body: a man whose fire is held because he is hidden gets it back when an
+// The corner routine (lib/corner.sqf): a man whose fire is held because he is hidden gets it back when an
 // enemy he knows of has a line to him, wherever the routine has him just then. Each soldier holds cover near the corner of a house as in
 // test_corner, the enemy he hides from along its far face. A second one comes to the open ground behind him.
 //   G1: On his way back from a turn, on his way to the corner, on his way out and while he sits there: his fire is his own within
@@ -7,8 +7,7 @@
 //   G3: The second is a man 6 or 9 m away, too near for a corner to be of use against him. Those of G1 are 11 m away.
 //   G4: In no frame of all this is his fire held for longer than that while an enemy he can place has a line to him.
 
-private _saved = [bcombat_dev_body, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades];
-bcombat_dev_body = true;
+private _saved = [bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_grenades];
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_grenades = false;
@@ -139,8 +138,7 @@ private _behind = (["behind"] call _named) select 0;
 [_lanes select { "atVehicle" in _x } apply { _x get "label" }, [], "G2 no turn is about a vehicle"] call BCT_assertEqual;
 [((_only get "record") get "seats") == 0 && { [_only get "u", [_only get "second"], 1, true] call bcombat_fnc_corner_threats isNotEqualTo [] }, "G2 nobody goes to a corner for a vehicle, though he can place it. " + ([_only] call _line)] call BCT_assertTrue;
 [_all select { !isNull _x }] call BCT_cleanup;
-_saved params ["_dev", "_detail", "_initiative", "_grenades"];
-bcombat_dev_body = _dev;
+_saved params ["_detail", "_initiative", "_grenades"];
 bcombat_degradation_distance = _detail;
 bcombat_allow_initiative = _initiative;
 bcombat_allow_grenades = _grenades;

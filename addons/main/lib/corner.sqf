@@ -3,14 +3,14 @@
 // ----------------------------------------
 // Fighting from a corner. Behind the end of a wall or the corner of a house a soldier in cover sees nothing and hits
 // nothing. This recognises such a place near him, seats him a fixed distance inside the edge, and lets him come out by a
-// lean or one step, fire a burst and go back, for as long as his cover hold lasts. Dev feature Body, and it needs Driven Movement
+// lean or one step, fire a burst and go back, for as long as his cover hold lasts. It needs Driven Movement
 // (docs/plans/corner_routine.md, measured in docs/research/step_and_corner.md).
 //
 // The cover hold stays the owner: its STOP and its "move" claim (lib/owner.sqf). Seating and each turn run as a registry
 // task, so that a better cover, a throw or a grenade takes him out of them. Between turns no task runs. The record
 // "bcombat_corner" on the soldier belongs to one hold and ends with it. Its "state":
-//   "ask"    looks for a corner, at most every five seconds and four times a hold. With the dev feature Cover on not only against
-//            the enemy he fights but against those his squad has had in view as well, one after another
+//   "ask"    looks for a corner, at most every five seconds and four times a hold. Not only against the
+//            enemy he fights but against those his squad has had in view as well, one after another
 //   "watch"  knows one, and stays where he is until a turn there is worth taking. Nothing of his changes
 //   "wait"   goes there now: kneels first
 //   "seat"   steps to the spot                                        (task)
@@ -40,9 +40,12 @@ if (isNil "bcombat_corner_aim") then { bcombat_corner_aim = false; };
 if (isNil "bcombat_corner_hush") then { bcombat_corner_hush = true; };
 // In RED Arma puts an ATTACK over his STOP and walks him off. His own combat mode to BLUE and back takes it off again.
 if (isNil "bcombat_corner_pulse") then { bcombat_corner_pulse = true; };
+// The corner is looked for also against the enemies his squad has had in view, and he may come out against one of them while he does
+// not see the target Arma gave him. Off: only against the enemies he fights, by his own knowledge.
+if (isNil "bcombat_corner_ask_squad") then { bcombat_corner_ask_squad = true; };
 
 // Whether there is a routine at all on this machine.
-bcombat_fnc_corner_allowed = { bcombat_dev_body && { bcombat_allow_driven_movement } && { bcombat_corner_routine } };
+bcombat_fnc_corner_allowed = { bcombat_corner_routine && { bcombat_allow_driven_movement } };
 
 // Above every ordinary fire task: an enemy he sees while he is out is what he came out for. Below cover and throws.
 bcombat_task_prio_corner = bcombat_task_prio_hit_return_fire;
@@ -398,11 +401,11 @@ bcombat_fnc_corner_enemies = {
 	[assignedTarget _unit, getAttackTarget _unit, _hold param [6, objNull], _unit findNearestEnemy _unit]
 };
 
-// The same list with the age of his squad's last view of each in place of his own, where the dev feature Cover dates it by a member
-// (lib/blind_hold.sqf). Without it nothing changes.
+// The same list with the age of his squad's last view of each in place of his own, where a member of his squad dates it
+// (lib/blind_hold.sqf). With bcombat_corner_ask_squad off nothing changes.
 bcombat_fnc_corner_dated = {
 	params ["_unit", "_threats"];
-	if (bcombat_dev_cover) then {
+	if (bcombat_corner_ask_squad) then {
 		{
 			private _age = [_unit, _x select 0] call bcombat_fnc_squad_view_age;
 			if (_age >= 0) then { _x set [2, _age]; };
@@ -411,12 +414,12 @@ bcombat_fnc_corner_dated = {
 	_threats
 };
 
-// Against whom he looks for a corner: the enemy he fights, and with the dev feature Cover on those his squad has had in view, the
-// latest first. The corner he finds is that enemy's from then on.
+// Against whom he looks for a corner: the enemy he fights, and those his squad has had in view, the latest
+// first. The corner he finds is that enemy's from then on.
 bcombat_fnc_corner_asks = {
 	params ["_unit", "_hold"];
 	private _asks = [_unit, [_unit, _hold] call bcombat_fnc_corner_enemies, 1] call bcombat_fnc_corner_threats;
-	if (!bcombat_dev_cover) exitWith { _asks };
+	if (!bcombat_corner_ask_squad) exitWith { _asks };
 	private _first = if (_asks isEqualTo []) then { objNull } else { _asks select 0 select 0 };
 	private _known = [];
 	{
@@ -453,7 +456,7 @@ bcombat_fnc_corner_about = {
 	params ["_r", "_unit", ["_most", 1]];
 	private _for = _r get "for";
 	private _list = [_unit, _r get "hold"] call bcombat_fnc_corner_enemies;
-	if (!isNull _for && { bcombat_dev_cover } && { ([_unit, _for] call bcombat_fnc_corner_age) select 0 >= 0 }) then { _list = [_for] + _list; };
+	if (!isNull _for && { bcombat_corner_ask_squad } && { ([_unit, _for] call bcombat_fnc_corner_age) select 0 >= 0 }) then { _list = [_for] + _list; };
 	[_unit, [_unit, _list, _most] call bcombat_fnc_corner_threats] call bcombat_fnc_corner_dated
 };
 
@@ -962,12 +965,12 @@ bcombat_fnc_corner_choice = {
 	[([_options] call bcombat_fnc_utility_best) select 0, _options]
 };
 
-// Why he may not be seated or come out now, "" if he may. The permissions are those of every look from a hold. With the dev feature
-// Cover on he may look at another enemy than the one Arma gave him while he does not see that one, as in a blind look.
+// Why he may not be seated or come out now, "" if he may. The permissions are those of every look from a hold. He may
+// look at another enemy than the one Arma gave him while he does not see that one, as in a blind look.
 bcombat_fnc_corner_barred = {
 	params ["_r", "_unit", "_enemy"];
 	private _given = [assignedTarget _unit, getAttackTarget _unit] select { !isNull _x && { _x != _enemy } };
-	private _blind = bcombat_dev_cover && { _given isNotEqualTo [] } && { !([_unit, _given] call bcombat_fnc_blind_in_view_of_his) };
+	private _blind = bcombat_corner_ask_squad && { _given isNotEqualTo [] } && { !([_unit, _given] call bcombat_fnc_blind_in_view_of_his) };
 	if !([_unit] call bcombat_fnc_raise_in_cover_free && { [_unit, _enemy, _blind] call bcombat_fnc_may_look_at }) exitWith { "not permitted" };
 	if ((_unit getVariable ["bcombat_lean", []]) isNotEqualTo []) exitWith { "leaning" };
 	// A hold without a leader has a speed limit and a review of its own, which would run beside the steps.
@@ -1214,7 +1217,7 @@ bcombat_fnc_corner_watching = {
 };
 
 // He knows a corner a few steps off. He goes there when he would come out at once, by the same comparison as when seated. A holder
-// without a view, with the dev feature Cover on, has one comparison for all that he can do (lib/blind_hold.sqf). Then the corner is
+// without a view has one comparison for all that he can do (lib/blind_hold.sqf). Then the corner is
 // an option of it, and is not taken here: once it is worth the going, the comparison is asked for without waiting for the next sweep.
 bcombat_fnc_corner_tick_watch = {
 	params ["_r", "_unit"];
@@ -1231,7 +1234,7 @@ bcombat_fnc_corner_tick_watch = {
 		_r set ["next", time + 1];
 		if (bcombat_action_record > 0) then { [_unit, "corner seat", "lost", "wait"] call bcombat_fnc_action_count; };
 	};
-	if (bcombat_dev_cover && { count ([_unit] call bcombat_fnc_blind_situation) > 0 }) exitWith {
+	if (call bcombat_fnc_blind_allowed && { count ([_unit] call bcombat_fnc_blind_situation) > 0 }) exitWith {
 		_r set ["next", time + 2];
 		[_unit, _unit findNearestEnemy _unit, true, false, true] call bcombat_fnc_initiative_try;
 	};

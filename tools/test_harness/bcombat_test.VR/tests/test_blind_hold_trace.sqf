@@ -8,7 +8,10 @@
 //       So does one while the squad is on the move again and the hold belongs to its halt, which nobody else has noted yet.
 //   B5: what a look costs.
 (call compile preprocessFileLineNumbers "tests\blind_hold_helpers.sqf") params ["_make", "_begin"];
-private _saved = [bcombat_action_record, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_contact_cover];
+private _saved = [bcombat_action_record, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_contact_cover, bcombat_corner_routine, bcombat_blind_compare];
+// Told without the comparison, which would keep his hold alive and could choose something else than a look.
+bcombat_corner_routine = false;
+bcombat_blind_compare = false;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_initiative = false;
@@ -139,4 +142,6 @@ bcombat_degradation_distance = _saved select 1;
 bcombat_allow_initiative = _saved select 2;
 bcombat_allow_halt_cover = _saved select 3;
 bcombat_allow_contact_cover = _saved select 4;
+bcombat_corner_routine = _saved select 5;
+bcombat_blind_compare = _saved select 6;
 BCT_blindLines = nil;

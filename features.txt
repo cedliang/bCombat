@@ -111,6 +111,14 @@ A wounded soldier dashes too, unless it is his legs. If the last stride
 would end beside the cover, he takes one more. A soldier who has to walk
 there goes all the way behind it.
 
+At the corner of a house or the end of a wall he fights from that corner.
+He kneels just inside the edge, comes out by a lean or a single step,
+fires a burst and goes back, for as long as he holds that cover. He waits
+while he is suppressed, and he does not go there if another enemy he
+knows of would see him. An order, a grenade or a script that locks his AI
+ends it at once. This needs Driven Movement and Initiative in Lulls. Not
+every cover has such a corner. In larger fights about one in five does.
+
 If the squad leader has just died, soldiers still make for cover and stay
 there until somebody takes over.
 
@@ -193,6 +201,12 @@ and rising to look over the obstacle. A blocked view alone leaves the
 soldier ready to take a later opportunity. A remembered position can be
 wrong. Looking there does not guarantee a sighting or a shot.
 
+A soldier in cover who sees no enemy goes by what the squad has seen.
+When a squad mate has just seen an enemy, he may rise for a look at that
+place. He turns his weapon on the enemy only once he has seen the enemy
+himself. While someone in the squad has contact he keeps his cover. Once
+waiting no longer pays he goes back to the squad.
+
 A soldier in an AI-led squad who holds cover without a view can cross
 to another position nearby, and again after a new sighting. At a halt
 with no active waypoint, a free soldier can make the same choice
@@ -205,7 +219,8 @@ At an AI-led halt with no active waypoint, a crouched rifleman who
 cannot see over the wall may try one short walk to the right edge.
 A clear shot from there can also expose the soldier to return fire.
 
-Experimental: Native Lean is off by default. With it enabled, a kneeling
+Experimental: Native Lean is off by default. The lean of a soldier who
+fights from a corner does not need it. With it enabled, a kneeling
 rifleman in an AI-led squad may lean around either end of a wall to fire
 at a recently seen enemy. A round stopped by nearby cover can prompt an
 immediate check. The soldier estimates how much cover will remain. Each

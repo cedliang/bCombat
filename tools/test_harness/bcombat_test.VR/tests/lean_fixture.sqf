@@ -30,7 +30,10 @@
 // Throughout, no lean record clears while its soldier is still in an adjusted pose, and no lane that must not
 // lean ever shows one.
 params ["_hc", ["_hcLean", false]];
-private _saved = [bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_lean];
+private _saved = [bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_lean, bcombat_corner_routine, bcombat_blind_compare];
+// The ordinary openings by themselves: a holder who fights from the corner, or weighs waiting, would do that instead.
+bcombat_corner_routine = false;
+bcombat_blind_compare = false;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_initiative = false;
@@ -477,3 +480,5 @@ bcombat_degradation_distance = _saved select 0;
 bcombat_allow_initiative = _saved select 1;
 bcombat_allow_halt_cover = _saved select 2;
 bcombat_allow_lean = _saved select 3;
+bcombat_corner_routine = _saved select 4;
+bcombat_blind_compare = _saved select 5;
