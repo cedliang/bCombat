@@ -524,3 +524,314 @@ Two discrepancies are left for the owning code.
 - In D, Neochori slot 1, soldier 30, `action.sqf` in `bcombat_fnc_action_backstop` recorded a cancellation with no reason at 36.15 mission seconds. The hold appeared at 36.149 and persisted across samples until a Halt release. `task.sqf` in `bcombat_fnc_task_move_to_cover` normally logs holding after `cover_hold_begin`. The cause of the missing transition is unresolved. Preserve 83 recorded arrivals and 84 observed Halt holds for D. Only an independently sampled hold for the same soldier within 10 ms and without a matching holding CLOSE qualifies for this exception.
 
 The saved A logs remain under `.hemttout/town/activity`. New logs are under `.hemttout/town/arms`, in B (`town-0b64d218`, `town-2a98d6f1`, `town-6d80d652`), C (`town-2e7aeed2`) and D (`town-208e03a0`). All use the same build digest. No change to the mod or harness and no human playtest.
+
+## Both dev switches in the towns
+
+Before the first fight I set the same limits as in the [Halt panel](../plans/own_halt_cover.md).
+The harm lines are 10 m less ground gained by the attackers, five percentage
+points more sustained stops or 1.5 more dead on the two sides per fight.
+For each of all minus body, body minus none and all minus none, take the
+twelve differences matched by town and slot and a two-sided 95% Student
+interval on their mean. An interval wholly beyond the line counts as harm.
+A line inside the interval leaves that size of harm unresolved.
+
+**What the extra holds bought.** Of 636 contact seconds on a hold begun with a
+squad date or a personal halt, 90 (14.2%) were in an active corner state.
+Watching a lane accounts for 75 of them. Six looks showed nobody and drew
+no shot. There was one other turn, with fire. Of the 122 choices leading
+to those trips, only three had a different finalist with a direct corner
+or usable lane when the chosen spot had neither, against the original
+threat point. Changing the order of those finalists alone has little room
+to help.
+
+### The three arms
+
+[Reproduction and definitions](probes/town_corners/README.md#both-dev-switches-in-the-towns).
+One working build at `8556bae2`. Thirty-six 150 s fights, 24 against 24,
+in Sofia, Neochori and Kavala. Each arm ran slots 1, 3, 4 and 6 in each town,
+twice each way. Match the scene and attacking side. The engine makes its own
+random choices. **None** has both dev switches off. **Body** adds the hold
+in place, lifted bars, memory and watching corner together. **All** adds
+both parts of Dev Cover to Body. There is no Cover-only arm on this build.
+
+Pooled totals, weighting each contact soldier-second equally. The first four
+time columns partition contact. Active counts only `seat`, `hold`, `out`,
+`look`, `fire`, `back` and `fix`, all within holds.
+
+| Arm | Contact s | Moving % | Still open % | Still close % | Holding % | Active s (%) | Halt requests / starts / arrivals | Halt hold s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| None | 54,905 | 33.19 | 48.84 | 7.63 | 10.35 | 229 (0.42) | 146 / 101 / 76 | 1,285 |
+| Body | 56,954 | 34.74 | 45.85 | 7.24 | 12.16 | 880 (1.55) | 133 / 99 / 62 | 637 |
+| All | 56,514 | 32.63 | 46.65 | 6.94 | 13.79 | 1,155 (2.04) | 263 / 186 / 138 | 1,477 |
+
+Count direct offers and lane wins separately. Seats are arrivals at either.
+A turn starts when he tries to come out. A look is a turn that got out to
+watch. A change to fire or any round on that look counts once under
+“showed or fired”. The named sightings and shots can overlap. Counts
+include brief actions between samples and actions outside contact.
+
+| Arm | Direct offers | Lanes won | Seats (as watcher) | Turns / with fire | Looks | Showed a man | Fired | Showed or fired |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| None | 46 | 0 | 21 (0) | 19 / 7 | 0 | 0 | 0 | 0 |
+| Body | 53 | 69 | 62 (28) | 83 / 30 | 35 | 5 | 6 | 8 |
+| All | 57 | 76 | 72 (42) | 99 / 29 | 47 | 6 | 9 | 10 |
+
+**Means per fight and paired changes**, with 95% intervals. Here each
+fight has equal weight. Differences in percentages are points. A Halt
+start requires a movement leg and 0.5 m progress toward the goal.
+Ground and sustained stops are the attackers' ordinary benchmark measures.
+Total dead includes both sides. Intervals are separate, with no adjustment
+for multiple comparisons. A symmetrical interval on a rare count can
+extend below zero.
+
+| Measure | None | Body | All | All − Body | Body − None | All − None |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Moving % | 32.99 [31.09, 34.88] | 34.63 [32.57, 36.70] | 32.48 [31.35, 33.61] | −2.15 [−4.25, −0.06] | 1.65 [−0.73, 4.02] | −0.51 [−1.72, 0.71] |
+| Still open % | 49.11 [46.42, 51.79] | 46.03 [43.65, 48.40] | 46.85 [44.20, 49.51] | 0.83 [−1.72, 3.37] | −3.08 [−5.49, −0.67] | −2.25 [−5.58, 1.08] |
+| Still close % | 7.92 [5.88, 9.96] | 7.59 [5.42, 9.77] | 7.28 [4.81, 9.75] | −0.31 [−1.66, 1.04] | −0.33 [−1.49, 0.84] | −0.64 [−2.13, 0.85] |
+| Holding % | 9.99 [7.34, 12.64] | 11.75 [9.30, 14.19] | 13.38 [10.60, 16.17] | 1.64 [−0.89, 4.16] | 1.76 [−0.32, 3.84] | 3.40 [−0.10, 6.90] |
+| Corner active % | 0.41 [0.16, 0.66] | 1.48 [0.84, 2.12] | 1.99 [1.43, 2.54] | 0.51 [−0.11, 1.13] | 1.06 [0.40, 1.73] | 1.57 [0.93, 2.21] |
+| Halt starts | 8.42 [6.47, 10.36] | 8.25 [4.72, 11.78] | 15.50 [12.32, 18.68] | 7.25 [1.91, 12.59] | −0.17 [−3.94, 3.61] | 7.08 [4.86, 9.31] |
+| Halt arrivals | 6.33 [4.53, 8.14] | 5.17 [2.47, 7.86] | 11.50 [9.11, 13.89] | 6.33 [3.14, 9.53] | −1.17 [−4.60, 2.27] | 5.17 [3.79, 6.54] |
+| Halt hold s | 107.08 [21.63, 192.54] | 53.08 [13.89, 92.27] | 123.08 [89.32, 156.84] | 70.00 [27.12, 112.88] | −54.00 [−158.78, 50.78] | 16.00 [−74.65, 106.65] |
+| Direct offers | 3.83 [2.10, 5.56] | 4.42 [2.14, 6.69] | 4.75 [2.78, 6.72] | 0.33 [−1.53, 2.20] | 0.58 [−1.05, 2.22] | 0.92 [−0.74, 2.57] |
+| Seats | 1.75 [1.03, 2.47] | 5.17 [2.78, 7.56] | 6.00 [4.22, 7.78] | 0.83 [−1.02, 2.69] | 3.42 [1.09, 5.74] | 4.25 [2.35, 6.15] |
+| Turns | 1.58 [0.59, 2.58] | 6.92 [3.53, 10.31] | 8.25 [5.87, 10.63] | 1.33 [−1.50, 4.17] | 5.33 [2.00, 8.67] | 6.67 [3.99, 9.34] |
+| Turns with fire | 0.58 [0.16, 1.01] | 2.50 [0.91, 4.09] | 2.42 [1.58, 3.25] | −0.08 [−1.28, 1.11] | 1.92 [0.47, 3.36] | 1.83 [1.03, 2.64] |
+| Lanes won | 0 | 5.75 [3.43, 8.07] | 6.33 [3.50, 9.17] | 0.58 [−0.61, 1.78] | 5.75 [3.43, 8.07] | 6.33 [3.50, 9.17] |
+| Looks | 0 | 2.92 [1.42, 4.41] | 3.92 [2.30, 5.53] | 1.00 [−0.48, 2.48] | 2.92 [1.42, 4.41] | 3.92 [2.30, 5.53] |
+| Showed or fired | 0 | 0.67 [0.10, 1.23] | 0.83 [0.30, 1.36] | 0.17 [−0.20, 0.53] | 0.67 [0.10, 1.23] | 0.83 [0.30, 1.36] |
+| Look with fire | 0 | 0.50 [−0.01, 1.01] | 0.75 [0.20, 1.30] | 0.25 [−0.14, 0.64] | 0.50 [−0.01, 1.01] | 0.75 [0.20, 1.30] |
+| Attackers alive | 19.33 [17.59, 21.08] | 20.67 [19.33, 22.00] | 20.83 [19.86, 21.80] | 0.17 [−1.10, 1.43] | 1.33 [−1.03, 3.70] | 1.50 [−0.76, 3.76] |
+| Total dead | 11.42 [9.35, 13.49] | 10.25 [8.76, 11.74] | 9.67 [8.42, 10.92] | −0.58 [−2.51, 1.34] | −1.17 [−4.03, 1.70] | −1.75 [−4.26, 0.76] |
+| Ground gained m | 51.58 [43.50, 59.65] | 48.30 [43.23, 53.37] | 50.70 [44.96, 56.44] | 2.40 [−3.51, 8.31] | −3.28 [−13.06, 6.51] | −0.88 [−10.20, 8.45] |
+| Stops % | 30.83 [27.97, 33.70] | 31.17 [28.35, 33.98] | 30.08 [27.73, 32.44] | −1.08 [−4.26, 2.09] | 0.33 [−2.35, 3.02] | −0.75 [−3.32, 1.82] |
+
+Body alone put 1.06 more points of contact time into active corners and
+brought 5.33 more turns and 1.92 more turns with fire per fight than None.
+Adding Cover to Body brought 6.33 more Halt arrivals and 70 more seconds
+on Halt holds per fight. The corresponding intervals for active corner
+time, turns, turns with fire and still-open time all cross zero. The
+reduction in moving time need not mean lost ground.
+
+**Harm.** No contrast establishes harm at any declared size. All against
+Body excludes all three sizes. Body against None leaves both a 10 m loss
+and 1.5 more dead unresolved. All against None leaves the 10 m loss
+unresolved, by 0.20 m at the lower end. All three exclude five more stop
+points. There is considerable variation even between the two fights of
+one arm in the same town and direction. The largest such gaps were 31.8 m,
+seven stop points, seven deaths, eight turns and 431 contact seconds on
+Halt holds, taken separately.
+
+### What the extra holds delivered with Body
+
+Match the date and personal dispatch to the movement, then the observed
+hold to each subsequent turn. “Offered” here uses the earlier wider time
+measure, including `watch`, `wait` and `away`. Active lane seconds count
+only while his corner was still a watch. A lane that became a fight then
+counts with direct corners.
+
+| Route into Halt in All | Requests | Starts | Arrivals | Hold s | Offered s | Active s | Of which lane s | Turns / with fire | Looks / showed or fired |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Squad date only | 67 | 49 | 33 | 366 | 45 | 40 | 25 | 3 / 1 | 2 / 0 |
+| Personal halt only | 32 | 23 | 19 | 202 | 43 | 37 | 37 | 3 / 0 | 3 / 0 |
+| Both needed | 23 | 16 | 12 | 68 | 16 | 13 | 13 | 1 / 0 | 1 / 0 |
+| Distinct trips | 122 | 88 | 64 | 636 | 104 | 90 | 75 | 7 / 1 | 6 / 0 |
+
+Neither of the first two arms admits these trips. Their values and the
+Body minus None change for these rows are zero. The All means also give
+both changes from those arms. Per fight, hold time was 53.00 s [31.60,
+74.40], offered 8.67 [−0.78, 18.12], active 7.50 [−0.43, 15.43] and
+watching 6.25 [−1.43, 13.93]. There were 0.58 turns [−0.05, 1.22],
+0.08 with fire [−0.10, 0.27], 0.50 looks [−0.14, 1.14] and zero that
+showed a man or fired.
+
+Five fights contributed active seconds and four contributed turns.
+Sofia gave 23 active seconds of 232, Neochori 49 of 186 and Kavala 18
+of 218. The single firing turn came in Kavala. On the earlier build
+[with Body off](../plans/own_halt_cover.md), just two of 1,703 seconds
+had even an offer. Here 104 of 636 (16.4%) did. That is a historical
+comparison across builds and a different mix of routes into Halt.
+It cannot isolate what switching on Body did to the same men.
+
+On those 636 seconds the leading losses were no line with no usable
+end reproduced (284), away from the held place (60), an end with the
+place screened (57), no edge (42), stance (24) and busy (21). The
+[original split](#table-1-contact-soldier-seconds) can miss a physical
+end. In rechecking failed lines across all arms no sweep lacked a
+point, but 46 individual edges had a line when checked again.
+**Squad stopped** accounted for 113 barred seconds across all holds
+in None, zero in Body and zero in All. The retention flag itself was
+still present for 572 and 741 seconds in the enabled arms, including 31
+and 47 in active corners. Of the 86 such seconds on the extra holds,
+eight were active. This confirms that a retained follower can use a corner.
+
+### Was an end within reach when he chose?
+
+**Changing the score alone.** Of 396 checked Halt choices with Body on,
+368 lacked both a usable lane and a direct corner on the test below.
+Only 21 of those 368 (5.7%) had either at another eligible finalist.
+On trips using a squad date or personal halt the corresponding count
+was **3 of 109 (2.8%)**. Under fire it was **496 of 1,385 (35.8%)**
+even with a six-place cap. For Halt, test bringing outside ends into the
+candidate set earlier, inside the existing travel limits and leash.
+Under fire, first try ranking the places already available. In either
+case count arrivals, seats and turns with fire against extra travel,
+stops and losses. A clear lane alone may show nobody.
+
+Keep the search's own perceived point. On an issued Halt, read the winner
+and point at the request, before the caller reserves it. Rebuild the
+other finalists immediately. The private top agreed on all 542 requests,
+including one whose geometry was still queued at the end. Under fire the
+decision gives the whole scored list. The destination tested is the
+chosen spot before any shift to an edge on approach. Test as if he had
+arrived there. A later hold may face a different enemy, try other points
+or receive a new sighting.
+
+**Which searches enter.** Of 1,557 Halt charges, 542 led to a request.
+Searches without one leave no event carrying their inputs. Repeat the
+search at the first frame showing the charge, using only his own
+perceived focus, up to 55 ms later. This recovered the presence or
+absence of a Halt option on 1,014 of 1,015 comparisons. In Body, Sofia
+slot 6, soldier 27 at mission time 34.677 had a live offer that lost to
+recovery. The reconstruction rejected its first place. Exclude this
+search. Agreement does not prove the same point or identical runners-up.
+
+| Halt stage | Searches |
+| --- | ---: |
+| Issued and checked | 541 |
+| Offered but another action won, reconstructed | 236 |
+| Travel or destination rejected the top, legal runner-up, reconstructed | 146 |
+| No eligible place, including 290 already sheltered, 261 without a spot and 81 rejected tops without a legal runner-up | 632 |
+| Disagreement or pending geometry | 2 |
+
+The first three rows give 923 searches with 1,774 distinct eligible
+places across them. Of these searches 396 had only one place, and just
+one had more than six. The cap left one place untested. The 541 issued
+searches had 1,077 places, all tested. Under fire there were 2,494
+choices on incoming rounds or hits. Exclude 51 without a point and one
+pending. Of 15,792 places, 12,766 were tested, with 1,103 of 2,442
+searches capped. A separate reconsideration is outside this count.
+
+**What the recognisers returned.** Percent of searches, pooling all
+three arms for direct tests and only Body and All for lanes. “Chosen”
+is the search's pick, even when another action won. “Another” requires
+a hit elsewhere and none at the pick. A rejected top leaves no pick,
+so such a search contributes only to Another or None. “None” always
+means among the tested finalists. The first test is the holder's
+`corner_offer` itself. Only after that fails, count any direction
+returned by `corner_lanes`. A direction may fail the full lane test.
+
+| Population | Test | Searches | Passing places / tested | Chosen % | Another % | None % |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Eligible Halt | Offer | 923 | 47 / 1,773 | 1.19 | 2.93 | 95.88 |
+| Issued Halt | Offer | 541 | 19 / 1,077 | 0.92 | 2.03 | 97.04 |
+| Extra trips | Offer | 122 | 5 / 261 | 0.82 | 1.64 | 97.54 |
+| Under fire | Offer | 2,442 | 624 / 12,766 | 5.57 | 12.90 | 81.53 |
+| Eligible Halt | Direction | 676 | 143 / 1,291 | 8.28 | 8.28 | 83.43 |
+| Issued Halt | Direction | 396 | 76 / 776 | 10.61 | 5.30 | 84.09 |
+| Extra trips | Direction | 122 | 25 / 261 | 13.93 | 2.46 | 83.61 |
+| Under fire | Direction | 1,685 | 1,139 / 8,770 | 17.21 | 26.35 | 56.44 |
+
+**What the holder could use.** Now require the cheap line test
+`corner_hope` as well as the offer for a direct corner. The cheap
+test missed seven of the 19 offers at issued Halt destinations and
+their alternatives. After either test fails, look for a lane. Require
+an offer facing the lane, shelter from the original point and no
+competing watcher. This lets a place rejected by the cheap test supply
+a lane. Count either kind at a place only once. The live routine
+also needs a suitable fresh sighting and permission to ask. The
+geometry tests grant neither.
+
+| Population | Test | Searches | Passing places / tested | Chosen % | Another % | None % |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Eligible Halt | Direct | 923 | 38 / 1,773 | 0.98 | 2.28 | 96.75 |
+| Issued Halt | Direct | 541 | 12 / 1,077 | 0.55 | 1.29 | 98.15 |
+| Extra trips | Direct | 122 | 2 / 261 | 0 | 0.82 | 99.18 |
+| Under fire | Direct | 2,442 | 529 / 12,766 | 4.59 | 11.06 | 84.36 |
+| Eligible Halt | Lane | 676 | 88 / 1,291 | 5.03 | 5.92 | 89.05 |
+| Issued Halt | Lane | 396 | 54 / 776 | 6.57 | 4.80 | 88.64 |
+| Extra trips | Lane | 122 | 20 / 261 | 10.66 | 2.46 | 86.89 |
+| Under fire | Lane | 1,685 | 831 / 8,770 | 13.00 | 21.84 | 65.16 |
+| Eligible Halt | Either | 676 | 117 / 1,291 | 5.77 | 8.14 | 86.09 |
+| Issued Halt | Either | 396 | 61 / 776 | 7.07 | 5.30 | 87.63 |
+| Extra trips | Either | 122 | 22 / 261 | 10.66 | 2.46 | 86.89 |
+| Under fire | Either | 1,685 | 1,193 / 8,770 | 17.80 | 29.44 | 52.76 |
+
+**Check against actual arrivals.** Join each issued Halt in Body and All
+to its own landing. Count a hold once if any contact sample was active
+and once if any turn began on it, however many turns it had.
+
+| Against the original point | Trips | Reached hold | Active holds | Holds with a turn |
+| --- | ---: | ---: | ---: | ---: |
+| Chosen place had either | 28 | 17 | 9 | 6 |
+| Another place only | 21 | 14 | 2 | 2 |
+| Neither anywhere tested | 347 | 169 | 2 | 2 |
+
+Of 17 arrivals at places that passed, nine became active, against four
+of 183 elsewhere. The association makes this a promising selection test.
+The cases are few. They differ in threat and surroundings and tell us
+nothing directly about the outcome of a trip to a rejected alternative.
+
+Among rejected tops with eligible runners-up, 8 of 146 had a direct
+alternative. Of the 107 with Body, 14 had a usable lane and 21 had
+either. Checking travel before ranking could let those alternatives
+enter the comparison. On issued Halt searches the leading full-test
+refusals were no edge (513 places), off terrain (302) and no line
+past the edge (114). No edge includes losing the transition at the
+required standing distance from the face. No line here means the man
+could hide but could not get both eye and muzzle clear. A lane can
+still fail if its anchor leaves him visible from the original point.
+
+**Distance when only another place passed**, in horizontal metres,
+lower quartile / median / upper quartile. Separation measures from the
+chosen place to the nearest alternative. Added trip measures from
+the soldier to the nearest alternative less the original distance.
+The two nearest alternatives can differ. No route is implied.
+
+| Population | Test | Choices | Separation m | Added trip m |
+| --- | --- | ---: | ---: | ---: |
+| Halt with a pick | Offer | 19 | 3.88 / 6.00 / 7.54 | 0.06 / 1.63 / 2.33 |
+| Issued Halt | Offer | 11 | 3.76 / 6.00 / 7.54 | 0.46 / 1.67 / 2.33 |
+| Halt with a pick | Direct | 13 | 3.88 / 5.63 / 7.29 | 0.37 / 1.64 / 2.28 |
+| Issued Halt | Direct | 7 | 3.88 / 6.00 / 7.37 | 1.05 / 1.67 / 1.99 |
+| Issued Halt | Either | 21 | 3.39 / 5.61 / 9.61 | −0.01 / 0.47 / 2.31 |
+| Under fire | Direct | 270 | 7.64 / 11.47 / 17.22 | −2.18 / 1.37 / 5.95 |
+| Under fire | Either | 496 | 7.58 / 12.20 / 17.46 | −1.43 / 2.93 / 7.27 |
+
+### Observation cost and checks
+
+One shortlist a frame at most. Of 3,366 retained scans, 3,242 ran in
+the capture frame or the next. The longest delay was six frames. Nearby
+men or reservations can change that quickly. The median scan took
+8.0 ms and 785 exceeded the 16.7 ms frame budget. Do not put this
+whole sweep on the live decision path without a cheaper screen.
+
+| Arm | Extra work ms/frame | Peak extra ms | Whole frame handler ms/frame | Mean frames/s across fights |
+| --- | ---: | ---: | ---: | ---: |
+| None | 0.158 | 32 | 0.432 | 53.1–60.4 |
+| Body | 0.238 | 110 | 0.522 | 53.2–60.7 |
+| All | 0.258 | 81 | 0.557 | 52.3–60.0 |
+
+The two timings overlap. Extra work also includes synchronous candidate
+capture. The handler includes the census. Body has additional lane rays.
+All rounded simulation / wall ratios were 1.00. The observer gives no
+order and changes no mod state. The timing difference can affect a fight.
+These are automated fights on three layouts, with no human playtest.
+
+Two boundaries in the records matter. The benchmark drains owner
+events in samples. In Body, Neochori slot 4, soldier 9 stayed after
+the last drain. The explicit “holding here” decision at 152.801 and
+his hold observed at 152.838 confirm the start. It adds no sampled
+second. Also, final clock reads picked up four Halt charges after the
+action END, one a request. Exclude all four. The two pending searches
+inside the recording were in None, Kavala slot 4, one Halt and one
+under fire. No fight was rerun.
+
+All 36 fights passed with one addon digest and no reported script
+diagnostics. Logs are under `.hemttout/town-both`. The reader prints
+both digests. The second covers the concatenated saved logs, in arm
+order None, Body, All, sorted by file name within each.
+
+- Addon SHA-256 `b4bf238352649b0cf1952873c6ec6301ab82d1596834d3daf34a7d9770e7b6fe`
+- Logs SHA-256 `af08e9caf1ee63053bf799249dec84ab4cfbd349ab2c968fd7eb16826624a14f`

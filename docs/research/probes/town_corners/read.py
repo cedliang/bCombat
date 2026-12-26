@@ -45,7 +45,7 @@ def classify(sample, turns):
             return UNHELD[0]
         require(screen in (-1, 0, 1), f"missing screen at {sec}, soldier {uid}")
         return UNHELD[1 if screen == 1 else 2]
-    if state in ("out", "fire", "back", "fix"):
+    if state in ("out", "look", "fire", "back", "fix"):
         require(act in turns, f"missing turn {act} at {sec}, soldier {uid}")
         return OFFER[3 if turns[act] else 2]
     if state == "hold":
@@ -149,6 +149,38 @@ def backstop_holds(fight, actions, roster, landings):
             fight.observed_only.add(opened["id"])
 
 
+def in_place_holds(fight, lines, landings, clocks=()):
+    """Body can start a hold without opening a move. Require the stay and independent admission."""
+    issued = []
+    owners = defaultdict(set)
+    for _, _, uid, name, *_ in clocks:
+        owners[name].add(uid)
+    for line in lines:
+        # After the final owner drain require the explicit decision, including
+        # the same unambiguous soldier name and timestamp as the stay.
+        if " L30: cover decision unit=" in line and '""holding here""' in line:
+            match = re.search(r' L30: cover decision unit=(.*?) \[([\d.]+),""stay""', line)
+            if match and len(owners[match[1]]) == 1 and float(match[2]) >= fight.done[-1] + 149:
+                uid, = owners[match[1]]
+                issued.append((uid, float(match[2])))
+        if "[BTF_EVT]" in line and "holding" in line:
+            row = json.loads(line[line.index("] [") + 2:line.rindex("]") + 1].replace('""', '"'))
+            if row[1] == "own" and row[3][:2] == ["cover", "holding"]:
+                issued.append((row[2], row[0] + fight.done[-1]))
+    matches = Counter()
+    stays = [e for e in fight.events.values() if e["kind"] == "stay" and e["source"] in ("ready", "dominated")]
+    for e in fight.events.values():
+        uid, at = e["who"], e["at"]
+        if e["kind"] != "hold" or any(u == uid and abs(t - at) < .1 for u, t in landings):
+            continue
+        recent = [s for s in stays if s["who"] == uid and 0 <= at - s["at"] <= .101
+                  and any(u == uid and abs(t - s["at"]) < .01 for u, t in issued)]
+        if len(recent) == 1:
+            matches[uid] += 1
+            stays.remove(recent[0])
+    return matches
+
+
 def read(path, audit=None):
     lines = path.read_text(errors="replace").splitlines()
     meta = json.loads(lines[0])
@@ -247,12 +279,19 @@ def read(path, audit=None):
         backstop_holds(result, stretch.actions.values(), roster, landings)
         result.extra["backstop holds"] = len(result.observed_only)
     extra_holds = Counter(roster[stretch.actions[i]["open"]["soldier"]] for i in result.observed_only)
+    if data["bodySettings"] and data["bodySettings"][0][1]:
+        here = in_place_holds(result, lines, landings, data["clocks"])
+        result.extra["here"] = here.total()
+        extra_holds.update(here)
     by_soldier = Counter(e["who"] for e in result.events.values() if e["kind"] == "hold")
     require(Counter(who for who, _ in landings) + extra_holds == by_soldier,
             f"{path}: holding actions and observed starts disagree per soldier")
     for (_, trigger, answer, winner), (n, *_) in stretch.wins.items():
-        if data["haltSettings"] and trigger == "corner offer" and answer == "won":
-            result.extra["offers"] += n
+        if (data["haltSettings"] or data["bodySettings"]) and answer == "won":
+            if trigger == "corner offer":
+                result.extra["offers"] += n
+            if trigger == "corner lane":
+                result.extra["lanes"] += n
         if trigger == "corner hold" and answer != "not looked":
             result.extra["closed holds asked"] += n
             result.extra["closed holds offered"] += n * (answer != "no corner")
