@@ -386,14 +386,15 @@ remains a failure. The saved reports in `.hemttout/walls` are
 `moving_start.rpt`. The same directory holds the text summaries
 `regular.txt` and `dev.txt`.
 
-**Next action.** Review the uncommitted changes against `e170db78`.
-The full suite, focused test and both panels used the addon above.
-Inspect the sheltered stops short of a wall, especially at sheds and
-large houses, on the existing movement task before changing arrival.
+**Next action.** On `master` (`b431ca76`). Next: the way to a wall
+when the straight line is blocked, starting with the sheltered stops
+short of a wall at sheds and large houses, on the existing movement
+task before changing arrival; then the worth of a corner on these
+places as a separate arm.
 
 ## The coordinator's review and gate, 26 December 2026
 
-**Built in 31 minutes of 100. Awaits the maintainer's word: it changes what a soldier does by default.**
+**Built in 31 minutes of 100. Merged on the maintainer's word, 26 December 2026** (`b431ca76`): it changes what a soldier does by default, with every switch off. Not played.
 
 **Read.** The change is in `cover.sqf` alone: enterable houses that the collection used to leave to their rooms are kept in a list of their own, the nearest four are passed through the existing outdoor evaluator after everything else, and a spot is kept only where a ray square to the house's side meets real wall of that house, away from a door, with nothing overhead and nothing at his feet. The scores, the reservations, the leash, the permissions and the executor are the existing ones. With `bcombat_cover_house_walls` false the collection is as before. A soldier under a roof gets no outside candidates.
 
