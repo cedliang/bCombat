@@ -405,7 +405,7 @@ bcombat_fnc_held_fire_intact = {
 		&& { (group _unit call bcombat_fnc_group_get_waypoint) isEqualTo _waypoint }
 		&& { !("opening" in _state) || {
 			// A look on a squadmate's sighting ends with the part that chose it.
-			(call bcombat_fnc_blind_allowed || { ((_state get "opening") param [4, -1]) < 0 })
+			(bcombat_blind_look && { call bcombat_fnc_blind_allowed } || { ((_state get "opening") param [4, -1]) < 0 })
 			&& { (_unit getVariable ["bcombat_suppression_time", -1e6]) == (_state get "lastIncoming") }
 				// The lean's own root motion is not a walk, nor is the way up of a blind look (from lying it carries him).
 				&& { [_unit, _state get "enemy", ((_state get "opening") param [4, -1]) >= 0

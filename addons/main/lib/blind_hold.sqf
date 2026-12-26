@@ -25,6 +25,9 @@ if (isNil "bcombat_blind_compare") then { bcombat_blind_compare = true; };
 // "Threat lost" does not end a hold while a living member of his squad has contact. Only together with the comparison, which is
 // what ends such a hold.
 if (isNil "bcombat_blind_squad_clock") then { bcombat_blind_squad_clock = true; };
+// The look over or round his cover at a place that a squadmate has reported, alone. Off, he still weighs waiting, going back and what
+// other modules offer, and his squad's sightings still date the enemies he knows of.
+if (isNil "bcombat_blind_look") then { bcombat_blind_look = true; };
 
 bcombat_fnc_blind_allowed = { bcombat_blind_compare && { bcombat_allow_initiative } };
 
@@ -193,6 +196,7 @@ bcombat_fnc_blind_look = {
 	private _bold = _s get "bold";
 	private _stance = _s get "stance";
 	private _why = switch (true) do {
+		case (!bcombat_blind_look): { "switched off" };
 		case (_stance == "Up"): { "standing" };
 		case (_level > 30 + 30 * _bold): { "pressure" };
 		case ([_unit, true] call bcombat_fnc_initiative_busy): { "busy" };

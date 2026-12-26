@@ -6,6 +6,7 @@
 //   C3: a sight time without a line to the place, as a heard shot leaves it, keeps the threat alive and earns no look.
 //   C4: what keeps him down: a round 1 s ago, suppression, a round 4 s ago while no squadmate has the enemy in view, his own
 //       last look. A round 4 s ago with the enemy in a squadmate's view does not.
+//   C12: with bcombat_blind_look off he takes no look on a report. The rest of the comparison, the squad's clock and the age of its view stay.
 //   C5: waiting loses its worth: early he stays, later he goes back, sooner once his squad has moved on. A hold's longest
 //       time still ends it. An option of another module enters the comparison and is carried out by its own code.
 //   C6: a dead squadmate dates nothing. Another squad's sighting is none of his.
@@ -17,6 +18,7 @@
 //   C10: when the hold is over nothing of the clock is left on record.
 (call compile preprocessFileLineNumbers "tests\blind_hold_helpers.sqf") params ["_make", "_begin"];
 private _saved = [bcombat_blind_compare, bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_contact_cover, bcombat_fnc_blind_sight_age];
+bcombat_blind_look = true;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_initiative = false;
@@ -89,11 +91,13 @@ isNil {
 	[(_opening param [2, [0, 0, 9]]) distance2D _e < 2 && { abs (((ASLToAGL (_opening param [2, [0, 0, 9]])) select 2) - 1.05) < 0.3 }, format ["C1 for a kneeling man at the place: %1", _opening]] call BCT_assertTrue;
 	private _running = [];
 	{
-		bcombat_blind_compare = _x;
+		bcombat_blind_compare = _x select 0;
+		bcombat_blind_look = _x select 1;
 		_running pushBack ([_u, _u getVariable ["bcombat_fire_state", createHashMap]] call bcombat_fnc_held_fire_intact);
-	} forEach [true, false];
+	} forEach [[true, true], [false, true], [true, false]];
 	bcombat_blind_compare = true;
-	[_running, [true, false], "C9 the look may go on while the comparison is on"] call BCT_assertEqual;
+	bcombat_blind_look = true;
+	[_running, [true, false, false], "C9 the look may go on while the comparison and the look are on"] call BCT_assertEqual;
 	bcombat_allow_initiative = true;
 };
 [[{ stance _u == "STAND" }, 6] call BCT_waitUntil, "C1 he stands up"] call BCT_assertTrue;
@@ -115,6 +119,12 @@ isNil {
 	call _ready;
 	5 call _report;
 	[[call _reason, call _weigh], ["", [["continue", "look", "resume"], "look"]], "C2 a report 5 s old is acted on, however long he has been blind"] call BCT_assertEqual;
+	private _rest = { [call _reason, ([_u] call bcombat_fnc_squad_contact) == _e, round ([_u, _e] call bcombat_fnc_squad_view_age), "resume" in ((call _weigh) select 0)] };
+	private _with = call _rest;
+	bcombat_blind_look = false;
+	private _without = [call _rest, (call _weigh) select 0];
+	bcombat_blind_look = true;
+	[[_with, _without], [["", true, 5, true], [["", true, 5, true], ["continue", "stay", "resume"]]], "C12 without the look the rest is as it was"] call BCT_assertEqual;
 	15 call _report;
 	// Too old to keep the threat, young enough for a look: the two clocks.
 	["look" in ((call _weigh) select 0), "C2 at 15 s he may still look"] call BCT_assertTrue;

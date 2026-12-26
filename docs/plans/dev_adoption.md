@@ -32,6 +32,7 @@ Plain script variables on each machine, no settings. They are for tracing a faul
 | `bcombat_corner_hush` | `true` | Fires while hidden too, for the most part into his own cover |
 | `bcombat_corner_aim` | **`false`** | *On:* the run to cover ends at the corner itself. It [cost men](corner_routine.md#results-and-handoff) |
 | `bcombat_blind_compare` | `true` | Without a view neither rises on a squad mate's word nor weighs going back. The squad's clock goes with it |
+| `bcombat_blind_look` | `true` | Does not rise or step out to look at a place that a squad mate has reported. He still weighs waiting, going back and the corner, and his squad's sightings still date the enemies he knows of |
 | `bcombat_blind_squad_clock` | `true` | Is sent back about ten seconds after his own last sight, whatever his squad sees |
 
 `bcombat_blind_squad_clock` runs only together with `bcombat_blind_compare`: alone it [kept soldiers sitting for nothing](blind_hold_return.md#what-stands-and-what-is-open).
