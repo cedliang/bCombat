@@ -324,7 +324,7 @@ bcombat_fnc_in_formation = {
 bcombat_fnc_cover_stay_free = {
 	params ["_unit", "_order", ["_halt", false]];
 	private _enabled = if (_halt) then { [_unit] call bcombat_fnc_halt_combat_allowed } else { bcombat_dev_body };
-	if (!_enabled
+	if (!_enabled || { _halt && { [_unit] call bcombat_fnc_halt_on_march } }
 		|| { !local group _unit } || { !([_unit] call bcombat_fnc_is_ai_unit) }
 		|| { !([_unit, _order, true] call bcombat_fnc_order_intact) } || { !alive leader _unit }) exitWith { false };
 	// A halted leader can return to his own slot. Never stop a private move to take a halt in place.
@@ -589,6 +589,12 @@ bcombat_fnc_raise_in_cover_free = {
 		&& { _unit checkAIFeature "TARGET" }
 		&& { _unit checkAIFeature "AUTOTARGET" || { "AUTOTARGET" in ((_unit getVariable ["bcombat_task_ai_state", [[]]]) select 0) } }
 		&& { toUpper unitPos _unit in ["AUTO", toUpper (_unit getVariable ["bcombat_stance", ""])] }
+};
+
+// The leader's own STOP can make the squad look settled on an unfinished march.
+bcombat_fnc_halt_on_march = {
+	params ["_unit"];
+	_unit == leader _unit && { ((group _unit call bcombat_fnc_group_get_waypoint) select 2) in ["MOVE", "SAD", "DESTROY"] }
 };
 
 // Keep the old defensive policy under hold fire, including the old threat clock.

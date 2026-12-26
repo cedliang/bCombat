@@ -909,6 +909,14 @@ bcombat_fnc_cover_owns_stop = {
 	((_move param [2, []]) param [0, ""]) == "STOP"
 };
 
+// After leaving a combat Halt, ATTACK can hide our STOP even though
+// there is no longer a hold. Nobody should inherit that STOP by following.
+bcombat_fnc_cover_follow_free = {
+	params ["_unit"];
+	currentCommand _unit != "STOP" && { ([_unit] call bcombat_fnc_cover_hold) isEqualTo [] }
+		&& { !([_unit] call bcombat_fnc_cover_owns_stop) }
+};
+
 // The STOP can still need cleanup after native movement has left the
 // original position. Never give a later pass by that wall a fresh hold.
 bcombat_fnc_cover_at_hold = {
@@ -1213,6 +1221,13 @@ bcombat_fnc_cover_review_stance = {
 	if (toUpperANSI unitPos _unit != toUpperANSI _pose) then {
 		[_unit, _pose] call bcombat_fnc_suppression_request_stance;
 	};
+	// A strong order can match the previous tag and refuse the new
+	// request. Arma keeps that weak request under the order.
+	if (toUpperANSI unitPos _unit != toUpperANSI _pose) exitWith {
+		_cover deleteAt "haltPose";
+		[_unit] call bcombat_fnc_suppression_restore_stance;
+		false
+	};
 	if ((_unit getVariable ["bcombat_stance", ""]) == _pose) then { _cover set ["haltPose", _pose]; };
 	true
 };
@@ -1224,11 +1239,8 @@ bcombat_fnc_cover_drop_stance = {
 		|| { [_unit] call bcombat_fnc_suppression_is_active }
 		|| { (_unit getVariable ["bcombat_peek_stance", ""]) != "" }
 		|| { (_unit getVariable ["bcombat_stance", ""]) != _pose }) exitWith {};
-	if (toUpperANSI unitPos _unit in ["AUTO", toUpperANSI _pose]) then {
-		[_unit] call bcombat_fnc_suppression_restore_stance;
-	} else {
-		_unit setVariable ["bcombat_stance", nil];
-	};
+	// Withdraw only the weak request, even when a stronger one masks it.
+	[_unit] call bcombat_fnc_suppression_restore_stance;
 };
 
 // Lets a hold that has just begun watch for an engine ATTACK (bcombat_fnc_cover_attack_check).

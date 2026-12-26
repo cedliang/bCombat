@@ -1,7 +1,8 @@
 // Four men at a low wall. One sighting, then a screen at the enemy's end.
 // C1 both switches, knowledge and orders. C2 the same four holds over
 // the leader and member caps. C3 a round, quiet, mission stance and
-// hold fire. C4 an order for the squad to leave.
+// hold fire. C4 an order for the squad to leave. C5 an unfinished
+// march at admission and release. C6 a hidden weak request.
 private _save = [bcombat_dev_cover, bcombat_halt_combat, bcombat_halt_hold_max, bcombat_halt_threat_memory,
 	bcombat_allow_player_group_halt_cover, bcombat_allow_grenades, bcombat_halt_threat_fresh];
 bcombat_allow_halt_cover = false;
@@ -103,6 +104,18 @@ isNil {
 	bcombat_halt_combat = false;
 	[call _try,"C1 combat cover off leaves him alone"] call BCT_assertFalse;
 	bcombat_halt_combat = true;
+	// Hold the command and halt epoch fixed. The leader can be
+	// stationary between orders even on an unfinished march.
+	private _read = bcombat_fnc_group_get_waypoint;
+	private _canStay = { [_this,[_this] call bcombat_fnc_order_snapshot,true] call bcombat_fnc_cover_stay_free };
+	[_lead call _canStay,"C5 a free leader may hold here"] call BCT_assertTrue;
+	{
+		private _march = [_ground vectorAdd [0,-80,0],0,_x,false];
+		bcombat_fnc_group_get_waypoint = { _march };
+		[_lead call _canStay,"C5 no Halt in place interrupts " + _x] call BCT_assertFalse;
+		[_sub call _canStay,"C5 follower still admitted on " + _x] call BCT_assertTrue;
+	} forEach ["MOVE","SAD","DESTROY"];
+	bcombat_fnc_group_get_waypoint = _read;
 	private _player = bcombat_fnc_is_player_led;
 	bcombat_fnc_is_player_led = { true };
 	[call _try,"C1 a player's follower requires permission"] call BCT_assertFalse;
@@ -177,10 +190,49 @@ isNil {
 		[[_lead,_h,_lead] call bcombat_fnc_cover_exit_reason,"threat lost","C2 off retains the old age exit"] call BCT_assertEqual;
 		bcombat_halt_combat = true;
 		[[_lead,_h,_lead] call bcombat_fnc_cover_exit_reason,"","C2 age alone no longer ends this hold"] call BCT_assertEqual;
+		private _read = bcombat_fnc_group_get_waypoint;
+		{
+			private _march = [_ground vectorAdd [0,-80,0],0,_x,false];
+			bcombat_fnc_group_get_waypoint = { _march };
+			[[_lead,_h,_lead] call bcombat_fnc_cover_exit_reason,"threat lost","C5 release the march on " + _x] call BCT_assertEqual;
+			[[_men select 1,_holds select 1,_lead] call bcombat_fnc_cover_exit_reason,"","C5 follower keeps his quiet hold"] call BCT_assertEqual;
+		} forEach ["MOVE","SAD","DESTROY"];
+		bcombat_fnc_group_get_waypoint = _read;
 		[[_lead,(getPosASL _lead) vectorAdd [0,-150,1.5]] call bcombat_fnc_halt_stance,"","C2 no kneel facing open ground"] call BCT_assertEqual;
 	};
 };
 private _man = _men select 1;
+// Strong DOWN over a weak kneel. Then the strong order matches
+// the last kneel, but refuses the next request to lie down.
+isNil {
+	// Put the two quiet soldiers through suppression's real hand-off.
+	// The last idle refresh can still own their stance at this tick.
+	private _drop = _men select 2;
+	[_drop] call bcombat_fnc_suppression_end;
+	private _cover = ([_drop] call bcombat_fnc_owner_record) get "cover";
+	[_cover getOrDefault ["haltPose",""],"Middle","C6 Halt owns the kneel"] call BCT_assertEqual;
+	_drop setUnitPos "DOWN";
+	[_drop,_cover] call bcombat_fnc_cover_drop_stance;
+	[toUpperANSI unitPos _drop,"DOWN","C6 the mission keeps its stance"] call BCT_assertEqual;
+	_drop setUnitPos "AUTO";
+	[toUpperANSI unitPos _drop,"AUTO","C6 the old kneel must not return"] call BCT_assertEqual;
+	[_drop] call bcombat_fnc_cover_review_stance;
+
+	private _u = _men select 3;
+	[_u] call bcombat_fnc_suppression_end;
+	private _last = _u getVariable ["bcombat_suppression_time",-1e6];
+	_u setUnitPos "MIDDLE";
+	_u setVariable ["bcombat_suppression_time",time];
+	[[_u,0,0,0,true] call bcombat_fnc_stance_set,"Down","C6 the next weak request differs"] call BCT_assertEqual;
+	[[_u] call bcombat_fnc_cover_review_stance,"C6 a refused request owns nothing"] call BCT_assertFalse;
+	[[_u,"haltPose",""] call bcombat_fnc_cover_field,"","C6 forget the old pose"] call BCT_assertEqual;
+	[_u getVariable ["bcombat_stance",""],"","C6 no tag for a rejected stance"] call BCT_assertEqual;
+	[toUpperANSI unitPos _u,"MIDDLE","C6 the matching strong order stands"] call BCT_assertEqual;
+	_u setUnitPos "AUTO";
+	[toUpperANSI unitPos _u,"AUTO","C6 no refused prone request under the order"] call BCT_assertEqual;
+	_u setVariable ["bcombat_suppression_time",_last];
+	[_u] call bcombat_fnc_cover_review_stance;
+};
 private _shot = time;
 { [_man,_foe,getPosATL _man,_x] call bcombat_fnc_bullet_incoming; } forEach [1.5,1,0.5];
 private _down = [{ stance _man == "PRONE" }, 4, 0.1] call BCT_waitUntil;

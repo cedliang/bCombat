@@ -1189,6 +1189,12 @@ bcombat_fnc_hop_start = {
 	if (bcombat_dev_body && { bcombat_hop_house_ends || bcombat_hop_stride_check } && {
 		!([_unit, _plan get "dest", _plan get "boxes", velocity _unit] call bcombat_fnc_hop_stride_clear)
 	}) exitWith { createHashMapFromArray [["result", "obstacle"]] };
+	// The task may have waited since the answer, including on a retry.
+	// Refuse before the launch callback can take the movement order.
+	private _bends = if ("route" in _plan && { "request" in _plan }) then { (_plan get "request") getOrDefault ["bends", []] } else { [] };
+	if (_bends isNotEqualTo [] && { !([_unit, _bends] call bcombat_fnc_route_bends_free) }) exitWith {
+		createHashMapFromArray [["result", "outside waypoint"]]
+	};
 	if (_onStart isNotEqualTo [] && { !((_onStart select 1) call (_onStart select 0)) }) exitWith {
 		createHashMapFromArray [["result", "launch veto"]]
 	};
@@ -1259,6 +1265,7 @@ bcombat_fnc_hop_start = {
 		["pfh", -1]
 	];
 	if ("route" in _plan) then {
+		if (_bends isNotEqualTo []) then { _hop set ["bends", _bends]; };
 		{ _hop set _x; } forEach [["route", _plan get "route"], ["left", _dist], ["progDist", _dist], ["minDist", _dist], ["aimAt", _now + bcombat_hop_aim_interval]];
 		[_unit, _hop] call bcombat_fnc_route_aim;
 	};
@@ -1473,6 +1480,7 @@ bcombat_fnc_hop_check = {
 	}) exitWith { "blocked" };
 
 	if ([_unit, _hop] call bcombat_fnc_hop_order_replaced) exitWith { "order" };
+	if ("bends" in _hop && { !([_unit, _hop get "bends", _hop get "leg"] call bcombat_fnc_route_bends_free) }) exitWith { "outside waypoint" };
 	// After the question for an order: one that came in the same moment is kept only by a run that ends for it.
 	if (isForcedWalk _unit) exitWith { "forced walk" };
 	if (_now >= (_hop get "deadline")) exitWith { "timeout" };

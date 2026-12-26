@@ -1381,7 +1381,8 @@ bcombat_fnc_cover_exit_reason = {
 		if (!isNull _known) then { _threat = _known; _fresh = true; };
 	};
 
-	if (_quietNow && { !_fresh } && { !(_halt && { _leaderGap < 5 } && { [_unit] call bcombat_fnc_halt_combat_allowed }) }) exitWith { "threat lost" };
+	if (_quietNow && { !_fresh } && { !(_halt && { _leaderGap < 5 } && { [_unit] call bcombat_fnc_halt_combat_allowed }
+		&& { !([_unit] call bcombat_fnc_halt_on_march) }) }) exitWith { "threat lost" };
 	// The order is the leash of a soldier with no formation leader to return to (orders before initiative).
 	if (_quietNow && { isNull _holdAnchor } && { _priorMove isNotEqualTo [] }) exitWith { "order resumed" };
 
@@ -1408,15 +1409,13 @@ bcombat_fnc_cover_handback_target = {
 	if (_unit == _ldr) exitWith { _unit };
 	if (
 		!isNull _anchor && { alive _anchor } && { _anchor != _unit } && { group _anchor == group _unit }
-		&& { currentCommand _anchor != "STOP" }
-		&& { ([_anchor] call bcombat_fnc_cover_hold) isEqualTo [] }
+		&& { [_anchor] call bcombat_fnc_cover_follow_free }
 		&& { !([_anchor] call bcombat_fnc_cover_moving) }
 	) exitWith { _anchor };
 	// A leader on its own cover walk is still safe to follow: when it stops there, its squad marches on.
 	if (
 		!isNull _ldr && { alive _ldr } && { group _ldr == group _unit }
-		&& { currentCommand _ldr != "STOP" }
-		&& { ([_ldr] call bcombat_fnc_cover_hold) isEqualTo [] }
+		&& { [_ldr] call bcombat_fnc_cover_follow_free }
 	) exitWith { _ldr };
 	objNull
 };
@@ -1480,7 +1479,8 @@ bcombat_fnc_cover_attack_choice = {
 // Renewal changes the cap on this same array, never starts another watch.
 bcombat_fnc_cover_attack_check = {
 	params ["_unit", "_hold", "_position", "_duty", "_checkUntil", "_until", "_focus", ["_spent", false], ["_pulseAt", -1]];
-	if (!local _unit || { !(([_unit] call bcombat_fnc_cover_hold) isEqualRef _hold) }) exitWith {};
+	if (!local _unit || { bcombat_dev_cover && { !alive _unit } }
+		|| { !(([_unit] call bcombat_fnc_cover_hold) isEqualRef _hold) }) exitWith {};
 	private _active = _until >= 0;
 	private _epoch = if (bcombat_dev_cover && { bcombat_halt_combat }) then { [_unit] call bcombat_fnc_cover_halt_epoch } else { -1 };
 	if !([_unit] call bcombat_fnc_cover_at_hold) exitWith {

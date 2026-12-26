@@ -48,8 +48,7 @@ bcombat_fnc_unstuck_unit = {
 							if (
 								!_stop
 								&& { alive _x }
-								&& { currentCommand _x != "STOP" }
-								&& { ([_x] call bcombat_fnc_cover_hold) isEqualTo [] }
+								&& { [_x] call bcombat_fnc_cover_follow_free }
 								&& { !([_x] call bcombat_fnc_cover_moving) }
 							) then {
 								private _otherExp = expectedDestination _x;
