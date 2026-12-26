@@ -4,6 +4,7 @@
 
 ## Where we are
 
+- **26 December, 08:45 UTC: the round has begun with two Codex builders,** as a trial of Codex in building, on the maintainer's word. `hold_where_he_stands` (from `dev_switches` `d76b4dbf`, which puts `bcombat_dev_body` and `bcombat_dev_cover` back with nothing behind them): a hold where he stands when he chooses "stay", and the bars on a stopped squad's follower and on a player's squad lifted, behind `bcombat_dev_body`. `town_corner_count` (from `master`): the count of where soldiers in Altis towns lose the corner, tools only. Three hours each, one suite pass, no commits of their own: the coordinator reads the diff and commits. Briefs are local in `tmp/codex/briefs/` (`c05`, `c06`), sessions named "bCombat: a hold where he stands" and "bCombat: the corner count in Altis towns". A background command ends after two hours here, so a session cut off is resumed with `--resume`. [Who builds what](#who-builds-what-26-december) has the rest.
 - **26 December, 08:00 UTC: v1.30 is released.** `claude/dev_adopt` is merged in `7ebc38e5`: both dev features are dissolved, and no dev switch is registered. The suite ran once on that tree, 140 of 140 with a Headless Client, no script error. Release preparation `04393ee7`, [record](../plans/release_1_30.md), tag `v1.30`. The builder was stopped before it had finished its repeat runs, by [decision 39](#what-is-decided-and-what-is-open); what it left open is in the [adoption record](../plans/dev_adoption.md#checks). **No builder is running and no branch waits for review. The round can start:** its first step is the count, in Altis towns, of why a corner is not taken.
 - **26 December, 07:24 UTC: the builder is running again** after the restart, from the state described next.
 - **26 December, 07:16 UTC: the adoption's builder is paused for a restart of the session; nothing is merged.** `claude/dev_adopt` is at `bb3324bd`, a commit marked WIP, tree clean, not pushed, no server of its own left up. All six repairs asked for are committed with their tests, and two of the faults that were only to be written down are mended too (a lean's second restore during a takeover; a silent handler found when a routine begins). The coordinator has read the mod code of those eight commits and found nothing wrong. **Not yet passed: the full suite on that code.** Its last run had three failures and no script error; the builder traced two to the tests' own fixtures and mended them, one looks like older chance (`test_edge_response`), and one is open: a RED lane of `test_corner` walked off by an engine ATTACK, once in the suite and 0 of 24 since. **To resume:** send the builder (`aa96bc252a44cb695`) the word to go on; it repeats `test_blind_rise`, `test_corner_claims` and `test_corner` on the tip and on `2253a1b7`, runs the three tiers, brings the record's checks up to date and replaces the WIP commit. Then the coordinator's suite on the final tip, the merge and v1.30.
@@ -674,6 +675,26 @@ Deferred again: the launcher routine, short rushes as a build, stand and fight a
 
 **What Gemini named that the plan now carries, each to be confirmed before it is built on:** seated squad mates in each other's line of fire, and two squads claiming one corner; a follower pulled off his corner when his leader moves a few metres; a hold ending at its longest time while its corner works; what thirty seated soldiers cost a frame; and, from its [audit](proposals/knowledge_audit_gemini.md), older paths that read where an enemy really is (the frag throw, the reaction to incoming fire, the peek of a man who is not in a hold). The lines it cites exist; how often and how much they matter is not sized.
 
+### Who builds what, 26 December
+
+**The bottleneck, as the coordinator reads it:** the corner routine is seldom even asked. A soldier already at cover who chooses "stay" gets no hold, a stopped squad's follower and a player's squad are barred, and the recogniser may fail on slopes and porches (Gemini's, unchecked). The watching corner and better places to stop lie after that and cannot be judged until it is cleared.
+
+| Work | Who | State | Files |
+| --- | --- | --- | --- |
+| A hold where he stands; the two bars lifted | Codex, first session | **Running** | `suppression.sqf`, `task.sqf`, `owner.sqf`, `predicates.sqf`, `blind_hold.sqf` |
+| The count in Altis towns, by cause | Codex, second session | **Running** | Tools and a probe only |
+| The recogniser on real ground: slopes, porches, the standoff, an enemy within 10 m | Codex, first session, after its first job is judged | Waits | `corner.sqf`, `step.sqf` |
+| The watching corner, with the memory it needs and its two probes | A Claude builder: the piece with the most design in it | **Asked of the maintainer** | New memory file, then `corner.sqf` after the recogniser's repairs are in |
+| House corners and wall ends as candidates | Codex, second session, after the count: it will have built the geometry that finds them | Waits for the count | `cover.sqf`, `geometry.sqf` |
+| The worth of a place where a routine can be used, and the plan of that stream | The coordinator writes the plan and the term; a builder after it | Waits | `utility.sqf`, `position.sqf` |
+| Town scenes for the benchmarks | Codex, when a session is free | Waits | Tools |
+| Plans and second opinions | Gemini, until its weekly reset on 27 December 01:31 UTC | Second window running: ten briefs | None |
+| Briefs, reviews, integration, design decisions | The coordinator | | |
+
+**Merges into `master`, few and each something to play:** the hold where he stands with the recogniser's repairs; then the watching corner; then candidates with the worth of a place. The count comes in as tools and research.
+
+**What the trial of Codex decides:** if the first job comes back sound and soon, more of the first stream goes to Codex and a Claude builder keeps only the watching corner. If not, Claude builders take the mod code and Codex keeps tools and measurement.
+
 ## Queued, not started
 
 Work the maintainer has asked for or agreed to, with nobody on it yet. Each is small enough for one session. None starts without the maintainer's word; the order is the coordinator's suggestion.
@@ -928,3 +949,4 @@ Each with where it stands: the [second version of the position comparison](body_
 - **26 December 2026, the adoption reviewed.** `claude/dev_adopt` came back; the coordinator's suite passes; the coordinator's reading and Codex's found eleven faults, six sent back for repair before the merge.
 - **26 December 2026, the checking cut back.** The maintainer found the adoption far too long for what it was, and that repeat runs of 60 tell nothing about a failure seen once. Agreed as decision 39 and written into the coordinator guide. The builder's repeat runs were stopped, 39 containers they left were removed, and the suite runs once on master merged with `claude/dev_adopt`.
 - **26 December 2026, v1.30.** The adoption merged and the release made, as the first bullet of "Where we are" says. Not played by the maintainer: the lower rise for a look and the adoption's repairs.
+- **26 December 2026, the round begun.** Two Codex builders started on the maintainer's word, the dev switches put back on a branch of their own, and the allocation of the round's work written down under "Who builds what". Gemini's second window of ten briefs is running.
