@@ -49,7 +49,17 @@ The decision log keeps the line "look ended" only while action records are on. U
 
 ## The step and the corner without their frame handler
 
-Built in a commit of its own. *To be filled in with that commit.*
+The routine runs in one frame handler for all its soldiers on a machine and the step in another, and both asked their own time limits there. If a handler fell silent, as [the run's did in 2 of about 1,400 test missions](hop_wait_deadline.md), nobody ended the routine. Now it has the bound the run got: the handler notes the time in each record it plays, and a record without a note for a second, or a second past its last possible end, counts as silent.
+
+| Who asks | When | What happens |
+| --- | --- | --- |
+| The routine's task, while it moves him | Ten times a second | The routine ends where he stands, his fire and his feet his own. The hold goes on by its own rules |
+| Maintenance, for a soldier who sits at the corner or still looks for one | Every 3 s | The same |
+| The routine's own handler, for the step under it | Each frame | The step ends, and the routine sees that he has not arrived, as after any step that failed |
+
+Whoever finds the silence takes the old handler out and sets up a new one for the soldiers who are left, with a fresh note for each. So one soldier loses his routine and the others lose a second. Mission time gains at most 0.1 s a frame, so a second is ten frames at least and one long frame is not mistaken for silence.
+
+`test_corner_silent_handler` leaves single soldiers out of the handler in seven states of the routine and out of the step's on two walks, and then takes both handlers from CBA. Found out after 1.0 to 1.2 s where a task runs, and at the next round of maintenance elsewhere, so within about 4 s. Those who were let go then carried out a `doMove`. With the bound set out of reach the same test fails in 2 of 2: he stays leaned out or at the corner for as long as the test looks, and later routines on that machine do not run either. Why a handler falls silent is still not known.
 
 ## Before and after in fights
 

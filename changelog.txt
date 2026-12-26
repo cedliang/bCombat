@@ -39,7 +39,7 @@ Unreleased
 
 * The variable behind **Developer Visual Overlays** is now `bcombat_diagnostic_overlays`. It was `bcombat_dev_mode`, which read like a switch for work in progress. The setting itself is unchanged: same place, off by default, for your own machine only. If you had it on, or force it in `cba_settings.sqf` or a config, set it again under the new name.
 
-* A soldier can no longer stay stuck at the end of a dash to cover. In rare cases, 2 of about 1,400 test missions, the part of bCombat that carries out the dash fell silent. The soldier then stood just short of his cover and took no orders to move. Now bCombat notices after about a second, sets him free, and he goes on to his cover if he still can, or follows an order given meanwhile. Why it falls silent is not known yet.
+* A soldier can no longer stay stuck at the end of a dash to cover. In rare cases, 2 of about 1,400 test missions, the part of bCombat that carries out the dash fell silent. The soldier then stood just short of his cover and took no orders to move. Now bCombat notices after about a second, sets him free, and he goes on to his cover if he still can, or follows an order given meanwhile. Why it falls silent is not known yet. The routine at a corner and its single steps have the same safeguard.
 
 * A soldier close behind a wall no longer throws a hand grenade into its top. bCombat looked along a line a little higher than the grenade flies, so at some distances (for a wall of 2.4 m, about 1.1 to 1.8 m away) the grenade struck the edge and came back at him. In close fights among walls this was one grenade in ten. It now looks along the grenade's own way as well, and he throws only what gets over.
 

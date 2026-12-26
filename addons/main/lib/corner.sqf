@@ -110,6 +110,10 @@ bcombat_corner_hope_at = [0.1, 0.5, 0.9, 1.3, 1.7, 2.1, 2.5, 2.9];
 // Also enemies of whom his squad has a place and a sight time, but no member had them in view: heard shots, for the most part.
 bcombat_corner_ask_reported = false;
 
+// The handler notes the time in each record it plays (tickAt). A routine without a note for so many seconds, or this long past the
+// end of its hold and the way home, has lost it (bcombat_fnc_corner_rescue).
+bcombat_corner_silent_margin = 1;
+
 bcombat_corners = [];
 bcombat_corner_pfh = -1;
 bcombat_corner_frame = -1;
@@ -673,7 +677,7 @@ bcombat_fnc_corner_consider = {
 	private _old = _unit getVariable "bcombat_corner";
 	if (!isNil "_old") then { [_old, "new hold", false] call bcombat_fnc_corner_end; };
 	private _r = createHashMapFromArray [
-		["unit", _unit], ["hold", _hold], ["state", "ask"], ["next", time], ["asks", 0], ["askAt", -1e6], ["why", "no threat placed"], ["offer", createHashMap], ["before", []],
+		["unit", _unit], ["hold", _hold], ["state", "ask"], ["tickAt", time], ["next", time], ["asks", 0], ["askAt", -1e6], ["why", "no threat placed"], ["offer", createHashMap], ["before", []],
 		["enemy", objNull], ["for", objNull], ["queue", []], ["current", false], ["testAt", time], ["testFrom", [_unit] call bcombat_fnc_corner_body],
 		["seats", 0], ["hide", false], ["down", false], ["open", false], ["guardAt", 0], ["against", []], ["turns", 0], ["dry", 0], ["backAt", time], ["turnAt", 0], ["checkAt", 0], ["pulseAt", 0], ["boundAt", 0], ["viewer", objNull], ["skip", 0], ["reserved", []], ["arrival", expectedDestination _unit], ["stance", false], ["rounds", 0], ["handle", scriptNull], ["fired", -1]
 	];
@@ -858,6 +862,32 @@ bcombat_fnc_corner_end = {
 	[_unit, _r get "handle", false, _rejoin] call bcombat_fnc_task_self_clear;
 };
 
+// Everything the routine does runs in one frame handler for all its soldiers, its time limits included. If that has fallen silent, whoever
+// looks after the soldier ends the routine here: its task while it moves him, else maintenance. He is given over where he is, and an
+// order given meanwhile stands. The soldiers who are left get a new handler. True if it was silent.
+bcombat_fnc_corner_silent = {
+	params ["_r"];
+	!("result" in _r) && {
+		time - (_r get "tickAt") > bcombat_corner_silent_margin
+			|| { time > ((_r get "hold") select 4) + bcombat_corner_home_seconds + bcombat_corner_silent_margin }
+	}
+};
+bcombat_fnc_corner_rescue = {
+	if (canSuspend) exitWith { [bcombat_fnc_corner_rescue, _this] call CBA_fnc_directCall };
+	params ["_unit"];
+	private _r = _unit getVariable "bcombat_corner";
+	if (isNil "_r" || { !([_r] call bcombat_fnc_corner_silent) }) exitWith { false };
+	// The end of a routine that never brought him to the corner is not in the log otherwise.
+	if ((_r get "seats") == 0) then { [_unit, "corner", "ended", "none", "fell silent"] call bcombat_fnc_owner_log; };
+	[_r, "fell silent"] call bcombat_fnc_corner_end;
+	if (bcombat_corners isNotEqualTo []) then {
+		[bcombat_corner_pfh] call CBA_fnc_removePerFrameHandler;
+		{ _x set ["tickAt", time]; } forEach bcombat_corners;
+		bcombat_corner_pfh = [bcombat_fnc_corners_tick, 0] call CBA_fnc_addPerFrameHandler;
+	};
+	true
+};
+
 // An order, a lock or a grenade came: he is given over where he is. The evasion of a grenade releases the hold as a rule
 // (lib/grenade_evade.sqf), and the routine with it. Where the hold is still his afterwards he can be seated again.
 bcombat_fnc_corner_give_way = {
@@ -1008,7 +1038,7 @@ bcombat_fnc_task_corner = {
 	private _handle = _thisScript;
 	waitUntil {
 		sleep 0.1;
-		!([_unit] call bcombat_fnc_corner_acting) || { ((_unit getVariable ["bcombat_task", []]) param [0, scriptNull]) isNotEqualTo _handle }
+		[_unit] call bcombat_fnc_corner_rescue || { !([_unit] call bcombat_fnc_corner_acting) } || { ((_unit getVariable ["bcombat_task", []]) param [0, scriptNull]) isNotEqualTo _handle }
 	};
 	[_unit, _handle] call bcombat_fnc_task_self_clear;
 };
@@ -1096,8 +1126,11 @@ bcombat_fnc_corner_judge = {
 bcombat_fnc_corner_tick = {
 	private _r = _this;
 	if ("result" in _r) exitWith {};
+	_r set ["tickAt", time];
 	private _unit = _r get "unit";
 	if (isNull _unit || { !alive _unit } || { !local _unit }) exitWith { [_r, "lost"] call bcombat_fnc_corner_end; };
+	// The step has a handler of its own.
+	if ("step" in _r && { [_unit] call bcombat_fnc_step_active } && { [_r get "step"] call bcombat_fnc_step_silent }) then { [_unit] call bcombat_fnc_step_lost; };
 	if !(call bcombat_fnc_corner_allowed) exitWith { [_r, "switched off"] call bcombat_fnc_corner_end; };
 	private _state = _r get "state";
 	if ([_r, _unit, _state] call bcombat_fnc_corner_judge) exitWith {};

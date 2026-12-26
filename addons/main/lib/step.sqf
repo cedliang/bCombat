@@ -16,7 +16,8 @@
 //
 // [unit, mark ASL, facing or -1, options] call bcombat_fnc_step_start returns the step's record, a HashMap whose
 // "result" is "" while it runs, "arrived" or "there" when he stands at the mark, else why not. No step runs without end: each
-// has a time by which it is over whatever became of it. The caller owns the
+// has a time by which it is over whatever became of it. That time is asked in the frame handler of all steps, so whoever waits
+// for a step also asks bcombat_fnc_step_silent, and ends it himself with bcombat_fnc_step_lost. The caller owns the
 // soldier: a step claims nothing and asks no admission. It switches nothing off either: a path to the mark does what taking
 // Arma's MOVE off would do, and a lock found on him while he steps is always the mission's. Only the engine's ATTACK, once it
 // has begun to walk him, can keep a stride from starting. The caller takes it off first (bcombat_fnc_attack_pulse).
@@ -61,6 +62,10 @@ bcombat_step_max = 3;
 // How long a stride goes on after its stop was asked for in the frame of a jump, by the length of Arma's interval. It
 // begins as measured and follows what the steps on this machine show.
 bcombat_step_run_on = createHashMapFromArray [["frame", 0.2], ["near", 0.19], ["far", 0.22]];
+
+// The handler notes the time in the record of each step it plays (tickAt). A step without a note for so many seconds, or this long
+// past its own end, has lost it. A second is ten frames at the least: mission time gains no more than 0.1 s in one.
+bcombat_step_silent_margin = 1;
 
 bcombat_steps = [];
 bcombat_step_pfh = -1;
@@ -220,7 +225,7 @@ bcombat_fnc_step_start = {
 	private _pos = getPosASL _unit;
 	private _step = createHashMapFromArray [
 		["unit", _unit], ["mark", _mark], ["plan", _plan], ["commands", _commands], ["boxes", _boxes], ["stopBy", _options getOrDefault ["stopBy", bcombat_step_stop_by]],
-		["result", _plan get "why"], ["abort", ""], ["state", "turn"], ["start", time], ["from", _pos], ["pos", _pos], ["stillAt", time],
+		["result", _plan get "why"], ["abort", ""], ["state", "turn"], ["start", time], ["tickAt", time], ["from", _pos], ["pos", _pos], ["stillAt", time],
 		["until", time + bcombat_step_patience + 2 * (_plan getOrDefault ["dist", 0]) / (_plan getOrDefault ["speed", 1])],
 		["turnAt", time], ["steerAt", time], ["interval", _plan getOrDefault ["interval", 0.2]], ["jump", 0], ["jumps", 0], ["again", true],
 		["orderAt", -1], ["orders", 0], ["stopAt", -1], ["stops", 0], ["stopPos", []], ["onJump", false], ["shownAt", -1], ["before", _options getOrDefault ["before", expectedDestination _unit]], ["pathed", false], ["laneAt", time]
@@ -231,6 +236,20 @@ bcombat_fnc_step_start = {
 	bcombat_steps pushBack _step;
 	if (bcombat_step_pfh < 0) then { bcombat_step_pfh = [bcombat_fnc_steps_tick, 0] call CBA_fnc_addPerFrameHandler; };
 	_step
+};
+
+bcombat_fnc_step_silent = {
+	params ["_step"];
+	(_step get "result") == "" && { time - (_step get "tickAt") > bcombat_step_silent_margin || { time > (_step get "until") + bcombat_step_silent_margin } }
+};
+// The frame handler has fallen silent under his step: it ends where he is, and the steps of others get a new handler.
+bcombat_fnc_step_lost = {
+	params ["_unit"];
+	[_unit, "fell silent"] call bcombat_fnc_step_stop;
+	if (bcombat_steps isEqualTo []) exitWith {};
+	[bcombat_step_pfh] call CBA_fnc_removePerFrameHandler;
+	{ _x set ["tickAt", time]; } forEach bcombat_steps;
+	bcombat_step_pfh = [bcombat_fnc_steps_tick, 0] call CBA_fnc_addPerFrameHandler;
 };
 
 // One of Arma's own animations for a man with a rifle who stands, walks or leans, and not one that a mission plays on him.
@@ -355,6 +374,7 @@ bcombat_fnc_steps_tick = {
 // One frame of one step: turn at rest, wait for the stride to show, walk, stop, turn back.
 bcombat_fnc_step_tick = {
 	private _step = _this;
+	_step set ["tickAt", time];
 	private _unit = _step get "unit";
 	if ((_step get "result") != "") exitWith {};
 	if (isNull _unit) exitWith { [_step, "deleted"] call bcombat_fnc_step_end; };
