@@ -265,6 +265,12 @@ bcombat_fnc_evasive_cover = {
 		};
 		if (_choice == "stay") then {
 			_unit setVariable ["bcombat_cover_meta", [_baseASL, _payload select 1, "hard", (_payload select 3) get "height", _point, time]];
+			// Stay can win even when no run was allowed. A dominated search was allowed and needed no probes.
+			if (bcombat_dev_body && { !_contactLeg } && { (_s get "search") in ["ready", "dominated"] }
+				&& { [_unit, _s get "priority", "move"] call bcombat_fnc_owner_may_act }) then {
+				private _heldHere = [_s, _payload, true] call bcombat_fnc_cover_dispatch;
+				_s set ["admission", ["stay without hold", "holding here"] select (_heldHere == "stay")];
+			};
 		};
 		if (_choice == "press") then {
 			// Only declining a feasible move earns commitment.
@@ -291,7 +297,7 @@ bcombat_fnc_evasive_cover = {
 
 // Revalidate the actual destination before making any commitment. Admission failure has no fallback move.
 bcombat_fnc_cover_dispatch = {
-	params ["_s", "_cover"];
+	params ["_s", "_cover", ["_here", false]];
 	private _unit = _s get "unit";
 	private _priority = _s get "priority";
 	private _shooter = _s get "enemy";
@@ -305,10 +311,13 @@ bcombat_fnc_cover_dispatch = {
 		&& { !([group _unit, _asl] call bcombat_fnc_cover_is_reserved) }
 		&& { !([_asl, _unit] call bcombat_fnc_cover_is_occupied) }) exitWith { "" };
 	// Reserve now. Only a launched move publishes this original deadline.
-	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover, _shooter, _trigger, -1, time + 10]] call bcombat_fnc_task_set) exitWith { "" };
+	private _args = [_cover, _shooter, _trigger, -1, time + 10];
+	private _stayOrder = if (_here) then { _s get "orders" } else { [] };
+	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, _args, _stayOrder] call bcombat_fnc_task_set) exitWith { "" };
 
 	private _ttl = [25, 45] select ((_cover select 2) == 1);
 	[_unit, _cover select 0, _ttl] call bcombat_fnc_cover_blacklist_add;
+	if (_here) exitWith { "stay" };
 	"bcombat_stats_move_cover" call bcombat_fnc_increment_player_stat;
 	"move"
 };

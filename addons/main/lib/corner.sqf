@@ -1140,7 +1140,8 @@ bcombat_fnc_corner_judge = {
 		_why = switch (true) do {
 			case (!bcombat_allow_cover || { !bcombat_allow_initiative }): { "switched off" };
 			case (!local group _unit): { "squad elsewhere" };
-			case ([_unit] call bcombat_fnc_is_player_led): { "player led" };
+			case ([_unit] call bcombat_fnc_is_player_led && { !([_unit] call bcombat_fnc_player_hold_free)
+				|| { !([_unit, _r get "enemy"] call bcombat_fnc_player_target_free) } }): { "player led" };
 			case (behaviour _unit != "COMBAT"): { "not in combat" };
 			case (!(_unit checkAIFeature "COVER")): { "COVER lock" };
 			// Before his kneel a stance of bCombat's own may still stand.

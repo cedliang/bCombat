@@ -154,8 +154,14 @@ bcombat_fnc_initiative_try = {
 	if (canSuspend) exitWith { [bcombat_fnc_initiative_try,_this] call CBA_fnc_directCall };
 	params ["_unit","_enemy",["_holdingCover",false],["_struck",false],["_sweep",false],["_release",""]];
 	if ((!bcombat_allow_initiative && { !_sweep }) || { !([_unit] call bcombat_fnc_is_ai_unit) }
-		|| { behaviour _unit != "COMBAT" } || { [_unit] call bcombat_fnc_is_player_led }
+		|| { behaviour _unit != "COMBAT" }
 		|| { [_unit] call bcombat_fnc_has_task } || { !local group _unit }) exitWith { "" };
+	// A player's holder may take a look or a corner. Never open the rest of initiative to his squad.
+	if ([_unit] call bcombat_fnc_is_player_led) exitWith {
+		if (!_holdingCover || { !_sweep } || { _struck } || { _release != "" } || { !([_unit] call bcombat_fnc_player_hold_free) }
+			|| { !(call bcombat_fnc_blind_allowed) } || { !([_unit] call bcombat_fnc_is_in_detail_range) }) exitWith { "" };
+		[_unit, [_unit] call bcombat_fnc_blind_situation, ""] call bcombat_fnc_blind_try
+	};
 	if (_sweep && { !([_unit] call bcombat_fnc_is_in_detail_range) }) exitWith { "" };
 	// A holder without a view brings his squad's sightings into the same comparison.
 	private _blind = if (_holdingCover && { call bcombat_fnc_blind_allowed } && { !_struck }) then { [_unit] call bcombat_fnc_blind_situation } else { createHashMap };
