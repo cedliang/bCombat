@@ -2,7 +2,7 @@
 
 [Fighting from a corner](corner_routine.md) · [corners against the other enemies he knows of](corner_known_enemies.md) · [a holder without a view](blind_hold_return.md) · 26 December 2026 · Base `21d16ae1` · Work `watching_corner`
 
-**State: probes, memory, two repairs and the count on Altis done, the routine not begun.** Behind **Dev: Body** (`bcombat_dev_body`).
+**State: the first playable step is built and measured in the towns, not played.** Behind **Dev: Body** (`bcombat_dev_body`).
 
 ## Decision and scope
 
@@ -22,7 +22,7 @@ Figures and method: [what a soldier sees who only looks](../research/probes/watc
 - **Confirmed: Arma tells the squad of every death within two seconds,** seen or not. Its lists and `alive` are no evidence of what he knows.
 - **Confirmed earlier:** Arma's place for a man out of sight runs on, 31 to 45 m off in nine seconds ([knowledge](../research/engine_knowledge.md)). Beyond 50 m it tests sight again only after some time or movement ([sight test](../research/sight_retest.md)).
 - **Counted: how often there is a lane in Altis towns** ([twelve fights](../research/probes/watching_corner/README.md#how-often-is-there-a-lane-in-an-altis-town)). A hold refused for its line has one in 32% of its seconds, 65% where an end is in reach. A man in close cover without a hold has one in 17%. Both together with the holds that place nobody are 2.4% of contact time, five times what turns take today.
-- **Not known:** how often somebody shows in such a lane while he looks.
+- **Measured with the look built:** somebody shows in about one look in four ([result](#result-in-the-towns)).
 
 **So watching down a lane is built, not only the look past a near screen.** With one limit from the probes: the lane lies within 30° of the cue. A wider street is not watched from here, since Arma would look elsewhere.
 
@@ -59,6 +59,20 @@ For 2 and 3 the corner is found as today, with the bearing of the cue in place o
 - A near screen needs no rule of its own. One within 8 m of the remembered place stood there in 8 of 6,096 seconds counted, each with an open lane as well.
 - No lane, no corner. He never watches a wall.
 
+### As built
+
+[`corner_watch.sqf`](../../addons/main/lib/corner_watch.sqf), with small hooks in [`corner.sqf`](../../addons/main/lib/corner.sqf). Where the text below differs, this holds.
+
+- **A point in the lane takes the enemy's place.** 21 m down the lane. The corner is then looked for against that point by the routine's own search, so his spot, the way out, the lean and his cover are those of a fighting corner. He must be covered from the place of the sighting too.
+- **Asked** when a sweep was refused for the line or placed nobody. The two latest sightings under 30 s old, each once a hold unless that enemy has moved some 5 m. Up to three lanes for each. One search a frame, 1.5 ms, as long as the routine's own.
+- **"Not seen from behind the edge" is asked of the new corner,** not of the one towards the sighting as the count did. On the open side the two lie apart, and the count refused lanes that serve.
+- **A look is worth two thirds of a turn** (`bcombat_corner_look_worth`), so ten points as below where a turn has fifteen, and loses a twelfth of that at 30 s.
+- **Two empty looks, then he looks for another corner** and his hold is judged as before. A look that got him hit or suppressed with nobody seen counts as empty. Another enemy, or one who has moved 10 m, starts the count again.
+- **He sees an enemy** when Arma dates a sight of his own later than the word to come out *and* the line of his eye to that place is open. The date alone is not enough: beyond 50 m Arma goes on dating an old sight behind a wall. Then he has the ordinary turn, 3.5 s to the first round, which covers the second between sight and knowledge. No longer look is needed.
+- **If the line to that man closes** the corner is the lane's again. If an enemy he can place comes into its view it becomes a fighting corner without a look.
+- **A friend within 15 m in the lane** bars it whatever the setting for line-of-fire safety says. An enemy he can place more than 30° off the lane who would see him outside bars it too.
+- **A player's soldier** looks away from no target his player gave him.
+
 ### States
 
 `"look"` is the one state added. The record gets `"kind"`, `"fight"` or `"watch"`, and the lane's bearing.
@@ -70,7 +84,7 @@ For 2 and 3 the corner is found as today, with the bearing of the cue in place o
 | `wait`, `seat`, unchanged | | Kneels, steps to the spot, faces the lane | As today |
 | `hold`, changed | Seated, or back from a turn | Kneels hidden, fire held | A look wins against waiting: `out`. None would win any more: `watch`, so that going back to his duty is weighed again. Today three empty turns end the routine |
 | `out`, unchanged | | Leans or steps out | Out: `fire` or, kind `"watch"`, `look` |
-| **`look`, new** | Out, kind `"watch"` | Stays, faces the lane, may fire | He sees an enemy or fires: `fire`. Four seconds are over, a round near him, a hit, a friend in the lane: `back`. Up to 2.5 s more while he has a sight that Arma has not yet made knowledge |
+| **`look`, new** | Out, kind `"watch"` | Stays, faces the lane, may fire | He sees an enemy or fires: `fire`. Four seconds are over, a round near him, a hit, a friend in the lane: `back` |
 | `fire`, unchanged | Out, kind `"fight"`, or from `look` | Arma aims and fires | As today |
 | `back`, `fix`, unchanged | | Goes back and to the spot | As today. An empty look counts as an empty turn |
 | `away`, unchanged | Another task has him | | As today |
@@ -124,10 +138,10 @@ No command is added, so the ownership entry of the routine holds.
 | Step | Where | Check |
 | --- | --- | --- |
 | 1. Count without acting | [`town_lanes.sqf`](../research/probes/watching_corner/town_lanes.sqf) | Done, above. Whether it is enough is the coordinator's decision |
-| 2. The lane | `corner.sqf`, after a sweep that failed for the line | Agrees with the count's lane on a VR house and screen. Under 1 ms, one search a frame |
-| 3. The look | `corner.sqf` | `test_corner_watch`, below |
-| 4. The comparison | `corner_choice`, `corner_blind_offer` | The four cases of the table, as numbers |
-| 5. Playable | | The maintainer plays it in a town with the overlay. The town count once more: looks, whom they show, hits taken in them |
+| 2. The lane | `corner_watch.sqf`, after a sweep that failed for the line | Done. 1.5 ms, not under 1 |
+| 3. The look | `corner_watch.sqf` | Done, `test_corner_watch` |
+| 4. The comparison | `corner_choice` | Done, W6 of the test |
+| 5. Playable | | The maintainer plays it in a town with the overlay. The town measure is [done](#result-in-the-towns), the play is open |
 
 ### The measure in the towns
 
@@ -145,11 +159,13 @@ Not harm but the end of the idea: fewer than one look in ten shows him anybody. 
 
 ### Tests
 
-`test_corner_watch` in VR: a second house screens the place, he is seated, looks out down the street and returns; nobody comes, at most two looks and he is given back; a man steps into the street and is seen, fired at and becomes the corner's enemy; a newer report wakes him; blank wall ahead, no corner; two men behind one house take its two ends, a third nothing; a friend in the lane; hold fire, `doMove`, `PATH` off and a moving leader each end it in the look; off, no search and no look. `test_hc_corner` gets a change of machine during a look.
+`test_corner_watch` in VR, a second house before the place of the sighting: two looks at most and he is given back, also for an enemy who died unseen (W1). A man who steps into the lane is seen, becomes the corner's enemy in the same turn and is fired at, the one he remembers and one he knew nothing of (W2). No look at a blank wall, for a sighting 40 s old, past a friend, in view of an enemy aside (W3). Not the lane a squadmate has (W4). An order, hold fire and a `PATH` lock end it in the look (W5). Its worth (W6). Off, nobody looks (W7). Arma's stale sight is no sight (W8). W3 and W8 were seen to fail without their guards.
+
+Not written: a change of machine during a look in `test_hc_corner`, and a leader who moves on. Both go through the same checks as in a turn.
 
 ### Benchmark and what counts as harm
 
-Written before any run. `bench_corner` gets two scenes, 24 lanes each with the switch on and off, 30 and 60 frames:
+Not built: the towns were measured instead. Written before any run. `bench_corner` gets two scenes, 24 lanes each with the switch on and off, 30 and 60 frames:
 
 - `corner_watch`: a house 18 m ahead screens the enemy, who was seen for a moment before. After 12 to 25 s he steps into the street and fires back.
 - `corner_watch_empty`: the same, and nobody comes. A second enemy he was not told of looks at the corner from the side in half the lanes.
@@ -196,11 +212,37 @@ The filed [build plan of the watching corner](../workpad/proposals/README.md) is
 
 ## Results and handoff
 
-| Work | Result |
-| --- | --- |
-| Whole suite on the branch with both repairs, Headless Client included | Passed, no script error |
-| Lane count, twelve fights | [Tables](../research/probes/watching_corner/README.md#how-often-is-there-a-lane-in-an-altis-town) |
+### Result in the towns
 
-**Not checked:** the two repairs in whole fights. Neither has been played.
+`town_looks.py`, twelve pairs, `master` `8bdf1fbf` against this branch, **Dev: Body** on in both. The branch was run twice. In the first run ten of 34 looks were taken for a sight in their first moment and brought no round. Arma still dated an old sight of his. That was repaired, and the second run is the build as it stands. `master` has one run, beside the first, so frames a second compare only there (−0.4 ± 0.9).
 
-**Next action** — The coordinator decides on the figures. Then the lane and the state `look` for holds refused for their line. Nothing of the routine is written.
+| Twelve fights | `master` | First build | As it stands |
+| --- | ---: | ---: | ---: |
+| Corners offered, seated at | 40, 18 | 111, 51 | 95, 55 |
+| – of these lanes | | 60, 32 | 53, 34 |
+| Looks that got out | 0 | 34 | 29, nought to eight a fight |
+| – showed him somebody or he fired | | at most 21, false ones among them | 7 (24%) |
+| – and a round followed in that turn | | 8 | 3 |
+| Fighting turns, fired | 18, 6 | 32, 11 | 43, 11 |
+| Corner states, share of contact | 0.53% | 1.45% | 1.71% |
+| – out of cover | 0.20% | 0.72% | 0.79% |
+| Looks and 5 s after: seconds, hits, deaths | | 381, 3, 1 | 352, 0, 0 |
+| Same men, rest of their holds | | 487, 0, 0 | 651, 0, 0 |
+
+Of the seven, five were men he saw, 63 to 129 m off, two of them more than 30° off the lane. Four were in nobody's memory in his squad. In the other two he fired and no enemy could be named.
+
+| Per fight, 95% over 12 pairs | `master` | First build | As it stands | Largest difference in one pair, as it stands |
+| --- | ---: | ---: | ---: | --- |
+| Attackers alive | 0.859 | −0.005 ± 0.048 | −0.018 ± 0.100 | −0.46, a fight with two looks |
+| Defenders alive | 0.704 | +0.064 ± 0.081 | +0.049 ± 0.085 | +0.38 |
+| Ground gained, m | 53.6 | −8.9 ± 9.2 | −4.3 ± 6.2 | −24.4 |
+| Sustained stops | 0.294 | +0.015 ± 0.019 | −0.010 ± 0.035 | +0.11 |
+| Hits | 54.6 | −5.9 ± 8.1 | −0.9 ± 7.5 | −21, +20 |
+
+**No line of harm was crossed.** The nearest is ground in the first build, 8.9 m of the 12 allowed. **What this can show:** a look happens two or three times a fight, about one in four shows somebody, and it does not draw many hits. **What it cannot:** whether three hits in twelve minutes of looking are more than chance, whether it saves or costs men, or whether 5 m of ground are lost.
+
+**Offered corners nobody sat down at,** on `master` with the switch on: 22 of 40. No one cause. 16 never chose to go: he was firing, busy with another task, barred, or his hold ended first. Six chose to go and lost it before the seat was taken. One thing is a fault or near it: "mission stance" ended six routines in these fights, one on `master` and five in the first build, where no mission sets a stance. `bcombat_fnc_corner_judge` takes any stance but `AUTO` and `Middle` for a mission's once he has begun to step, also one under bCombat's own tag. Which of its writers did it here was not found.
+
+**Checks.** The whole suite with the Headless Client: 142 passed, no script error. `test_corner_watch` ten times: 10 of 10. An earlier ten had 9, because the test asked that every man hits. Now it asks that each fires and half of them hit.
+
+**Next action** — The maintainer plays it in a town with the overlay. Then: the lean, which Altis ground blocked in 9 of 38 turns to a lane, each costing a second start; and the way to the seat, 4 to 5 s from the lane to the look in holds that last ten.

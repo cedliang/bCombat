@@ -124,6 +124,16 @@ Of the contact seconds in holds 88.0% have a sighting by the squad under 30 s ol
 
 **Limits.** A lane says he could look down it, not that anybody comes. Geometry only: no lean or stance is tried, no friend in the lane, nobody else who sees the spot. The hold refused for its line may get a corner a few seconds later. Sightings are those the mod confirms, about three of four. The men in close cover are where they happen to stand, and with a hold they would stay longer or stand elsewhere. In the ages at the end of a hold, a sighting confirmed by nobody of the squad and a death he saw both count as none or as the older one.
 
+## Looks in the towns
+
+`town_looks.py` runs the same fights on one build and follows every corner by its changes of state, whom a look met, and every hit and death. The figures are [in the plan](../../../plans/watching_corner.md#result-in-the-towns).
+
+```bash
+python3 docs/research/probes/watching_corner/town_looks.py fight --build master --slots 1 3 4 6 --out BASE
+python3 docs/research/probes/watching_corner/town_looks.py fight --build HEAD --slots 1 3 4 6 --out WATCH
+python3 docs/research/probes/watching_corner/town_looks.py read BASE WATCH
+```
+
 ## Limits of the first three
 
 One man alone, on level ground, by day, with the harness's ordinary riflemen. Nobody shoots at him, and he is not suppressed. The enemy is unarmed, upright and in the open. Ranges of 30 and 75 m only. The rows with the enemy at 15° on the open side are left out: he was in view there. The hidden enemy is at 30 m, and only one is known. `gaze.sqf` gives no metres of the eye past the edge while he is out, so why the lean fails at 45° on the closed side is not measured. Probably the head turns towards the hidden enemy and takes the eye back behind the edge.
