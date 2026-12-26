@@ -529,7 +529,7 @@ bcombat_fnc_opening_view = {
 // look at him, dated by his own sight, and goes on by the rules of a look on a report.
 bcombat_fnc_opening_found = {
 	params ["_unit", "_state"];
-	if (time < (_state getOrDefault ["seeAt", 0])) exitWith { false };
+	if (!("raisedAt" in _state) || { time < (_state getOrDefault ["seeAt", 0]) }) exitWith { false };
 	_state set ["seeAt", time + 0.2];
 	private _enemy = [_unit, _state get "raisedAt"] call bcombat_fnc_corner_watch_sees;
 	if (isNull _enemy) exitWith { false };

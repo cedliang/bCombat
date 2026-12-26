@@ -179,7 +179,11 @@ bcombat_fnc_blind_situation = {
 		if (_contact < 0 || { _age < _contact }) then { _contact = _age; };
 		_known pushBack _enemy;
 	} forEach _order;
-	if (_sees) exitWith { [_unit, time] call bcombat_fnc_cover_note_blind; _none };
+	if (_sees) exitWith {
+		[_unit, time] call bcombat_fnc_cover_note_blind;
+		[_unit, time, -1] call bcombat_fnc_memory_note_eyes;
+		_none
+	};
 	// A new hold takes over how long he had been without a view when he got there.
 	private _from = [_unit, "blindFrom", 1e9] call bcombat_fnc_cover_field;
 	if (_from > time) then {
