@@ -285,6 +285,16 @@ class Machine:
         except OSError:
             return "", ""
 
+    def arma_processes(self):
+        """(how many, memory in bytes) of the Arma server processes this user can see, whoever started them."""
+        count = pages = 0
+        for folder in arma_processes(self.proc):
+            try:
+                count, pages = count + 1, pages + int((folder / "statm").read_text().split()[1])
+            except (OSError, ValueError, IndexError):
+                continue
+        return count, pages * os.sysconf("SC_PAGE_SIZE")
+
 
 @dataclass(frozen=True)
 class Reading:

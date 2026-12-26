@@ -67,8 +67,8 @@ def read_log(path: Path) -> tuple[Ground, list[str]]:
 
 
 def read_history(path: Path, run: str | None = None) -> tuple[Ground, str]:
-    """Ground of the newest full run in the run history (or of run `run`)."""
-    rows = suite_history.load(path, argparse.Namespace(since=None, rev=None, run=run))
+    """Ground of the newest full run in the run history (or of run `run`), on any host."""
+    rows = suite_history.load(path, argparse.Namespace(since=None, host=None, rev=None, run=run))
     newest, recs = suite_history.ground_run(rows, any_filter=bool(run))
     ground: Ground = {}
     for rec in recs:
