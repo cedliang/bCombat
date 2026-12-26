@@ -7,6 +7,7 @@ import unittest
 
 import read
 import run
+import keep
 
 
 def rows():
@@ -168,6 +169,23 @@ class Reader(unittest.TestCase):
             for slot in (1, 3, 4):
                 a, b = [run.mission(town, slot, arm) for arm in (False, True)]
                 self.assertEqual(a.replace(b"bcombat_halt_combat = false", b"bcombat_halt_combat = true"), b)
+                a, b = [run.mission(town, slot, arm, True) for arm in (False, True)]
+                self.assertIn(b"bcombat_halt_combat = true", a)
+                self.assertIn(b"bcombat_halt_memory = true", a)
+                self.assertEqual(a.replace(b"bcombat_halt_keep = false", b"bcombat_halt_keep = true"), b)
+
+    def test_keep_comparison(self):
+        f = self.read(rows())
+        for t in (79, 80, 81, 290):
+            f.data["owner"].append([t, 0, "pulsed", "halt", "setUnitCombatMode", "quiet halt"])
+        self.assertEqual(keep.sample(f)["pulses"], 2)
+        f.data["hit"] = [[300, 1, "CROUCH", True], [300, 1, "CROUCH", True]]
+        f.data["death"] = [[300, 1], [310, 2], [312, 12]]
+        f.data["fatal"] = [[300, 1, "PRONE", 0], [310, 2, "STAND", 0]]
+        hits, deaths = keep.injuries(f, 290)
+        self.assertEqual(len(hits), 2)
+        self.assertEqual(deaths, [[300, 1, "CROUCH", True], [310, 2, "STAND", False]])
+        self.assertEqual(keep.interval([(1, 2), (2, 3), (7, 8)], sum), "+3.00 [+3.00, +3.00]")
 
 
 if __name__ == "__main__":
